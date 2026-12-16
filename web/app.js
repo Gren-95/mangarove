@@ -28,6 +28,7 @@ if (filter) {
     };
     history.replaceState(history.state, "", update(location.href));
     for (const link of document.querySelectorAll('nav a[href^="/?"]')) link.setAttribute("href", update(link.href));
+    for (const option of document.querySelectorAll("[data-go] option")) option.value = update(option.value);
   };
   filter.addEventListener("input", () => { apply(); remember(); });
   addEventListener("keydown", (e) => {
@@ -130,3 +131,12 @@ async function pollCheck() {
   if (running) setTimeout(pollCheck, 1500);
 }
 if (checking?.querySelector("[data-running]")) pollCheck();
+
+/* ---- menus that open an address ---- */
+for (const menu of document.querySelectorAll("[data-go]")) menu.addEventListener("change", () => location.replace(menu.value));
+addEventListener("pageshow", () => {
+  // A page restored from memory still shows the choice that led away from it.
+  for (const menu of document.querySelectorAll("[data-go]")) {
+    menu.selectedIndex = Math.max(0, [...menu.options].findIndex((option) => option.defaultSelected));
+  }
+});

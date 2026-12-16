@@ -16,7 +16,8 @@ you can use it next to any other Suwayomi client.
   width, gaps, cover size and more.
 - **Sidebar.** Categories and pages on the left; in the reader it lists the chapters. Phones get a
   bottom bar instead.
-- **Library.** Categories, sorting and instant search, all kept in the address.
+- **Library.** Categories, sorting, instant search, and filters for unread, not started, downloaded,
+  status and source. All of it is kept in the address.
 - **Updates.** New chapters by day, and a button to check for more.
 - **Downloads.** Save chapters to the server, follow the queue, delete them again.
 

@@ -20,7 +20,7 @@ pub enum Sort {
 impl Sort {
     pub const ALL: [(Sort, &'static str, &'static str); 4] = [
         (Sort::Recent, "recent", "Last read"),
-        (Sort::Unread, "unread", "Unread"),
+        (Sort::Unread, "unread", "Most unread"),
         (Sort::Added, "added", "Added"),
         (Sort::Title, "title", "Title"),
     ];
@@ -43,23 +43,71 @@ impl Sort {
 }
 
 /// What the library page shows. All of it is in the address, so back, reload and bookmarks work.
-#[derive(Default)]
+#[derive(Deserialize, Default, Clone)]
+#[serde(default)]
 pub struct View {
+    #[serde(rename = "cat")]
     pub category: Option<i64>,
     pub sort: Sort,
+    #[serde(rename = "q")]
     pub search: String,
+    #[serde(deserialize_with = "flag")]
+    pub unread: bool,
+    #[serde(deserialize_with = "flag")]
+    pub unstarted: bool,
+    #[serde(deserialize_with = "flag")]
+    pub downloaded: bool,
+    pub status: String,
+    pub source: String,
+}
+
+/// Present and "1" means on.
+pub fn flag<'de, D: serde::Deserializer<'de>>(value: D) -> Result<bool, D::Error> {
+    Ok(String::deserialize(value)? == "1")
 }
 
 impl View {
-    pub fn link(&self, category: Option<i64>, sort: Sort) -> String {
-        let mut address = format!("/?sort={}", sort.key());
-        if let Some(id) = category {
+    pub fn address(&self) -> String {
+        let mut address = format!("/?sort={}", self.sort.key());
+        if let Some(id) = self.category {
             address += &format!("&cat={id}");
         }
-        if !self.search.trim().is_empty() {
-            address += &format!("&q={}", encode(self.search.trim()));
+        for (name, is_on) in [("unread", self.unread), ("unstarted", self.unstarted), ("downloaded", self.downloaded)] {
+            if is_on {
+                address += &format!("&{name}=1");
+            }
+        }
+        for (name, text) in [("status", &self.status), ("source", &self.source), ("q", &self.search)] {
+            if !text.trim().is_empty() {
+                address += &format!("&{name}={}", encode(text.trim()));
+            }
         }
         address
+    }
+
+    /// The address of this view with one thing changed.
+    pub fn with(&self, change: impl FnOnce(&mut Self)) -> String {
+        let mut view = self.clone();
+        change(&mut view);
+        view.address()
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        self.unread || self.unstarted || self.downloaded || !self.status.is_empty() || !self.source.is_empty()
+    }
+
+    pub fn clear_filters(&mut self) {
+        *self = Self { category: self.category, sort: self.sort, search: std::mem::take(&mut self.search), ..Self::default() };
+    }
+
+    /// The category and filters. The search is separate, because the browser repeats it while typing.
+    pub fn admits(&self, card: &Card) -> bool {
+        self.category.is_none_or(|id| card.is_in(id))
+            && (!self.unread || card.unread_count > 0)
+            && (!self.unstarted || card.last_read_chapter.is_none())
+            && (!self.downloaded || card.download_count > 0)
+            && (self.status.is_empty() || status(&card.status) == self.status)
+            && (self.source.is_empty() || card.source_name() == self.source)
     }
 
     /// Every word must appear somewhere in the title. Keep in step with web/app.js.
@@ -67,6 +115,25 @@ impl View {
         let title = title.to_lowercase();
         self.search.to_lowercase().split_whitespace().all(|word| title.contains(word))
     }
+}
+
+pub fn status(raw: &str) -> &'static str {
+    match raw {
+        "ONGOING" => "Ongoing",
+        "COMPLETED" | "PUBLISHING_FINISHED" => "Completed",
+        "ON_HIATUS" => "On hiatus",
+        "CANCELLED" => "Cancelled",
+        "LICENSED" => "Licensed",
+        _ => "Unknown status",
+    }
+}
+
+/// Values for a filter menu. `others` is the view without that filter, so every choice finds something.
+pub fn choices<'a>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) -> &'a str) -> Vec<&'a str> {
+    let mut values: Vec<_> = cards.iter().filter(|card| others.admits(card)).map(value).filter(|v| !v.is_empty()).collect();
+    values.sort_unstable_by_key(|v| v.to_lowercase());
+    values.dedup();
+    values
 }
 
 fn encode(text: &str) -> String {
@@ -129,6 +196,8 @@ mod tests {
             last_read_chapter: None,
             in_library_at: "0".into(),
             categories: Nodes { nodes: vec![] },
+            status: "ONGOING".into(),
+            source: None,
         }
     }
 
@@ -141,14 +210,36 @@ mod tests {
 
     #[test]
     fn links_keep_the_whole_view() {
-        let view = View { category: Some(3), sort: Sort::Title, search: " a&b é ".into() };
-        assert_eq!(view.link(view.category, view.sort), "/?sort=title&cat=3&q=a%26b%20%C3%A9");
-        assert_eq!(view.link(None, Sort::Added), "/?sort=added&q=a%26b%20%C3%A9");
+        let view = View { category: Some(3), sort: Sort::Title, search: " a&b é ".into(), unread: true, ..View::default() };
+        assert_eq!(view.address(), "/?sort=title&cat=3&unread=1&q=a%26b%20%C3%A9");
+        assert_eq!(view.with(View::clear_filters), "/?sort=title&cat=3&q=a%26b%20%C3%A9");
+        assert_eq!(view.with(|v| v.category = None), "/?sort=title&unread=1&q=a%26b%20%C3%A9");
+    }
+
+    #[test]
+    fn filters_combine() {
+        let mut saved = card("saved", 2);
+        saved.download_count = 1;
+        let cards = [card("finished", 0), card("waiting", 3), saved];
+        let shown = |view: View| cards.iter().filter(|c| view.admits(c)).map(|c| c.title.as_str()).collect::<Vec<_>>();
+        assert_eq!(shown(View { unread: true, ..View::default() }), ["waiting", "saved"]);
+        assert_eq!(shown(View { unread: true, downloaded: true, ..View::default() }), ["saved"]);
+        assert_eq!(shown(View { status: "Completed".into(), ..View::default() }), [""; 0]);
+    }
+
+    #[test]
+    fn menus_only_offer_what_the_other_filters_leave() {
+        let mut done = card("done", 0);
+        done.status = "COMPLETED".into();
+        let cards = [card("a", 1), card("b", 2), done];
+        let statuses = |view: View| choices(&cards, &view, |c| status(&c.status));
+        assert_eq!(statuses(View::default()), ["Completed", "Ongoing"]);
+        assert_eq!(statuses(View { unread: true, ..View::default() }), ["Ongoing"]);
     }
 
     #[test]
     fn search_needs_every_word_in_any_order() {
-        let view = View { category: None, sort: Sort::Recent, search: "Titan  attack".into() };
+        let view = View { search: "Titan  attack".into(), ..View::default() };
         assert!(view.matches("Attack on Titan"));
         assert!(!view.matches("Attack"));
     }

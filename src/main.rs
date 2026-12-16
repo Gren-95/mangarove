@@ -18,6 +18,7 @@ use axum::{
 use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
 use cached::Cached;
+use library::View;
 use suwayomi::{next_index, previous_index, Card, Category, Suwayomi, Update, DEFAULT_CATEGORY};
 use settings::Settings;
 use views::Frame;
@@ -166,27 +167,33 @@ async fn main() {
     }
 }
 
-#[derive(Deserialize)]
-struct HomeQuery {
-    #[serde(default)]
-    sort: library::Sort,
-    cat: Option<i64>,
-    #[serde(default)]
-    q: String,
-}
-
-async fn home(State(app): Shared, settings: Settings, Query(query): Query<HomeQuery>) -> Result<Response, Failure> {
+async fn home(State(app): Shared, settings: Settings, Query(view): Query<View>) -> Result<Response, Failure> {
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
     let frame = shelve(&cards, categories, settings);
-    let mut shown: Vec<_> = cards.into_iter().filter(|card| query.cat.is_none_or(|c| card.is_in(c))).collect();
-    query.sort.apply(&mut shown);
-    let view = library::View { category: query.cat, sort: query.sort, search: query.q };
-    Ok(views::library(&shown, &frame, &view).into_response())
+    let menus = views::Menus {
+        statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
+        sources: library::choices(&cards, &View { source: String::new(), ..view.clone() }, Card::source_name),
+    };
+    let mut shown: Vec<_> = cards.iter().filter(|card| view.admits(card)).cloned().collect();
+    view.sort.apply(&mut shown);
+    Ok(views::library(&shown, &menus, &frame, &view).into_response())
 }
 
-async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+/// `?unread=1` on the pages that list chapters.
+#[derive(Deserialize)]
+struct Only {
+    #[serde(default, deserialize_with = "library::flag")]
+    unread: bool,
+}
+
+async fn manga(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<i64>,
+    Query(only): Query<Only>,
+) -> Result<Response, Failure> {
     let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
-    Ok(views::manga(&manga, &categories, &app.frame(settings).await).into_response())
+    Ok(views::manga(&manga, &categories, only.unread, &app.frame(settings).await).into_response())
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
@@ -230,6 +237,8 @@ async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Result<Response
 struct UpdatesQuery {
     #[serde(default)]
     from: usize,
+    #[serde(default, deserialize_with = "library::flag")]
+    unread: bool,
 }
 
 async fn updates_page(State(app): Shared, settings: Settings, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
@@ -240,10 +249,13 @@ async fn updates_page(State(app): Shared, settings: Settings, Query(query): Quer
             app.api.updates(query.from.min(1_000_000)).await
         }
     };
-    let ((updates, older), status) = tokio::try_join!(feed, app.api.check())?;
+    let ((mut updates, older), status) = tokio::try_join!(feed, app.api.check())?;
+    if query.unread {
+        updates.retain(|update| !update.is_read);
+    }
     let now = jiff::Zoned::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
-    Ok(views::updates(&days, &status, older, &app.frame(settings).await).into_response())
+    Ok(views::updates(&days, &status, older, query.unread, &app.frame(settings).await).into_response())
 }
 
 async fn update_status(State(app): Shared) -> Result<Response, Failure> {

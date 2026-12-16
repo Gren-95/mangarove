@@ -35,9 +35,15 @@ pub struct Card {
     pub last_read_chapter: Option<LastRead>,
     pub in_library_at: String,
     pub categories: Nodes<Id>,
+    pub status: String,
+    pub source: Option<Source>,
 }
 
 impl Card {
+    pub fn source_name(&self) -> &str {
+        self.source.as_ref().map_or("", |source| &source.display_name)
+    }
+
     /// Suwayomi lists titles without a category under the default one.
     pub fn is_in(&self, category: i64) -> bool {
         let own = &self.categories.nodes;
@@ -175,7 +181,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 thumbnailUrl inLibraryAt categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+                 thumbnailUrl inLibraryAt status source{displayName} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
                 json!({}),
             )
             .await?;

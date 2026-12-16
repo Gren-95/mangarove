@@ -1,5 +1,5 @@
 //! All HTML. Tailwind reads the class names from this file.
-use crate::library::{Sort, View};
+use crate::library::{self, Sort, View};
 use crate::settings::{self, Settings};
 use crate::suwayomi::{Card, Category, Chapter, Check, Download, Manga, DEFAULT_CATEGORY};
 use crate::updates::Day;
@@ -91,11 +91,11 @@ fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -
                 span class="text-obi" { (icon!("book-half")) } "Yomu"
             }
             nav aria-label="Main" class="text-sm" {
-                a class="side-link" href=(view.link(None, view.sort)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
+                a class="side-link" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
                     (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
                 }
                 @for (count, shelf) in &frame.tabs {
-                    a class="side-link ml-8" href=(view.link(Some(shelf.id), view.sort))
+                    a class="side-link ml-8" href=(view.with(|v| v.category = Some(shelf.id)))
                         aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
                         span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
                     }
@@ -209,7 +209,37 @@ pub fn failure() -> Markup {
 const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
                     aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
 
-pub fn library(cards: &[Card], frame: &Frame, view: &View) -> Markup {
+const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-panel px-2 text-sm text-mute";
+const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-mute hover:text-paper \
+                      aria-[current]:border-obi aria-[current]:bg-obi aria-[current]:font-semibold aria-[current]:text-ink";
+
+/// Values in use in the library.
+pub struct Menus<'a> {
+    pub statuses: Vec<&'a str>,
+    pub sources: Vec<&'a str>,
+}
+
+fn toggle(label: &str, is_on: bool, address: String) -> Markup {
+    html! {
+        a class=(TOGGLE) href=(address) data-replace aria-current=[is_on.then_some("true")] {
+            @if is_on { (icon!("check2")) } (label)
+        }
+    }
+}
+
+/// A filter menu. Each option holds the address to open.
+fn menu(label: &str, chosen: &str, values: &[&str], address: impl Fn(&str) -> String) -> Markup {
+    html! {
+        select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-obi! text-paper!" } } data-go aria-label=(label) autocomplete="off" {
+            option value=(address("")) { (label) ": any" }
+            // Another filter can rule the chosen value out; still show what is chosen.
+            @if !chosen.is_empty() && !values.contains(&chosen) { option value=(address(chosen)) selected { (chosen) } }
+            @for value in values { option value=(address(value)) selected[*value == chosen] { (value) } }
+        }
+    }
+}
+
+pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Markup {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(&card.title));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
@@ -223,17 +253,27 @@ pub fn library(cards: &[Card], frame: &Frame, view: &View) -> Markup {
                         autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" };
                 }
                 nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
-                    a href=(view.link(None, sort)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
+                    a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
                     @for (count, shelf) in &frame.tabs {
-                        a href=(view.link(Some(shelf.id), sort)) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
+                        a href=(view.with(|v| v.category = Some(shelf.id))) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
                             (shelf.name) span class="text-xs tabular-nums" { (count) }
                         }
                     }
                     a href="/categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
                 }
-                nav class="-mx-1 flex overflow-x-auto" aria-label="Sort by" {
-                    @for (value, _, label) in Sort::ALL {
-                        a href=(view.link(category, value)) aria-current=[(value == sort).then_some("true")] class=(CHIP) { (label) }
+                nav class="-mx-1 flex basis-full items-center gap-2 overflow-x-auto px-1 py-1" aria-label="Filters" {
+                    (toggle("Unread", view.unread, view.with(|v| v.unread = !v.unread)))
+                    (toggle("Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
+                    (toggle("Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
+                    (menu("Status", &view.status, &menus.statuses, |value| view.with(|v| v.status = value.into())))
+                    (menu("Source", &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
+                    @if view.is_filtered() {
+                        a class=(CHIP) href=(view.with(View::clear_filters)) { (icon!("x-lg")) "Clear filters" }
+                    }
+                    select class={ (MENU) " md:ml-auto" } data-go aria-label="Sort by" autocomplete="off" {
+                        @for (value, _, label) in Sort::ALL {
+                            option value=(view.with(|v| v.sort = value)) selected[value == sort] { "Sort: " (label) }
+                        }
                     }
                 }
             }
@@ -253,7 +293,9 @@ pub fn library(cards: &[Card], frame: &Frame, view: &View) -> Markup {
                     }
                 }
             }
-            p id="none" hidden[has_match] class=(EMPTY) { "No titles match. Try fewer words or another category." }
+            p id="none" hidden[has_match] class=(EMPTY) {
+                @if view.is_filtered() { "No titles match these filters." } @else { "No titles match. Try fewer words or another category." }
+            }
         }
     })
 }
@@ -262,7 +304,7 @@ fn obi(unread: i64) -> Markup {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }
 
-pub fn manga(manga: &Manga, categories: &[Category], frame: &Frame) -> Markup {
+pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
     let next = chapters.iter().find(|c| !c.is_read);
@@ -285,7 +327,7 @@ pub fn manga(manga: &Manga, categories: &[Category], frame: &Frame) -> Markup {
                             h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
                             @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
                             p class="mt-1 text-sm text-mute" {
-                                (status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
+                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
                             }
                         }
                     }
@@ -319,17 +361,23 @@ pub fn manga(manga: &Manga, categories: &[Category], frame: &Frame) -> Markup {
                 }
                 section class="mt-6 lg:mt-0" {
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                        h2 class="flex-1 text-lg font-bold" { (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" } }
-                        button class=(BUTTON) data-download-next="5" { (icon!("cloud-download")) "Next 5" }
-                        button class=(BUTTON) data-download-next="9999" { (icon!("cloud-download")) "All unread" }
+                        h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" { (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" } }
+                        (unread_toggle(&format!("/m/{}", manga.id), only_unread))
+                        button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (icon!("cloud-download")) "Next 5" }
+                        button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (icon!("cloud-download")) "All unread" }
                     }
                     ul id="chapters" class="pt-2" {
-                        @for chapter in chapters.iter().rev() { (chapter_row(chapter, has_groups)) }
+                        @for chapter in chapters.iter().rev().filter(|c| !only_unread || !c.is_read) { (chapter_row(chapter, has_groups)) }
                     }
+                    @if only_unread && unread == 0 { p class=(EMPTY) { "You have read every chapter." } }
                 }
             }
         }
     })
+}
+
+fn unread_toggle(path: &str, is_on: bool) -> Markup {
+    toggle("Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
 fn chapter_row(chapter: &Chapter, has_groups: bool) -> Markup {
@@ -347,17 +395,6 @@ fn chapter_row(chapter: &Chapter, has_groups: bool) -> Markup {
             button class={ (BUTTON) " when-unsaved" } data-do="download" aria-label="Download" title="Download" { (icon!("cloud-download")) }
             button class={ (BUTTON) " when-saved" } data-do="delete" aria-label="Delete download" title="Delete download" { (icon!("trash3")) }
         }
-    }
-}
-
-fn status(raw: &str) -> &'static str {
-    match raw {
-        "ONGOING" => "Ongoing",
-        "COMPLETED" | "PUBLISHING_FINISHED" => "Completed",
-        "ON_HIATUS" => "On hiatus",
-        "CANCELLED" => "Cancelled",
-        "LICENSED" => "Licensed",
-        _ => "Unknown status",
     }
 }
 
@@ -416,12 +453,15 @@ pub fn reader_part(
     }
 }
 
-pub fn updates(days: &[Day], status: &Check, older: Option<usize>, frame: &Frame) -> Markup {
+pub fn updates(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, frame: &Frame) -> Markup {
     layout("Updates", Place::Updates, frame, &View::default(), html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Updates" }
             div id="check" aria-live="polite" class="mt-1" { (check(status)) }
-            @if days.is_empty() { p class=(EMPTY) { "No new chapters yet. Use Check now to look for some." } }
+            div class="mt-3" { (unread_toggle("/updates", only_unread)) }
+            @if days.is_empty() {
+                p class=(EMPTY) { @if only_unread { "No unread chapters here." } @else { "No new chapters yet. Use Check now to look for some." } }
+            }
             @for day in days {
                 section class="mt-8" {
                     h2 class="border-b border-line pb-2 font-bold" { (day.label) }
@@ -431,7 +471,7 @@ pub fn updates(days: &[Day], status: &Check, older: Option<usize>, frame: &Frame
                 }
             }
             @if let Some(from) = older {
-                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) } { "Show older" } }
+                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { "Show older" } }
             }
         }
     })

@@ -30,6 +30,14 @@ document.addEventListener("click", (e) => {
   }
 });
 
+// Filters change this page instead of adding a step to go back through.
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("a[data-replace]");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  location.replace(link.href);
+});
+
 /* ---- dialogs ---- */
 const saveSetting = (key, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
