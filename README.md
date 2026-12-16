@@ -18,12 +18,18 @@ you can use it next to any other Suwayomi client.
   bottom bar instead.
 - **Library.** Categories, sorting, instant search, and filters for unread, not started, downloaded,
   status and source. All of it is kept in the address.
-- **Browse.** Popular and latest titles of every source, or one search through all of them. Add a title
+- **Browse.** Popular, latest and filtered titles of every source, or one search through all of them. Add a title
   to the library, or read it first.
 - **Updates.** New chapters by day, and a button to check for more.
+- **History and bookmarks.** Everything read recently, and chapters you marked.
+- **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
 - **Downloads.** Save chapters to the server, follow the queue, delete them again.
+- **Automation.** Keep the next chapters downloaded while reading, delete them when done, and get a
+  Telegram message about new chapters.
+- **Works offline.** Install it as an app, keep chapters on the device and read them without a
+  connection. Progress is sent when you are back. This needs HTTPS.
 
-Not there yet: paged reading, source filters, and offline reading. Sources are installed and switched
+Not there yet: paged reading and trackers. Sources are installed and switched
 on in Suwayomi itself.
 
 ## Run it
@@ -45,7 +51,9 @@ docker run -d --name yomu \
 |---|---|---|
 | `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself |
 | `LISTEN` | `unix:/run/yomu/yomu.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
-| `COVER_DIR` | `/data/covers` | Small copies of the covers. The container user has id 3000 |
+| `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
+| `PUBLIC_URL` | empty | Address of this site, for the link in messages |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
 | `TZ` | UTC | Time zone for the updates page |
 
 The image is built for x86-64. Building runs the tests.
@@ -67,8 +75,11 @@ The image is built for x86-64. Building runs the tests.
 | `src/main.rs` | Routes |
 | `src/views.rs`, `src/views_browse.rs` | All HTML |
 | `src/settings.rs` | Settings of a device, kept in cookies |
+| `src/automation.rs` | Downloading ahead, cleaning up, messages |
+| `src/migrate.rs` | Moving a title to another source |
 | `src/pages.rs` | Page images and preloading |
 | `web/reader.js` | Loading pages, progress, joining chapters |
+| `web/offline.js`, `web/sw.js` | Chapters on the device, reading without a connection |
 
 ## Support
 

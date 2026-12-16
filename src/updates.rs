@@ -25,6 +25,18 @@ pub fn by_day(updates: Vec<Update>, zone: &TimeZone, today: Date) -> Vec<Day> {
     days.into_iter().map(|(_, day)| day).collect()
 }
 
+/// One group per title, in the order the titles first appear.
+pub fn by_title(chapters: Vec<Update>) -> Vec<Day> {
+    let mut groups: Vec<Vec<Update>> = Vec::new();
+    for chapter in chapters {
+        match groups.iter_mut().find(|g| g[0].manga.id == chapter.manga.id) {
+            Some(group) => group.push(chapter),
+            None => groups.push(vec![chapter]),
+        }
+    }
+    if groups.is_empty() { Vec::new() } else { vec![Day { label: String::new(), groups }] }
+}
+
 fn label(date: Date, today: Date) -> String {
     if date == today {
         "Today".into()
@@ -50,6 +62,7 @@ mod tests {
             name: String::new(),
             fetched_at: at.as_second().to_string(),
             is_read: false,
+            last_page_read: 0,
             manga: UpdateManga { id: manga, title: String::new(), in_library_at: "0".into() },
         }
     }

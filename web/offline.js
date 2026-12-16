@@ -1,0 +1,162 @@
+"use strict";
+// Chapters kept on this device, and progress made without a connection.
+const deviceStore = (key) => ({
+  read: () => JSON.parse(localStorage.getItem(key) ?? "{}"),
+  edit(change) { const all = this.read(); change(all); localStorage.setItem(key, JSON.stringify(all)); },
+});
+const onDevice = deviceStore("on-device"); // chapter id -> { manga, title, name, pages, bytes, isRead }
+const unsent = deviceStore("unsent"); // chapter id -> last progress the server does not know
+const PAGES_AT_ONCE = 3;
+const cacheName = (id) => `chapter-${id}`;
+
+const toast = document.getElementById("toast");
+let toastTimer = 0;
+function tell(text, isDone = true) {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  if (isDone) toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+}
+
+/* ---- saving ---- */
+async function get(url) {
+  const reply = await fetch(url);
+  if (!reply.ok || reply.redirected) throw new Error(`${url}: ${reply.status}`);
+  return reply;
+}
+
+async function keepChapter(id) {
+  if (onDevice.read()[id]) return;
+  const page = await get(`/r/${id}`);
+  const html = new DOMParser().parseFromString(await page.clone().text(), "text/html");
+  const part = html.querySelector(".part");
+  const cache = await caches.open(cacheName(id));
+  try {
+    await cache.put(`/r/${id}`, page);
+    await cache.put(`/part/${id}`, new Response(part.outerHTML, { headers: { "content-type": "text/html; charset=utf-8" } }));
+    // The page only works with the scripts and styles it was made with.
+    const assets = [...html.querySelectorAll("[src^='/static/'], link[href^='/static/']")].map((e) => e.getAttribute("src") ?? e.getAttribute("href"));
+    await cache.addAll([...new Set(assets)]);
+    const manga = html.querySelector("#top [data-back]").getAttribute("href").split("/")[2];
+    await cache.put(`/cover/${manga}`, await get(`/cover/${manga}`)).catch(() => {});
+
+    const quality = document.documentElement.dataset.quality;
+    const pages = [...part.querySelectorAll("img")].map((img) => img.dataset.src);
+    const waiting = [...pages];
+    let bytes = 0, done = 0;
+    const work = async () => {
+      for (let src; (src = waiting.shift());) {
+        const image = await (await get(quality === "original" ? src : `${src}&q=${quality}`)).blob();
+        await cache.put(src, new Response(image, { headers: { "content-type": image.type } }));
+        bytes += image.size;
+        tell(`Saving ${part.dataset.name}: ${++done} of ${pages.length}`, false);
+      }
+    };
+    await Promise.all(Array.from({ length: PAGES_AT_ONCE }, work));
+    onDevice.edit((all) => {
+      all[id] = { manga, title: html.title, name: part.dataset.name, pages: pages.length, bytes, isRead: "read" in part.dataset, at: Date.now() };
+    });
+  } catch (error) {
+    await caches.delete(cacheName(id));
+    throw error;
+  }
+}
+
+async function keepChapters(ids) {
+  if (!("serviceWorker" in navigator)) return tell("This browser cannot keep chapters.");
+  navigator.storage?.persist?.(); // ask the browser not to clear them
+  let kept = 0;
+  try {
+    for (const id of ids) { await keepChapter(id); kept++; showDevice(); }
+    tell(kept === 1 ? "Saved on this device" : `${kept} chapters saved on this device`);
+  } catch (error) {
+    tell(error.name === "QuotaExceededError" ? "There is no room left on this device." : `Saving stopped. ${kept} of ${ids.length} chapters were saved.`);
+  }
+}
+
+async function dropChapters(ids) {
+  for (const id of ids) await caches.delete(cacheName(id));
+  onDevice.edit((all) => { for (const id of ids) delete all[id]; });
+  showDevice();
+}
+
+/** Marks everything on the page that is kept on this device. */
+function showDevice() {
+  const all = onDevice.read();
+  for (const item of document.querySelectorAll(".chapter, .part")) item.toggleAttribute("data-device", item.dataset.id in all);
+  dispatchEvent(new CustomEvent("device"));
+}
+
+/* ---- progress ---- */
+const post = (body, keepalive) =>
+  fetch("/api/progress", { method: "POST", keepalive, headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) });
+
+/** Sends progress, or keeps it until the server can be reached. */
+async function saveProgress(body, keepalive = false) {
+  if (body.read) onDevice.edit((all) => { if (all[body.id]) all[body.id].isRead = true; });
+  unsent.edit((all) => { all[body.id] = { ...body, read: body.read || !!all[body.id]?.read }; });
+  await sendProgress(body.id, keepalive);
+}
+
+async function sendProgress(id, keepalive) {
+  const body = unsent.read()[id];
+  if (!body) return true;
+  try {
+    const reply = await post(body, keepalive);
+    // Signed out or server down: keep it. A refusal will not get better by trying again.
+    if (reply.redirected || reply.status >= 500 || reply.status === 401 || reply.status === 403) return false;
+  } catch {
+    return false;
+  }
+  unsent.edit((all) => { if (JSON.stringify(all[id]) === JSON.stringify(body)) delete all[id]; });
+  return true;
+}
+
+async function sendAll() {
+  let sent = 0;
+  for (const id of Object.keys(unsent.read())) {
+    if (!(await sendProgress(id, false))) return;
+    sent++;
+  }
+  if (sent) markChanged();
+}
+
+/* ---- the page that lists them ---- */
+const size = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(0)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+const deviceList = document.getElementById("device-list");
+function listDevice() {
+  const chapters = Object.entries(onDevice.read()).sort(([, a], [, b]) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  document.getElementById("device-empty").hidden = chapters.length > 0;
+  document.getElementById("device-tools").hidden = !chapters.length;
+  document.getElementById("device-total").textContent = `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}, ${size(chapters.reduce((sum, [, c]) => sum + c.bytes, 0))}`;
+  document.getElementById("device-read").hidden = !chapters.some(([, c]) => c.isRead);
+  const row = document.getElementById("device-row").content;
+  let title = "";
+  deviceList.replaceChildren(...chapters.flatMap(([id, chapter]) => {
+    const copy = row.cloneNode(true);
+    const heading = copy.querySelector("h2");
+    if (chapter.title === title) heading.remove(); else heading.textContent = title = chapter.title;
+    const link = copy.querySelector("a");
+    link.href = `/r/${id}`;
+    link.toggleAttribute("data-read", chapter.isRead);
+    link.firstElementChild.textContent = chapter.name;
+    copy.querySelector(".size").textContent = size(chapter.bytes);
+    copy.querySelector("button").dataset.drop = id;
+    return [...copy.children];
+  }));
+}
+if (deviceList) {
+  addEventListener("device", listDevice);
+  document.getElementById("device-offline").hidden = location.pathname === "/offline" && navigator.onLine;
+  document.getElementById("device").addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (button?.dataset.drop) dropChapters([button.dataset.drop]);
+    if (button?.id === "device-read") dropChapters(Object.entries(onDevice.read()).filter(([, c]) => c.isRead).map(([id]) => id));
+  });
+}
+
+showDevice();
+addEventListener("pageshow", (e) => { if (e.persisted) showDevice(); });
+addEventListener("online", sendAll);
+sendAll();
+navigator.serviceWorker?.register("/sw.js").catch(() => {});

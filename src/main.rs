@@ -1,6 +1,9 @@
+mod automation;
 mod browse;
 mod cached;
+mod filters;
 mod library;
+mod migrate;
 mod pages;
 mod quality;
 mod settings;
@@ -8,6 +11,7 @@ mod suwayomi;
 mod updates;
 mod views;
 mod views_browse;
+mod views_lists;
 
 use axum::{
     body::Body,
@@ -18,7 +22,15 @@ use axum::{
     Json, Router,
 };
 use serde::Deserialize;
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicI64, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 use cached::Cached;
 use library::View;
 use suwayomi::{next_index, previous_index, Card, Category, SourceInfo, Suwayomi, Update, DEFAULT_CATEGORY};
@@ -29,7 +41,7 @@ use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLay
 const FOREVER: &str = "private, max-age=31536000, immutable";
 const PAGE_CACHE: &str = "private, max-age=604800, immutable";
 const CSP: &str = "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data:; \
-                   connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+                   connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 pub struct App {
     pub api: Suwayomi,
@@ -40,6 +52,11 @@ pub struct App {
     pub updates: Cached<(Vec<Update>, Option<usize>)>,
     pub sources: Cached<(Vec<SourceInfo>, Vec<String>)>,
     pub results: browse::Results,
+    pub automation: automation::Automation,
+    /// The chapter that last reported progress.
+    reading: AtomicI64,
+    /// Filters of each source; they only change with its extension.
+    pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
 }
 
 impl App {
@@ -83,6 +100,11 @@ impl App {
         self.source_list().await?.into_iter().find(|s| s.id == id).ok_or_else(|| "No such source".into())
     }
 
+    /// True once per chapter: progress arrives for every page.
+    fn is_new_chapter(&self, id: i64) -> bool {
+        self.reading.swap(id, Ordering::Relaxed) != id
+    }
+
     fn mark_updates(&self, ids: &[i64], is_read: bool) {
         self.updates.edit(|(updates, _)| {
             for update in updates.iter_mut().filter(|u| ids.contains(&u.id)) {
@@ -123,6 +145,7 @@ impl IntoResponse for Failure {
 async fn main() {
     let setting = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
+    let data = PathBuf::from(setting("DATA_DIR", "/data"));
     let app = Arc::new(App {
         pages: pages::Pages::new(api.clone()),
         library: Cached::new(),
@@ -130,7 +153,15 @@ async fn main() {
         updates: Cached::new(),
         sources: Cached::new(),
         results: browse::Results::default(),
-        covers: library::Covers::new(setting("COVER_DIR", "/data/covers").into()),
+        reading: AtomicI64::new(-1),
+        automation: automation::Automation::new(
+            data.join("automation.json"),
+            setting("TELEGRAM_BOT_TOKEN", ""),
+            setting("TELEGRAM_CHAT_ID", ""),
+            setting("PUBLIC_URL", ""),
+        ),
+        filters: Mutex::default(),
+        covers: library::Covers::new(data.join("covers")),
         api,
     });
     // Ready before the first visit.
@@ -138,6 +169,7 @@ async fn main() {
         let app = app.clone();
         async move { tokio::join!(app.frame(Settings::default()), app.latest_updates()) }
     });
+    tokio::spawn(automation::Automation::watch(app.clone()));
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
         .route("/", get(home))
@@ -148,6 +180,17 @@ async fn main() {
         .route("/browse", get(browse_home))
         .route("/browse/{source}", get(browse_source))
         .route("/browse/{source}/part", get(browse_part))
+        .route("/browse/{source}/filters", get(browse_filters))
+        .route("/m/{id}/move", get(move_search))
+        .route("/m/{id}/move/{target}", get(move_confirm))
+        .route("/api/move", post(move_manga))
+        .route("/history", get(history))
+        .route("/offline", get(offline))
+        .route("/sw.js", get(service_worker))
+        .route("/automation", get(automation_page))
+        .route("/api/automation", post(configure_automation))
+        .route("/api/automation/test", post(test_message))
+        .route("/bookmarks", get(bookmarks))
         .route("/source-icon/{source}", get(source_icon))
         .route("/api/manga", post(change_manga))
         .route("/about", get(about))
@@ -370,15 +413,29 @@ struct BrowseQuery {
     page: Option<u32>,
 }
 
+#[derive(Deserialize)]
+struct PartQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(rename = "move")]
+    moving: Option<i64>,
+}
+
 async fn browse_source(
     State(app): Shared,
     settings: Settings,
     Path(id): Path<String>,
     Query(query): Query<BrowseQuery>,
+    Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response, Failure> {
     let source = app.source(&id).await?;
-    let request =
-        browse::Request { source: id, listed: query.listed, search: query.q.trim().into(), page: query.page.unwrap_or(1).max(1) };
+    let request = browse::Request {
+        source: id,
+        listed: query.listed,
+        search: query.q.trim().into(),
+        filters: filters::from_query(&parameters),
+        page: query.page.unwrap_or(1).max(1),
+    };
     let listing = app.results.get(&app.api, request.clone()).await;
     if let Err(cause) = &listing {
         eprintln!("source {}: {cause}", source.display_name);
@@ -392,12 +449,131 @@ async fn browse_source(
 async fn browse_part(
     State(app): Shared,
     Path(id): Path<String>,
-    Query(search): Query<Search>,
+    Query(search): Query<PartQuery>,
 ) -> Result<Response, Failure> {
     let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
-    let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), page: 1 };
+    let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), filters: Default::default(), page: 1 };
     let listing = app.results.get(&app.api, request).await?;
-    Ok(views_browse::part(&source, &text, &browse::mark(&listing.mangas, &app.cards().await?)).into_response())
+    Ok(views_browse::part(&source, &text, &browse::mark(&listing.mangas, &app.cards().await?), search.moving).into_response())
+}
+
+async fn browse_filters(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response, Failure> {
+    let known = app.filters.lock().unwrap().get(&id).cloned();
+    let list = match known {
+        Some(list) => list,
+        None => {
+            let list = app.api.filters(&id).await?;
+            app.filters.lock().unwrap().insert(id, list.clone());
+            list
+        }
+    };
+    Ok(filters::form(&list, &filters::from_query(&parameters)).into_response())
+}
+
+#[derive(Deserialize)]
+struct ReadQuery {
+    #[serde(default)]
+    from: usize,
+}
+
+async fn history(State(app): Shared, settings: Settings, Query(query): Query<ReadQuery>) -> Result<Response, Failure> {
+    let (chapters, older) = app.api.history(query.from.min(1_000_000)).await?;
+    let now = jiff::Zoned::now();
+    let days = updates::by_day(chapters, now.time_zone(), now.date());
+    Ok(views_lists::history(&days, older, &app.frame(settings).await).into_response())
+}
+
+async fn offline(State(app): Shared, settings: Settings) -> Response {
+    views_lists::device(&app.frame(settings).await).into_response()
+}
+
+async fn service_worker() -> Response {
+    ([(header::CONTENT_TYPE, "text/javascript")], views::service_worker()).into_response()
+}
+
+async fn automation_page(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    let (config, categories) = (app.automation.config().await, app.category_list().await?);
+    let has_telegram = app.automation.has_telegram();
+    Ok(views_lists::automation(&config, &categories, has_telegram, &app.frame(settings).await).into_response())
+}
+
+async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(config): Json<automation::Config>) -> Response {
+    if !is_own_request(&headers) || !automation::AHEAD_CHOICES.contains(&config.ahead) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    outcome(app.automation.configure(config).await)
+}
+
+async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    outcome(app.automation.send("Yomu can reach you here. New chapters will be listed in this chat.").await)
+}
+
+async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    let days = updates::by_title(app.api.bookmarks().await?);
+    Ok(views_lists::bookmarks(&days, &app.frame(settings).await).into_response())
+}
+
+async fn move_search(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<i64>,
+    Query(search): Query<Search>,
+) -> Result<Response, Failure> {
+    let (manga, mut sources) = tokio::try_join!(app.api.manga(id), app.source_list())?;
+    if let Some(current) = &manga.source {
+        sources.retain(|source| source.display_name != current.display_name);
+    }
+    let text = if search.q.trim().is_empty() { manga.title.clone() } else { search.q.trim().into() };
+    Ok(views_lists::move_search(&manga, &text, &sources, &app.frame(settings).await).into_response())
+}
+
+/// Both titles, with the chapters of the new one loaded.
+async fn move_pair(app: &App, old: i64, new: i64) -> Result<(suwayomi::Manga, suwayomi::Manga), String> {
+    if old == new {
+        return Err("A title cannot be moved to itself".into());
+    }
+    let (from, mut to) = tokio::try_join!(app.api.manga(old), app.api.manga(new))?;
+    if to.chapters.nodes.is_empty() {
+        // Without chapters the page explains that this one cannot be used.
+        match app.api.refresh(new).await {
+            Ok(()) => to = app.api.manga(new).await?,
+            Err(cause) => eprintln!("chapters of {new}: {cause}"),
+        }
+    }
+    Ok((from, to))
+}
+
+async fn move_confirm(State(app): Shared, settings: Settings, Path((old, new)): Path<(i64, i64)>) -> Result<Response, Failure> {
+    let (from, to) = move_pair(&app, old, new).await?;
+    let plan = migrate::plan(&from.chapters.nodes, &to.chapters.nodes);
+    Ok(views_lists::move_confirm(&from, &to, &plan, &app.frame(settings).await).into_response())
+}
+
+#[derive(Deserialize)]
+struct MoveBody {
+    from: i64,
+    to: i64,
+}
+
+async fn move_manga(State(app): Shared, headers: HeaderMap, Json(body): Json<MoveBody>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match move_pair(&app, body.from, body.to).await {
+        Ok((_, to)) if to.chapters.nodes.is_empty() => Err("The new source has no chapters".into()),
+        Ok((from, to)) => migrate::run(&app.api, &from, &to).await,
+        Err(cause) => Err(cause),
+    };
+    app.forget();
+    app.updates.forget();
+    outcome(result)
 }
 
 async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {
@@ -520,6 +696,13 @@ async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progr
     if body.read && result.is_ok() {
         app.mark_updates(&[body.id], true);
     }
+    if result.is_ok() && (body.read || app.is_new_chapter(body.id)) {
+        tokio::spawn(async move {
+            if let Err(cause) = app.automation.reading(&app, body.id, body.read).await {
+                eprintln!("automatic downloads: {cause}");
+            }
+        });
+    }
     outcome(result)
 }
 
@@ -528,6 +711,8 @@ async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progr
 enum Action {
     Read,
     Unread,
+    Bookmark,
+    Unbookmark,
     Download,
     Cancel,
     Delete,
@@ -547,6 +732,8 @@ async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Chang
     let result = match body.action {
         Action::Read => app.api.set_read(ids, true).await,
         Action::Unread => app.api.set_read(ids, false).await,
+        Action::Bookmark => app.api.set_bookmarked(ids, true).await,
+        Action::Unbookmark => app.api.set_bookmarked(ids, false).await,
         Action::Download => app.api.download(ids).await,
         Action::Cancel => app.api.cancel_download(ids).await,
         Action::Delete => app.api.delete_downloads(ids).await,
@@ -559,12 +746,20 @@ async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Chang
 }
 
 async fn asset(Path(name): Path<String>) -> Response {
-    if name == "m-plus-2.woff2" {
-        return ([(header::CONTENT_TYPE, "font/woff2"), (header::CACHE_CONTROL, FOREVER)], views::FONT).into_response();
+    let binary = match name.as_str() {
+        "m-plus-2.woff2" => Some(("font/woff2", views::FONT)),
+        "icon-180.png" => Some(("image/png", views::ICON_180)),
+        "icon-192.png" => Some(("image/png", views::ICON_192)),
+        "icon-512.png" => Some(("image/png", views::ICON_512)),
+        _ => None,
+    };
+    if let Some((mime, bytes)) = binary {
+        return ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER)], bytes).into_response();
     }
     let (mime, body) = match name.as_str() {
         "app.css" => ("text/css", views::CSS),
         "app.js" => ("text/javascript", views::APP_JS),
+        "offline.js" => ("text/javascript", views::OFFLINE_JS),
         "nav.js" => ("text/javascript", views::NAV_JS),
         "reader.js" => ("text/javascript", views::READER_JS),
         "manifest.json" => ("application/manifest+json", views::MANIFEST),

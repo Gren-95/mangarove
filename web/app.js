@@ -38,7 +38,7 @@ if (filter) {
 
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("button");
-  if (!button || button.closest("dialog") || button.dataset.open) return;
+  if (!button || button.closest("dialog, #automation, #device") || button.dataset.open || "menu" in button.dataset) return;
   if ("reload" in button.dataset) return location.reload();
   const row = button.closest("[data-id]");
   button.disabled = true;
@@ -52,6 +52,9 @@ document.addEventListener("click", async (e) => {
       const ids = rows.slice(0, +button.dataset.downloadNext).map((r) => +r.dataset.id);
       if (ids.length) await change(ids, "download");
       location.href = "/downloads";
+    } else if (button.dataset.moveFrom) {
+      await send("/api/move", { from: +button.dataset.moveFrom, to: +button.dataset.moveTo });
+      return location.replace(`/m/${button.dataset.moveTo}`);
     } else if (button.dataset.mangaDo) {
       if (!button.dataset.confirm || confirm(button.dataset.confirm)) {
         await send("/api/manga", { id: +row.dataset.id, action: button.dataset.mangaDo });
@@ -171,4 +174,93 @@ if (found) {
     }
   };
   for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
+}
+
+/* ---- chapter menu ---- */
+const chapterMenu = document.getElementById("chapter-menu");
+const FLAGS = { bookmark: ["data-marked", true], unbookmark: ["data-marked", false], delete: ["data-saved", false] };
+let chapterRow = null;
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-menu]");
+  if (!opener) return;
+  chapterRow = opener.closest(".chapter");
+  for (const flag of ["data-marked", "data-saved", "data-device"]) chapterMenu.toggleAttribute(flag, chapterRow.hasAttribute(flag));
+  document.getElementById("chapter-menu-title").textContent = chapterRow.dataset.name;
+  chapterMenu.showModal();
+});
+document.getElementById("chapter-actions")?.addEventListener("click", async (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  const row = chapterRow;
+  chapterMenu.close();
+  try {
+    if (act === "drop") {
+      await dropChapters([row.dataset.id]);
+    } else if (act === "keep") {
+      await keepChapters([row.dataset.id]);
+    } else if (act === "keep-5") {
+      const rows = [...document.querySelectorAll(".chapter")].reverse();
+      const from = rows.indexOf(row);
+      await keepChapters(rows.slice(from, from + 5).map((r) => r.dataset.id));
+    } else if (act === "read-before") {
+      // Rows are newest first, so earlier chapters come after this one.
+      const rows = [...document.querySelectorAll(".chapter")];
+      const earlier = rows.slice(rows.indexOf(row) + 1).filter((r) => !("read" in r.dataset));
+      if (!earlier.length) return;
+      await change(earlier.map((r) => +r.dataset.id), "read");
+      for (const r of earlier) r.setAttribute("data-read", "");
+    } else {
+      await change([+row.dataset.id], act);
+      if (FLAGS[act]) row.toggleAttribute(...FLAGS[act]);
+    }
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+});
+
+/* ---- source filters ---- */
+const filterForm = document.getElementById("filter-form");
+if (filterForm) {
+  const list = document.getElementById("filter-list");
+  let isLoaded = false;
+  document.addEventListener("click", async (e) => {
+    if (isLoaded || !e.target.closest("[data-open=filters]")) return;
+    try {
+      const reply = await fetch(filterForm.dataset.source + location.search);
+      if (!reply.ok) throw new Error(reply.status);
+      list.innerHTML = (await reply.text()) || "<p>This source has no filters.</p>";
+      isLoaded = true;
+    } catch {
+      list.textContent = "The filters did not load. Close this and try again.";
+    }
+  });
+  list.addEventListener("click", (e) => {
+    const button = e.target.closest(".cycle");
+    if (!button) return;
+    button.dataset.state = (+button.dataset.state + 1) % +button.dataset.states;
+    button.querySelector("input").value = button.dataset.state;
+  });
+  // Only filters that were changed belong in the address.
+  filterForm.addEventListener("submit", () => {
+    for (const field of filterForm.querySelectorAll("[data-default]")) field.disabled = field.value === field.dataset.default;
+  });
+  addEventListener("pageshow", () => { for (const field of filterForm.querySelectorAll(":disabled")) field.disabled = false; });
+}
+
+/* ---- automation ---- */
+const automation = document.getElementById("automation");
+if (automation) {
+  const state = document.getElementById("automation-state");
+  const attempt = async (request, done) => {
+    state.textContent = "";
+    try { await request; state.textContent = done; } catch { state.textContent = "That did not work. Please try again."; }
+  };
+  automation.addEventListener("submit", (e) => e.preventDefault());
+  automation.addEventListener("change", () => {
+    const form = new FormData(automation);
+    attempt(send("/api/automation", {
+      ahead: +form.get("ahead"), clean: !!form.get("clean"), notify: !!form.get("notify"), categories: form.getAll("categories").map(Number),
+    }), "Saved");
+  });
+  document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));
 }

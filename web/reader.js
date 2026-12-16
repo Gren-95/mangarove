@@ -18,7 +18,7 @@ addEventListener("setting", ({ detail }) => {
   if (detail !== "quality") return locate();
   // Pages that are already loaded have the old quality, so start again from this page.
   flush(true);
-  const save = part && !("read" in part.dataset) ? send("/api/progress", { id: +part.dataset.id, page, read: false }, true) : Promise.resolve();
+  const save = part && !("read" in part.dataset) ? saveProgress({ id: +part.dataset.id, page, read: false }, true) : Promise.resolve();
   save.catch(() => {}).finally(() => location.reload());
 });
 
@@ -66,6 +66,7 @@ async function addNext() {
     const part = holder.content.firstElementChild;
     strip.append(part);
     adopt(part);
+    showDevice();
     busy = false;
   } catch {
     $("stuck").hidden = false; // busy stays set until "Try again"
@@ -81,7 +82,7 @@ function flush(keepalive = false) {
   const body = pending;
   pending = null;
   markChanged();
-  send("/api/progress", body, keepalive).catch(() => { pending ??= body; });
+  saveProgress(body, keepalive);
 }
 function note(chapter, index, read) {
   if ("read" in chapter.dataset) return; // never move a finished chapter back
@@ -120,7 +121,8 @@ function locate() {
     for (const [link, target] of [["prev", prev], ["next", next]]) {
       if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
     }
-    $("save").disabled = "saved" in part.dataset;
+    showKept();
+    $("mark").toggleAttribute("data-marked", "marked" in part.dataset);
     const toc = $("toc");
     toc.querySelector("[aria-current]")?.removeAttribute("aria-current");
     const entry = toc.querySelector(`[href="/r/${id}"]`);
@@ -164,10 +166,21 @@ strip.addEventListener("click", (e) => {
   }
   root.classList.toggle("immersed");
 });
-$("save").onclick = async () => {
-  $("save").disabled = true;
-  try { await send("/api/chapters", { ids: [+part.dataset.id], action: "download" }); part.dataset.saved = ""; }
-  catch { $("save").disabled = false; alert("That did not work. Please try again."); }
+$("mark").onclick = async () => {
+  const target = part, isOn = !("marked" in target.dataset);
+  try {
+    await send("/api/chapters", { ids: [+target.dataset.id], action: isOn ? "bookmark" : "unbookmark" });
+    target.toggleAttribute("data-marked", isOn);
+    if (target === part) $("mark").toggleAttribute("data-marked", isOn);
+  } catch { alert("That did not work. Please try again."); }
+};
+const showKept = () => { if (part) $("keep").toggleAttribute("data-device", "device" in part.dataset); };
+addEventListener("device", showKept);
+$("keep").onclick = async () => {
+  const id = part.dataset.id;
+  $("keep").disabled = true;
+  if ("device" in part.dataset) await dropChapters([id]); else await keepChapters([id]);
+  $("keep").disabled = false;
 };
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
@@ -189,7 +202,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 /* ---- start ---- */
 history.scrollRestoration = "manual";
 const first = parts()[0];
-const start = +first.dataset.start;
+// Progress made without a connection is newer than what the server put in the page.
+const offlineProgress = unsent.read()[first.dataset.id];
+const start = offlineProgress && !offlineProgress.read ? offlineProgress.page : +first.dataset.start;
 const images = first.querySelectorAll("img");
 for (const image of [...images].slice(start, start + 2)) image.classList.add("urgent");
 if (start > 0) {

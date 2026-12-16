@@ -2,7 +2,7 @@
 use crate::browse::{Listed, Request};
 use crate::library::encode;
 use crate::suwayomi::{Found, Listing, SourceInfo};
-use crate::views::{layout, Frame, Place, BUTTON, CHIP, EMPTY, FIELD, PRIMARY};
+use crate::views::{dialog, layout, Frame, Place, BUTTON, CHIP, EMPTY, FIELD, PRIMARY};
 use maud::{html, Markup};
 
 macro_rules! icon {
@@ -55,7 +55,8 @@ fn source_icon(source: &SourceInfo) -> Markup {
 }
 
 /// What one source found, for the search through all of them.
-pub fn part(source: &SourceInfo, search: &str, titles: &[(&Found, bool)]) -> Markup {
+/// `moving` is the title that is looking for a new source, if any.
+pub fn part(source: &SourceInfo, search: &str, titles: &[(&Found, bool)], moving: Option<i64>) -> Markup {
     html! {
         @if !titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
@@ -63,15 +64,16 @@ pub fn part(source: &SourceInfo, search: &str, titles: &[(&Found, bool)]) -> Mar
                     (source_icon(source)) span class="flex-1 truncate" { (source.display_name) } (icon!("arrow-right"))
                 }
             }
-            ul class="row-covers" { @for (title, is_owned) in titles { (found(title, *is_owned)) } }
+            ul class="row-covers" { @for (title, is_owned) in titles { (found(title, *is_owned, moving)) } }
         }
     }
 }
 
-fn found(title: &Found, is_owned: bool) -> Markup {
+fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
+    let address = moving.map_or_else(|| format!("/m/{}", title.id), |old| format!("/m/{old}/move/{}", title.id));
     html! {
         li class="card" {
-            a href={ "/m/" (title.id) } class="block" {
+            a href=(address) class="block" {
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
                 @if is_owned { p class="text-xs text-mute" { "In your library" } }
@@ -82,15 +84,8 @@ fn found(title: &Found, is_owned: bool) -> Markup {
 
 /// One source. `listing` is None when the source did not answer.
 pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &[(&Found, bool)])>, frame: &Frame) -> Markup {
-    let is_search = !request.search.is_empty();
+    let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
-    let page_link = |page: u32| {
-        if is_search {
-            format!("{home}?q={}&page={page}", encode(&request.search))
-        } else {
-            format!("{home}?listed={}&page={page}", if request.listed == Listed::Latest { "latest" } else { "popular" })
-        }
-    };
     let tab = |label: &str, listed: Listed, address: String| {
         html! { a class=(CHIP) href=(address) aria-current=[(!is_search && request.listed == listed).then_some("true")] { (label) } }
     };
@@ -104,6 +99,9 @@ pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing,
                     @if source.supports_latest { (tab("Latest", Listed::Latest, format!("{home}?listed=latest"))) }
                 }
                 (search_box(&home, &format!("Search {}", source.display_name), &request.search))
+                button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-obi!" } } data-open="filters" {
+                    (icon!("funnel")) "Filters" @if !request.filters.is_empty() { " (" (request.filters.len()) ")" }
+                }
             }
             @match listing {
                 None => {
@@ -114,16 +112,27 @@ pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing,
                 }
                 Some((listing, titles)) => {
                     @if titles.is_empty() { p class=(EMPTY) { @if is_search { "Nothing found. Try fewer words." } @else { "This source has nothing to show here." } } }
-                    ul class="grid-covers" { @for (title, is_owned) in titles { (found(title, *is_owned)) } }
+                    ul class="grid-covers" { @for (title, is_owned) in titles { (found(title, *is_owned, None)) } }
                     @if request.page > 1 || listing.has_next_page {
                         nav aria-label="Pages" class="flex items-center justify-center gap-2 pt-8" {
-                            @if request.page > 1 { a class=(BUTTON) href=(page_link(request.page - 1)) { (icon!("arrow-left")) "Previous" } }
+                            @if request.page > 1 { a class=(BUTTON) href=(request.address(request.page - 1)) { (icon!("arrow-left")) "Previous" } }
                             span class="px-2 text-sm tabular-nums text-mute" { "Page " (request.page) }
-                            @if listing.has_next_page { a class=(BUTTON) href=(page_link(request.page + 1)) { "Next" (icon!("arrow-right")) } }
+                            @if listing.has_next_page { a class=(BUTTON) href=(request.address(request.page + 1)) { "Next" (icon!("arrow-right")) } }
                         }
                     }
                 }
             }
         }
+        (dialog("filters", "Filters", html! {
+            // Filled in when it opens: asking a source for its filters can take a moment.
+            form id="filter-form" action=(home) data-source={ (home) "/filters" } {
+                @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
+                div id="filter-list" { p class="py-6 text-mute" { "Loading" } }
+                div class="mt-5 flex justify-between" {
+                    a class={ (BUTTON) " -ml-3" } href=(home) { "Clear" }
+                    button class=(PRIMARY) { "Show results" }
+                }
+            }
+        }))
     })
 }

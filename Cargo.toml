@@ -1,6 +1,6 @@
 [package]
 name = "yomu"
-version = "0.4.0"
+version = "0.5.0"
 license = "GPL-3.0-only"
 description = "A fast web reader for a Suwayomi library"
 edition = "2021"
@@ -11,7 +11,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 imagesize = "0.14"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
 maud = { version = "0.27", features = ["axum"] }
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "sync", "time", "signal"] }

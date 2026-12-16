@@ -25,11 +25,29 @@ pub struct Request {
     pub source: String,
     pub listed: Listed,
     pub search: String,
+    pub filters: crate::filters::Chosen,
     pub page: u32,
 }
 
 #[derive(Default)]
 pub struct Results(Mutex<HashMap<Request, (Instant, Listing)>>);
+
+impl Request {
+    /// The address of another page of the same list.
+    pub fn address(&self, page: u32) -> String {
+        let mut address = format!("/browse/{}?page={page}", self.source);
+        if self.listed == Listed::Latest {
+            address += "&listed=latest";
+        }
+        if !self.search.is_empty() {
+            address += &format!("&q={}", crate::library::encode(&self.search));
+        }
+        for (name, value) in &self.filters {
+            address += &format!("&{name}={}", crate::library::encode(value));
+        }
+        address
+    }
+}
 
 impl Results {
     pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {

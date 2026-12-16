@@ -21,6 +21,7 @@ pub struct Chapter {
     pub source_order: i64,
     pub is_read: bool,
     pub is_downloaded: bool,
+    pub is_bookmarked: bool,
     pub last_page_read: i64,
     pub scanlator: Option<String>,
 }
@@ -72,6 +73,8 @@ pub struct Update {
     pub name: String,
     pub fetched_at: String,
     pub is_read: bool,
+    #[serde(default)]
+    pub last_page_read: i64,
     pub manga: UpdateManga,
 }
 
@@ -118,6 +121,40 @@ pub struct Found {
 pub struct Listing {
     pub has_next_page: bool,
     pub mangas: Vec<Found>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Filter {
+    #[serde(default)]
+    pub name: String,
+    #[serde(flatten)]
+    pub kind: FilterKind,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(tag = "__typename")]
+pub enum FilterKind {
+    #[serde(rename = "CheckBoxFilter")]
+    CheckBox { #[serde(rename = "on")] default: bool },
+    #[serde(rename = "TriStateFilter")]
+    TriState { #[serde(rename = "state")] default: String },
+    #[serde(rename = "SelectFilter")]
+    Select { values: Vec<String>, #[serde(rename = "index")] default: usize },
+    #[serde(rename = "TextFilter")]
+    Text { #[serde(rename = "text")] default: String },
+    #[serde(rename = "SortFilter")]
+    Sort { values: Vec<String>, #[serde(rename = "sort")] default: Option<SortChoice> },
+    #[serde(rename = "GroupFilter")]
+    Group { filters: Vec<Filter> },
+    /// Headings and separators.
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct SortChoice {
+    pub index: usize,
+    pub ascending: bool,
 }
 
 /// State of the check for new chapters.
@@ -182,12 +219,13 @@ pub struct Titled {
     pub title: String,
 }
 
+const READ_CHAPTERS: usize = 150;
 const UPDATE_BATCH: usize = 300;
 const MAX_UPDATE_BATCHES: usize = 5;
 const ENOUGH_UPDATES: usize = 60;
 
 const CHAPTER: &str =
-    "id name chapterNumber sourceOrder isRead isDownloaded lastPageRead scanlator";
+    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator";
 
 impl Suwayomi {
     pub fn new(base: String) -> Self {
@@ -255,7 +293,8 @@ impl Suwayomi {
     pub async fn browse(&self, request: &Request) -> Res<Listing> {
         let mut input = json!({ "source": request.source, "page": request.page });
         input["type"] = match request.listed {
-            _ if !request.search.is_empty() => {
+            _ if !request.search.is_empty() || !request.filters.is_empty() => {
+                input["filters"] = json!(crate::filters::changes(&request.filters));
                 input["query"] = json!(request.search);
                 json!("SEARCH")
             }
@@ -269,6 +308,15 @@ impl Suwayomi {
             )
             .await?;
         parse(&data["fetchSourceManga"])
+    }
+
+    pub async fn filters(&self, source: &str) -> Res<Vec<Filter>> {
+        const LEAF: &str = "__typename ... on CheckBoxFilter{name on:default} ... on TriStateFilter{name state:default} \
+                            ... on SelectFilter{name values index:default} ... on TextFilter{name text:default} \
+                            ... on SortFilter{name values sort:default{index ascending}} ... on HeaderFilter{name}";
+        let query = format!("query($id:LongString!){{source(id:$id){{filters{{{LEAF} ... on GroupFilter{{name filters{{{LEAF}}}}}}}}}}}");
+        let data = self.gql(&query, json!({ "id": source })).await?;
+        parse(&data["source"]["filters"])
     }
 
     pub async fn source_icon(&self, source: &str) -> Res<(String, axum::body::Bytes)> {
@@ -484,6 +532,35 @@ impl Suwayomi {
         .map(drop)
     }
 
+    pub async fn set_bookmarked(&self, ids: &[i64], is_on: bool) -> Res<()> {
+        self.gql(
+            "mutation($ids:[Int!]!,$on:Boolean!){updateChapters(input:{ids:$ids,patch:{isBookmarked:$on}}){chapters{id}}}",
+            json!({ "ids": ids, "on": is_on }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Chapters by when they were last read. The time is in `fetched_at`, so days group the same way.
+    pub async fn history(&self, offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
+        self.read_chapters("filter:{lastReadAt:{greaterThan:\"0\"}}", offset).await
+    }
+
+    pub async fn bookmarks(&self) -> Res<Vec<Update>> {
+        Ok(self.read_chapters("condition:{isBookmarked:true}", 0).await?.0)
+    }
+
+    async fn read_chapters(&self, which: &str, offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
+        let query = format!(
+            "query($o:Int!,$n:Int!){{chapters({which},order:[{{by:LAST_READ_AT,byType:DESC}}],offset:$o,first:$n)\
+             {{nodes{{id name fetchedAt:lastReadAt isRead lastPageRead manga{{id title inLibraryAt}}}}}}}}"
+        );
+        let data = self.gql(&query, json!({ "o": offset, "n": READ_CHAPTERS })).await?;
+        let chapters: Vec<Update> = parse(&data["chapters"]["nodes"])?;
+        let older = (chapters.len() == READ_CHAPTERS).then_some(offset + READ_CHAPTERS);
+        Ok((chapters, older))
+    }
+
     pub async fn download(&self, ids: &[i64]) -> Res<()> {
         self.gql(
             "mutation($ids:[Int!]!){enqueueChapterDownloads(input:{ids:$ids}){downloadStatus{state}}}",
@@ -567,6 +644,7 @@ mod tests {
                 source_order: i as i64,
                 is_read: false,
                 is_downloaded: false,
+                is_bookmarked: false,
                 last_page_read: 0,
                 scanlator: None,
             })
@@ -587,6 +665,7 @@ mod tests {
             name: String::new(),
             fetched_at: fetched.into(),
             is_read: false,
+            last_page_read: 0,
             manga: UpdateManga { id: 1, title: String::new(), in_library_at: "1000".into() },
         };
         assert!(!update("900").is_new());
