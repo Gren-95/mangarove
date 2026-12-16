@@ -103,6 +103,8 @@ fn document(title: &str, script: &str, body_class: &str, settings: &Settings, bo
 pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -> Markup {
     let is_here = |target: Place| (place == target).then_some("page");
     let in_library = place == Place::Library;
+    // Elsewhere the links lead to the library as it was last looked at.
+    let view = if in_library { view } else { &frame.settings.library };
     document(title, "app.js", "pb-20 md:pb-0 md:pl-60", &frame.settings, html! {
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
             a href="/" class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
@@ -317,7 +319,7 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
         main class="p-3 sm:px-6 sm:pb-12" {
             ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
-                    li class="card" data-title=(card.title.to_lowercase()) hidden[!view.matches(&card.title)] {
+                    li class="card" data-title=(crate::search::key(&card.title)) hidden[!view.matches(&card.title)] {
                         a href={ "/m/" (card.id) } class="block" {
                             div class="cover" {
                                 img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];

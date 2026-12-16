@@ -1,11 +1,13 @@
 mod automation;
 mod browse;
 mod cached;
+mod decode;
 mod filters;
 mod library;
 mod migrate;
 mod pages;
 mod quality;
+mod search;
 mod settings;
 mod suwayomi;
 mod updates;
@@ -15,7 +17,7 @@ mod views_lists;
 
 use axum::{
     body::Body,
-    extract::{Path, Query, State},
+    extract::{Path, Query, RawQuery, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -231,7 +233,16 @@ async fn main() {
     }
 }
 
-async fn home(State(app): Shared, settings: Settings, Query(view): Query<View>) -> Result<Response, Failure> {
+async fn home(
+    State(app): Shared,
+    settings: Settings,
+    RawQuery(query): RawQuery,
+    Query(view): Query<View>,
+) -> Result<Response, Failure> {
+    let remembered = settings.library.address();
+    if query.is_none() && remembered != View::default().address() {
+        return Ok(Redirect::to(&remembered).into_response());
+    }
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
     let frame = shelve(&cards, categories, settings);
     let menus = views::Menus {
@@ -240,7 +251,8 @@ async fn home(State(app): Shared, settings: Settings, Query(view): Query<View>) 
     };
     let mut shown: Vec<_> = cards.iter().filter(|card| view.admits(card)).cloned().collect();
     view.sort.apply(&mut shown);
-    Ok(views::library(&shown, &menus, &frame, &view).into_response())
+    let cookie = [(header::SET_COOKIE, settings::remember(&view))];
+    Ok((cookie, views::library(&shown, &menus, &frame, &view)).into_response())
 }
 
 /// `?unread=1` on the pages that list chapters.
@@ -397,11 +409,14 @@ async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<Categ
 struct Search {
     #[serde(default)]
     q: String,
+    /// Show everything the source returned, not only exact matches.
+    #[serde(default, deserialize_with = "library::flag")]
+    loose: bool,
 }
 
 async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
     let sources = app.source_list().await?;
-    Ok(views_browse::home(&sources, search.q.trim(), &app.frame(settings).await).into_response())
+    Ok(views_browse::home(&sources, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
 }
 
 #[derive(Deserialize)]
@@ -411,12 +426,16 @@ struct BrowseQuery {
     #[serde(default)]
     listed: browse::Listed,
     page: Option<u32>,
+    #[serde(default, deserialize_with = "library::flag")]
+    loose: bool,
 }
 
 #[derive(Deserialize)]
 struct PartQuery {
     #[serde(default)]
     q: String,
+    #[serde(default, deserialize_with = "library::flag")]
+    loose: bool,
     #[serde(rename = "move")]
     moving: Option<i64>,
 }
@@ -441,9 +460,10 @@ async fn browse_source(
         eprintln!("source {}: {cause}", source.display_name);
     }
     let cards = app.cards().await?;
-    let marked = listing.as_ref().map(|l| browse::mark(&l.mangas, &cards)).unwrap_or_default();
-    let found = listing.as_ref().ok().map(|l| (l, marked.as_slice()));
-    Ok(views_browse::source(&source, &request, found, &app.frame(settings).await).into_response())
+    let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
+    let found = listing.as_ref().ok().map(|l| (l, &shown));
+    Ok(views_browse::source(&source, &request, found, query.loose, &app.frame(settings).await).into_response())
 }
 
 async fn browse_part(
@@ -454,7 +474,10 @@ async fn browse_part(
     let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
     let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), filters: Default::default(), page: 1 };
     let listing = app.results.get(&app.api, request).await?;
-    Ok(views_browse::part(&source, &text, &browse::mark(&listing.mangas, &app.cards().await?), search.moving).into_response())
+    let cards = app.cards().await?;
+    let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
+    let html = views_browse::part(&source, &text, search.loose, &shown, search.moving);
+    Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
 
 async fn browse_filters(
@@ -531,7 +554,7 @@ async fn move_search(
         sources.retain(|source| source.display_name != current.display_name);
     }
     let text = if search.q.trim().is_empty() { manga.title.clone() } else { search.q.trim().into() };
-    Ok(views_lists::move_search(&manga, &text, &sources, &app.frame(settings).await).into_response())
+    Ok(views_lists::move_search(&manga, &text, search.loose, &sources, &app.frame(settings).await).into_response())
 }
 
 /// Both titles, with the chapters of the new one loaded.
@@ -651,7 +674,7 @@ async fn image(
 
 async fn cover(State(app): Shared, Path(id): Path<i64>) -> Response {
     match app.covers.get(&app.api, id).await {
-        Ok(bytes) => picture("image/jpeg", "private, max-age=86400", bytes.into()),
+        Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
         Err(cause) => {
             eprintln!("cover {id}: {cause}");
             StatusCode::NOT_FOUND.into_response()

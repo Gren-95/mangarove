@@ -1,6 +1,7 @@
 //! Settings of one device. They live in cookies, so the server sends pages that already match
 //! them and nothing moves after loading.
-use axum::{extract::FromRequestParts, http::request::Parts};
+use crate::library::View;
+use axum::{extract::{FromRequestParts, Query}, http::request::Parts};
 use std::convert::Infallible;
 
 pub struct Setting {
@@ -34,13 +35,27 @@ pub const ALL: [Setting; 6] = [
 
 pub const COOKIE_PREFIX: &str = "yomu_";
 
-/// The chosen value of each entry in `ALL`.
+/// Holds the last library view: category, sorting and filters.
+const LIBRARY_COOKIE: &str = "yomu_library";
+
 #[derive(Clone)]
-pub struct Settings([&'static str; ALL.len()]);
+pub struct Settings {
+    /// The chosen value of each entry in `ALL`.
+    chosen: [&'static str; ALL.len()],
+    /// How the library was last looked at on this device.
+    pub library: View,
+}
+
+/// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
+pub fn remember(view: &View) -> String {
+    let address = view.with(|v| v.search.clear());
+    let query = address.trim_start_matches("/?");
+    format!("{LIBRARY_COOKIE}={query}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+}
 
 impl Default for Settings {
     fn default() -> Self {
-        Self(ALL.map(|setting| setting.default))
+        Self { chosen: ALL.map(|setting| setting.default), library: View::default() }
     }
 }
 
@@ -49,17 +64,22 @@ impl Settings {
     fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
         for (name, value) in header.split(';').filter_map(|cookie| cookie.trim().split_once('=')) {
+            if name == LIBRARY_COOKIE {
+                let address = format!("/?{value}").parse().ok();
+                settings.library = address.and_then(|a| Query::try_from_uri(&a).ok()).map(|Query(view)| view).unwrap_or_default();
+                continue;
+            }
             let Some(key) = name.strip_prefix(COOKIE_PREFIX) else { continue };
             let Some(index) = ALL.iter().position(|setting| setting.key == key) else { continue };
             if let Some((known, _)) = ALL[index].options.iter().find(|(option, _)| *option == value) {
-                settings.0[index] = known;
+                settings.chosen[index] = known;
             }
         }
         settings
     }
 
     pub fn get(&self, key: &str) -> &'static str {
-        ALL.iter().position(|setting| setting.key == key).map_or("", |index| self.0[index])
+        ALL.iter().position(|setting| setting.key == key).map_or("", |index| self.chosen[index])
     }
 }
 
@@ -80,6 +100,15 @@ mod tests {
     fn reads_known_values_and_ignores_the_rest() {
         let settings = Settings::from_cookies("other=1; yomu_gap=small; yomu_width=\"><script>; yomu_nope=1; yomu_quality=low");
         assert_eq!((settings.get("gap"), settings.get("width"), settings.get("quality")), ("small", "normal", "low"));
+    }
+
+    #[test]
+    fn remembers_the_library_view_without_the_search() {
+        let view = View { category: Some(4), unread: true, source: "A & b; c".into(), search: "x".into(), ..View::default() };
+        let cookie = remember(&view);
+        let back = Settings::from_cookies(cookie.split(';').next().unwrap()).library;
+        assert_eq!(back.address(), view.with(|v| v.search.clear()));
+        assert_eq!(Settings::from_cookies("yomu_library=sort=nonsense").library.address(), View::default().address());
     }
 
     #[test]

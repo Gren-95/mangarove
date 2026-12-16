@@ -1,0 +1,49 @@
+# Suwayomi and Yomu together. Copy this file to compose.yaml, then: docker compose up -d
+#
+# Yomu has no login. It is only published on this machine (127.0.0.1), so put a reverse
+# proxy that asks for a login in front of it before opening it to anyone else.
+
+services:
+  yomu:
+    # No ready made image yet, so this builds it. The first time takes a few minutes.
+    build: https://github.com/Gren-95/yomu.git
+    image: yomu:latest
+    container_name: yomu
+    restart: unless-stopped
+    depends_on:
+      - suwayomi
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      TZ: Etc/UTC
+      SUWAYOMI_URL: http://suwayomi:4567
+      LISTEN: 0.0.0.0:8080
+      # Address of your site, for the link in Telegram messages.
+      # PUBLIC_URL: https://manga.example.com
+    # For messages about new chapters, put these two lines in yomu.env:
+    #   TELEGRAM_BOT_TOKEN=...
+    #   TELEGRAM_CHAT_ID=...
+    # env_file: yomu.env
+    volumes:
+      - yomu-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+
+  # Remove this service if Suwayomi already runs elsewhere, and point SUWAYOMI_URL at it.
+  suwayomi:
+    image: ghcr.io/suwayomi/suwayomi-server:stable
+    container_name: suwayomi
+    restart: unless-stopped
+    # Sources are installed in Suwayomi's own web page. It has no login either.
+    ports:
+      - "127.0.0.1:4567:4567"
+    environment:
+      TZ: Etc/UTC
+    volumes:
+      - suwayomi-data:/home/suwayomi/.local/share/Tachidesk
+
+volumes:
+  yomu-data:
+  suwayomi-data:

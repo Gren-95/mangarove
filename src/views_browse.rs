@@ -1,5 +1,5 @@
 //! HTML for finding new titles.
-use crate::browse::{Listed, Request};
+use crate::browse::{Listed, Request, Shown};
 use crate::library::encode;
 use crate::suwayomi::{Found, Listing, SourceInfo};
 use crate::views::{dialog, layout, Frame, Place, BUTTON, CHIP, EMPTY, FIELD, PRIMARY};
@@ -21,7 +21,7 @@ fn search_box(action: &str, label: &str, value: &str) -> Markup {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn home(sources: &[SourceInfo], search: &str, frame: &Frame) -> Markup {
+pub fn home(sources: &[SourceInfo], search: &str, is_loose: bool, frame: &Frame) -> Markup {
     layout("Browse", Place::Browse, frame, &Default::default(), html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Browse" }
@@ -38,16 +38,27 @@ pub fn home(sources: &[SourceInfo], search: &str, frame: &Frame) -> Markup {
                     }
                 }
             } @else {
-                p id="search-state" role="status" class="mt-4 text-sm text-mute" { "Searching " (sources.len()) " sources" }
+                (exactness(&format!("/browse?q={}", encode(search)), is_loose))
+                p id="search-state" role="status" class="mt-2 text-sm text-mute" { "Searching " (sources.len()) " sources" }
                 // Filled in by web/app.js, a few sources at a time.
                 div id="search-results" {
                     @for source in sources {
-                        section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) } {}
+                        section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
                     }
                 }
             }
         }
     })
+}
+
+/// Switches between exact and all results of the same search.
+pub fn exactness(address: &str, is_loose: bool) -> Markup {
+    html! {
+        nav class="-ml-1 mt-3 flex gap-1" aria-label="Matches" {
+            a class=(CHIP) href=(address) data-replace aria-current=[(!is_loose).then_some("true")] { "Exact matches" }
+            a class=(CHIP) href={ (address) "&loose=1" } data-replace aria-current=[is_loose.then_some("true")] { "All results" }
+        }
+    }
 }
 
 fn source_icon(source: &SourceInfo) -> Markup {
@@ -56,15 +67,15 @@ fn source_icon(source: &SourceInfo) -> Markup {
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn part(source: &SourceInfo, search: &str, titles: &[(&Found, bool)], moving: Option<i64>) -> Markup {
+pub fn part(source: &SourceInfo, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
     html! {
-        @if !titles.is_empty() {
+        @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
-                a href={ "/browse/" (source.id) "?q=" (encode(search)) } class="flex min-h-11 items-center gap-3 font-bold hover:text-obi" {
+                a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-obi" {
                     (source_icon(source)) span class="flex-1 truncate" { (source.display_name) } (icon!("arrow-right"))
                 }
             }
-            ul class="row-covers" { @for (title, is_owned) in titles { (found(title, *is_owned, moving)) } }
+            ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, moving)) } }
         }
     }
 }
@@ -83,9 +94,10 @@ fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
 }
 
 /// One source. `listing` is None when the source did not answer.
-pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &[(&Found, bool)])>, frame: &Frame) -> Markup {
+pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
+    let kept = if is_loose { "&loose=1" } else { "" };
     let tab = |label: &str, listed: Listed, address: String| {
         html! { a class=(CHIP) href=(address) aria-current=[(!is_search && request.listed == listed).then_some("true")] { (label) } }
     };
@@ -110,14 +122,17 @@ pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing,
                         button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) "Try again" }
                     }
                 }
-                Some((listing, titles)) => {
-                    @if titles.is_empty() { p class=(EMPTY) { @if is_search { "Nothing found. Try fewer words." } @else { "This source has nothing to show here." } } }
-                    ul class="grid-covers" { @for (title, is_owned) in titles { (found(title, *is_owned, None)) } }
+                Some((listing, shown)) => {
+                    @if !request.search.is_empty() {
+                        div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
+                    }
+                    @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { "No exact match on this page. " (shown.hidden) " looser results are under All results." } @else if is_search { "Nothing found. Try fewer words." } @else { "This source has nothing to show here." } } }
+                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, None)) } }
                     @if request.page > 1 || listing.has_next_page {
                         nav aria-label="Pages" class="flex items-center justify-center gap-2 pt-8" {
-                            @if request.page > 1 { a class=(BUTTON) href=(request.address(request.page - 1)) { (icon!("arrow-left")) "Previous" } }
+                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) "Previous" } }
                             span class="px-2 text-sm tabular-nums text-mute" { "Page " (request.page) }
-                            @if listing.has_next_page { a class=(BUTTON) href=(request.address(request.page + 1)) { "Next" (icon!("arrow-right")) } }
+                            @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { "Next" (icon!("arrow-right")) } }
                         }
                     }
                 }

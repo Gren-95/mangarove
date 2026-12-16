@@ -6,6 +6,7 @@ use tokio::sync::Semaphore;
 
 const COVER_WIDTH: u32 = 320;
 const COVER_HEIGHT: u32 = 480;
+const SMALL_COVER: &str = "image/jpeg";
 
 #[derive(Deserialize, Default, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -110,10 +111,8 @@ impl View {
             && (self.source.is_empty() || card.source_name() == self.source)
     }
 
-    /// Every word must appear somewhere in the title. Keep in step with web/app.js.
     pub fn matches(&self, title: &str) -> bool {
-        let title = title.to_lowercase();
-        self.search.to_lowercase().split_whitespace().all(|word| title.contains(word))
+        crate::search::is_match(title, &self.search, true)
     }
 }
 
@@ -146,39 +145,39 @@ pub struct Covers {
     dir: PathBuf,
     /// Covers of new titles come from the sources, so ask for a few at a time.
     fetching: Semaphore,
-    /// Resizing is CPU work; two at a time keeps the rest of the server responsive.
-    resizing: Semaphore,
 }
 
 impl Covers {
     pub fn new(dir: PathBuf) -> Self {
         std::fs::create_dir_all(&dir).expect("cover directory");
-        Self { dir, fetching: Semaphore::new(8), resizing: Semaphore::new(2) }
+        Self { dir, fetching: Semaphore::new(8) }
     }
 
-    pub async fn get(&self, api: &Suwayomi, manga: i64) -> Res<Vec<u8>> {
+    pub async fn get(&self, api: &Suwayomi, manga: i64) -> Res<(String, Vec<u8>)> {
         let file = self.dir.join(format!("{manga}.jpg"));
         if let Ok(bytes) = tokio::fs::read(&file).await {
-            return Ok(bytes);
+            return Ok((SMALL_COVER.into(), bytes));
         }
-        let original = {
+        let (mime, original) = {
             let _slot = self.fetching.acquire().await.map_err(|e| e.to_string())?;
-            api.bytes(&api.thumbnail_url(manga).await?).await?.1
+            api.bytes(&api.thumbnail_url(manga).await?).await?
         };
-        let _slot = self.resizing.acquire().await.map_err(|e| e.to_string())?;
-        let small = tokio::task::spawn_blocking(move || shrink(&original))
-            .await
-            .map_err(|e| e.to_string())??;
+        let _turn = crate::decode::turn().await?;
+        let copy = original.clone();
+        let Ok(small) = tokio::task::spawn_blocking(move || shrink(&copy)).await.map_err(|e| e.to_string())? else {
+            // A format we cannot read, such as AVIF. The browser probably can.
+            return Ok((mime, original.to_vec()));
+        };
         let partial = file.with_extension("part");
         tokio::fs::write(&partial, &small).await.map_err(|e| e.to_string())?;
         tokio::fs::rename(&partial, &file).await.map_err(|e| e.to_string())?;
-        Ok(small)
+        Ok((SMALL_COVER.into(), small))
     }
 }
 
 fn shrink(original: &[u8]) -> Res<Vec<u8>> {
-    let cover = image::load_from_memory(original).map_err(|e| e.to_string())?;
-    let small = cover.resize_to_fill(COVER_WIDTH, COVER_HEIGHT, image::imageops::FilterType::Triangle).to_rgb8();
+    let cover = crate::decode::open(original)?;
+    let small = crate::decode::resize(&cover, COVER_WIDTH, COVER_HEIGHT)?;
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
         .encode_image(&small)
@@ -240,13 +239,6 @@ mod tests {
         let statuses = |view: View| choices(&cards, &view, |c| status(&c.status));
         assert_eq!(statuses(View::default()), ["Completed", "Ongoing"]);
         assert_eq!(statuses(View { unread: true, ..View::default() }), ["Ongoing"]);
-    }
-
-    #[test]
-    fn search_needs_every_word_in_any_order() {
-        let view = View { search: "Titan  attack".into(), ..View::default() };
-        assert!(view.matches("Attack on Titan"));
-        assert!(!view.matches("Attack"));
     }
 
     #[test]

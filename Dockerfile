@@ -25,6 +25,7 @@ FROM debian:bookworm-slim
 RUN useradd -u 3000 -U -M app && install -d -o app -g app /data /run/yomu
 COPY --from=build /build/target/release/yomu /usr/local/bin/yomu
 USER app
-# Fewer memory pools: decoding images on many threads would otherwise keep far more than it uses.
-ENV LISTEN=unix:/run/yomu/yomu.sock DATA_DIR=/data MALLOC_ARENA_MAX=2
+# Decoding images would otherwise keep far more memory than it uses: fewer pools, and large
+# buffers go back to the system right away.
+ENV LISTEN=unix:/run/yomu/yomu.sock DATA_DIR=/data MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576
 CMD ["yomu"]

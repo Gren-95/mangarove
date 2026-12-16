@@ -6,7 +6,7 @@ use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
-use tokio::{sync::Semaphore, task::JoinHandle};
+use tokio::task::JoinHandle;
 
 /// Chapters after the open one that are pulled from the source in the background.
 pub const PRELOAD_CHAPTERS: usize = 5;
@@ -22,13 +22,11 @@ pub struct Pages {
     api: Suwayomi,
     known: Arc<Mutex<Known>>,
     warming: Mutex<Option<JoinHandle<()>>>,
-    /// A tall page takes up to 100 MB while it is shrunk, so only a few at a time.
-    shrinking: Semaphore,
 }
 
 impl Pages {
     pub fn new(api: Suwayomi) -> Self {
-        Self { api, known: Arc::default(), warming: Mutex::default(), shrinking: Semaphore::new(2) }
+        Self { api, known: Arc::default(), warming: Mutex::default() }
     }
 
     pub async fn count(&self, chapter: i64) -> Res<usize> {
@@ -48,7 +46,7 @@ impl Pages {
         if quality == Quality::Original {
             return None;
         }
-        let _slot = self.shrinking.acquire().await.ok()?;
+        let _turn = crate::decode::turn().await.ok()?;
         tokio::task::spawn_blocking(move || quality::shrink(&page, quality)).await.ok()?
     }
 

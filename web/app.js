@@ -6,14 +6,19 @@ const change = (ids, action) => send("/api/chapters", { ids, action });
 
 const category = (body) => send("/api/category", body);
 
+// The words as typed, in that order; the last one may be unfinished. Keep in step with src/search.rs.
+const searchKey = (text) =>
+  text.normalize("NFKD").replace(/\p{M}|['\u2019`]/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 const filter = document.getElementById("filter");
 if (filter) {
   const cards = [...document.querySelectorAll(".card")];
   const apply = () => {
-    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const search = searchKey(filter.value);
+    const isUnspaced = /[\u2E80-\u{10FFFF}]/u.test(search);
     let shown = 0;
     for (const card of cards) {
-      card.hidden = !words.every((word) => card.dataset.title.includes(word));
+      card.hidden = !(isUnspaced ? card.dataset.title.includes(search) : ` ${card.dataset.title}`.includes(search && ` ${search}`));
       if (!card.hidden) shown++;
     }
     document.getElementById("none").hidden = shown > 0;
@@ -155,16 +160,18 @@ const found = document.getElementById("search-results");
 if (found) {
   const waiting = [...found.children];
   const total = waiting.length;
-  let done = 0, withResults = 0, failed = 0;
+  let done = 0, withResults = 0, failed = 0, hidden = 0;
   const report = () => {
-    const state = done < total ? `Searched ${done} of ${total} sources` : withResults ? `Found in ${withResults} of ${total} sources` : "Nothing found. Try fewer words.";
-    document.getElementById("search-state").textContent = failed && done === total ? `${state}. ${failed} did not answer.` : state;
+    const state = done < total ? `Searched ${done} of ${total} sources` : withResults ? `Found in ${withResults} of ${total} sources` : hidden ? "No exact match" : "Nothing found. Try fewer words.";
+    const extra = [hidden && `${hidden} looser ${hidden === 1 ? "result is" : "results are"} under All results`, failed && `${failed} did not answer`].filter(Boolean);
+    document.getElementById("search-state").textContent = done === total ? [state, ...extra].join(". ") : state;
   };
   const work = async () => {
     for (let section; (section = waiting.shift());) {
       try {
         const reply = await fetch(section.dataset.part);
         if (!reply.ok) throw new Error(reply.status);
+        hidden += +reply.headers.get("x-hidden");
         section.innerHTML = await reply.text();
         section.hidden = !section.firstElementChild;
         if (!section.hidden) withResults++;

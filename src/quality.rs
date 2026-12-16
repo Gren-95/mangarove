@@ -1,6 +1,6 @@
 //! Smaller versions of pages for slow connections.
 use axum::body::Bytes;
-use image::{codecs::jpeg::JpegEncoder, imageops::FilterType, GenericImageView};
+use image::codecs::jpeg::JpegEncoder;
 use serde::Deserialize;
 
 #[derive(Deserialize, Default, Clone, Copy, PartialEq, Debug)]
@@ -30,16 +30,16 @@ pub fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
     if image::guess_format(original).ok()? == image::ImageFormat::Gif {
         return None;
     }
-    let page = image::load_from_memory(original).ok()?;
+    let page = crate::decode::open(original).ok()?;
     let (width, height) = page.dimensions();
     let page = if width > max_width {
         let scaled = (u64::from(height) * u64::from(max_width)).div_ceil(u64::from(width)) as u32;
-        page.resize_exact(max_width, scaled, FilterType::Triangle)
+        crate::decode::resize(&page, max_width, scaled).ok()?
     } else {
         page
     };
     let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&page.to_rgb8()).ok()?;
+    JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&page).ok()?;
     (out.len() < original.len()).then_some(out)
 }
 

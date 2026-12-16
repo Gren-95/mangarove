@@ -1,4 +1,5 @@
 //! Looking for new titles in the installed sources.
+use crate::search;
 use crate::suwayomi::{Card, Found, Listing, Res, SourceInfo, Suwayomi};
 use serde::Deserialize;
 use std::{
@@ -82,10 +83,21 @@ pub fn usable(mut sources: Vec<SourceInfo>, languages: &[String], library: &[Car
     sources
 }
 
-/// The results with a mark on those already in the library.
-pub fn mark<'a>(found: &'a [Found], library: &[Card]) -> Vec<(&'a Found, bool)> {
+/// Results ready to show.
+#[derive(Default)]
+pub struct Shown<'a> {
+    /// Each title, and whether it is already in the library.
+    pub titles: Vec<(&'a Found, bool)>,
+    /// Results left out because they do not match exactly.
+    pub hidden: usize,
+}
+
+/// `exact` is the text that titles have to contain, if any.
+pub fn show<'a>(found: &'a [Found], exact: Option<&str>, library: &[Card]) -> Shown<'a> {
     let owned: HashSet<i64> = library.iter().map(|card| card.id).collect();
-    found.iter().map(|title| (title, owned.contains(&title.id))).collect()
+    let matching = found.iter().filter(|title| exact.is_none_or(|text| search::is_match(&title.title, text, false)));
+    let titles: Vec<_> = matching.map(|title| (title, owned.contains(&title.id))).collect();
+    Shown { hidden: found.len() - titles.len(), titles }
 }
 
 #[cfg(test)]
@@ -96,6 +108,15 @@ mod tests {
     fn source(name: &str, lang: &str, enabled: Option<&str>) -> SourceInfo {
         let meta = enabled.map(|value| Meta { key: "webUI_isEnabled".into(), value: value.into() });
         SourceInfo { id: "1".into(), display_name: name.into(), lang: lang.into(), supports_latest: true, meta: meta.into_iter().collect() }
+    }
+
+    #[test]
+    fn exact_results_are_kept_and_the_rest_counted() {
+        let found = |id, title: &str| Found { id, title: title.into() };
+        let all = [found(1, "Solo Leveling"), found(2, "Leveling Up"), found(3, "Solo")];
+        let shown = show(&all, Some("solo leveling"), &[]);
+        assert_eq!((shown.titles.len(), shown.hidden), (1, 2));
+        assert_eq!(show(&all, None, &[]).titles.len(), 3);
     }
 
     #[test]

@@ -17,9 +17,9 @@ you can use it next to any other Suwayomi client.
 - **Sidebar.** Categories and pages on the left; in the reader it lists the chapters. Phones get a
   bottom bar instead.
 - **Library.** Categories, sorting, instant search, and filters for unread, not started, downloaded,
-  status and source. All of it is kept in the address.
-- **Browse.** Popular, latest and filtered titles of every source, or one search through all of them. Add a title
-  to the library, or read it first.
+  status and source. All of it is kept in the address, and remembered on the device.
+- **Browse.** Popular, latest and filtered titles of every source, or one search through all of them.
+  Search is exact unless you ask for all results. Add a title to the library, or read it first.
 - **Updates.** New chapters by day, and a button to check for more.
 - **History and bookmarks.** Everything read recently, and chapters you marked.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
@@ -36,6 +36,8 @@ on in Suwayomi itself.
 
 **Yomu has no login.** Anyone who can reach it can read and change your library, so put it behind a
 reverse proxy that asks for one.
+
+[compose.example.yaml](compose.example.yaml) starts Suwayomi and Yomu together. If Suwayomi already runs:
 
 ```sh
 docker build -t yomu .

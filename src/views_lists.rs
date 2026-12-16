@@ -70,7 +70,7 @@ fn title_row(group: &[Update]) -> Markup {
 }
 
 /// Choosing the new source for a title.
-pub fn move_search(manga: &Manga, search: &str, sources: &[SourceInfo], frame: &Frame) -> Markup {
+pub fn move_search(manga: &Manga, search: &str, is_loose: bool, sources: &[SourceInfo], frame: &Frame) -> Markup {
     let path = format!("/m/{}/move", manga.id);
     layout("Move to another source", Place::Manga, frame, &Default::default(), html! {
         main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
@@ -81,9 +81,10 @@ pub fn move_search(manga: &Manga, search: &str, sources: &[SourceInfo], frame: &
                 input name="q" type="search" required autocomplete="off" aria-label="Title to look for" value=(search) class={ (FIELD) " flex-1" };
                 button class=(PRIMARY) aria-label="Search" { (icon!("search")) }
             }
-            p id="search-state" role="status" class="mt-4 text-sm text-mute" { "Searching " (sources.len()) " sources" }
+            (crate::views_browse::exactness(&format!("{path}?q={}", encode(search)), is_loose))
+            p id="search-state" role="status" class="mt-2 text-sm text-mute" { "Searching " (sources.len()) " sources" }
             div id="search-results" {
-                @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) } {} }
+                @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } } {} }
             }
         }
     })
