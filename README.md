@@ -25,7 +25,7 @@ you can use it next to any other Suwayomi client.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
 - **Downloads.** Save chapters to the server, follow the queue, delete them again.
 - **Automation.** Keep the next chapters downloaded while reading, delete them when done, and get a
-  Telegram message about new chapters.
+  Telegram message about new chapters, with links, once they can really be opened.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 

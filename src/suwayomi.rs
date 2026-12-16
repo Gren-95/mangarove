@@ -1,6 +1,6 @@
 //! Every call to the Suwayomi API lives here, so an API change is fixed in one file.
 use crate::browse::{Listed, Request};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -66,7 +66,7 @@ pub struct Category {
     pub name: String,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Update {
     pub id: i64,
@@ -78,7 +78,7 @@ pub struct Update {
     pub manga: UpdateManga,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateManga {
     pub id: i64,

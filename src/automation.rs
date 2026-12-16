@@ -9,7 +9,12 @@ use tokio::sync::Mutex;
 pub const AHEAD_CHOICES: [usize; 5] = [0, 2, 3, 5, 10];
 const LOOK_EVERY: Duration = Duration::from_secs(120);
 /// Telegram allows 4096 characters.
-const MAX_MESSAGE: usize = 3500;
+const MAX_MESSAGE: usize = 3800;
+const MAX_LABEL: usize = 80;
+/// Seconds to keep trying a new chapter that does not open.
+const GIVE_UP_AFTER: i64 = 24 * 3600;
+/// Seconds between tries, to spare sources that are down or check their visitors.
+const RETRY_AFTER: i64 = 15 * 60;
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 #[serde(default)]
@@ -27,8 +32,12 @@ pub struct Config {
 #[serde(default)]
 struct Saved {
     config: Config,
-    /// Chapters up to this time (seconds) have been told about.
+    /// Chapters up to this time (seconds) have been looked at.
     told: i64,
+    /// New chapters that are not in a message yet, because they did not open so far.
+    waiting: Vec<Update>,
+    /// When the waiting chapters were last tried (seconds).
+    tried: i64,
     /// Chapters downloaded by this server on its own. Only these are ever deleted again.
     downloaded: HashSet<i64>,
 }
@@ -123,18 +132,36 @@ impl Automation {
             return Ok(());
         }
         let updates = app.api.updates(0).await?.0;
-        let Some(newest) = updates.iter().map(time_of).max().filter(|newest| *newest > saved.told) else { return Ok(()) };
-        let cards = app.api.library().await?;
-        if let Some(text) = message(&updates, &cards, &saved.config.categories, saved.told, &self.public_url) {
-            self.send(&text).await?;
+        let newest = updates.iter().map(time_of).max().unwrap_or(0);
+        let has_news = newest > saved.told;
+        let is_retry_due = !saved.waiting.is_empty() && now() - saved.tried >= RETRY_AFTER;
+        if !has_news && !is_retry_due {
+            return Ok(());
         }
-        saved.told = newest;
+        let cards = app.api.library().await?;
+        if has_news {
+            let fresh = wanted(&updates, &cards, &saved.config.categories, saved.told);
+            saved.waiting.extend(fresh);
+            saved.told = newest;
+            self.write(&saved)?;
+        }
+        saved.tried = now();
+        let oldest_kept = now() - GIVE_UP_AFTER;
+        saved.waiting.retain(|chapter| time_of(chapter) > oldest_kept && !is_read_by_now(chapter, &updates));
+        let (ready, waiting) = split_ready(app, std::mem::take(&mut saved.waiting)).await;
+        saved.waiting = ready.iter().flatten().chain(&waiting).cloned().collect();
+        if !ready.is_empty() {
+            // Whoever opens the message must find the chapters on this site.
+            app.refresh_lists().await?;
+            self.send(&message(&ready, &self.public_url)).await?;
+            saved.waiting = waiting;
+        }
         self.write(&saved)
     }
 
     pub async fn send(&self, text: &str) -> Res<()> {
         let telegram = self.telegram.as_ref().ok_or("Telegram is not set up")?;
-        let body = serde_json::json!({ "chat_id": telegram.chat, "text": text, "disable_web_page_preview": true });
+        let body = serde_json::json!({ "chat_id": telegram.chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true });
         let reply = telegram
             .http
             .post(format!("https://api.telegram.org/bot{}/sendMessage", telegram.token))
@@ -172,40 +199,79 @@ fn to_delete(chapters: &[Chapter], current: i64, ours: &HashSet<i64>) -> Vec<i64
     chapters.iter().filter(is_done).map(|c| c.id).collect()
 }
 
-fn message(updates: &[Update], cards: &[Card], categories: &[i64], told: i64, public_url: &str) -> Option<String> {
+/// New unread chapters in the chosen categories.
+fn wanted(updates: &[Update], cards: &[Card], categories: &[i64], told: i64) -> Vec<Update> {
     let is_wanted = |manga: i64| {
         cards.iter().any(|card| {
             card.id == manga && (categories.is_empty() || categories.iter().any(|c| View { category: Some(*c), ..View::default() }.admits(card)))
         })
     };
-    let mut titles: Vec<(i64, &str, Vec<&str>)> = Vec::new();
-    for update in updates.iter().filter(|u| time_of(u) > told && !u.is_read && is_wanted(u.manga.id)) {
-        match titles.iter_mut().find(|(id, ..)| *id == update.manga.id) {
-            Some((.., names)) => names.push(&update.name),
-            None => titles.push((update.manga.id, &update.manga.title, vec![&update.name])),
+    updates.iter().filter(|u| time_of(u) > told && !u.is_read && is_wanted(u.manga.id)).cloned().collect()
+}
+
+fn is_read_by_now(chapter: &Update, updates: &[Update]) -> bool {
+    updates.iter().any(|update| update.id == chapter.id && update.is_read)
+}
+
+/// One list per title, oldest chapter first.
+fn by_title(chapters: Vec<Update>) -> Vec<Vec<Update>> {
+    let mut titles: Vec<Vec<Update>> = Vec::new();
+    for chapter in chapters {
+        match titles.iter_mut().find(|t| t[0].manga.id == chapter.manga.id) {
+            Some(title) => title.push(chapter),
+            None => titles.push(vec![chapter]),
         }
     }
-    if titles.is_empty() {
-        return None;
+    for title in &mut titles {
+        // The feed is newest first, also within one check.
+        title.reverse();
+        title.sort_by_key(time_of);
     }
+    titles
+}
+
+/// Titles whose first new chapter really opens, and the chapters of all others.
+async fn split_ready(app: &App, chapters: Vec<Update>) -> (Vec<Vec<Update>>, Vec<Update>) {
+    let (mut ready, mut waiting) = (Vec::new(), Vec::new());
+    for title in by_title(chapters) {
+        match app.pages.count(title[0].id).await {
+            Ok(_) => ready.push(title),
+            Err(cause) => {
+                eprintln!("new chapter {} does not open yet: {cause}", title[0].id);
+                waiting.extend(title.into_iter().rev());
+            }
+        }
+    }
+    (ready, waiting)
+}
+
+/// Titles lead to the title and chapter names to the chapter.
+fn message(titles: &[Vec<Update>], public_url: &str) -> String {
+    let site = public_url.trim_end_matches('/');
+    let link = |path: String, label: &str| {
+        let short: String = label.chars().take(MAX_LABEL).collect();
+        if site.is_empty() { escape(&short) } else { format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short)) }
+    };
     let mut text = String::from("New chapters\n");
-    for (i, (_, title, names)) in titles.iter().enumerate() {
-        // The feed is newest first.
-        let chapters = match names.as_slice() {
-            [last, .., first] if names.len() > 3 => format!("{} chapters, {first} to {last}", names.len()),
-            names => names.iter().rev().copied().collect::<Vec<_>>().join(", "),
+    for (i, title) in titles.iter().enumerate() {
+        let manga = &title[0].manga;
+        let chapter = |c: &Update| link(format!("/r/{}", c.id), &c.name);
+        let chapters = match title.as_slice() {
+            [first, .., last] if title.len() > 3 => format!("{} chapters, {} to {}", title.len(), chapter(first), chapter(last)),
+            few => few.iter().map(chapter).collect::<Vec<_>>().join(", "),
         };
-        let line: String = format!("\n{title}: {chapters}").chars().take(300).collect();
+        let line = format!("\n<b>{}</b>\n{chapters}\n", link(format!("/m/{}", manga.id), &manga.title));
         if text.chars().count() + line.chars().count() > MAX_MESSAGE {
-            text += &format!("\nand {} more titles", titles.len() - i);
+            text += &format!("\nand {} more titles: {}", titles.len() - i, link("/updates?unread=1".into(), "Updates"));
             break;
         }
         text += &line;
     }
-    if !public_url.is_empty() {
-        text += &format!("\n\n{}/updates", public_url.trim_end_matches('/'));
-    }
-    Some(text)
+    text.trim_end().into()
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 #[cfg(test)]
@@ -266,18 +332,36 @@ mod tests {
 
     #[test]
     fn tells_only_what_is_new_unread_and_wanted() {
-        let updates = [update(1, "Ch. 3", 30, false), update(1, "Ch. 2", 29, false), update(2, "Ch. 9", 28, false), update(1, "Ch. 1", 27, true), update(1, "Ch. 0", 10, false)];
+        let updates = [update(1, "Ch. 3", 30, false), update(2, "Ch. 9", 28, false), update(1, "Ch. 1", 27, true), update(1, "Ch. 0", 10, false)];
         let cards = [card(1, 5), card(2, 6)];
-        assert_eq!(message(&updates, &cards, &[5], 20, "https://x/").unwrap(), "New chapters\n\nTitle 1: Ch. 2, Ch. 3\n\nhttps://x/updates");
-        assert!(message(&updates, &cards, &[], 20, "").unwrap().contains("Title 2: Ch. 9"));
-        assert_eq!(message(&updates, &cards, &[5], 30, ""), None);
+        let names = |categories: &[i64], told| wanted(&updates, &cards, categories, told).into_iter().map(|u| u.name).collect::<Vec<_>>();
+        assert_eq!(names(&[5], 20), ["Ch. 3"]);
+        assert_eq!(names(&[], 20), ["Ch. 3", "Ch. 9"]);
+        assert!(names(&[5], 30).is_empty());
     }
 
     #[test]
-    fn long_lists_fit_in_one_message() {
-        let updates: Vec<_> = (0..200).map(|i| update(i, &"x".repeat(400), 50, false)).collect();
-        let cards: Vec<_> = (0..200).map(|i| card(i, 5)).collect();
-        let text = message(&updates, &cards, &[], 0, "https://x").unwrap();
+    fn links_to_the_title_and_the_chapters_in_reading_order() {
+        let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(1, "A <b> & \"c\"", 29, false)]);
+        assert_eq!(
+            message(&titles, "https://x/"),
+            "New chapters\n\n<b><a href=\"https://x/m/1\">Title 1</a></b>\n\
+             <a href=\"https://x/r/29\">A &lt;b&gt; &amp; &quot;c&quot;</a>, <a href=\"https://x/r/30\">Ch. 3</a>"
+        );
+        assert_eq!(message(&titles[..1], "").lines().nth(2), Some("<b>Title 1</b>"));
+    }
+
+    #[test]
+    fn long_lists_fit_in_one_message_with_whole_links() {
+        let titles = by_title((0..200).map(|i| update(i, &"x&".repeat(400), 50, false)).collect());
+        let text = message(&titles, "https://x");
         assert!(text.chars().count() < 4096 && text.contains("more titles"));
+        assert_eq!(text.matches("<a ").count(), text.matches("</a>").count());
+    }
+
+    #[test]
+    fn state_saved_before_chapters_could_wait_still_loads() {
+        let saved: Saved = serde_json::from_str(r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[98]},"told":7,"downloaded":[1]}"#).unwrap();
+        assert!(saved.waiting.is_empty() && saved.told == 7);
     }
 }

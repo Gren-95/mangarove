@@ -88,6 +88,13 @@ impl App {
         self.categories.forget();
     }
 
+    /// Fetches the library and the updates again, and waits for them.
+    pub async fn refresh_lists(&self) -> Result<(), String> {
+        self.library.forget();
+        self.updates.forget();
+        tokio::try_join!(self.cards(), self.latest_updates()).map(drop)
+    }
+
     async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
         self.updates.get(&self.api, |api| async move { api.updates(0).await }).await
     }
