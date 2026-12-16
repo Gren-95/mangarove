@@ -1,5 +1,5 @@
 @import "tailwindcss" source(none);
-@source "../src/views.rs";
+@source "../src";
 
 @font-face {
   font-family: "M PLUS 2";
@@ -42,6 +42,9 @@
   [data-covers="small"] .grid-covers { --columns: 4; --cover: 7rem; }
   [data-covers="large"] .grid-covers { --columns: 2; --cover: 12rem; }
   @media (width >= 40rem) { .grid-covers { grid-template-columns: repeat(auto-fill, minmax(var(--cover), 1fr)); gap: 1.75rem 1.25rem; } }
+  .row-covers { display: grid; grid-auto-flow: column; grid-auto-columns: 7rem; gap: .75rem; overflow-x: auto; padding: 1rem 0 .5rem; scroll-snap-type: x proximity; }
+  .row-covers > * { scroll-snap-align: start; }
+  @media (width >= 40rem) { .row-covers { grid-auto-columns: 9rem; gap: 1.25rem; } }
   .card a:hover p { color: var(--color-obi); }
 
   .side-link { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: 0 .75rem; border-radius: 6px; color: var(--color-mute); }

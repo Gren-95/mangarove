@@ -1,3 +1,4 @@
+mod browse;
 mod cached;
 mod library;
 mod pages;
@@ -6,6 +7,7 @@ mod settings;
 mod suwayomi;
 mod updates;
 mod views;
+mod views_browse;
 
 use axum::{
     body::Body,
@@ -19,7 +21,7 @@ use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
 use cached::Cached;
 use library::View;
-use suwayomi::{next_index, previous_index, Card, Category, Suwayomi, Update, DEFAULT_CATEGORY};
+use suwayomi::{next_index, previous_index, Card, Category, SourceInfo, Suwayomi, Update, DEFAULT_CATEGORY};
 use settings::Settings;
 use views::Frame;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
@@ -36,6 +38,8 @@ pub struct App {
     pub library: Cached<Vec<Card>>,
     pub categories: Cached<Vec<Category>>,
     pub updates: Cached<(Vec<Update>, Option<usize>)>,
+    pub sources: Cached<(Vec<SourceInfo>, Vec<String>)>,
+    pub results: browse::Results,
 }
 
 impl App {
@@ -67,6 +71,16 @@ impl App {
 
     async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
         self.updates.get(&self.api, |api| async move { api.updates(0).await }).await
+    }
+
+    async fn source_list(&self) -> Result<Vec<SourceInfo>, String> {
+        let fetched = self.sources.get(&self.api, |api| async move { api.sources().await });
+        let ((sources, languages), cards) = tokio::try_join!(fetched, self.cards())?;
+        Ok(browse::usable(sources, &languages, &cards))
+    }
+
+    async fn source(&self, id: &str) -> Result<SourceInfo, String> {
+        self.source_list().await?.into_iter().find(|s| s.id == id).ok_or_else(|| "No such source".into())
     }
 
     fn mark_updates(&self, ids: &[i64], is_read: bool) {
@@ -114,6 +128,8 @@ async fn main() {
         library: Cached::new(),
         categories: Cached::new(),
         updates: Cached::new(),
+        sources: Cached::new(),
+        results: browse::Results::default(),
         covers: library::Covers::new(setting("COVER_DIR", "/data/covers").into()),
         api,
     });
@@ -129,6 +145,11 @@ async fn main() {
         .route("/m/{id}/continue", get(continue_reading))
         .route("/r/{id}", get(reader))
         .route("/part/{id}", get(reader_part))
+        .route("/browse", get(browse_home))
+        .route("/browse/{source}", get(browse_source))
+        .route("/browse/{source}/part", get(browse_part))
+        .route("/source-icon/{source}", get(source_icon))
+        .route("/api/manga", post(change_manga))
         .route("/about", get(about))
         .route("/updates", get(updates_page))
         .route("/updates/status", get(update_status))
@@ -192,7 +213,14 @@ async fn manga(
     Path(id): Path<i64>,
     Query(only): Query<Only>,
 ) -> Result<Response, Failure> {
-    let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
+    let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
+    // A title fresh from the results only has a name so far.
+    if !manga.in_library && (!manga.initialized || manga.chapters.nodes.is_empty()) {
+        match app.api.refresh(id).await {
+            Ok(()) => manga = app.api.manga(id).await?,
+            Err(cause) => eprintln!("details of {id}: {cause}"),
+        }
+    }
     Ok(views::manga(&manga, &categories, only.unread, &app.frame(settings).await).into_response())
 }
 
@@ -319,6 +347,91 @@ async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<Categ
         CategoryChange::Assign { manga, id, on } => app.api.assign_category(manga, id, on).await,
     };
     app.forget();
+    outcome(result)
+}
+
+#[derive(Deserialize)]
+struct Search {
+    #[serde(default)]
+    q: String,
+}
+
+async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
+    let sources = app.source_list().await?;
+    Ok(views_browse::home(&sources, search.q.trim(), &app.frame(settings).await).into_response())
+}
+
+#[derive(Deserialize)]
+struct BrowseQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    listed: browse::Listed,
+    page: Option<u32>,
+}
+
+async fn browse_source(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<String>,
+    Query(query): Query<BrowseQuery>,
+) -> Result<Response, Failure> {
+    let source = app.source(&id).await?;
+    let request =
+        browse::Request { source: id, listed: query.listed, search: query.q.trim().into(), page: query.page.unwrap_or(1).max(1) };
+    let listing = app.results.get(&app.api, request.clone()).await;
+    if let Err(cause) = &listing {
+        eprintln!("source {}: {cause}", source.display_name);
+    }
+    let cards = app.cards().await?;
+    let marked = listing.as_ref().map(|l| browse::mark(&l.mangas, &cards)).unwrap_or_default();
+    let found = listing.as_ref().ok().map(|l| (l, marked.as_slice()));
+    Ok(views_browse::source(&source, &request, found, &app.frame(settings).await).into_response())
+}
+
+async fn browse_part(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(search): Query<Search>,
+) -> Result<Response, Failure> {
+    let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
+    let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), page: 1 };
+    let listing = app.results.get(&app.api, request).await?;
+    Ok(views_browse::part(&source, &text, &browse::mark(&listing.mangas, &app.cards().await?)).into_response())
+}
+
+async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {
+    match app.api.source_icon(&id).await {
+        Ok((mime, bytes)) => picture(&mime, PAGE_CACHE, bytes.into()),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum MangaAction {
+    Add,
+    Remove,
+    Refresh,
+}
+
+#[derive(Deserialize)]
+struct MangaChange {
+    id: i64,
+    action: MangaAction,
+}
+
+async fn change_manga(State(app): Shared, headers: HeaderMap, Json(body): Json<MangaChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body.action {
+        MangaAction::Add => app.api.set_in_library(body.id, true).await,
+        MangaAction::Remove => app.api.set_in_library(body.id, false).await,
+        MangaAction::Refresh => app.api.refresh(body.id).await,
+    };
+    app.forget();
+    app.updates.forget();
     outcome(result)
 }
 

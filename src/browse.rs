@@ -1,0 +1,90 @@
+//! Looking for new titles in the installed sources.
+use crate::suwayomi::{Card, Found, Listing, Res, SourceInfo, Suwayomi};
+use serde::Deserialize;
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+/// Long enough to open a title and come back without asking the source again.
+const REMEMBERED: Duration = Duration::from_secs(600);
+const MAX_REMEMBERED: usize = 200;
+
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum Listed {
+    #[default]
+    Popular,
+    Latest,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Request {
+    pub source: String,
+    pub listed: Listed,
+    pub search: String,
+    pub page: u32,
+}
+
+#[derive(Default)]
+pub struct Results(Mutex<HashMap<Request, (Instant, Listing)>>);
+
+impl Results {
+    pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {
+        if let Some((at, listing)) = self.0.lock().unwrap().get(&request) {
+            if at.elapsed() < REMEMBERED {
+                return Ok(listing.clone());
+            }
+        }
+        let listing = api.browse(&request).await?;
+        let mut known = self.0.lock().unwrap();
+        if known.len() >= MAX_REMEMBERED {
+            known.retain(|_, (at, _)| at.elapsed() < REMEMBERED);
+        }
+        if known.len() >= MAX_REMEMBERED {
+            known.clear();
+        }
+        known.insert(request, (Instant::now(), listing.clone()));
+        Ok(listing)
+    }
+}
+
+/// The sources switched on in Suwayomi, the most used first.
+pub fn usable(mut sources: Vec<SourceInfo>, languages: &[String], library: &[Card]) -> Vec<SourceInfo> {
+    let mut titles: HashMap<&str, usize> = HashMap::new();
+    for card in library {
+        *titles.entry(card.source_name()).or_default() += 1;
+    }
+    sources.retain(|s| s.is_enabled() && (languages.is_empty() || languages.contains(&s.lang)));
+    sources.sort_by_cached_key(|s| {
+        (Reverse(titles.get(s.display_name.as_str()).copied().unwrap_or(0)), s.display_name.to_lowercase())
+    });
+    sources
+}
+
+/// The results with a mark on those already in the library.
+pub fn mark<'a>(found: &'a [Found], library: &[Card]) -> Vec<(&'a Found, bool)> {
+    let owned: HashSet<i64> = library.iter().map(|card| card.id).collect();
+    found.iter().map(|title| (title, owned.contains(&title.id))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::suwayomi::Meta;
+
+    fn source(name: &str, lang: &str, enabled: Option<&str>) -> SourceInfo {
+        let meta = enabled.map(|value| Meta { key: "webUI_isEnabled".into(), value: value.into() });
+        SourceInfo { id: "1".into(), display_name: name.into(), lang: lang.into(), supports_latest: true, meta: meta.into_iter().collect() }
+    }
+
+    #[test]
+    fn hides_disabled_sources_and_other_languages() {
+        let all = vec![source("b", "en", None), source("a", "en", Some("true")), source("off", "en", Some("false")), source("c", "fr", None)];
+        let names = |languages: &[String]| usable(all.clone(), languages, &[]).into_iter().map(|s| s.display_name).collect::<Vec<_>>();
+        assert_eq!(names(&["en".into()]), ["a", "b"]);
+        assert_eq!(names(&[]), ["a", "b", "c"]);
+    }
+}

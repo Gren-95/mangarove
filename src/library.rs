@@ -136,7 +136,7 @@ pub fn choices<'a>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) ->
     values
 }
 
-fn encode(text: &str) -> String {
+pub fn encode(text: &str) -> String {
     text.bytes()
         .map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect()
@@ -144,14 +144,16 @@ fn encode(text: &str) -> String {
 
 pub struct Covers {
     dir: PathBuf,
+    /// Covers of new titles come from the sources, so ask for a few at a time.
+    fetching: Semaphore,
     /// Resizing is CPU work; two at a time keeps the rest of the server responsive.
-    slots: Semaphore,
+    resizing: Semaphore,
 }
 
 impl Covers {
     pub fn new(dir: PathBuf) -> Self {
         std::fs::create_dir_all(&dir).expect("cover directory");
-        Self { dir, slots: Semaphore::new(2) }
+        Self { dir, fetching: Semaphore::new(8), resizing: Semaphore::new(2) }
     }
 
     pub async fn get(&self, api: &Suwayomi, manga: i64) -> Res<Vec<u8>> {
@@ -159,8 +161,11 @@ impl Covers {
         if let Ok(bytes) = tokio::fs::read(&file).await {
             return Ok(bytes);
         }
-        let _slot = self.slots.acquire().await.map_err(|e| e.to_string())?;
-        let (_, original) = api.bytes(&api.thumbnail_url(manga).await?).await?;
+        let original = {
+            let _slot = self.fetching.acquire().await.map_err(|e| e.to_string())?;
+            api.bytes(&api.thumbnail_url(manga).await?).await?.1
+        };
+        let _slot = self.resizing.acquire().await.map_err(|e| e.to_string())?;
         let small = tokio::task::spawn_blocking(move || shrink(&original))
             .await
             .map_err(|e| e.to_string())??;

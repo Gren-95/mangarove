@@ -52,6 +52,11 @@ document.addEventListener("click", async (e) => {
       const ids = rows.slice(0, +button.dataset.downloadNext).map((r) => +r.dataset.id);
       if (ids.length) await change(ids, "download");
       location.href = "/downloads";
+    } else if (button.dataset.mangaDo) {
+      if (!button.dataset.confirm || confirm(button.dataset.confirm)) {
+        await send("/api/manga", { id: +row.dataset.id, action: button.dataset.mangaDo });
+        return location.reload();
+      }
     } else if (button.dataset.check) {
       await send("/api/check", { run: button.dataset.check === "run" });
       return void setTimeout(pollCheck, 500);
@@ -140,3 +145,30 @@ addEventListener("pageshow", () => {
     menu.selectedIndex = Math.max(0, [...menu.options].findIndex((option) => option.defaultSelected));
   }
 });
+
+/* ---- search through all sources ---- */
+const SEARCHES_AT_ONCE = 3; // sources behind a browser check are slow and heavy for the server
+const found = document.getElementById("search-results");
+if (found) {
+  const waiting = [...found.children];
+  const total = waiting.length;
+  let done = 0, withResults = 0, failed = 0;
+  const report = () => {
+    const state = done < total ? `Searched ${done} of ${total} sources` : withResults ? `Found in ${withResults} of ${total} sources` : "Nothing found. Try fewer words.";
+    document.getElementById("search-state").textContent = failed && done === total ? `${state}. ${failed} did not answer.` : state;
+  };
+  const work = async () => {
+    for (let section; (section = waiting.shift());) {
+      try {
+        const reply = await fetch(section.dataset.part);
+        if (!reply.ok) throw new Error(reply.status);
+        section.innerHTML = await reply.text();
+        section.hidden = !section.firstElementChild;
+        if (!section.hidden) withResults++;
+      } catch { failed++; }
+      done++;
+      report();
+    }
+  };
+  for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
+}

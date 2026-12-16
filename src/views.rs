@@ -31,16 +31,17 @@ macro_rules! icon {
     };
 }
 
-const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
+pub const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
                       text-paper hover:bg-raised disabled:opacity-40";
-const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
+pub const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
                        text-ink hover:brightness-110";
-const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-panel px-3 text-base text-paper placeholder:text-mute";
-const EMPTY: &str = "py-10 text-mute";
+pub const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-panel px-3 text-base text-paper placeholder:text-mute";
+pub const EMPTY: &str = "py-10 text-mute";
 
 #[derive(PartialEq, Clone, Copy)]
 pub enum Place {
     Library,
+    Browse,
     Updates,
     Downloads,
     Categories,
@@ -82,7 +83,7 @@ fn document(title: &str, script: &str, body_class: &str, settings: &Settings, bo
 }
 
 /// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
-fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -> Markup {
+pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -> Markup {
     let is_here = |target: Place| (place == target).then_some("page");
     let in_library = place == Place::Library;
     document(title, "app.js", "pb-20 md:pb-0 md:pl-60", &frame.settings, html! {
@@ -100,7 +101,8 @@ fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -
                         span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
                     }
                 }
-                a class="side-link mt-4" href="/updates" aria-current=[is_here(Place::Updates)] { (icon!("bell")) "Updates" }
+                a class="side-link mt-4" href="/browse" aria-current=[is_here(Place::Browse)] { (icon!("compass")) "Browse" }
+                a class="side-link" href="/updates" aria-current=[is_here(Place::Updates)] { (icon!("bell")) "Updates" }
                 a class="side-link" href="/downloads" aria-current=[is_here(Place::Downloads)] { (icon!("download")) "Downloads" }
                 a class="side-link" href="/categories" aria-current=[is_here(Place::Categories)] { (icon!("pencil")) "Edit categories" }
             }
@@ -110,8 +112,9 @@ fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -
             }
         }
         (body)
-        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
             (tab("/", "Library", icon!("collection"), is_here(Place::Library)))
+            (tab("/browse", "Browse", icon!("compass"), is_here(Place::Browse)))
             (tab("/updates", "Updates", icon!("bell"), is_here(Place::Updates)))
             (tab("/downloads", "Downloads", icon!("download"), is_here(Place::Downloads)))
             button data-open="settings" class=(TAB) { span class="text-base" { (icon!("gear")) } "Settings" }
@@ -206,7 +209,7 @@ pub fn failure() -> Markup {
     })
 }
 
-const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
+pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
                     aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
 
 const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-panel px-2 text-sm text-mute";
@@ -337,7 +340,15 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                             span class="truncate" { (if next.is_none() { "Reread " } else if started { "Continue " } else { "Start " }) (chapter.name) }
                         }
                     }
-                    @if categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                    div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
+                        @if manga.in_library {
+                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" { (icon!("bookmark-check-fill")) "In library" }
+                        } @else {
+                            button class={ (BUTTON) " w-full border border-obi" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
+                        }
+                        button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (icon!("arrow-repeat")) "Refresh" }
+                    }
+                    @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
                         fieldset id="categories" data-manga=(manga.id) class="mt-5" {
                             legend class="text-sm font-semibold" { "Categories" }
                             div class="flex flex-wrap gap-x-5 lg:block" {
@@ -366,6 +377,7 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                         button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (icon!("cloud-download")) "Next 5" }
                         button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (icon!("cloud-download")) "All unread" }
                     }
+                    @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
                     ul id="chapters" class="pt-2" {
                         @for chapter in chapters.iter().rev().filter(|c| !only_unread || !c.is_read) { (chapter_row(chapter, has_groups)) }
                     }

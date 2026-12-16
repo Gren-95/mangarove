@@ -18,10 +18,13 @@ you can use it next to any other Suwayomi client.
   bottom bar instead.
 - **Library.** Categories, sorting, instant search, and filters for unread, not started, downloaded,
   status and source. All of it is kept in the address.
+- **Browse.** Popular and latest titles of every source, or one search through all of them. Add a title
+  to the library, or read it first.
 - **Updates.** New chapters by day, and a button to check for more.
 - **Downloads.** Save chapters to the server, follow the queue, delete them again.
 
-Not there yet: paged reading, searching sources, and offline reading.
+Not there yet: paged reading, source filters, and offline reading. Sources are installed and switched
+on in Suwayomi itself.
 
 ## Run it
 
@@ -62,7 +65,7 @@ The image is built for x86-64. Building runs the tests.
 |---|---|
 | `src/suwayomi.rs` | Every call to the Suwayomi API |
 | `src/main.rs` | Routes |
-| `src/views.rs` | All HTML |
+| `src/views.rs`, `src/views_browse.rs` | All HTML |
 | `src/settings.rs` | Settings of a device, kept in cookies |
 | `src/pages.rs` | Page images and preloading |
 | `web/reader.js` | Loading pages, progress, joining chapters |

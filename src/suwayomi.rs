@@ -1,4 +1,5 @@
 //! Every call to the Suwayomi API lives here, so an API change is fixed in one file.
+use crate::browse::{Listed, Request};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -82,6 +83,43 @@ pub struct UpdateManga {
     pub in_library_at: String,
 }
 
+#[derive(Deserialize, Clone)]
+pub struct Meta {
+    pub key: String,
+    pub value: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceInfo {
+    pub id: String,
+    pub display_name: String,
+    pub lang: String,
+    pub supports_latest: bool,
+    pub meta: Vec<Meta>,
+}
+
+impl SourceInfo {
+    /// Suwayomi's own web page keeps this choice; following it keeps both in step.
+    pub fn is_enabled(&self) -> bool {
+        !self.meta.iter().any(|m| m.key == "webUI_isEnabled" && m.value == "false")
+    }
+}
+
+/// A title in the results of a source.
+#[derive(Deserialize, Clone)]
+pub struct Found {
+    pub id: i64,
+    pub title: String,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Listing {
+    pub has_next_page: bool,
+    pub mangas: Vec<Found>,
+}
+
 /// State of the check for new chapters.
 pub struct Check {
     pub is_running: bool,
@@ -107,6 +145,8 @@ pub struct Manga {
     pub genre: Vec<String>,
     pub status: String,
     pub source: Option<Source>,
+    pub in_library: bool,
+    pub initialized: bool,
     pub categories: Nodes<Id>,
     pub chapters: Nodes<Chapter>,
 }
@@ -190,13 +230,70 @@ impl Suwayomi {
 
     pub async fn manga(&self, id: i64) -> Res<Manga> {
         let query = format!(
-            "query($id:Int!){{manga(id:$id){{id title author description genre status \
+            "query($id:Int!){{manga(id:$id){{id title author description genre status inLibrary initialized \
              source{{displayName}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "id": id })).await?;
         let mut manga: Manga = parse(&data["manga"])?;
         manga.chapters.nodes.sort_by_key(|c| c.source_order);
         Ok(manga)
+    }
+
+    /// The installed sources, and the languages chosen in Suwayomi's own web page (empty: all).
+    pub async fn sources(&self) -> Res<(Vec<SourceInfo>, Vec<String>)> {
+        let data = self
+            .gql(
+                "{sources{nodes{id displayName lang supportsLatest meta{key value}}} \
+                 metas(filter:{key:{equalTo:\"webUI_browseLanguages\"}}){nodes{value}}}",
+                json!({}),
+            )
+            .await?;
+        let languages = data["metas"]["nodes"][0]["value"].as_str().and_then(|text| serde_json::from_str(text).ok());
+        Ok((parse(&data["sources"]["nodes"])?, languages.unwrap_or_default()))
+    }
+
+    pub async fn browse(&self, request: &Request) -> Res<Listing> {
+        let mut input = json!({ "source": request.source, "page": request.page });
+        input["type"] = match request.listed {
+            _ if !request.search.is_empty() => {
+                input["query"] = json!(request.search);
+                json!("SEARCH")
+            }
+            Listed::Popular => json!("POPULAR"),
+            Listed::Latest => json!("LATEST"),
+        };
+        let data = self
+            .gql(
+                "mutation($i:FetchSourceMangaInput!){fetchSourceManga(input:$i){hasNextPage mangas{id title}}}",
+                json!({ "i": input }),
+            )
+            .await?;
+        parse(&data["fetchSourceManga"])
+    }
+
+    pub async fn source_icon(&self, source: &str) -> Res<(String, axum::body::Bytes)> {
+        let data = self.gql("query($id:LongString!){source(id:$id){iconUrl}}", json!({ "id": source })).await?;
+        let path = data["source"]["iconUrl"].as_str().filter(|path| path.starts_with("/api/")).ok_or("No icon")?;
+        self.bytes(path).await
+    }
+
+    /// Asks the source for the details and chapters of a title.
+    pub async fn refresh(&self, manga: i64) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!){fetchMangaAndChapters(input:{id:$id,fetchManga:true,fetchChapters:true}){manga{id}}}",
+            json!({ "id": manga }),
+        )
+        .await
+        .map(drop)
+    }
+
+    pub async fn set_in_library(&self, manga: i64, is_in: bool) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!,$in:Boolean!){updateManga(input:{id:$id,patch:{inLibrary:$in}}){manga{id}}}",
+            json!({ "id": manga, "in": is_in }),
+        )
+        .await
+        .map(drop)
     }
 
     pub async fn version(&self) -> Res<String> {
