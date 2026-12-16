@@ -43,6 +43,7 @@ impl Sort {
 }
 
 /// What the library page shows. All of it is in the address, so back, reload and bookmarks work.
+#[derive(Default)]
 pub struct View {
     pub category: Option<i64>,
     pub sort: Sort,

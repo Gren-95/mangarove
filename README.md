@@ -13,6 +13,8 @@ you can use it next to any other Suwayomi client.
 - **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
   the one that comes next.
 - **Image quality per device.** Original, medium (up to 1080 px wide) or low (up to 540 px wide).
+- **Sidebar.** Categories and pages on the left; in the reader it lists the chapters. Phones get a
+  bottom bar instead.
 - **Library.** Categories, sorting and instant search, all kept in the address.
 - **Updates.** New chapters by day, and a button to check for more.
 - **Downloads.** Save chapters to the server, follow the queue, delete them again.
@@ -69,3 +71,4 @@ If Yomu is useful to you, you can [buy me a coffee](https://paypal.me/gren9559).
 ## License
 
 [GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
+The typeface is [M PLUS 2](https://github.com/coz-m/MPLUS_FONTS) ([OFL](assets/fonts/LICENSE)).

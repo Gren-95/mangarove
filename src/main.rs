@@ -18,11 +18,12 @@ use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
 use cached::Cached;
 use suwayomi::{next_index, previous_index, Card, Category, Suwayomi, Update, DEFAULT_CATEGORY};
+use views::Shelves;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
 
 const FOREVER: &str = "private, max-age=31536000, immutable";
 const PAGE_CACHE: &str = "private, max-age=604800, immutable";
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+const CSP: &str = "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data:; \
                    connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 pub struct App {
@@ -43,11 +44,44 @@ impl App {
         self.categories.get(&self.api, |api| async move { api.categories().await }).await
     }
 
+    /// Counts for the sidebar. They never hold a page up: known values are used as they are.
+    async fn shelves(&self) -> Shelves {
+        let known = self.library.peek().zip(self.categories.peek());
+        let (cards, categories) = match known {
+            Some(known) => known,
+            None => match tokio::try_join!(self.cards(), self.category_list()) {
+                Ok(fetched) => fetched,
+                Err(_) => return Shelves::default(),
+            },
+        };
+        shelve(&cards, categories)
+    }
+
     fn forget(&self) {
         self.library.forget();
         self.categories.forget();
-        self.updates.forget();
     }
+
+    async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
+        self.updates.get(&self.api, |api| async move { api.updates(0).await }).await
+    }
+
+    fn mark_updates(&self, ids: &[i64], is_read: bool) {
+        self.updates.edit(|(updates, _)| {
+            for update in updates.iter_mut().filter(|u| ids.contains(&u.id)) {
+                update.is_read = is_read;
+            }
+        });
+    }
+}
+
+fn shelve(cards: &[Card], categories: Vec<Category>) -> Shelves {
+    let tabs = categories
+        .into_iter()
+        .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
+        .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
+        .collect();
+    Shelves { total: cards.len(), tabs }
 }
 
 type Shared = State<Arc<App>>;
@@ -79,6 +113,11 @@ async fn main() {
         updates: Cached::new(),
         covers: library::Covers::new(setting("COVER_DIR", "/data/covers").into()),
         api,
+    });
+    // Ready before the first visit.
+    tokio::spawn({
+        let app = app.clone();
+        async move { tokio::join!(app.shelves(), app.latest_updates()) }
     });
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
@@ -135,21 +174,16 @@ struct HomeQuery {
 
 async fn home(State(app): Shared, Query(query): Query<HomeQuery>) -> Result<Response, Failure> {
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
-    let tabs: Vec<_> = categories
-        .into_iter()
-        .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
-        .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
-        .collect();
-    let total = cards.len();
+    let shelves = shelve(&cards, categories);
     let mut shown: Vec<_> = cards.into_iter().filter(|card| query.cat.is_none_or(|c| card.is_in(c))).collect();
     query.sort.apply(&mut shown);
     let view = library::View { category: query.cat, sort: query.sort, search: query.q };
-    Ok(views::library(&shown, total, &tabs, &view).into_response())
+    Ok(views::library(&shown, &shelves, &view).into_response())
 }
 
 async fn manga(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
     let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
-    Ok(views::manga(&manga, &categories).into_response())
+    Ok(views::manga(&manga, &categories, &app.shelves().await).into_response())
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
@@ -198,7 +232,7 @@ struct UpdatesQuery {
 async fn updates_page(State(app): Shared, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
     let feed = async {
         if query.from == 0 {
-            app.updates.get(&app.api, |api| async move { api.updates(0).await }).await
+            app.latest_updates().await
         } else {
             app.api.updates(query.from.min(1_000_000)).await
         }
@@ -206,13 +240,14 @@ async fn updates_page(State(app): Shared, Query(query): Query<UpdatesQuery>) -> 
     let ((updates, older), status) = tokio::try_join!(feed, app.api.check())?;
     let now = jiff::Zoned::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
-    Ok(views::updates(&days, &status, older).into_response())
+    Ok(views::updates(&days, &status, older, &app.shelves().await).into_response())
 }
 
 async fn update_status(State(app): Shared) -> Result<Response, Failure> {
     let status = app.api.check().await?;
     if status.is_running {
         app.forget();
+        app.updates.forget();
     }
     Ok(views::check(&status).into_response())
 }
@@ -230,7 +265,7 @@ async fn check(State(app): Shared, headers: HeaderMap, Json(body): Json<CheckBod
 }
 
 async fn categories(State(app): Shared) -> Result<Response, Failure> {
-    Ok(views::categories(&app.api.categories().await?).into_response())
+    Ok(views::categories(&app.api.categories().await?, &app.shelves().await).into_response())
 }
 
 #[derive(Deserialize)]
@@ -273,7 +308,7 @@ async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<Categ
 }
 
 async fn downloads(State(app): Shared) -> Result<Response, Failure> {
-    Ok(views::downloads(&app.api.downloads().await?).into_response())
+    Ok(views::downloads(&app.api.downloads().await?, &app.shelves().await).into_response())
 }
 
 async fn download_list(State(app): Shared) -> Result<Response, Failure> {
@@ -349,6 +384,9 @@ async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progr
     }
     let result = app.api.save_progress(body.id, body.page, body.read).await;
     app.forget();
+    if body.read && result.is_ok() {
+        app.mark_updates(&[body.id], true);
+    }
     outcome(result)
 }
 
@@ -380,11 +418,17 @@ async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Chang
         Action::Cancel => app.api.cancel_download(ids).await,
         Action::Delete => app.api.delete_downloads(ids).await,
     };
+    if result.is_ok() && matches!(body.action, Action::Read | Action::Unread) {
+        app.mark_updates(ids, matches!(body.action, Action::Read));
+    }
     app.forget();
     outcome(result)
 }
 
 async fn asset(Path(name): Path<String>) -> Response {
+    if name == "m-plus-2.woff2" {
+        return ([(header::CONTENT_TYPE, "font/woff2"), (header::CACHE_CONTROL, FOREVER)], views::FONT).into_response();
+    }
     let (mime, body) = match name.as_str() {
         "app.css" => ("text/css", views::CSS),
         "app.js" => ("text/javascript", views::APP_JS),

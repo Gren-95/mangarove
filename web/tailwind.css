@@ -1,23 +1,66 @@
 @import "tailwindcss" source(none);
 @source "../src/views.rs";
 
+@font-face {
+  font-family: "M PLUS 2";
+  src: url("/static/m-plus-2.woff2") format("woff2");
+  font-weight: 100 900;
+  /* Never swap late: text must not move once it is on screen. */
+  font-display: optional;
+}
+
+@theme {
+  --font-sans: "M PLUS 2", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #171a27;
+  --color-panel: #1f2334;
+  --color-raised: #2b3047;
+  --color-line: #2f354d;
+  --color-paper: #eeecf3;
+  --color-mute: #a0a5bd;
+  --color-obi: #f2cf5b;
+}
+
 @layer base {
-  :focus-visible { outline: 2px solid var(--color-rose-500); outline-offset: 2px; }
+  html { color-scheme: dark; scrollbar-color: var(--color-raised) transparent; }
+  :focus-visible { outline: 2px solid var(--color-obi); outline-offset: 2px; }
   svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
   [hidden] { display: none !important; }
+  progress { appearance: none; border: 0; border-radius: 9px; overflow: hidden; background: var(--color-raised); }
+  progress::-webkit-progress-bar { background: var(--color-raised); }
+  progress::-webkit-progress-value { background: var(--color-obi); }
+  progress::-moz-progress-bar { background: var(--color-obi); }
 }
+
 @layer components {
-  .chapter-link[data-read] { color: var(--color-zinc-600); }
-  .chapter[data-read] .name { color: var(--color-zinc-500); }
-  .chapter[data-read] [data-toggle] { color: var(--color-rose-500); }
-  .chapter[data-saved] .when-unsaved, .chapter:not([data-saved]) .when-saved { display: none; }
+  /* The obi: the paper band around a Japanese book. It only ever means "unread". */
+  .obi { position: absolute; inset: auto 0 10%; display: flex; align-items: baseline; gap: .3em; padding: .2rem .5rem;
+    background: var(--color-obi); color: var(--color-ink); font-size: .75rem; line-height: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+  .obi b { font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .cover { position: relative; overflow: hidden; border-radius: 3px; background: var(--color-panel); }
+  .cover img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+  .grid-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem .75rem; }
+  @media (width >= 40rem) { .grid-covers { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1.75rem 1.25rem; } }
+  .card a:hover p { color: var(--color-obi); }
+
+  .side-link { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: 0 .75rem; border-radius: 6px; color: var(--color-mute); }
+  .side-link:hover { color: var(--color-paper); background: var(--color-raised); }
+  .side-link[aria-current] { color: var(--color-paper); background: var(--color-raised); font-weight: 600; }
+
+  .chapter { border-radius: 6px; }
+  .chapter:hover { background: var(--color-panel); }
+
   .page { display: block; width: 100%; height: auto; }
-  .page.unsized { min-height: 100vh; background: var(--color-zinc-900); }
-  .page.failed { min-height: 12rem; cursor: pointer; background: var(--color-zinc-900); }
+  .page.unsized { min-height: 100vh; background: var(--color-panel); }
+  .page.failed { min-height: 12rem; cursor: pointer; background: var(--color-panel); }
   .bar { position: fixed; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: .5rem;
-    padding: .25rem .5rem; background: var(--color-zinc-950); border-color: var(--color-zinc-800); }
+    padding: .25rem .5rem; background: var(--color-ink); border-color: var(--color-line); }
   #top { padding-top: max(.25rem, env(safe-area-inset-top)); }
   #bottom { padding-bottom: max(.25rem, env(safe-area-inset-bottom)); }
-  .immersed .bar { visibility: hidden; }
+  .immersed :is(.bar, #contents) { visibility: hidden; }
   a:not([href]) { opacity: .3; pointer-events: none; }
 }
+
+/* Outside the layers on purpose: these states must win over the utility classes in the HTML. */
+.chapter[data-read] .name, .chapter-link[data-read] { color: var(--color-mute); font-weight: 400; }
+.chapter[data-read] [data-toggle] { color: var(--color-obi); }
+.chapter[data-saved] .when-unsaved, .chapter:not([data-saved]) .when-saved { display: none; }

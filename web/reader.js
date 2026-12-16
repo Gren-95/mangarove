@@ -85,7 +85,10 @@ function flush(keepalive = false) {
 function note(chapter, index, read) {
   if ("read" in chapter.dataset) return; // never move a finished chapter back
   if (pending && pending.id !== +chapter.dataset.id) flush();
-  if (read) chapter.dataset.read = "";
+  if (read) {
+    chapter.dataset.read = "";
+    $("toc").querySelector(`[href="/r/${chapter.dataset.id}"]`)?.setAttribute("data-read", "");
+  }
   pending = { id: +chapter.dataset.id, page: index, read };
   clearTimeout(timer);
   if (read) flush(); else timer = setTimeout(flush, SAVE_DELAY);
@@ -117,6 +120,13 @@ function locate() {
       if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
     }
     $("save").disabled = "saved" in part.dataset;
+    const toc = $("toc");
+    toc.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    const entry = toc.querySelector(`[href="/r/${id}"]`);
+    if (entry) {
+      entry.setAttribute("aria-current", "page");
+      toc.scrollTop = entry.offsetTop - toc.offsetTop - toc.clientHeight / 3;
+    }
   }
   if (low !== page) {
     page = low;
@@ -165,11 +175,12 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") document.querySelector("#top a").click();
 });
 // Replace instead of adding history entries, so one step back always leaves the reader.
-for (const id of ["prev", "next"]) $(id).addEventListener("click", (e) => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey || !e.currentTarget.href) return;
+for (const holder of ["bottom", "toc"]) $(holder).addEventListener("click", (e) => {
+  const link = e.target.closest("a[href]");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   flush(true);
-  location.replace(e.currentTarget.href);
+  location.replace(link.href);
 });
 addEventListener("pagehide", () => flush(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) flush(true); });

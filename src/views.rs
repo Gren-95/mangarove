@@ -14,6 +14,7 @@ pub const APP_JS: &str = include_str!("../web/app.js");
 pub const NAV_JS: &str = include_str!("../web/nav.js");
 pub const READER_JS: &str = include_str!("../web/reader.js");
 pub const MANIFEST: &str = include_str!("../web/manifest.json");
+pub const FONT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin.woff2");
 pub const ICON: &str = include_str!("../assets/icons/book-half.svg");
 
 /// Changes with the assets, so browsers can cache them forever.
@@ -29,177 +30,239 @@ macro_rules! icon {
     };
 }
 
-const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium \
-                      text-zinc-200 hover:bg-zinc-800 disabled:opacity-40";
-const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-rose-600 px-5 text-sm \
-                       font-semibold text-white hover:bg-rose-500";
+const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
+                      text-paper hover:bg-raised disabled:opacity-40";
+const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
+                       text-ink hover:brightness-110";
+const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-panel px-3 text-base text-paper placeholder:text-mute";
+const EMPTY: &str = "py-10 text-mute";
 
-fn layout(title: &str, script: &str, body: Markup) -> Markup {
+#[derive(PartialEq, Clone, Copy)]
+pub enum Place {
+    Library,
+    Updates,
+    Downloads,
+    Categories,
+    Manga,
+}
+
+/// Library titles per category, for the sidebar.
+#[derive(Default)]
+pub struct Shelves {
+    pub total: usize,
+    pub tabs: Vec<(usize, Category)>,
+}
+
+fn document(title: &str, script: &str, body_class: &str, body: Markup) -> Markup {
     html! {
         (DOCTYPE)
         html lang="en" {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
-                meta name="theme-color" content="#09090b";
+                meta name="theme-color" content="#171a27";
                 title { (title) }
+                link rel="preload" href="/static/m-plus-2.woff2" as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ "/static/app.css?v=" (*VERSION) };
                 link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials";
                 link rel="icon" href="/static/icon.svg";
                 script defer src={ "/static/nav.js?v=" (*VERSION) } {}
                 script defer src={ "/static/" (script) "?v=" (*VERSION) } {}
             }
-            body class="min-h-dvh bg-zinc-950 text-zinc-100 antialiased" { (body) }
+            body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } { (body) }
         }
     }
 }
 
-fn top_bar(content: Markup) -> Markup {
+/// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
+fn layout(title: &str, place: Place, shelves: &Shelves, view: &View, body: Markup) -> Markup {
+    let is_here = |target: Place| (place == target).then_some("page");
+    let in_library = place == Place::Library;
+    document(title, "app.js", "pb-20 md:pb-0 md:pl-60", html! {
+        aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
+            a href="/" class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
+                span class="text-obi" { (icon!("book-half")) } "Yomu"
+            }
+            nav aria-label="Main" class="text-sm" {
+                a class="side-link" href=(view.link(None, view.sort)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
+                    (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (shelves.total) }
+                }
+                @for (count, shelf) in &shelves.tabs {
+                    a class="side-link ml-8" href=(view.link(Some(shelf.id), view.sort))
+                        aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
+                        span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                    }
+                }
+                a class="side-link mt-4" href="/updates" aria-current=[is_here(Place::Updates)] { (icon!("bell")) "Updates" }
+                a class="side-link" href="/downloads" aria-current=[is_here(Place::Downloads)] { (icon!("download")) "Downloads" }
+                a class="side-link" href="/categories" aria-current=[is_here(Place::Categories)] { (icon!("pencil")) "Edit categories" }
+            }
+        }
+        (body)
+        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+            (tab("/", "Library", icon!("collection"), is_here(Place::Library)))
+            (tab("/updates", "Updates", icon!("bell"), is_here(Place::Updates)))
+            (tab("/downloads", "Downloads", icon!("download"), is_here(Place::Downloads)))
+        }
+    })
+}
+
+fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Option<&str>) -> Markup {
     html! {
-        header class="sticky top-0 z-10 border-b border-zinc-800 bg-zinc-950" {
-            div class="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2" { (content) }
+        a href=(href) aria-current=[current] class="flex min-h-14 flex-col items-center justify-center gap-1 text-mute aria-[current]:font-semibold aria-[current]:text-obi" {
+            span class="text-base" { (icon) } (label)
         }
     }
 }
 
 pub fn failure() -> Markup {
-    layout("Something went wrong", "app.js", html! {
-        main class="mx-auto max-w-md space-y-4 p-8 text-center" {
-            h1 class="text-xl font-semibold" { "This did not load" }
-            p class="text-zinc-400" { "Suwayomi or the manga source did not answer. Try again in a moment." }
-            div class="flex justify-center gap-2" {
+    document("This page did not load", "app.js", "", html! {
+        main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+            h1 class="text-2xl font-bold" { "This page did not load" }
+            p class="text-mute" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            div class="flex gap-2" {
                 button class=(PRIMARY) data-reload { "Try again" }
-                a class=(BUTTON) href="/" { "Library" }
+                a class=(BUTTON) href="/" { "Go to library" }
             }
         }
     })
 }
 
-const TAB: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm text-zinc-400 hover:bg-zinc-900 \
-                   aria-[current]:bg-zinc-800 aria-[current]:text-zinc-100";
+const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
+                    aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
 
-pub fn library(cards: &[Card], total: usize, tabs: &[(usize, Category)], view: &View) -> Markup {
+pub fn library(cards: &[Card], shelves: &Shelves, view: &View) -> Markup {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(&card.title));
-    layout("Library", "app.js", html! {
-        (top_bar(html! {
-            h1 class="sr-only" { "Library" }
-            label class="flex min-h-11 flex-1 items-center gap-2 rounded-lg bg-zinc-900 px-3 text-zinc-400" {
-                (icon!("search"))
-                input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search library"
-                    autocomplete="off" value=(view.search) class="w-full bg-transparent text-base text-zinc-100 outline-none";
-            }
-            a class=(BUTTON) href="/updates" aria-label="Updates" title="Updates" { (icon!("bell")) }
-            a class=(BUTTON) href="/downloads" aria-label="Downloads" { (icon!("download")) }
-        }))
-        main class="mx-auto max-w-7xl p-3" {
-            nav class="flex gap-1 overflow-x-auto" aria-label="Categories" {
-                a href=(view.link(None, sort)) aria-current=[category.is_none().then_some("true")] class=(TAB) {
-                    "All" span class="text-xs text-zinc-500" { (total) }
+    let name = shelves.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
+    layout(name, Place::Library, shelves, view, html! {
+        header class="z-5 bg-ink px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
+            div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
+                h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
+                div class="relative flex-1 basis-56" {
+                    span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-mute" { (icon!("search")) }
+                    input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search titles"
+                        autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" };
                 }
-                @for (count, tab) in tabs {
-                    a href=(view.link(Some(tab.id), sort)) aria-current=[(category == Some(tab.id)).then_some("true")] class=(TAB) {
-                        (tab.name) span class="text-xs text-zinc-500" { (count) }
+                nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
+                    a href=(view.link(None, sort)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
+                    @for (count, shelf) in &shelves.tabs {
+                        a href=(view.link(Some(shelf.id), sort)) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
+                            (shelf.name) span class="text-xs tabular-nums" { (count) }
+                        }
+                    }
+                    a href="/categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
+                }
+                nav class="-mx-1 flex overflow-x-auto" aria-label="Sort by" {
+                    @for (value, _, label) in Sort::ALL {
+                        a href=(view.link(category, value)) aria-current=[(value == sort).then_some("true")] class=(CHIP) { (label) }
                     }
                 }
-                a href="/categories" class=(TAB) aria-label="Edit categories" title="Edit categories" { (icon!("pencil")) }
             }
-            nav class="mb-3 flex gap-1 overflow-x-auto" aria-label="Sort" {
-                @for (value, _, label) in Sort::ALL {
-                    a href=(view.link(category, value)) aria-current=[(value == sort).then_some("true")] class=(TAB) { (label) }
-                }
-            }
-            ul id="cards" class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8" {
+        }
+        main class="p-3 sm:px-6 sm:pb-12" {
+            ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
                     li class="card" data-title=(card.title.to_lowercase()) hidden[!view.matches(&card.title)] {
                         a href={ "/m/" (card.id) } class="block" {
-                            div class="relative overflow-hidden rounded-lg bg-zinc-900" {
-                                img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async"
-                                    loading=[(i >= 16).then_some("lazy")] class="aspect-[2/3] w-full object-cover";
-                                @if card.unread_count > 0 {
-                                    span class="absolute left-1 top-1 rounded bg-rose-600 px-1.5 text-xs font-semibold text-white" {
-                                        (card.unread_count) span class="sr-only" { " unread" }
-                                    }
-                                }
-                                @if card.download_count > 0 {
-                                    span class="absolute right-1 top-1 rounded bg-zinc-950/80 p-1 text-xs" title="Has downloads" { (icon!("download")) }
-                                }
+                            div class="cover" {
+                                img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];
+                                (obi(card.unread_count))
                             }
-                            p class="mt-1 line-clamp-2 text-sm leading-tight text-zinc-300" { (card.title) }
+                            p class="mt-2 line-clamp-2 text-sm leading-snug" { (card.title) }
+                            @if card.download_count > 0 { p class="text-xs text-mute" { (card.download_count) " downloaded" } }
                         }
                     }
                 }
             }
-            p id="none" hidden[has_match] class="p-8 text-center text-zinc-400" { "No titles match." }
+            p id="none" hidden[has_match] class=(EMPTY) { "No titles match. Try fewer words or another category." }
         }
     })
 }
 
-pub fn manga(manga: &Manga, categories: &[Category]) -> Markup {
+fn obi(unread: i64) -> Markup {
+    html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
+}
+
+pub fn manga(manga: &Manga, categories: &[Category], shelves: &Shelves) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
+    let next = chapters.iter().find(|c| !c.is_read);
     let started = chapters.iter().any(|c| c.is_read || c.last_page_read > 0);
-    layout(&manga.title, "app.js", html! {
-        (top_bar(html! {
-            a class=(BUTTON) href="/" data-back aria-label="Back" { (icon!("arrow-left")) }
-            p class="flex-1 truncate font-medium" { (manga.title) }
-            a class=(BUTTON) href="/downloads" aria-label="Downloads" { (icon!("download")) }
-        }))
-        main class="mx-auto max-w-4xl p-4" {
-            div class="flex gap-4" {
-                img src={ "/cover/" (manga.id) } alt="" width="320" height="480" class="h-48 w-32 shrink-0 rounded-lg bg-zinc-900 object-cover";
-                div class="min-w-0 space-y-2" {
-                    h1 class="text-xl font-semibold" { (manga.title) }
-                    p class="text-sm text-zinc-400" {
-                        @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { (author) " · " }
-                        (status(&manga.status))
-                        @if let Some(source) = &manga.source { " · " (source.display_name) }
+    // One group for every chapter says nothing; only name groups when they differ.
+    let has_groups = chapters.iter().any(|c| c.scanlator != chapters[0].scanlator);
+    layout(&manga.title, Place::Manga, shelves, &View::default(), html! {
+        main class="max-w-6xl px-3 pb-12 sm:px-6" {
+            div class="sticky top-0 z-5 -mx-3 flex items-center bg-ink px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
+                a class={ (BUTTON) " md:-ml-3" } href="/" data-back { (icon!("arrow-left")) "Back" }
+            }
+            div class="gap-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]" {
+                section class="lg:sticky lg:top-6 lg:self-start" {
+                    div class="flex gap-4 lg:block" {
+                        div class="cover w-28 shrink-0 self-start sm:w-40 lg:w-full" {
+                            img src={ "/cover/" (manga.id) } alt="" width="320" height="480";
+                            (obi(unread as i64))
+                        }
+                        div class="min-w-0 flex-1 lg:mt-5" {
+                            h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
+                            @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
+                            p class="mt-1 text-sm text-mute" {
+                                (status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
+                            }
+                        }
                     }
-                    p class="text-sm text-zinc-400" { (chapters.len()) " chapters, " (unread) " unread" }
-                    @if !chapters.is_empty() {
-                        a class=(PRIMARY) href={ "/m/" (manga.id) "/continue" } {
-                            (icon!("play-fill")) @if started { "Continue" } @else { "Start reading" }
+                    @if let Some(chapter) = next.or(chapters.last()) {
+                        a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
+                            (icon!("play-fill"))
+                            span class="truncate" { (if next.is_none() { "Reread " } else if started { "Continue " } else { "Start " }) (chapter.name) }
+                        }
+                    }
+                    @if categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                        fieldset id="categories" data-manga=(manga.id) class="mt-5" {
+                            legend class="text-sm font-semibold" { "Categories" }
+                            div class="flex flex-wrap gap-x-5 lg:block" {
+                                @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
+                                    label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mute has-checked:text-paper" {
+                                        input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-obi"
+                                            checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                                        (category.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    @if let Some(text) = manga.description.as_deref().filter(|d| !d.is_empty()) {
+                        details class="mt-2 text-sm" {
+                            summary class="cursor-pointer py-3 font-semibold" { "About" }
+                            p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
+                            @if !manga.genre.is_empty() { p class="mt-3 leading-relaxed text-mute" { (manga.genre.join(", ")) } }
                         }
                     }
                 }
-            }
-            @if let Some(text) = manga.description.as_deref().filter(|d| !d.is_empty()) {
-                details class="mt-4 text-sm text-zinc-300" {
-                    summary class="cursor-pointer py-2 text-zinc-400" { "About" }
-                    p class="whitespace-pre-line" { (text) }
-                    @if !manga.genre.is_empty() { p class="mt-2 text-zinc-400" { (manga.genre.join(", ")) } }
-                }
-            }
-            fieldset id="categories" data-manga=(manga.id) class="mt-4 flex flex-wrap items-center gap-2" {
-                legend class="sr-only" { "Categories" }
-                @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
-                    label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-zinc-900 px-3 text-sm text-zinc-300" {
-                        input type="checkbox" value=(category.id) autocomplete="off" class="size-4 accent-rose-600"
-                            checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
-                        (category.name)
+                section class="mt-6 lg:mt-0" {
+                    div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
+                        h2 class="flex-1 text-lg font-bold" { (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" } }
+                        button class=(BUTTON) data-download-next="5" { (icon!("cloud-download")) "Next 5" }
+                        button class=(BUTTON) data-download-next="9999" { (icon!("cloud-download")) "All unread" }
+                    }
+                    ul id="chapters" class="pt-2" {
+                        @for chapter in chapters.iter().rev() { (chapter_row(chapter, has_groups)) }
                     }
                 }
-            }
-            div class="mt-4 flex flex-wrap items-center gap-1 border-b border-zinc-800 pb-2" {
-                h2 class="flex-1 font-semibold" { "Chapters" }
-                button class=(BUTTON) data-download-next="5" { (icon!("cloud-download")) "Next 5" }
-                button class=(BUTTON) data-download-next="9999" { (icon!("cloud-download")) "All unread" }
-            }
-            ul id="chapters" {
-                @for chapter in chapters.iter().rev() { (chapter_row(chapter)) }
             }
         }
     })
 }
 
-fn chapter_row(chapter: &Chapter) -> Markup {
+fn chapter_row(chapter: &Chapter, has_groups: bool) -> Markup {
     html! {
-        li class="chapter flex items-center border-b border-zinc-900" data-id=(chapter.id) data-read[chapter.is_read] data-saved[chapter.is_downloaded] {
-            a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 py-3" {
-                span class="name block truncate" { (chapter.name) }
-                span class="block truncate text-xs text-zinc-500" {
-                    @if !chapter.is_read && chapter.last_page_read > 0 { "Page " (chapter.last_page_read + 1) " · " }
-                    (chapter.scanlator.as_deref().unwrap_or(""))
+        li class="chapter flex items-center" data-id=(chapter.id) data-read[chapter.is_read] data-saved[chapter.is_downloaded] {
+            a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
+                span class="name block truncate font-medium" { (chapter.name) }
+                @if !chapter.is_read && chapter.last_page_read > 0 {
+                    span class="block text-xs text-obi" { "Stopped at page " (chapter.last_page_read + 1) }
+                } @else if let Some(group) = chapter.scanlator.as_deref().filter(|g| has_groups && !g.is_empty()) {
+                    span class="block truncate text-xs text-mute" { (group) }
                 }
             }
             button class=(BUTTON) data-toggle="read" aria-label="Toggle read" title="Toggle read" { (icon!("check2")) }
@@ -221,14 +284,23 @@ fn status(raw: &str) -> &'static str {
 }
 
 pub fn reader(manga: &Manga, first: Markup) -> Markup {
-    layout(&manga.title, "reader.js", html! {
-        header id="top" class="bar top-0 border-b" {
+    document(&manga.title, "reader.js", "", html! {
+        // Sits in the empty margin of wide screens, so the pages do not move.
+        aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-panel xl:flex" {
+            a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
+            nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" {
+                @for chapter in &manga.chapters.nodes {
+                    a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
+                }
+            }
+        }
+        header id="top" class="bar top-0 border-b xl:pl-62" {
             a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label="Back" { (icon!("arrow-left")) }
             div class="min-w-0 flex-1" {
-                p class="truncate text-sm font-medium" { (manga.title) }
-                p id="where" class="truncate text-xs text-zinc-400" {}
+                p class="truncate text-sm font-semibold" { (manga.title) }
+                p id="where" class="truncate text-xs text-mute" {}
             }
-            select id="quality" aria-label="Image quality" class="min-h-11 rounded-lg bg-zinc-900 px-2 text-sm text-zinc-200" {
+            select id="quality" aria-label="Image quality" class="min-h-11 rounded-md border border-line bg-panel px-2 text-sm" {
                 option value="original" { "Original" }
                 option value="medium" { "Medium" }
                 option value="low" { "Low" }
@@ -236,14 +308,14 @@ pub fn reader(manga: &Manga, first: Markup) -> Markup {
             button id="save" class=(BUTTON) aria-label="Download chapter" title="Download chapter" { (icon!("cloud-download")) }
         }
         main id="strip" class="mx-auto max-w-3xl" { (first) }
-        p id="end" hidden class="p-12 text-center text-zinc-400" { "You are up to date." }
+        p id="end" hidden class={ (EMPTY) " pb-24 text-center" } { "That was the latest chapter." }
         div id="stuck" hidden class="p-12 text-center" {
-            p class="mb-4 text-zinc-400" { "The next chapter did not load." }
+            p class="mb-4 text-mute" { "The next chapter did not load." }
             button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Try again" }
         }
-        footer id="bottom" class="bar bottom-0 border-t" {
+        footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
             a id="prev" class=(BUTTON) aria-label="Previous chapter" { (icon!("arrow-left")) }
-            p id="count" class="flex-1 text-center text-sm tabular-nums text-zinc-300" {}
+            p id="count" class="flex-1 text-center text-sm tabular-nums" {}
             a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
         }
     })
@@ -260,7 +332,7 @@ pub fn reader_part(
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
             data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] {
-            h2 class="py-6 text-center text-sm text-zinc-500" { (chapter.name) }
+            h2 class="pb-6 pt-20 text-center text-sm text-mute" { (chapter.name) }
             @for (page, size) in sizes.iter().enumerate() {
                 img class={ "page" @if size.is_none() { " unsized" } } alt={ "Page " (page + 1) } decoding="async"
                     width=[size.map(|s| s.0)] height=[size.map(|s| s.1)]
@@ -270,24 +342,22 @@ pub fn reader_part(
     }
 }
 
-pub fn updates(days: &[Day], status: &Check, older: Option<usize>) -> Markup {
-    layout("Updates", "app.js", html! {
-        (top_bar(html! {
-            a class=(BUTTON) href="/" data-back aria-label="Back" { (icon!("arrow-left")) }
-            h1 class="flex-1 font-medium" { "Updates" }
-            a class=(BUTTON) href="/downloads" aria-label="Downloads" { (icon!("download")) }
-        }))
-        main class="mx-auto max-w-4xl p-4" {
-            div id="check" aria-live="polite" { (check(status)) }
-            @if days.is_empty() { p class="p-8 text-center text-zinc-400" { "No new chapters here." } }
+pub fn updates(days: &[Day], status: &Check, older: Option<usize>, shelves: &Shelves) -> Markup {
+    layout("Updates", Place::Updates, shelves, &View::default(), html! {
+        main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            h1 class="text-2xl font-bold tracking-tight" { "Updates" }
+            div id="check" aria-live="polite" class="mt-1" { (check(status)) }
+            @if days.is_empty() { p class=(EMPTY) { "No new chapters yet. Use Check now to look for some." } }
             @for day in days {
-                h2 class="pb-1 pt-6 text-sm font-semibold text-zinc-400" { (day.label) }
-                ul {
-                    @for group in &day.groups { (update_row(group)) }
+                section class="mt-8" {
+                    h2 class="border-b border-line pb-2 font-bold" { (day.label) }
+                    ul class="gap-x-8 lg:grid lg:grid-cols-2" {
+                        @for group in &day.groups { (update_row(group)) }
+                    }
                 }
             }
             @if let Some(from) = older {
-                p class="py-6 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) } { "Older" } }
+                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) } { "Show older" } }
             }
         }
     })
@@ -300,20 +370,22 @@ fn update_row(group: &[crate::suwayomi::Update]) -> Markup {
     // Newest first in the feed; reading order is oldest first.
     let shown = group.iter().rev().take(CHAPTERS_PER_UPDATE);
     html! {
-        li class="update flex gap-3 border-b border-zinc-900 py-2" {
-            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="shrink-0" {
-                img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async" class="h-18 w-12 rounded bg-zinc-900 object-cover";
+        li class="flex gap-4 py-3" {
+            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="cover w-14 shrink-0 self-start" {
+                img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
             }
             div class="min-w-0 flex-1" {
-                a href={ "/m/" (manga.id) } class="block truncate font-medium" { (manga.title) }
-                @for chapter in shown {
-                    a href={ "/r/" (chapter.id) } class="chapter-link flex min-h-11 items-center text-sm text-zinc-300" data-read[chapter.is_read] {
-                        span class="truncate" { (chapter.name) }
-                        @if chapter.is_read { span class="sr-only" { " (read)" } }
+                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-obi" { (manga.title) }
+                div class="mt-1 flex flex-wrap gap-2 text-sm" {
+                    @for chapter in shown {
+                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-panel px-3 hover:bg-raised" data-read[chapter.is_read] {
+                            span class="truncate" { (chapter.name) }
+                            @if chapter.is_read { span class="sr-only" { " (read)" } }
+                        }
                     }
-                }
-                @if group.len() > CHAPTERS_PER_UPDATE {
-                    a href={ "/m/" (manga.id) } class="block py-2 text-sm text-zinc-500" { (group.len() - CHAPTERS_PER_UPDATE) " more" }
+                    @if group.len() > CHAPTERS_PER_UPDATE {
+                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-mute hover:text-paper" { (group.len() - CHAPTERS_PER_UPDATE) " more" }
+                    }
                 }
             }
         }
@@ -324,10 +396,10 @@ pub fn check(status: &Check) -> Markup {
     let last = status.last.and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok());
     html! {
         div class="flex items-center gap-3" data-running[status.is_running] {
-            div class="min-w-0 flex-1 text-sm text-zinc-400" {
+            div class="min-w-0 flex-1 text-sm text-mute" {
                 @if status.is_running {
                     p { "Checking " (status.finished) " of " (status.total) }
-                    progress class="mt-1 h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
+                    progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
                 } @else if let Some(last) = last {
                     p { "Last checked " (last.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string()) }
                 } @else { p { "Not checked yet" } }
@@ -339,11 +411,11 @@ pub fn check(status: &Check) -> Markup {
             }
         }
         @if !status.is_running && !status.failed.is_empty() {
-            details class="text-sm text-zinc-400" {
+            details class="text-sm text-mute" {
                 summary class="cursor-pointer py-2" { (status.failed.len()) " titles could not be checked" }
                 ul class="pb-2" {
                     @for manga in &status.failed {
-                        li { a href={ "/m/" (manga.id) } class="block truncate py-2 text-zinc-300" { (manga.title) } }
+                        li { a href={ "/m/" (manga.id) } class="block truncate py-2 text-paper" { (manga.title) } }
                     }
                 }
             }
@@ -351,23 +423,19 @@ pub fn check(status: &Check) -> Markup {
     }
 }
 
-pub fn categories(categories: &[Category]) -> Markup {
+pub fn categories(categories: &[Category], shelves: &Shelves) -> Markup {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
-    layout("Categories", "app.js", html! {
-        (top_bar(html! {
-            a class=(BUTTON) href="/" data-back aria-label="Back" { (icon!("arrow-left")) }
-            h1 class="flex-1 font-medium" { "Categories" }
-        }))
-        main class="mx-auto max-w-2xl p-4" {
-            form id="new-category" class="flex gap-2" {
-                input name="name" required maxlength="60" autocomplete="off" aria-label="New category" placeholder="New category"
-                    class="min-h-11 min-w-0 flex-1 rounded-lg bg-zinc-900 px-3 text-base outline-none";
+    layout("Categories", Place::Categories, shelves, &View::default(), html! {
+        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            h1 class="text-2xl font-bold tracking-tight" { "Categories" }
+            form id="new-category" class="mt-4 flex gap-2" {
+                input name="name" required maxlength="60" autocomplete="off" aria-label="New category" placeholder="New category" class={ (FIELD) " flex-1" };
                 button class=(PRIMARY) { (icon!("plus-lg")) "Add" }
             }
-            @if own.is_empty() { p class="p-8 text-center text-zinc-400" { "No categories yet." } }
+            @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
             ul class="mt-4" {
                 @for (i, category) in own.iter().enumerate() {
-                    li class="flex items-center border-b border-zinc-900" data-id=(category.id) data-name=(category.name) {
+                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) {
                         span class="min-w-0 flex-1 truncate" { (category.name) }
                         button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label="Move up" { (icon!("arrow-up")) }
                         button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label="Move down" { (icon!("arrow-down")) }
@@ -380,28 +448,27 @@ pub fn categories(categories: &[Category]) -> Markup {
     })
 }
 
-pub fn downloads(queue: &[Download]) -> Markup {
-    layout("Downloads", "app.js", html! {
-        (top_bar(html! {
-            a class=(BUTTON) href="/" data-back aria-label="Back" { (icon!("arrow-left")) }
-            h1 class="flex-1 font-medium" { "Downloads" }
-        }))
-        main id="queue" data-poll="/downloads/list" class="mx-auto max-w-4xl p-4" { (download_list(queue)) }
+pub fn downloads(queue: &[Download], shelves: &Shelves) -> Markup {
+    layout("Downloads", Place::Downloads, shelves, &View::default(), html! {
+        main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
+            div id="queue" data-poll="/downloads/list" class="mt-4" { (download_list(queue)) }
+        }
     })
 }
 
 pub fn download_list(queue: &[Download]) -> Markup {
     html! {
-        @if queue.is_empty() { p class="p-8 text-center text-zinc-400" { "Nothing is downloading." } }
+        @if queue.is_empty() { p class=(EMPTY) { "Nothing is downloading. Open a title to save chapters to the server." } }
         ul {
             @for item in queue {
-                li class="flex items-center gap-3 border-b border-zinc-900 py-2" data-id=(item.chapter.id) {
+                li class="flex items-center gap-3 border-b border-line py-3" data-id=(item.chapter.id) {
                     div class="min-w-0 flex-1" {
-                        a class="block truncate" href={ "/m/" (item.manga.id) } { (item.manga.title) }
-                        p class="truncate text-sm text-zinc-400" {
-                            (item.chapter.name) @if item.state == "ERROR" { " · failed" }
+                        a class="block truncate font-semibold hover:text-obi" href={ "/m/" (item.manga.id) } { (item.manga.title) }
+                        p class="truncate text-sm text-mute" {
+                            @if item.state == "ERROR" { "Failed: " } (item.chapter.name)
                         }
-                        progress class="mt-1 h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
+                        progress class="mt-2 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
                     }
                     button class=(BUTTON) data-do="cancel" aria-label="Cancel download" { (icon!("x-lg")) }
                 }
