@@ -1,0 +1,31 @@
+"use strict";
+// Going back returns to the page that was left, as it was left.
+const store = sessionStorage;
+const CHANGED = "changed", LIBRARY = "library";
+
+/** Reading or marking chapters makes the pages behind this one out of date. */
+function markChanged() { store.setItem(CHANGED, Date.now()); }
+
+const openedAt = Date.now();
+addEventListener("pageshow", (e) => {
+  // Restored from memory: reload if needed. A reload keeps the scroll position.
+  if (e.persisted && +store.getItem(CHANGED) > openedAt) location.reload();
+});
+
+const rememberLibrary = () => { if (location.pathname === "/") store.setItem(LIBRARY, location.pathname + location.search); };
+addEventListener("pagehide", rememberLibrary);
+
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("a[data-back]");
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const cameFromHere = document.referrer.startsWith(location.origin + "/") && history.length > 1;
+  const from = cameFromHere ? new URL(document.referrer).pathname : "";
+  const inReader = location.pathname.startsWith("/r/");
+  // The reader keeps one history entry, so the entry behind it is always what opened it.
+  if (cameFromHere && (inReader || !from.startsWith("/r/"))) {
+    e.preventDefault();
+    history.back();
+  } else if (link.getAttribute("href") === "/") {
+    link.href = store.getItem(LIBRARY) || "/";
+  }
+});

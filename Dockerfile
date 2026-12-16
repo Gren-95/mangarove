@@ -1,0 +1,29 @@
+# ---- CSS: the Tailwind standalone CLI, no Node
+FROM debian:bookworm-slim AS css
+ARG TAILWIND_VERSION=4.3.5
+ARG TAILWIND_SHA256=e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+ && curl -fsSLo /usr/local/bin/tailwindcss "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64" \
+ && echo "${TAILWIND_SHA256}  /usr/local/bin/tailwindcss" | sha256sum -c - && chmod +x /usr/local/bin/tailwindcss
+WORKDIR /build
+COPY src/views.rs src/
+COPY web/ web/
+RUN tailwindcss -i web/tailwind.css -o web/app.css --minify
+
+# ---- server
+FROM rust:1-slim-bookworm AS build
+ENV CARGO_BUILD_JOBS=4
+WORKDIR /build
+COPY Cargo.toml Cargo.lock* ./
+RUN mkdir src && echo 'fn main(){}' > src/main.rs && cargo build --release && cargo test --no-run && rm -rf src
+COPY src/ src/
+COPY assets/ assets/
+COPY --from=css /build/web/ web/
+RUN touch src/main.rs && cargo test && cargo build --release
+
+FROM debian:bookworm-slim
+RUN useradd -u 3000 -U -M app && install -d -o app -g app /data /run/yomu
+COPY --from=build /build/target/release/yomu /usr/local/bin/yomu
+USER app
+ENV LISTEN=unix:/run/yomu/yomu.sock COVER_DIR=/data/covers
+CMD ["yomu"]

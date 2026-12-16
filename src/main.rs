@@ -1,0 +1,401 @@
+mod cached;
+mod library;
+mod pages;
+mod quality;
+mod suwayomi;
+mod updates;
+mod views;
+
+use axum::{
+    body::Body,
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Redirect, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use serde::Deserialize;
+use std::{sync::Arc, time::Duration};
+use cached::Cached;
+use suwayomi::{next_index, previous_index, Card, Category, Suwayomi, Update, DEFAULT_CATEGORY};
+use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
+
+const FOREVER: &str = "private, max-age=31536000, immutable";
+const PAGE_CACHE: &str = "private, max-age=604800, immutable";
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+                   connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+pub struct App {
+    pub api: Suwayomi,
+    pub pages: pages::Pages,
+    pub covers: library::Covers,
+    pub library: Cached<Vec<Card>>,
+    pub categories: Cached<Vec<Category>>,
+    pub updates: Cached<(Vec<Update>, Option<usize>)>,
+}
+
+impl App {
+    async fn cards(&self) -> Result<Vec<Card>, String> {
+        self.library.get(&self.api, |api| async move { api.library().await }).await
+    }
+
+    async fn category_list(&self) -> Result<Vec<Category>, String> {
+        self.categories.get(&self.api, |api| async move { api.categories().await }).await
+    }
+
+    fn forget(&self) {
+        self.library.forget();
+        self.categories.forget();
+        self.updates.forget();
+    }
+}
+
+type Shared = State<Arc<App>>;
+
+/// An error page for people; the cause goes to the log only.
+struct Failure(String);
+
+impl From<String> for Failure {
+    fn from(cause: String) -> Self {
+        Self(cause)
+    }
+}
+
+impl IntoResponse for Failure {
+    fn into_response(self) -> Response {
+        eprintln!("error: {}", self.0);
+        (StatusCode::BAD_GATEWAY, views::failure()).into_response()
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let setting = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
+    let app = Arc::new(App {
+        pages: pages::Pages::new(api.clone()),
+        library: Cached::new(),
+        categories: Cached::new(),
+        updates: Cached::new(),
+        covers: library::Covers::new(setting("COVER_DIR", "/data/covers").into()),
+        api,
+    });
+    let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
+    let router = Router::new()
+        .route("/", get(home))
+        .route("/m/{id}", get(manga))
+        .route("/m/{id}/continue", get(continue_reading))
+        .route("/r/{id}", get(reader))
+        .route("/part/{id}", get(reader_part))
+        .route("/updates", get(updates_page))
+        .route("/updates/status", get(update_status))
+        .route("/categories", get(categories))
+        .route("/api/category", post(category))
+        .route("/api/check", post(check))
+        .route("/downloads", get(downloads))
+        .route("/downloads/list", get(download_list))
+        .route("/img/{manga}/{order}/{page}", get(image))
+        .route("/cover/{id}", get(cover))
+        .route("/api/progress", post(progress))
+        .route("/api/chapters", post(chapters))
+        .route("/static/{name}", get(asset))
+        .route("/healthz", get(|| async { "ok" }))
+        .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
+        .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
+        .layer(header(header::REFERRER_POLICY, "same-origin"))
+        .layer(header(header::CACHE_CONTROL, "private, no-cache"))
+        .layer(CompressionLayer::new())
+        .with_state(app);
+
+    let stop = async {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");
+        tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+    };
+    let listen = setting("LISTEN", "127.0.0.1:8080");
+    if let Some(path) = listen.strip_prefix("unix:") {
+        let _ = std::fs::remove_file(path);
+        let socket = tokio::net::UnixListener::bind(path).expect("bind socket");
+        println!("listening on {listen}");
+        axum::serve(socket, router).with_graceful_shutdown(stop).await.expect("serve");
+    } else {
+        let socket = tokio::net::TcpListener::bind(&listen).await.expect("bind");
+        println!("listening on {listen}");
+        axum::serve(socket, router).with_graceful_shutdown(stop).await.expect("serve");
+    }
+}
+
+#[derive(Deserialize)]
+struct HomeQuery {
+    #[serde(default)]
+    sort: library::Sort,
+    cat: Option<i64>,
+    #[serde(default)]
+    q: String,
+}
+
+async fn home(State(app): Shared, Query(query): Query<HomeQuery>) -> Result<Response, Failure> {
+    let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
+    let tabs: Vec<_> = categories
+        .into_iter()
+        .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
+        .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
+        .collect();
+    let total = cards.len();
+    let mut shown: Vec<_> = cards.into_iter().filter(|card| query.cat.is_none_or(|c| card.is_in(c))).collect();
+    query.sort.apply(&mut shown);
+    let view = library::View { category: query.cat, sort: query.sort, search: query.q };
+    Ok(views::library(&shown, total, &tabs, &view).into_response())
+}
+
+async fn manga(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
+    let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
+    Ok(views::manga(&manga, &categories).into_response())
+}
+
+async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
+    let manga = app.api.manga(id).await?;
+    let list = &manga.chapters.nodes;
+    let target = list.iter().find(|c| !c.is_read).or(list.last());
+    Ok(match target {
+        Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
+        None => Redirect::to(&format!("/m/{id}")),
+    })
+}
+
+async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Markup), Failure> {
+    let manga = app.api.manga(app.api.manga_id_of(id).await?).await?;
+    let list = &manga.chapters.nodes;
+    let index = list.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
+    let count = app.pages.count(id).await?;
+    let sizes = app.pages.sizes(id, count);
+    app.pages.warm_from(manga.id, list, index);
+    let link = |i: Option<usize>| i.map(|i| list[i].id);
+    let html = views::reader_part(
+        &manga,
+        &list[index],
+        &sizes,
+        link(previous_index(list, index)),
+        link(next_index(list, index)),
+    );
+    Ok((manga, html))
+}
+
+async fn reader(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
+    let (manga, html) = part(&app, id).await?;
+    Ok(views::reader(&manga, html).into_response())
+}
+
+async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
+    Ok(part(&app, id).await?.1.into_response())
+}
+
+#[derive(Deserialize)]
+struct UpdatesQuery {
+    #[serde(default)]
+    from: usize,
+}
+
+async fn updates_page(State(app): Shared, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
+    let feed = async {
+        if query.from == 0 {
+            app.updates.get(&app.api, |api| async move { api.updates(0).await }).await
+        } else {
+            app.api.updates(query.from.min(1_000_000)).await
+        }
+    };
+    let ((updates, older), status) = tokio::try_join!(feed, app.api.check())?;
+    let now = jiff::Zoned::now();
+    let days = updates::by_day(updates, now.time_zone(), now.date());
+    Ok(views::updates(&days, &status, older).into_response())
+}
+
+async fn update_status(State(app): Shared) -> Result<Response, Failure> {
+    let status = app.api.check().await?;
+    if status.is_running {
+        app.forget();
+    }
+    Ok(views::check(&status).into_response())
+}
+
+#[derive(Deserialize)]
+struct CheckBody {
+    run: bool,
+}
+
+async fn check(State(app): Shared, headers: HeaderMap, Json(body): Json<CheckBody>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    outcome(if body.run { app.api.start_check().await } else { app.api.stop_check().await })
+}
+
+async fn categories(State(app): Shared) -> Result<Response, Failure> {
+    Ok(views::categories(&app.api.categories().await?).into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+enum CategoryChange {
+    Create { name: String },
+    Rename { id: i64, name: String },
+    Move { id: i64, position: i64 },
+    Delete { id: i64 },
+    Assign { manga: i64, id: i64, on: bool },
+}
+
+const MAX_CATEGORY_NAME: usize = 60;
+
+impl CategoryChange {
+    fn is_valid(&self) -> bool {
+        let is_name = |name: &str| !name.trim().is_empty() && name.chars().count() <= MAX_CATEGORY_NAME;
+        match self {
+            Self::Create { name } => is_name(name),
+            Self::Rename { id, name } => *id != DEFAULT_CATEGORY && is_name(name),
+            Self::Move { id, position } => *id != DEFAULT_CATEGORY && *position > 0,
+            Self::Delete { id } | Self::Assign { id, .. } => *id != DEFAULT_CATEGORY,
+        }
+    }
+}
+
+async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<CategoryChange>) -> Response {
+    if !is_own_request(&headers) || !body.is_valid() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body {
+        CategoryChange::Create { name } => app.api.create_category(name.trim()).await,
+        CategoryChange::Rename { id, name } => app.api.rename_category(id, name.trim()).await,
+        CategoryChange::Move { id, position } => app.api.move_category(id, position).await,
+        CategoryChange::Delete { id } => app.api.delete_category(id).await,
+        CategoryChange::Assign { manga, id, on } => app.api.assign_category(manga, id, on).await,
+    };
+    app.forget();
+    outcome(result)
+}
+
+async fn downloads(State(app): Shared) -> Result<Response, Failure> {
+    Ok(views::downloads(&app.api.downloads().await?).into_response())
+}
+
+async fn download_list(State(app): Shared) -> Result<Response, Failure> {
+    Ok(views::download_list(&app.api.downloads().await?).into_response())
+}
+
+#[derive(Deserialize)]
+struct ImageQuery {
+    /// Chapter id: page URLs use the position, which moves when a source inserts a chapter.
+    c: i64,
+    #[serde(default)]
+    q: quality::Quality,
+}
+
+async fn image(
+    State(app): Shared,
+    Path((manga, order, page)): Path<(i64, i64, usize)>,
+    Query(query): Query<ImageQuery>,
+) -> Response {
+    match app.pages.fetch(query.c, manga, order, page).await {
+        Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q).await {
+            Some(small) => picture("image/jpeg", PAGE_CACHE, small.into()),
+            None => picture(&mime, PAGE_CACHE, bytes.into()),
+        },
+        Err(cause) => {
+            eprintln!("page {manga}/{order}/{page}: {cause}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
+}
+
+async fn cover(State(app): Shared, Path(id): Path<i64>) -> Response {
+    match app.covers.get(&app.api, id).await {
+        Ok(bytes) => picture("image/jpeg", "private, max-age=86400", bytes.into()),
+        Err(cause) => {
+            eprintln!("cover {id}: {cause}");
+            StatusCode::NOT_FOUND.into_response()
+        }
+    }
+}
+
+fn picture(mime: &str, cache: &'static str, body: Body) -> Response {
+    // Sources are untrusted: never serve anything but an image from this origin.
+    let mime = if mime.starts_with("image/") && !mime.contains("svg") { mime } else { "application/octet-stream" };
+    ([(header::CONTENT_TYPE, mime.to_string()), (header::CACHE_CONTROL, cache.to_string())], body).into_response()
+}
+
+/// Other sites cannot send this header, so it stops cross-site requests.
+fn is_own_request(headers: &HeaderMap) -> bool {
+    headers.contains_key("x-yomu")
+}
+
+fn outcome(result: Result<(), String>) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(cause) => {
+            eprintln!("action: {cause}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Progress {
+    id: i64,
+    page: i64,
+    read: bool,
+}
+
+async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progress>) -> Response {
+    if !is_own_request(&headers) || body.page < 0 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = app.api.save_progress(body.id, body.page, body.read).await;
+    app.forget();
+    outcome(result)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Action {
+    Read,
+    Unread,
+    Download,
+    Cancel,
+    Delete,
+}
+
+#[derive(Deserialize)]
+struct Change {
+    ids: Vec<i64>,
+    action: Action,
+}
+
+async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Change>) -> Response {
+    if !is_own_request(&headers) || body.ids.is_empty() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let ids = &body.ids;
+    let result = match body.action {
+        Action::Read => app.api.set_read(ids, true).await,
+        Action::Unread => app.api.set_read(ids, false).await,
+        Action::Download => app.api.download(ids).await,
+        Action::Cancel => app.api.cancel_download(ids).await,
+        Action::Delete => app.api.delete_downloads(ids).await,
+    };
+    app.forget();
+    outcome(result)
+}
+
+async fn asset(Path(name): Path<String>) -> Response {
+    let (mime, body) = match name.as_str() {
+        "app.css" => ("text/css", views::CSS),
+        "app.js" => ("text/javascript", views::APP_JS),
+        "nav.js" => ("text/javascript", views::NAV_JS),
+        "reader.js" => ("text/javascript", views::READER_JS),
+        "manifest.json" => ("application/manifest+json", views::MANIFEST),
+        "icon.svg" => ("image/svg+xml", views::ICON),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER)], body).into_response()
+}
+
+/// Pause between preloaded pages, to stay polite to the sources.
+pub const WARM_PAUSE: Duration = Duration::from_millis(60);

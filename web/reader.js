@@ -1,0 +1,190 @@
+"use strict";
+// The browser scrolls and draws the pages itself. This script only decides what to load,
+// keeps track of the page being read, and adds the next chapter before it is needed.
+const $ = (id) => document.getElementById(id);
+const strip = $("strip");
+const root = document.documentElement;
+const LOAD_AHEAD = 4; // screens of pages to load below the current one
+const SAVE_DELAY = 700;
+
+const send = (url, body, keepalive = false) =>
+  fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) })
+    .then((reply) => { if (!reply.ok) throw new Error(reply.status); });
+
+/* ---- image quality: remembered per device ---- */
+const quality = $("quality");
+quality.value = localStorage.getItem("quality") || "original";
+quality.onchange = () => {
+  localStorage.setItem("quality", quality.value);
+  flush(true);
+  if (part && !("read" in part.dataset)) send("/api/progress", { id: +part.dataset.id, page, read: false }, true).catch(() => {}).finally(() => location.reload());
+  else location.reload();
+};
+
+/* ---- loading pages: one after another, so the page being read always comes first ---- */
+let loading = false;
+function pump() {
+  if (loading) return;
+  const page = strip.querySelector("img[data-src].urgent") || strip.querySelector("img[data-src]");
+  if (!page) return;
+  loading = true;
+  const done = (ok) => {
+    loading = false;
+    page.classList.remove("unsized", "urgent");
+    page.classList.toggle("failed", !ok);
+    pump();
+  };
+  page.onload = () => done(true);
+  page.onerror = () => { page.dataset.retry = page.src; done(false); };
+  page.src = quality.value === "original" ? page.dataset.src : `${page.dataset.src}&q=${quality.value}`;
+  page.removeAttribute("data-src");
+}
+const near = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) target.classList.toggle("urgent", isIntersecting && "src" in target.dataset);
+  pump();
+}, { rootMargin: "100% 0px" });
+
+/* ---- chapters ---- */
+let busy = false;
+const parts = () => strip.children;
+function adopt(part) {
+  for (const page of part.querySelectorAll("img")) near.observe(page);
+  pump();
+}
+async function addNext() {
+  const last = parts()[parts().length - 1];
+  if (busy) return;
+  if (!last.dataset.next) { $("end").hidden = false; return; }
+  busy = true;
+  $("stuck").hidden = true;
+  try {
+    const reply = await fetch(`/part/${last.dataset.next}`);
+    if (!reply.ok) throw new Error(reply.status);
+    const holder = document.createElement("template");
+    holder.innerHTML = await reply.text();
+    const part = holder.content.firstElementChild;
+    strip.append(part);
+    adopt(part);
+    busy = false;
+  } catch {
+    $("stuck").hidden = false; // busy stays set until "Try again"
+  }
+}
+$("again").onclick = () => { busy = false; addNext(); };
+
+/* ---- where am I ---- */
+let part = null, page = -1, timer = 0, pending = null;
+function flush(keepalive = false) {
+  clearTimeout(timer);
+  if (!pending) return;
+  const body = pending;
+  pending = null;
+  markChanged();
+  send("/api/progress", body, keepalive).catch(() => { pending ??= body; });
+}
+function note(chapter, index, read) {
+  if ("read" in chapter.dataset) return; // never move a finished chapter back
+  if (pending && pending.id !== +chapter.dataset.id) flush();
+  if (read) chapter.dataset.read = "";
+  pending = { id: +chapter.dataset.id, page: index, read };
+  clearTimeout(timer);
+  if (read) flush(); else timer = setTimeout(flush, SAVE_DELAY);
+}
+function locate() {
+  const middle = innerHeight / 2;
+  let current = parts()[0];
+  for (const candidate of parts()) if (candidate.getBoundingClientRect().top <= middle) current = candidate;
+  const pages = current.querySelectorAll("img");
+  let low = 0, high = pages.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (pages[mid].getBoundingClientRect().top <= middle) low = mid; else high = mid - 1;
+  }
+  // Every chapter that has been scrolled past is finished.
+  for (const candidate of parts()) {
+    const images = candidate.querySelectorAll("img");
+    const loaded = !images[images.length - 1].classList.contains("unsized");
+    if (loaded && candidate.getBoundingClientRect().bottom <= innerHeight + 2) note(candidate, images.length - 1, true);
+  }
+  if (current !== part) {
+    part = current;
+    page = -1;
+    const { id, name, prev, next } = part.dataset;
+    $("where").textContent = name;
+    document.title = name;
+    history.replaceState(null, "", `/r/${id}`);
+    for (const [link, target] of [["prev", prev], ["next", next]]) {
+      if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
+    }
+    $("save").disabled = "saved" in part.dataset;
+  }
+  if (low !== page) {
+    page = low;
+    $("count").textContent = `${page + 1} / ${pages.length}`;
+    if (moved) note(part, page, false);
+  }
+  if (root.scrollHeight - scrollY - innerHeight < innerHeight * LOAD_AHEAD) addNext();
+}
+
+let queued = false, moved = false, lastY = 0;
+addEventListener("scroll", () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    if (Math.abs(scrollY - lastY) > 12) {
+      const down = scrollY > lastY;
+      if (moved) root.classList.toggle("immersed", down);
+      lastY = scrollY;
+    }
+    locate();
+  });
+}, { passive: true });
+for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => { moved = true; }, { passive: true });
+
+strip.addEventListener("click", (e) => {
+  const image = e.target;
+  if (image.classList.contains("failed")) {
+    image.dataset.src = image.dataset.retry.replace(/&q=\w+$/, "");
+    image.classList.replace("failed", "unsized");
+    image.classList.add("urgent");
+    image.removeAttribute("src");
+    return pump();
+  }
+  root.classList.toggle("immersed");
+});
+$("save").onclick = async () => {
+  $("save").disabled = true;
+  try { await send("/api/chapters", { ids: [+part.dataset.id], action: "download" }); part.dataset.saved = ""; }
+  catch { $("save").disabled = false; alert("That did not work. Please try again."); }
+};
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "n" || e.key === "ArrowRight") $("next").click();
+  if (e.key === "p" || e.key === "ArrowLeft") $("prev").click();
+  if (e.key === "Escape") document.querySelector("#top a").click();
+});
+// Replace instead of adding history entries, so one step back always leaves the reader.
+for (const id of ["prev", "next"]) $(id).addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || !e.currentTarget.href) return;
+  e.preventDefault();
+  flush(true);
+  location.replace(e.currentTarget.href);
+});
+addEventListener("pagehide", () => flush(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush(true); });
+
+/* ---- start ---- */
+history.scrollRestoration = "manual";
+const first = parts()[0];
+const start = +first.dataset.start;
+const images = first.querySelectorAll("img");
+for (const image of [...images].slice(start, start + 2)) image.classList.add("urgent");
+if (start > 0) {
+  const target = images[start];
+  const jump = () => { if (!moved) target.scrollIntoView(); };
+  jump();
+  target.addEventListener("load", jump, { once: true });
+}
+adopt(first);
+locate();

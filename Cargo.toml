@@ -1,0 +1,25 @@
+[package]
+name = "yomu"
+version = "0.1.0"
+license = "GPL-3.0-only"
+description = "A fast web reader for a Suwayomi library"
+edition = "2021"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+imagesize = "0.14"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
+maud = { version = "0.27", features = ["axum"] }
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "sync", "time", "signal"] }
+tower-http = { version = "0.6", features = ["compression-br", "compression-gzip", "set-header"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

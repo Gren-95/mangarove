@@ -1,0 +1,71 @@
+# Yomu
+
+A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library.
+
+Yomu is a small Rust server that sends finished HTML, with a few KB of JavaScript on top. Suwayomi
+keeps doing the hard part: sources, library, progress and downloads. Yomu only talks to its API, so
+you can use it next to any other Suwayomi client.
+
+## Features
+
+- **Long strip reader.** The browser scrolls the original images itself, so very tall pages stay
+  smooth. It resumes where you stopped and runs into the next chapter.
+- **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
+  the one that comes next.
+- **Image quality per device.** Original, medium (up to 1080 px wide) or low (up to 540 px wide).
+- **Library.** Categories, sorting and instant search, all kept in the address.
+- **Updates.** New chapters by day, and a button to check for more.
+- **Downloads.** Save chapters to the server, follow the queue, delete them again.
+
+Not there yet: paged reading, searching sources, and offline reading.
+
+## Run it
+
+**Yomu has no login.** Anyone who can reach it can read and change your library, so put it behind a
+reverse proxy that asks for one.
+
+```sh
+docker build -t yomu .
+docker run -d --name yomu \
+  -e SUWAYOMI_URL=http://your-suwayomi:4567 \
+  -e LISTEN=0.0.0.0:8080 \
+  -p 127.0.0.1:8080:8080 \
+  -v yomu-data:/data \
+  yomu
+```
+
+| Setting | Default in the image | Meaning |
+|---|---|---|
+| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself |
+| `LISTEN` | `unix:/run/yomu/yomu.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
+| `COVER_DIR` | `/data/covers` | Small copies of the covers. The container user has id 3000 |
+| `TZ` | UTC | Time zone for the updates page |
+
+The image is built for x86-64. Building runs the tests.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| `/` | Search the library |
+| `n` or right arrow | Next chapter |
+| `p` or left arrow | Previous chapter |
+| `Esc` | Leave the reader |
+
+## Code
+
+| File | What it does |
+|---|---|
+| `src/suwayomi.rs` | Every call to the Suwayomi API |
+| `src/main.rs` | Routes |
+| `src/views.rs` | All HTML |
+| `src/pages.rs` | Page images and preloading |
+| `web/reader.js` | Loading pages, progress, joining chapters |
+
+## Support
+
+If Yomu is useful to you, you can [buy me a coffee](https://paypal.me/gren9559).
+
+## License
+
+[GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
