@@ -193,6 +193,11 @@ impl Suwayomi {
         Ok(manga)
     }
 
+    pub async fn version(&self) -> Res<String> {
+        let data = self.gql("{aboutServer{version}}", json!({})).await?;
+        parse(&data["aboutServer"]["version"])
+    }
+
     pub async fn categories(&self) -> Res<Vec<Category>> {
         let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name}}}", json!({})).await?;
         parse(&data["categories"]["nodes"])

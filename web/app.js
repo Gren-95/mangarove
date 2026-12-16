@@ -31,13 +31,13 @@ if (filter) {
   };
   filter.addEventListener("input", () => { apply(); remember(); });
   addEventListener("keydown", (e) => {
-    if (e.key === "/" && e.target !== filter) { e.preventDefault(); filter.focus(); }
+    if (e.key === "/" && e.target !== filter && !document.querySelector("dialog[open]")) { e.preventDefault(); filter.focus(); }
   });
 }
 
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("button");
-  if (!button) return;
+  if (!button || button.closest("dialog") || button.dataset.open) return;
   if ("reload" in button.dataset) return location.reload();
   const row = button.closest("[data-id]");
   button.disabled = true;

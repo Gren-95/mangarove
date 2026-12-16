@@ -2,6 +2,7 @@ mod cached;
 mod library;
 mod pages;
 mod quality;
+mod settings;
 mod suwayomi;
 mod updates;
 mod views;
@@ -18,7 +19,8 @@ use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
 use cached::Cached;
 use suwayomi::{next_index, previous_index, Card, Category, Suwayomi, Update, DEFAULT_CATEGORY};
-use views::Shelves;
+use settings::Settings;
+use views::Frame;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
 
 const FOREVER: &str = "private, max-age=31536000, immutable";
@@ -45,16 +47,16 @@ impl App {
     }
 
     /// Counts for the sidebar. They never hold a page up: known values are used as they are.
-    async fn shelves(&self) -> Shelves {
+    async fn frame(&self, settings: Settings) -> Frame {
         let known = self.library.peek().zip(self.categories.peek());
         let (cards, categories) = match known {
             Some(known) => known,
             None => match tokio::try_join!(self.cards(), self.category_list()) {
                 Ok(fetched) => fetched,
-                Err(_) => return Shelves::default(),
+                Err(_) => return Frame { settings, ..Frame::default() },
             },
         };
-        shelve(&cards, categories)
+        shelve(&cards, categories, settings)
     }
 
     fn forget(&self) {
@@ -75,13 +77,13 @@ impl App {
     }
 }
 
-fn shelve(cards: &[Card], categories: Vec<Category>) -> Shelves {
+fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> Frame {
     let tabs = categories
         .into_iter()
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Shelves { total: cards.len(), tabs }
+    Frame { total: cards.len(), tabs, settings }
 }
 
 type Shared = State<Arc<App>>;
@@ -117,7 +119,7 @@ async fn main() {
     // Ready before the first visit.
     tokio::spawn({
         let app = app.clone();
-        async move { tokio::join!(app.shelves(), app.latest_updates()) }
+        async move { tokio::join!(app.frame(Settings::default()), app.latest_updates()) }
     });
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
@@ -126,6 +128,7 @@ async fn main() {
         .route("/m/{id}/continue", get(continue_reading))
         .route("/r/{id}", get(reader))
         .route("/part/{id}", get(reader_part))
+        .route("/about", get(about))
         .route("/updates", get(updates_page))
         .route("/updates/status", get(update_status))
         .route("/categories", get(categories))
@@ -172,18 +175,18 @@ struct HomeQuery {
     q: String,
 }
 
-async fn home(State(app): Shared, Query(query): Query<HomeQuery>) -> Result<Response, Failure> {
+async fn home(State(app): Shared, settings: Settings, Query(query): Query<HomeQuery>) -> Result<Response, Failure> {
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
-    let shelves = shelve(&cards, categories);
+    let frame = shelve(&cards, categories, settings);
     let mut shown: Vec<_> = cards.into_iter().filter(|card| query.cat.is_none_or(|c| card.is_in(c))).collect();
     query.sort.apply(&mut shown);
     let view = library::View { category: query.cat, sort: query.sort, search: query.q };
-    Ok(views::library(&shown, &shelves, &view).into_response())
+    Ok(views::library(&shown, &frame, &view).into_response())
 }
 
-async fn manga(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
+async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
     let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
-    Ok(views::manga(&manga, &categories, &app.shelves().await).into_response())
+    Ok(views::manga(&manga, &categories, &app.frame(settings).await).into_response())
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
@@ -214,9 +217,9 @@ async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Markup)
     Ok((manga, html))
 }
 
-async fn reader(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
+async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
     let (manga, html) = part(&app, id).await?;
-    Ok(views::reader(&manga, html).into_response())
+    Ok(views::reader(&manga, html, &settings).into_response())
 }
 
 async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
@@ -229,7 +232,7 @@ struct UpdatesQuery {
     from: usize,
 }
 
-async fn updates_page(State(app): Shared, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
+async fn updates_page(State(app): Shared, settings: Settings, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
     let feed = async {
         if query.from == 0 {
             app.latest_updates().await
@@ -240,7 +243,7 @@ async fn updates_page(State(app): Shared, Query(query): Query<UpdatesQuery>) -> 
     let ((updates, older), status) = tokio::try_join!(feed, app.api.check())?;
     let now = jiff::Zoned::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
-    Ok(views::updates(&days, &status, older, &app.shelves().await).into_response())
+    Ok(views::updates(&days, &status, older, &app.frame(settings).await).into_response())
 }
 
 async fn update_status(State(app): Shared) -> Result<Response, Failure> {
@@ -264,8 +267,8 @@ async fn check(State(app): Shared, headers: HeaderMap, Json(body): Json<CheckBod
     outcome(if body.run { app.api.start_check().await } else { app.api.stop_check().await })
 }
 
-async fn categories(State(app): Shared) -> Result<Response, Failure> {
-    Ok(views::categories(&app.api.categories().await?, &app.shelves().await).into_response())
+async fn categories(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    Ok(views::categories(&app.api.categories().await?, &app.frame(settings).await).into_response())
 }
 
 #[derive(Deserialize)]
@@ -307,8 +310,13 @@ async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<Categ
     outcome(result)
 }
 
-async fn downloads(State(app): Shared) -> Result<Response, Failure> {
-    Ok(views::downloads(&app.api.downloads().await?, &app.shelves().await).into_response())
+async fn about(State(app): Shared, settings: Settings) -> Response {
+    let (version, frame) = tokio::join!(app.api.version(), app.frame(settings));
+    views::about_facts(version.as_deref().ok(), &frame).into_response()
+}
+
+async fn downloads(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    Ok(views::downloads(&app.api.downloads().await?, &app.frame(settings).await).into_response())
 }
 
 async fn download_list(State(app): Shared) -> Result<Response, Failure> {

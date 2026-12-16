@@ -29,3 +29,41 @@ document.addEventListener("click", (e) => {
     link.href = store.getItem(LIBRARY) || "/";
   }
 });
+
+/* ---- dialogs ---- */
+const saveSetting = (key, value) => {
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `yomu_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+  document.documentElement.dataset[key] = value;
+  markChanged(); // pages kept in memory behind this one were made with the old setting
+};
+{
+  // Until version 0.2 the quality was kept here.
+  const old = localStorage.getItem("quality");
+  if (old) { localStorage.removeItem("quality"); saveSetting("quality", old); }
+}
+
+async function fillAbout() {
+  const facts = document.getElementById("about-facts");
+  try {
+    const reply = await fetch(facts.dataset.source);
+    if (reply.ok) facts.innerHTML = await reply.text();
+  } catch { /* the version stays visible */ }
+}
+
+document.addEventListener("click", (e) => {
+  const open = document.querySelector("dialog[open]");
+  const opener = e.target.closest("[data-open]");
+  if (opener) {
+    open?.close();
+    document.getElementById(opener.dataset.open).showModal();
+    if (opener.dataset.open === "about") fillAbout();
+  } else if (open && (e.target === open || e.target.closest("[data-close]"))) {
+    open.close(); // the dialog itself is only hit when its backdrop is clicked
+  }
+});
+
+document.getElementById("settings-form").addEventListener("change", ({ target }) => {
+  saveSetting(target.name, target.value);
+  dispatchEvent(new CustomEvent("setting", { detail: target.name }));
+});

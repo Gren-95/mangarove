@@ -12,7 +12,8 @@ you can use it next to any other Suwayomi client.
   smooth. It resumes where you stopped and runs into the next chapter.
 - **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
   the one that comes next.
-- **Image quality per device.** Original, medium (up to 1080 px wide) or low (up to 540 px wide).
+- **Settings per device.** Image quality (original, up to 1080 px wide, or up to 540 px wide), page
+  width, gaps, cover size and more.
 - **Sidebar.** Categories and pages on the left; in the reader it lists the chapters. Phones get a
   bottom bar instead.
 - **Library.** Categories, sorting and instant search, all kept in the address.
@@ -61,6 +62,7 @@ The image is built for x86-64. Building runs the tests.
 | `src/suwayomi.rs` | Every call to the Suwayomi API |
 | `src/main.rs` | Routes |
 | `src/views.rs` | All HTML |
+| `src/settings.rs` | Settings of a device, kept in cookies |
 | `src/pages.rs` | Page images and preloading |
 | `web/reader.js` | Loading pages, progress, joining chapters |
 

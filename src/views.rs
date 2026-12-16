@@ -1,5 +1,6 @@
 //! All HTML. Tailwind reads the class names from this file.
 use crate::library::{Sort, View};
+use crate::settings::{self, Settings};
 use crate::suwayomi::{Card, Category, Chapter, Check, Download, Manga, DEFAULT_CATEGORY};
 use crate::updates::Day;
 use maud::{html, Markup, PreEscaped, DOCTYPE};
@@ -46,17 +47,19 @@ pub enum Place {
     Manga,
 }
 
-/// Library titles per category, for the sidebar.
+/// What every page needs around its content: titles per category and this device's settings.
 #[derive(Default)]
-pub struct Shelves {
+pub struct Frame {
     pub total: usize,
     pub tabs: Vec<(usize, Category)>,
+    pub settings: Settings,
 }
 
-fn document(title: &str, script: &str, body_class: &str, body: Markup) -> Markup {
+fn document(title: &str, script: &str, body_class: &str, settings: &Settings, body: Markup) -> Markup {
     html! {
         (DOCTYPE)
-        html lang="en" {
+        html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
+            data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -69,25 +72,29 @@ fn document(title: &str, script: &str, body_class: &str, body: Markup) -> Markup
                 script defer src={ "/static/nav.js?v=" (*VERSION) } {}
                 script defer src={ "/static/" (script) "?v=" (*VERSION) } {}
             }
-            body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } { (body) }
+            body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } {
+                (body)
+                (settings_dialog(settings))
+                (about_dialog())
+            }
         }
     }
 }
 
 /// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
-fn layout(title: &str, place: Place, shelves: &Shelves, view: &View, body: Markup) -> Markup {
+fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -> Markup {
     let is_here = |target: Place| (place == target).then_some("page");
     let in_library = place == Place::Library;
-    document(title, "app.js", "pb-20 md:pb-0 md:pl-60", html! {
+    document(title, "app.js", "pb-20 md:pb-0 md:pl-60", &frame.settings, html! {
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
             a href="/" class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
                 span class="text-obi" { (icon!("book-half")) } "Yomu"
             }
             nav aria-label="Main" class="text-sm" {
                 a class="side-link" href=(view.link(None, view.sort)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
-                    (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (shelves.total) }
+                    (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
                 }
-                @for (count, shelf) in &shelves.tabs {
+                @for (count, shelf) in &frame.tabs {
                     a class="side-link ml-8" href=(view.link(Some(shelf.id), view.sort))
                         aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
                         span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
@@ -97,26 +104,97 @@ fn layout(title: &str, place: Place, shelves: &Shelves, view: &View, body: Marku
                 a class="side-link" href="/downloads" aria-current=[is_here(Place::Downloads)] { (icon!("download")) "Downloads" }
                 a class="side-link" href="/categories" aria-current=[is_here(Place::Categories)] { (icon!("pencil")) "Edit categories" }
             }
+            div class="mt-auto pt-6 text-sm" {
+                button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
+                button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
+            }
         }
         (body)
-        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
             (tab("/", "Library", icon!("collection"), is_here(Place::Library)))
             (tab("/updates", "Updates", icon!("bell"), is_here(Place::Updates)))
             (tab("/downloads", "Downloads", icon!("download"), is_here(Place::Downloads)))
+            button data-open="settings" class=(TAB) { span class="text-base" { (icon!("gear")) } "Settings" }
         }
     })
 }
 
+const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-mute aria-[current]:font-semibold aria-[current]:text-obi";
+
 fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Option<&str>) -> Markup {
     html! {
-        a href=(href) aria-current=[current] class="flex min-h-14 flex-col items-center justify-center gap-1 text-mute aria-[current]:font-semibold aria-[current]:text-obi" {
+        a href=(href) aria-current=[current] class=(TAB) {
             span class="text-base" { (icon) } (label)
         }
     }
 }
 
+fn dialog(id: &str, title: &str, body: Markup) -> Markup {
+    html! {
+        dialog id=(id) aria-labelledby={ (id) "-title" } {
+            div class="flex items-center justify-between pl-5 pr-2 pt-2" {
+                h2 id={ (id) "-title" } class="text-lg font-bold" { (title) }
+                button class=(BUTTON) data-close aria-label="Close" { (icon!("x-lg")) }
+            }
+            div class="px-5 pb-5" { (body) }
+        }
+    }
+}
+
+fn settings_dialog(chosen: &Settings) -> Markup {
+    dialog("settings", "Settings", html! {
+        p class="text-sm text-mute" { "Saved on this device." }
+        form id="settings-form" {
+            @for setting in &settings::ALL {
+                fieldset class="mt-5" {
+                    legend class="mb-2 text-sm font-semibold" { (setting.label) }
+                    div class="choices" {
+                        @for (value, label) in setting.options {
+                            label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
+                        }
+                    }
+                }
+            }
+        }
+        div class="mt-6 flex items-center justify-between" {
+            button class={ (BUTTON) " -ml-3" } data-open="about" { (icon!("info-circle")) "About" }
+            button class=(PRIMARY) data-close { "Done" }
+        }
+    })
+}
+
+const REPOSITORY: &str = "https://github.com/Gren-95/yomu";
+const DONATE: &str = "https://paypal.me/gren9559";
+const SHORTCUTS: [(&str, &str); 4] =
+    [("/", "Search the library"), ("n or →", "Next chapter"), ("p or ←", "Previous chapter"), ("Esc", "Leave the reader")];
+
+fn about_dialog() -> Markup {
+    let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
+    dialog("about", "About Yomu", html! {
+        p class="text-sm text-mute" { "A fast web reader for your Suwayomi library." }
+        // Filled in when the dialog opens, so pages do not wait for it.
+        dl id="about-facts" class="facts" data-source="/about" { dt { "Yomu" } dd { (env!("CARGO_PKG_VERSION")) } }
+        h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
+        dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
+        p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
+            (link(REPOSITORY.into(), "Source code"))
+            (link(format!("{REPOSITORY}/issues"), "Report a problem"))
+            (link(DONATE.into(), "Support Yomu"))
+        }
+        p class="mt-2 text-xs text-mute" { "Free software under the GPL-3.0 license." }
+    })
+}
+
+pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
+    html! {
+        dt { "Yomu" } dd { (env!("CARGO_PKG_VERSION")) }
+        dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
+        dt { "Library" } dd { (frame.total) @if frame.total == 1 { " title" } @else { " titles" } }
+    }
+}
+
 pub fn failure() -> Markup {
-    document("This page did not load", "app.js", "", html! {
+    document("This page did not load", "app.js", "", &Settings::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "This page did not load" }
             p class="text-mute" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
@@ -131,11 +209,11 @@ pub fn failure() -> Markup {
 const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
                     aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
 
-pub fn library(cards: &[Card], shelves: &Shelves, view: &View) -> Markup {
+pub fn library(cards: &[Card], frame: &Frame, view: &View) -> Markup {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(&card.title));
-    let name = shelves.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
-    layout(name, Place::Library, shelves, view, html! {
+    let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
+    layout(name, Place::Library, frame, view, html! {
         header class="z-5 bg-ink px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
                 h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
@@ -146,7 +224,7 @@ pub fn library(cards: &[Card], shelves: &Shelves, view: &View) -> Markup {
                 }
                 nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
                     a href=(view.link(None, sort)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
-                    @for (count, shelf) in &shelves.tabs {
+                    @for (count, shelf) in &frame.tabs {
                         a href=(view.link(Some(shelf.id), sort)) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
                             (shelf.name) span class="text-xs tabular-nums" { (count) }
                         }
@@ -184,14 +262,14 @@ fn obi(unread: i64) -> Markup {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }
 
-pub fn manga(manga: &Manga, categories: &[Category], shelves: &Shelves) -> Markup {
+pub fn manga(manga: &Manga, categories: &[Category], frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
     let next = chapters.iter().find(|c| !c.is_read);
     let started = chapters.iter().any(|c| c.is_read || c.last_page_read > 0);
     // One group for every chapter says nothing; only name groups when they differ.
     let has_groups = chapters.iter().any(|c| c.scanlator != chapters[0].scanlator);
-    layout(&manga.title, Place::Manga, shelves, &View::default(), html! {
+    layout(&manga.title, Place::Manga, frame, &View::default(), html! {
         main class="max-w-6xl px-3 pb-12 sm:px-6" {
             div class="sticky top-0 z-5 -mx-3 flex items-center bg-ink px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
                 a class={ (BUTTON) " md:-ml-3" } href="/" data-back { (icon!("arrow-left")) "Back" }
@@ -283,8 +361,8 @@ fn status(raw: &str) -> &'static str {
     }
 }
 
-pub fn reader(manga: &Manga, first: Markup) -> Markup {
-    document(&manga.title, "reader.js", "", html! {
+pub fn reader(manga: &Manga, first: Markup, settings: &Settings) -> Markup {
+    document(&manga.title, "reader.js", "", settings, html! {
         // Sits in the empty margin of wide screens, so the pages do not move.
         aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-panel xl:flex" {
             a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
@@ -300,14 +378,10 @@ pub fn reader(manga: &Manga, first: Markup) -> Markup {
                 p class="truncate text-sm font-semibold" { (manga.title) }
                 p id="where" class="truncate text-xs text-mute" {}
             }
-            select id="quality" aria-label="Image quality" class="min-h-11 rounded-md border border-line bg-panel px-2 text-sm" {
-                option value="original" { "Original" }
-                option value="medium" { "Medium" }
-                option value="low" { "Low" }
-            }
             button id="save" class=(BUTTON) aria-label="Download chapter" title="Download chapter" { (icon!("cloud-download")) }
+            button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
         }
-        main id="strip" class="mx-auto max-w-3xl" { (first) }
+        main id="strip" { (first) }
         p id="end" hidden class={ (EMPTY) " pb-24 text-center" } { "That was the latest chapter." }
         div id="stuck" hidden class="p-12 text-center" {
             p class="mb-4 text-mute" { "The next chapter did not load." }
@@ -342,8 +416,8 @@ pub fn reader_part(
     }
 }
 
-pub fn updates(days: &[Day], status: &Check, older: Option<usize>, shelves: &Shelves) -> Markup {
-    layout("Updates", Place::Updates, shelves, &View::default(), html! {
+pub fn updates(days: &[Day], status: &Check, older: Option<usize>, frame: &Frame) -> Markup {
+    layout("Updates", Place::Updates, frame, &View::default(), html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Updates" }
             div id="check" aria-live="polite" class="mt-1" { (check(status)) }
@@ -423,9 +497,9 @@ pub fn check(status: &Check) -> Markup {
     }
 }
 
-pub fn categories(categories: &[Category], shelves: &Shelves) -> Markup {
+pub fn categories(categories: &[Category], frame: &Frame) -> Markup {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
-    layout("Categories", Place::Categories, shelves, &View::default(), html! {
+    layout("Categories", Place::Categories, frame, &View::default(), html! {
         main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Categories" }
             form id="new-category" class="mt-4 flex gap-2" {
@@ -448,8 +522,8 @@ pub fn categories(categories: &[Category], shelves: &Shelves) -> Markup {
     })
 }
 
-pub fn downloads(queue: &[Download], shelves: &Shelves) -> Markup {
-    layout("Downloads", Place::Downloads, shelves, &View::default(), html! {
+pub fn downloads(queue: &[Download], frame: &Frame) -> Markup {
+    layout("Downloads", Place::Downloads, frame, &View::default(), html! {
         main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
             div id="queue" data-poll="/downloads/list" class="mt-4" { (download_list(queue)) }

@@ -4,22 +4,23 @@
 const $ = (id) => document.getElementById(id);
 const strip = $("strip");
 const root = document.documentElement;
-const LOAD_AHEAD = 4; // screens of pages to load below the current one
+// Screens left in the chapter when the next one is added.
+const LOAD_AHEAD = { early: 4, late: 1 };
 const SAVE_DELAY = 700;
 
 const send = (url, body, keepalive = false) =>
   fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) })
     .then((reply) => { if (!reply.ok) throw new Error(reply.status); });
 
-/* ---- image quality: remembered per device ---- */
-const quality = $("quality");
-quality.value = localStorage.getItem("quality") || "original";
-quality.onchange = () => {
-  localStorage.setItem("quality", quality.value);
+/* ---- settings: the server puts them on the root element ---- */
+const setting = (name) => root.dataset[name];
+addEventListener("setting", ({ detail }) => {
+  if (detail !== "quality") return locate();
+  // Pages that are already loaded have the old quality, so start again from this page.
   flush(true);
-  if (part && !("read" in part.dataset)) send("/api/progress", { id: +part.dataset.id, page, read: false }, true).catch(() => {}).finally(() => location.reload());
-  else location.reload();
-};
+  const save = part && !("read" in part.dataset) ? send("/api/progress", { id: +part.dataset.id, page, read: false }, true) : Promise.resolve();
+  save.catch(() => {}).finally(() => location.reload());
+});
 
 /* ---- loading pages: one after another, so the page being read always comes first ---- */
 let loading = false;
@@ -36,7 +37,7 @@ function pump() {
   };
   page.onload = () => done(true);
   page.onerror = () => { page.dataset.retry = page.src; done(false); };
-  page.src = quality.value === "original" ? page.dataset.src : `${page.dataset.src}&q=${quality.value}`;
+  page.src = setting("quality") === "original" ? page.dataset.src : `${page.dataset.src}&q=${setting("quality")}`;
   page.removeAttribute("data-src");
 }
 const near = new IntersectionObserver((entries) => {
@@ -133,7 +134,7 @@ function locate() {
     $("count").textContent = `${page + 1} / ${pages.length}`;
     if (moved) note(part, page, false);
   }
-  if (root.scrollHeight - scrollY - innerHeight < innerHeight * LOAD_AHEAD) addNext();
+  if (root.scrollHeight - scrollY - innerHeight < innerHeight * LOAD_AHEAD[setting("ahead")]) addNext();
 }
 
 let queued = false, moved = false, lastY = 0;
@@ -144,7 +145,7 @@ addEventListener("scroll", () => {
     queued = false;
     if (Math.abs(scrollY - lastY) > 12) {
       const down = scrollY > lastY;
-      if (moved) root.classList.toggle("immersed", down);
+      if (moved && setting("bars") === "hide") root.classList.toggle("immersed", down);
       lastY = scrollY;
     }
     locate();
@@ -169,7 +170,7 @@ $("save").onclick = async () => {
   catch { $("save").disabled = false; alert("That did not work. Please try again."); }
 };
 addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   if (e.key === "n" || e.key === "ArrowRight") $("next").click();
   if (e.key === "p" || e.key === "ArrowLeft") $("prev").click();
   if (e.key === "Escape") document.querySelector("#top a").click();
