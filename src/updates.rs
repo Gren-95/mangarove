@@ -64,6 +64,7 @@ mod tests {
             is_read: false,
             last_page_read: 0,
             manga: UpdateManga { id: manga, title: String::new(), in_library_at: "0".into() },
+            chapter_number: 1.0,
         }
     }
 

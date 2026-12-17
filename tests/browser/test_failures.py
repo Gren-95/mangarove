@@ -42,6 +42,14 @@ def test(browser):
     reader_ready(g)
     ok("an old link to a renumbered chapter opens the chapter with its number", g.url.endswith(f"/r/{old + 5000}"), g.url)
 
+    # ... and when Suwayomi forgot the old chapter entirely: Mangarove remembers its number
+    g.goto(APP + "/updates")
+    seen = int(g.locator("main a.chapter-link").first.get_attribute("href").split("/")[-1])
+    mock("/__control", {"replace": [seen]})
+    g.goto(APP + f"/r/{seen}", wait_until="domcontentloaded")
+    reader_ready(g)
+    ok("also when Suwayomi forgot the old chapter", g.url.endswith(f"/r/{seen + 5000}"), g.url)
+
     g.goto(APP + "/r/999999")
     ok("a chapter Suwayomi does not know says so", "no longer exists" in g.inner_text("h1"), g.inner_text("h1"))
 

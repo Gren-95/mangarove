@@ -198,6 +198,7 @@ pub struct ReadQuery {
 pub async fn history(State(app): Shared, settings: Settings, Query(query): Query<ReadQuery>) -> Result<Response, Failure> {
     app.settle().await;
     let (chapters, older) = app.api.history(query.from.min(1_000_000)).await?;
+    app.places.note(chapters.iter().map(|u| (u.id, u.manga.id, u.chapter_number)));
     let now = jiff::Zoned::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
     Ok(history_page(&days, older, &app.frame(settings).await).into_response())

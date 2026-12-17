@@ -370,7 +370,7 @@ mod tests {
 
     fn update(manga: i64, name: &str, at: i64, is_read: bool) -> Update {
         let title = format!("Title {manga}");
-        Update { id: at, name: name.into(), fetched_at: at.to_string(), is_read, last_page_read: 0, manga: UpdateManga { id: manga, title, in_library_at: "0".into() } }
+        Update { id: at, name: name.into(), fetched_at: at.to_string(), is_read, last_page_read: 0, manga: UpdateManga { id: manga, title, in_library_at: "0".into() }, chapter_number: 1.0 }
     }
 
     #[test]

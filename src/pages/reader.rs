@@ -32,6 +32,7 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Mar
     let count = app.pages.count(id).await?;
     let sizes = app.pages.sizes(id, count);
     app.pages.warm_from(manga.id, list, index);
+    app.places.note(list.iter().map(|c| (c.id, manga.id, c.chapter_number)));
     let link = |i: Option<usize>| i.map(|i| list[i].id);
     let html = part_html(
         &manga,
@@ -71,7 +72,11 @@ pub async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Response {
 /// When a chapter left its title's list (the source renumbered it and the list was refreshed),
 /// the chapter that has its number now.
 async fn same_number_now(app: &App, chapter: i64) -> Option<i64> {
-    let (manga, number) = app.api.chapter_place(chapter).await.ok()?;
+    // Suwayomi knows the chapter while it is kept; after that, what Mangarove remembers of it.
+    let (manga, number) = match app.api.chapter_place(chapter).await {
+        Ok(place) => place,
+        Err(_) => app.places.of(chapter)?,
+    };
     if number < 0.0 {
         return None;
     }

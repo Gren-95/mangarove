@@ -31,6 +31,12 @@ pub struct Update {
     #[serde(default)]
     pub last_page_read: i64,
     pub manga: UpdateManga,
+    #[serde(default = "unknown_number")]
+    pub chapter_number: f64,
+}
+
+fn unknown_number() -> f64 {
+    -1.0
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -101,7 +107,7 @@ impl Suwayomi {
             .gql(
                 "query($o:Int!,$n:Int!){chapters(filter:{inLibrary:{equalTo:true}},\
                  order:[{by:FETCHED_AT,byType:DESC},{by:SOURCE_ORDER,byType:DESC}],offset:$o,first:$n)\
-                 {nodes{id name fetchedAt isRead manga{id title inLibraryAt}}}}",
+                 {nodes{id name chapterNumber fetchedAt isRead manga{id title inLibraryAt}}}}",
                 json!({ "o": offset, "n": UPDATE_BATCH }),
             )
             .await?;
@@ -187,7 +193,7 @@ impl Suwayomi {
     async fn read_chapters(&self, which: &str, offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
         let query = format!(
             "query($o:Int!,$n:Int!){{chapters({which},order:[{{by:LAST_READ_AT,byType:DESC}}],offset:$o,first:$n)\
-             {{nodes{{id name fetchedAt:lastReadAt isRead lastPageRead manga{{id title inLibraryAt}}}}}}}}"
+             {{nodes{{id name chapterNumber fetchedAt:lastReadAt isRead lastPageRead manga{{id title inLibraryAt}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "o": offset, "n": READ_CHAPTERS })).await?;
         let chapters: Vec<Update> = parse(&data["chapters"]["nodes"])?;
@@ -235,6 +241,7 @@ mod tests {
             is_read: false,
             last_page_read: 0,
             manga: UpdateManga { id: 1, title: String::new(), in_library_at: "1000".into() },
+            chapter_number: 1.0,
         };
         assert!(!update("900").is_new());
         assert!(!update("1060").is_new());

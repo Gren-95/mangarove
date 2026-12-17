@@ -13,6 +13,7 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "replace": [<chapter id>]     the same, but the old chapter is forgotten entirely
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
         "fail_refresh": [<title id>]  asking these titles' source for new details fails
@@ -506,6 +507,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__control":
             faults = self.body()
             with LOCK:
+                for old in faults.pop("replace", []):
+                    # As a refreshed list does when the source changed the chapter: the old one is forgotten.
+                    chapter = STATE["chapters"].pop(old)
+                    STATE["chapters"][old + 5000] = dict(chapter, id=old + 5000)
                 for old in faults.pop("renumber", []):
                     chapter = STATE["chapters"][old]
                     chapter["gone"] = True

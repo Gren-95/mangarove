@@ -38,6 +38,8 @@ pub struct App {
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
     /// Extensions being updated, and when updates were last looked for.
     pub source_updates: extensions::Updates,
+    /// Title and number of chapters shown, to find a renumbered one again.
+    pub places: crate::places::Places,
     /// The key of the read-only addresses for feed readers and dashboards.
     pub feed_key: crate::feeds::Key,
     /// Waiting and failed downloads, for the menu.
@@ -103,7 +105,10 @@ impl App {
     }
 
     pub async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
-        self.updates.get(&self.api, |api| async move { api.updates(0).await }).await
+        let latest = self.updates.get(&self.api, |api| async move { api.updates(0).await }).await?;
+        // These are the chapters messages and the Updates page link to.
+        self.places.note(latest.0.iter().map(|u| (u.id, u.manga.id, u.chapter_number)));
+        Ok(latest)
     }
 
     pub async fn source_list(&self) -> Result<Vec<SourceInfo>, String> {

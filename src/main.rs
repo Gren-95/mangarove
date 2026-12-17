@@ -19,6 +19,7 @@ mod library;
 mod migrate;
 mod moves;
 mod pages;
+mod places;
 mod prune;
 mod quality;
 mod saving;
@@ -72,6 +73,7 @@ async fn main() {
         moves: moves::Moves::new(data.join("moves.json")),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
+        places: places::Places::new(data.join("chapters.json")),
         api,
     });
     // Ready before the first visit.
@@ -82,6 +84,15 @@ async fn main() {
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
     moves::Moves::wake(app.clone()); // carries on with a list left by a restart
+    tokio::spawn({
+        let app = app.clone();
+        async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                app.places.save();
+            }
+        }
+    });
     tokio::spawn({
         let api = app.api.clone();
         async move {
