@@ -63,7 +63,7 @@ pub async fn manga(
         None => kept,
     };
     let source_tags = source_tag_links(&app, &manga).await;
-    Ok(title_page(&manga, &categories, &view, &source_tags, &app.frame(settings).await).into_response())
+    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -170,7 +170,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 /// Tags shown on the title page before "Show all".
 pub const TAGS_AT_FIRST: usize = 8;
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, frame: &Frame) -> Markup {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
     let next = chapters.iter().find(|c| !c.is_read);
@@ -201,7 +201,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
                             @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
                             p class="mt-1 text-sm text-mute" {
-                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
+                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) " " (source_dot(source_status)) }
                             }
                         }
                     }

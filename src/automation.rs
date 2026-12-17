@@ -30,6 +30,13 @@ pub struct Config {
     pub quiet: bool,
     pub quiet_from: String,
     pub quiet_to: String,
+    /// Hours between checks of whether each source answers; 0 turns them off.
+    #[serde(default = "hourly")]
+    pub source_checks: u32,
+}
+
+fn hourly() -> u32 {
+    1
 }
 
 pub const QUIET_FROM: &str = "22:00";
@@ -45,6 +52,7 @@ impl Config {
 
     pub fn is_valid(&self) -> bool {
         AHEAD_CHOICES.contains(&self.ahead)
+            && crate::status::EVERY_CHOICES.contains(&self.source_checks)
             && [&self.quiet_from, &self.quiet_to].iter().all(|time| time.is_empty() || minutes(time).is_some())
     }
 

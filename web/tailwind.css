@@ -63,6 +63,11 @@
   [data-labels="icons"] .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .chapter { border-radius: 6px; }
+  /* How a source answered when it was last asked. */
+  .dot { display: inline-block; flex-shrink: 0; width: .6rem; height: .6rem; border-radius: 999px; background: var(--color-line); }
+  .dot-answering { background: #4ade80; }
+  .dot-slow { background: #f59e0b; }
+  .dot-failing { background: #f87171; }
   .chapter:hover { background: var(--color-panel); }
   .chapter.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--color-obi) 35%, transparent); } to { background: transparent; } }

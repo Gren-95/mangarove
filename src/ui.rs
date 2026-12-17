@@ -400,6 +400,29 @@ pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl F
     }
 }
 
+/// A dot for how a source answered when it was last asked, with the details as its tooltip.
+pub fn source_dot(status: &crate::status::Status) -> Markup {
+    use crate::status::Health;
+    let (class, word) = match status.health {
+        Health::Unknown => ("dot-unknown", "Not checked yet"),
+        Health::Answering => ("dot-answering", "Answers"),
+        Health::Slow => ("dot-slow", "Answers slowly"),
+        Health::Unsure => ("dot-slow", "Did not answer once"),
+        Health::Failing => ("dot-failing", "Does not answer"),
+    };
+    let mut details = word.to_string();
+    if let Some(took) = status.took {
+        details += &format!(", in {:.1} s", took.as_secs_f64());
+    }
+    if let Some(error) = &status.error {
+        details += &format!(": {}", error.chars().take(160).collect::<String>());
+    }
+    if let Some(at) = status.checked.and_then(|s| jiff::Timestamp::from_second(s).ok()) {
+        details += &format!(". Checked {}", at.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M"));
+    }
+    html! { span class={ "dot " (class) } role="img" aria-label=(details) title=(details) {} }
+}
+
 pub fn obi(unread: i64) -> Markup {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }

@@ -68,6 +68,16 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
                     div class="choices" { (choice("clean", "", "Keep", !config.clean)) (choice("clean", "1", "Delete", config.clean)) }
                     p class="mt-2 text-sm text-mute" { "Chapters you downloaded yourself or bookmarked are never deleted." }
                 }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Sources" }
+                fieldset class="mt-4" {
+                    legend class=(heading) { "Ask each source whether it still answers" }
+                    div class="choices" {
+                        @for hours in crate::status::EVERY_CHOICES {
+                            (choice("source_checks", &hours.to_string(), &match hours { 0 => "Off".to_string(), 1 => "Every hour".into(), 24 => "Daily".into(), h => format!("Every {h} hours") }, config.source_checks == hours))
+                        }
+                    }
+                    p class="mt-2 text-sm text-mute" { "One source at a time, for the first page of its popular list. The result shows as a dot next to each source." }
+                }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Telegram" }
                 @if has_telegram {
                     fieldset class="mt-4" {

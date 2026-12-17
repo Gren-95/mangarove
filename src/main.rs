@@ -21,6 +21,7 @@ mod quality;
 mod saving;
 mod search;
 mod settings;
+mod status;
 mod suwayomi;
 mod tags;
 mod ui;
@@ -64,6 +65,7 @@ async fn main() {
         covers: library::Covers::new(data.join("covers")),
         public_url: setting("PUBLIC_URL", "").trim_end_matches('/').to_string(),
         source_updates: extensions::Updates::default(),
+        source_status: status::Statuses::default(),
         api,
     });
     // Ready before the first visit.
@@ -72,6 +74,7 @@ async fn main() {
         async move { tokio::join!(app.frame(Settings::default()), app.latest_updates()) }
     });
     tokio::spawn(automation::Automation::watch(app.clone()));
+    tokio::spawn(status::Statuses::watch(app.clone()));
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
         .merge(pages::library::routes())

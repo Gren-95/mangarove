@@ -16,6 +16,7 @@ if (automation) {
     attempt(send("/api/automation", {
       ahead: +form.get("ahead"), clean: !!form.get("clean"), notify: !!form.get("notify"), categories: form.getAll("categories").map(Number),
       quiet: !!form.get("quiet"), quiet_from: form.get("quiet_from") ?? "", quiet_to: form.get("quiet_to") ?? "",
+      source_checks: +(form.get("source_checks") ?? 1),
     }), "Saved");
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));

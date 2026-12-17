@@ -13,6 +13,8 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
+                                      how a source answers its lists (slow: after 10.5 s)
     POST /__extensions [..]  replace the installed extensions
     GET  /__log              the changes made since the last reset, oldest first
 """
@@ -91,6 +93,9 @@ def build():
 
 STATE = build()
 LOCK = threading.RLock()
+# Source lists being answered right now, and the most at once since the last reset.
+BUSY = {"now": 0, "most": 0}
+BUSY_LOCK = threading.Lock()
 
 
 # ---------------------------------------------------------------- pictures
@@ -409,6 +414,8 @@ class Handler(BaseHTTPRequestHandler):
             self.body()
             with LOCK:
                 STATE = build()
+            with BUSY_LOCK:
+                BUSY["most"] = 0
             return self.send(200, {"ok": True})
         if self.path == "/__control":
             faults = self.body()
@@ -424,14 +431,42 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return
         request = self.body()
+        query, variables = request.get("query", ""), request.get("variables") or {}
+        if "fetchSourceManga" in query:
+            return self.source_list(query, variables)
         with LOCK:
-            data, error = answer(request.get("query", ""), request.get("variables") or {})
+            data, error = answer(query, variables)
         self.send(200, {"data": data, "errors": [{"message": error}]} if error else {"data": data})
+
+    def source_list(self, query, variables):
+        """A source's list, with its fault; the wait happens outside the lock, as a slow site would."""
+        with BUSY_LOCK:
+            BUSY["now"] += 1
+            BUSY["most"] = max(BUSY["most"], BUSY["now"])
+        try:
+            source = variables["i"]["source"]
+            fault = STATE["faults"].get("source_faults", {}).get(source)
+            with LOCK:
+                STATE["log"].append({"at": time.time(), "name": "fetchSourceManga", "variables": variables})
+            if fault == "slow":
+                time.sleep(10.5)
+            if fault in ("fail", "fail_once"):
+                if fault == "fail_once":
+                    STATE["faults"]["source_faults"].pop(source)
+                return self.send(200, {"data": None, "errors": [{"message": f"HTTP error 503 from source {source}"}]})
+            with LOCK:
+                data, error = answer(query, variables)
+            self.send(200, {"data": data, "errors": [{"message": error}]} if error else {"data": data})
+        finally:
+            with BUSY_LOCK:
+                BUSY["now"] -= 1
 
     def do_GET(self):
         if self.path == "/__log":
             with LOCK:
                 return self.send(200, STATE["log"])
+        if self.path == "/__busy":
+            return self.send(200, BUSY)
         if STATE["faults"].get("down"):
             self.close_connection = True
             return

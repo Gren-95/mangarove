@@ -57,3 +57,23 @@ if (filterForm) {
   });
   addEventListener("pageshow", () => { for (const field of filterForm.querySelectorAll(":disabled")) field.disabled = false; });
 }
+
+/* ---- whether sources answer ---- */
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-sources-check]");
+  if (!button) return;
+  button.disabled = true;
+  button.textContent = "Checking…";
+  try {
+    await send("/api/sources/check", { source: button.dataset.sourcesCheck || null });
+    // Wait for the round, then show the new dots.
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const reply = await fetch("/api/sources/status");
+      if (reply.ok && (await reply.text()) === "0") return location.reload();
+    }
+  } catch {
+    alert("That did not work. Please try again.");
+    button.disabled = false;
+  }
+});

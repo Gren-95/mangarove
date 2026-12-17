@@ -27,12 +27,17 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/browse/{source}/part", get(browse_part))
         .route("/browse/{source}/filters", get(browse_filters))
         .route("/source-icon/{source}", get(source_icon))
+        .route("/api/sources/check", post(check_sources))
+        .route("/api/sources/status", get(sources_status))
 }
 
 #[derive(Deserialize)]
 pub struct Search {
     #[serde(default)]
     pub q: String,
+    /// Browse: leave out sources that do not answer.
+    #[serde(default, deserialize_with = "library::flag")]
+    pub answering: bool,
     /// Show everything the source returned, not only exact matches.
     #[serde(default, deserialize_with = "library::flag")]
     pub loose: bool,
@@ -40,7 +45,7 @@ pub struct Search {
 
 pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
     let (sources, panel) = tokio::join!(app.source_list(), extension_panel_html(&app));
-    Ok(browse_page(&sources?, panel, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
+    Ok(browse_page(&sources?, &app.source_status, search.answering, panel, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
@@ -131,7 +136,7 @@ pub async fn browse_source(
     let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
     let found = listing.as_ref().ok().map(|l| (l, &shown));
-    Ok(source_page(&source, &request, found, query.loose, &app.frame(settings).await).into_response())
+    Ok(source_page(&source, &app.source_status.of(&source.id), &request, found, query.loose, &app.frame(settings).await).into_response())
 }
 
 pub async fn browse_part(
@@ -144,7 +149,7 @@ pub async fn browse_part(
     let listing = app.results.get(&app.api, request).await?;
     let cards = app.cards().await?;
     let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
-    let html = search_part(&source, &text, search.loose, &shown, search.moving);
+    let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving);
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
 
@@ -165,6 +170,26 @@ pub async fn browse_filters(
     Ok(filters::form(&list, &filters::from_query(&parameters)).into_response())
 }
 
+#[derive(Deserialize)]
+pub struct SourceCheck {
+    /// One source, or all of them.
+    source: Option<String>,
+}
+
+/// Asks every source, or one, now whether it answers. Runs in the background.
+pub async fn check_sources(State(app): Shared, headers: HeaderMap, Json(body): Json<SourceCheck>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    crate::status::Statuses::start(app.clone(), body.source.filter(|s| !s.is_empty()));
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// "1" while sources are being asked, so the page knows when to show the result.
+pub async fn sources_status(State(app): Shared) -> &'static str {
+    if app.source_status.is_running() { "1" } else { "0" }
+}
+
 pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {
     match app.api.source_icon(&id).await {
         Ok((mime, bytes)) => picture(&mime, PAGE_CACHE, bytes.into()),
@@ -182,7 +207,10 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Markup {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn browse_page(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
+pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
+    use crate::status::Health;
+    let failing = sources.iter().filter(|s| status.of(&s.id).health == Health::Failing).count();
+    let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
     layout("Browse", Place::Browse, frame, &Default::default(), &["browse.js", "sources.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Browse" }
@@ -190,11 +218,23 @@ pub fn browse_page(sources: &[SourceInfo], panel: Option<Markup>, search: &str, 
             @if search.is_empty() {
                 @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                 @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
-                ul class="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
-                    @for source in sources {
+                @if !sources.is_empty() {
+                    div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-mute" {
+                        p class="min-w-0 flex-1" {
+                            @if failing > 0 { b class="text-paper" { (failing) @if failing == 1 { " source does not answer" } @else { " sources do not answer" } } ". " }
+                            "Each one is asked now and then whether it still answers."
+                        }
+                        a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
+                            @if answering_only { (icon!("check2")) } "Only those that answer"
+                        }
+                        button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { "Checking…" } @else { "Check now" } }
+                    }
+                }
+                ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
+                    @for source in &shown {
                         li {
                             a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-panel px-3 hover:bg-raised" {
-                                (source_icon_img(source)) span class="truncate font-medium" { (source.display_name) }
+                                (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
                             }
                         }
                     }
@@ -287,12 +327,12 @@ pub fn source_icon_img(source: &SourceInfo) -> Markup {
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn search_part(source: &SourceInfo, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
+pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
                 a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-obi" {
-                    (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (icon!("arrow-right"))
+                    (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("arrow-right"))
                 }
             }
             ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, moving)) } }
@@ -314,7 +354,7 @@ pub fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
 }
 
 /// One source. `listing` is None when the source did not answer.
-pub fn source_page(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
+pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
     let kept = if is_loose { "&loose=1" } else { "" };
@@ -325,7 +365,10 @@ pub fn source_page(source: &SourceInfo, request: &Request, listing: Option<(&Lis
         main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) "Back" }
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
-                h1 class="text-2xl font-bold tracking-tight" { (source.display_name) }
+                h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
+                    (source.display_name) (source_dot(status))
+                    button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title="Ask this source now whether it answers" { "Check" }
+                }
                 nav class="flex" aria-label="Lists" {
                     (tab("Popular", Listed::Popular, home.clone()))
                     @if source.supports_latest { (tab("Latest", Listed::Latest, format!("{home}?listed=latest"))) }
