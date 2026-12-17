@@ -119,7 +119,11 @@ async function addNext() {
   $("stuck").hidden = true;
   try {
     const reply = await fetch(`/part/${last.dataset.next}`);
-    if (!reply.ok) throw new Error(reply.status);
+    if (!reply.ok) {
+      // The server says why, when it can; otherwise the general sentence stays.
+      if (reply.headers.has("x-mangarove-error")) $("stuck-why").innerHTML = await reply.text();
+      throw new Error(reply.status);
+    }
     const holder = document.createElement("template");
     holder.innerHTML = await reply.text();
     const part = holder.content.firstElementChild;

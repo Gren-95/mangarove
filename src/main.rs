@@ -2,6 +2,7 @@ mod automation;
 mod browse;
 mod cached;
 mod decode;
+mod failure;
 mod filters;
 mod health;
 mod library;
@@ -351,13 +352,52 @@ async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Markup)
     Ok((manga, html))
 }
 
-async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
-    let (manga, html) = part(&app, id).await?;
-    Ok(views::reader(&manga, html, &app.frame(settings).await).into_response())
+async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Response {
+    match part(&app, id).await {
+        Ok((manga, html)) => views::reader(&manga, html, &app.frame(settings).await).into_response(),
+        Err(Failure(cause)) => {
+            let explained = explain(&app, id, cause).await;
+            (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], views::chapter_failure(&explained)).into_response()
+        }
+    }
 }
 
-async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
-    Ok(part(&app, id).await?.1.into_response())
+/// The next chapter, for the reader. When it does not open, a short explanation in its place.
+async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Response {
+    match part(&app, id).await {
+        Ok((_, html)) => html.into_response(),
+        Err(Failure(cause)) => {
+            let explained = explain(&app, id, cause).await;
+            (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], views::part_failure(&explained)).into_response()
+        }
+    }
+}
+
+/// What is known about a chapter that did not open.
+pub struct Explained {
+    pub why: failure::Why,
+    pub cause: String,
+    pub manga: Option<suwayomi::Manga>,
+    /// The chapter after the one that failed.
+    pub next: Option<i64>,
+}
+
+async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
+    eprintln!("chapter {chapter}: {cause}");
+    let why = failure::Why::of(&cause);
+    let manga = match why {
+        failure::Why::SuwayomiDown => None,
+        _ => match app.api.manga_id_of(chapter).await {
+            Ok(id) => app.api.manga(id).await.ok(),
+            Err(_) => None,
+        },
+    };
+    let next = manga.as_ref().and_then(|manga| {
+        let list = &manga.chapters.nodes;
+        let index = list.iter().position(|c| c.id == chapter)?;
+        next_index(list, index).map(|i| list[i].id)
+    });
+    Explained { why, cause, manga, next }
 }
 
 #[derive(Deserialize)]

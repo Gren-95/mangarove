@@ -271,10 +271,10 @@ impl Suwayomi {
             .json(&body)
             .send()
             .await
-            .map_err(|e| e.to_string())?
+            .map_err(|e| format!("{}{e}", crate::failure::UNREACHABLE))?
             .json()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("{}{e}", crate::failure::UNREACHABLE))?;
         if let Some(error) = reply["errors"][0]["message"].as_str() {
             return Err(error.to_string());
         }
@@ -510,7 +510,9 @@ impl Suwayomi {
     pub async fn manga_id_of(&self, chapter: i64) -> Res<i64> {
         let data = self
             .gql("query($id:Int!){chapter(id:$id){mangaId}}", json!({ "id": chapter }))
-            .await?;
+            .await
+            // Suwayomi's way of saying it has no such chapter.
+            .map_err(|e| if e.contains("null value") { "No such chapter".to_string() } else { e })?;
         data["chapter"]["mangaId"].as_i64().ok_or_else(|| "No such chapter".into())
     }
 

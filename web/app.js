@@ -63,7 +63,7 @@ document.addEventListener("click", async (e) => {
     } else if (button.dataset.mangaDo) {
       if (!button.dataset.confirm || confirm(button.dataset.confirm)) {
         await send("/api/manga", { id: +row.dataset.id, action: button.dataset.mangaDo });
-        return location.reload();
+        return button.dataset.after ? location.assign(button.dataset.after) : location.reload();
       }
     } else if (button.dataset.prune) {
       if (confirm(button.dataset.confirm)) {

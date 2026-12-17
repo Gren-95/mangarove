@@ -337,6 +337,59 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
     }
 }
 
+/// A chapter that did not open: why, what the source said, and what helps.
+pub fn chapter_failure(explained: &crate::Explained) -> Markup {
+    use crate::failure::Why;
+    let why = explained.why;
+    let title = explained.manga.as_ref();
+    document(why.title(), "app.js", "", &Frame::default(), html! {
+        main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+            @if let Some(manga) = title { p class="text-sm text-mute" { (manga.title) } }
+            h1 class="text-2xl font-bold" { (why.title()) }
+            p class="text-mute" { (why.advice()) }
+            @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
+                p class="break-words text-xs text-mute" { "The source said: " (explained.cause) }
+            }
+            div class="flex flex-wrap gap-2" {
+                @match (why, title) {
+                    (Why::GoneAtSource, Some(manga)) => {
+                        span data-id=(manga.id) {
+                            button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) } { (icon!("arrow-repeat")) "Refresh the chapter list" }
+                        }
+                    }
+                    (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { "Open the title" } }
+                    _ => { button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) "Try again" } }
+                }
+                @if let Some(next) = explained.next {
+                    a class={ (BUTTON) " border border-line" } href={ "/r/" (next) } { "Next chapter" (icon!("arrow-right")) }
+                }
+                @if let Some(manga) = title.filter(|m| m.in_library && why != Why::SuwayomiDown) {
+                    a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move to another source" }
+                }
+                @match title {
+                    Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-left")) "Title" } }
+                    None => { a class=(BUTTON) href=(View::default().address()) { "Go to library" } }
+                }
+            }
+        }
+    })
+}
+
+/// In the reader, where the next chapter should come: the same reasons, short.
+pub fn part_failure(explained: &crate::Explained) -> Markup {
+    use crate::failure::Why;
+    html! {
+        p class="mb-1 font-semibold" { (explained.why.title()) }
+        p class="mx-auto mb-4 max-w-md text-sm text-mute" { (explained.why.advice()) }
+        @if let Some(next) = explained.next.filter(|_| matches!(explained.why, Why::GoneAtSource | Why::Unknown)) {
+            p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } { "Skip to the chapter after it" (icon!("arrow-right")) } }
+        }
+        @if let Some(manga) = explained.manga.as_ref().filter(|_| explained.why == Why::GoneAtSource) {
+            p class="mb-4" { a class=(BUTTON) href={ "/m/" (manga.id) } { "Refresh the chapter list on the title page" } }
+        }
+    }
+}
+
 pub fn failure() -> Markup {
     document("This page did not load", "app.js", "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
@@ -649,7 +702,7 @@ pub fn reader(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             }
         }
         div id="stuck" hidden class="p-12 text-center" {
-            p class="mb-4 text-mute" { "The next chapter did not load." }
+            div id="stuck-why" { p class="mb-4 text-mute" { "The next chapter did not load." } }
             button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Try again" }
         }
         footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
