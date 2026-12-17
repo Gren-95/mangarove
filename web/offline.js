@@ -89,7 +89,7 @@ function showDevice() {
 
 /* ---- progress ---- */
 const post = (body, keepalive) =>
-  fetch("/api/progress", { method: "POST", keepalive, headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) });
+  fetch("/api/progress", { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 
 /** Sends progress, or keeps it until the server can be reached. */
 async function saveProgress(body, keepalive = false) {
@@ -151,7 +151,7 @@ if (deviceList) {
   const REASONS = {
     network: "This device has no network.",
     unreachable: "The server cannot be reached. Away from home, the VPN may be off.",
-    down: "The server answers, but Yomu is not running.",
+    down: "The server answers, but Mangarove is not running.",
     slow: "The server is taking too long.",
   };
   const reason = document.documentElement.dataset.offline || (navigator.onLine ? "" : "network");

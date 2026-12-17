@@ -68,12 +68,15 @@ pub struct Category {
     pub meta: Vec<Meta>,
 }
 
-/// Where Yomu keeps the icon of a category, next to the settings of Suwayomi's own web page.
-pub const ICON_META: &str = "yomu_icon";
+/// Where Mangarove keeps the icon of a category, next to the settings of Suwayomi's own web page.
+pub const ICON_META: &str = "mangarove_icon";
+/// The key from before the rename to Mangarove; still read.
+const LEGACY_ICON_META: &str = "yomu_icon";
 
 impl Category {
     pub fn icon(&self) -> Option<&str> {
-        self.meta.iter().find(|m| m.key == ICON_META).map(|m| m.value.as_str())
+        let value = |key: &str| self.meta.iter().find(|m| m.key == key).map(|m| m.value.as_str());
+        value(ICON_META).or_else(|| value(LEGACY_ICON_META))
     }
 }
 
@@ -414,6 +417,11 @@ impl Suwayomi {
     }
 
     pub async fn set_category_icon(&self, id: i64, icon: &str) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!,$k:String!){deleteCategoryMeta(input:{categoryId:$id,key:$k}){category{id}}}",
+            json!({ "id": id, "k": LEGACY_ICON_META }),
+        )
+        .await?;
         let result = if icon.is_empty() {
             self.gql(
                 "mutation($id:Int!,$k:String!){deleteCategoryMeta(input:{categoryId:$id,key:$k}){category{id}}}",

@@ -8,20 +8,22 @@ function markChanged() { store.setItem(CHANGED, Date.now()); }
 
 // When this page was first shown. The server marks every page it sends, so a copy the browser
 // kept and shows again on going back is recognised, and keeps its first time.
-const openedAt = (() => {
-  const made = document.documentElement.dataset.made;
-  const seen = JSON.parse(store.getItem("seen") ?? "{}");
-  if (!(made in seen)) {
-    seen[made] = Date.now();
-    // Only the latest pages matter; going back further is rare.
-    const latest = Object.entries(seen).sort(([, a], [, b]) => b - a).slice(0, 100);
-    store.setItem("seen", JSON.stringify(Object.fromEntries(latest)));
-  }
-  return seen[made];
-})();
-addEventListener("pageshow", () => {
+const made = document.documentElement.dataset.made;
+const seen = JSON.parse(store.getItem("seen") ?? "{}");
+/** Shown before: the browser took it from its cache instead of asking the server. */
+const isCopy = made in seen;
+if (!isCopy) {
+  seen[made] = Date.now();
+  // Only the latest pages matter; going back further is rare.
+  const latest = Object.entries(seen).sort(([, a], [, b]) => b - a).slice(0, 100);
+  store.setItem("seen", JSON.stringify(Object.fromEntries(latest)));
+}
+const openedAt = seen[made];
+addEventListener("pageshow", (e) => {
   // Out of date, whether kept in memory or in the browser's cache. A reload keeps the scroll position.
-  if (+store.getItem(CHANGED) > openedAt) location.reload();
+  // A new page is never reloaded here: its first pageshow only comes once its images are in, and in
+  // the reader the reading itself has changed things by then.
+  if ((e.persisted || isCopy) && +store.getItem(CHANGED) > openedAt) location.reload();
 });
 
 // Opened just after reading: the last progress can reach the server after this page was made,
@@ -33,8 +35,8 @@ const ASK_WITHIN = 15000, ASK_AFTER = 400;
   if (isFresh && changed && changed <= openedAt && openedAt - changed < ASK_WITHIN && !location.pathname.startsWith("/r/")) {
     setTimeout(async () => {
       try {
-        const made = document.documentElement.dataset.made.split("-")[0];
-        const reply = await fetch(`/api/stale?made=${made}`, { cache: "no-store" });
+        const stamp = document.documentElement.dataset.made.split("-")[0];
+        const reply = await fetch(`/api/stale?made=${stamp}`, { cache: "no-store" });
         if (reply.ok && (await reply.text()) === "1") location.reload();
       } catch { /* the page stays as it is */ }
     }, ASK_AFTER);
@@ -78,10 +80,22 @@ document.addEventListener("click", (e) => {
 /* ---- dialogs ---- */
 const saveSetting = (key, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `yomu_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+  document.cookie = `mangarove_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
   document.documentElement.dataset[key] = value;
   markChanged(); // pages kept in memory behind this one were made with the old setting
 };
+{
+  // Settings saved before the rename to Mangarove: move them to the new names once.
+  const cookies = Object.fromEntries(document.cookie.split("; ").filter(Boolean).map((c) => c.split(/=(.*)/s)));
+  for (const [name, value] of Object.entries(cookies)) {
+    if (!name.startsWith("yomu_")) continue;
+    const key = name.slice(5);
+    // The page already shows these settings, so this is no change to reload for.
+    const secure = location.protocol === "https:" ? "; secure" : "";
+    if (!(`mangarove_${key}` in cookies)) document.cookie = `mangarove_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = `${name}=; path=/; max-age=0`;
+  }
+}
 {
   // Until version 0.2 the quality was kept here.
   const old = localStorage.getItem("quality");
@@ -116,7 +130,7 @@ document.getElementById("settings-form").addEventListener("change", ({ target })
 /* ---- the menu: fold the categories, and order or hide places ---- */
 const keep = (name, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `yomu_${name}=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
+  document.cookie = `mangarove_${name}=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
   markChanged();
 };
 document.addEventListener("click", (e) => {

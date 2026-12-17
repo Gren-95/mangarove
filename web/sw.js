@@ -66,9 +66,9 @@ async function networkFirst(request) {
     if (saved) racers.push(wait(PATIENCE).then(() => { throw new Error("slow"); }));
     reply = await Promise.race(racers);
     if (reply.status < 500) return reply;
-    // Yomu's own error page: Suwayomi or a source failed, Yomu itself is fine.
-    if (reply.headers.has("x-yomu-error")) return saved ?? reply;
-    reason = "down"; // the proxy answered for a Yomu that is not running
+    // Mangarove's own error page: Suwayomi or a source failed, Mangarove itself is fine.
+    if (reply.headers.has("x-mangarove-error")) return saved ?? reply;
+    reason = "down"; // the proxy answered for a Mangarove that is not running
   } catch (error) {
     reason = error.message === "slow" ? "slow" : self.navigator.onLine === false ? "network" : "unreachable";
   }

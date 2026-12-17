@@ -1,6 +1,6 @@
 "use strict";
 const send = (url, body) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) })
+  fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) })
     .then((reply) => { if (!reply.ok) throw new Error(reply.status); markChanged(); });
 const change = (ids, action) => send("/api/chapters", { ids, action });
 

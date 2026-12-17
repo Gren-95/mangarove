@@ -1710,8 +1710,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "yomu"
-version = "0.7.2"
+name = "mangarove"
+version = "0.8.0"
 dependencies = [
  "axum",
  "fast_image_resize",

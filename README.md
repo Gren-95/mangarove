@@ -1,9 +1,11 @@
-# Yomu
+# Mangarove
 
 A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library.
 
-Yomu is a small Rust server that sends finished HTML, with a few KB of JavaScript on top. Suwayomi
-keeps doing the hard part: sources, library, progress and downloads. Yomu only talks to its API, so
+Formerly called Yomu. Updating from it? See [CHANGELOG.md](CHANGELOG.md).
+
+Mangarove is a small Rust server that sends finished HTML, with a few KB of JavaScript on top. Suwayomi
+keeps doing the hard part: sources, library, progress and downloads. Mangarove only talks to its API, so
 you can use it next to any other Suwayomi client.
 
 ## Features
@@ -37,25 +39,25 @@ on in Suwayomi itself.
 
 ## Run it
 
-**Yomu has no login.** Anyone who can reach it can read and change your library, so put it behind a
+**Mangarove has no login.** Anyone who can reach it can read and change your library, so put it behind a
 reverse proxy that asks for one.
 
-[compose.example.yaml](compose.example.yaml) starts Suwayomi and Yomu together. If Suwayomi already runs:
+[compose.example.yaml](compose.example.yaml) starts Suwayomi and Mangarove together. If Suwayomi already runs:
 
 ```sh
-docker build -t yomu .
-docker run -d --name yomu \
+docker build -t mangarove .
+docker run -d --name mangarove \
   -e SUWAYOMI_URL=http://your-suwayomi:4567 \
   -e LISTEN=0.0.0.0:8080 \
   -p 127.0.0.1:8080:8080 \
-  -v yomu-data:/data \
-  yomu
+  -v mangarove-data:/data \
+  mangarove
 ```
 
 | Setting | Default in the image | Meaning |
 |---|---|---|
 | `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself |
-| `LISTEN` | `unix:/run/yomu/yomu.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
+| `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
 | `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
@@ -88,7 +90,7 @@ The image is built for x86-64. Building runs the tests.
 
 ## Support
 
-If Yomu is useful to you, you can [buy me a coffee](https://paypal.me/gren9559).
+If Mangarove is useful to you, you can [buy me a coffee](https://paypal.me/gren9559).
 
 ## License
 

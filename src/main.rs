@@ -155,8 +155,8 @@ impl From<String> for Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         eprintln!("error: {}", self.0);
-        // Tells the service worker that Yomu answered, so this is not taken for "Yomu is down".
-        (StatusCode::BAD_GATEWAY, [("x-yomu-error", "1")], views::failure()).into_response()
+        // Tells the service worker that Mangarove answered, so this is not taken for "Mangarove is down".
+        (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], views::failure()).into_response()
     }
 }
 
@@ -281,7 +281,10 @@ async fn home(
     };
     let mut shown: Vec<_> = cards.iter().filter(|card| view.admits(card)).cloned().collect();
     view.sort.apply(&mut shown);
-    let cookie = [(header::SET_COOKIE, settings::remember(&view))];
+    let cookie = axum::response::AppendHeaders([
+        (header::SET_COOKIE, settings::remember(&view)),
+        (header::SET_COOKIE, settings::forget_legacy_library()),
+    ]);
     Ok((cookie, views::library(&shown, &menus, &frame, &view)).into_response())
 }
 
@@ -573,7 +576,7 @@ async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    outcome(app.automation.send("Yomu can reach you here. New chapters will be listed in this chat.").await)
+    outcome(app.automation.send("Mangarove can reach you here. New chapters will be listed in this chat.").await)
 }
 
 async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
@@ -753,9 +756,10 @@ fn picture(mime: &str, cache: &'static str, body: Body) -> Response {
     ([(header::CONTENT_TYPE, mime.to_string()), (header::CACHE_CONTROL, cache.to_string())], body).into_response()
 }
 
-/// Other sites cannot send this header, so it stops cross-site requests.
+/// Other sites cannot send this header, so it stops cross-site requests. Chapters kept on a
+/// device before the rename still have scripts that send the old name.
 fn is_own_request(headers: &HeaderMap) -> bool {
-    headers.contains_key("x-yomu")
+    headers.contains_key("x-mangarove") || headers.contains_key("x-yomu")
 }
 
 fn outcome(result: Result<(), String>) -> Response {

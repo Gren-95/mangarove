@@ -1,14 +1,14 @@
-# Suwayomi and Yomu together. Copy this file to compose.yaml, then: docker compose up -d
+# Suwayomi and Mangarove together. Copy this file to compose.yaml, then: docker compose up -d
 #
-# Yomu has no login. It is only published on this machine (127.0.0.1), so put a reverse
+# Mangarove has no login. It is only published on this machine (127.0.0.1), so put a reverse
 # proxy that asks for a login in front of it before opening it to anyone else.
 
 services:
-  yomu:
+  mangarove:
     # No ready made image yet, so this builds it. The first time takes a few minutes.
-    build: https://github.com/Gren-95/yomu.git
-    image: yomu:latest
-    container_name: yomu
+    build: https://github.com/Gren-95/mangarove.git
+    image: mangarove:latest
+    container_name: mangarove
     restart: unless-stopped
     depends_on:
       - suwayomi
@@ -20,12 +20,12 @@ services:
       LISTEN: 0.0.0.0:8080
       # Address of your site, for the link in Telegram messages.
       # PUBLIC_URL: https://manga.example.com
-    # For messages about new chapters, put these two lines in yomu.env:
+    # For messages about new chapters, put these two lines in mangarove.env:
     #   TELEGRAM_BOT_TOKEN=...
     #   TELEGRAM_CHAT_ID=...
-    # env_file: yomu.env
+    # env_file: mangarove.env
     volumes:
-      - yomu-data:/data
+      - mangarove-data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -45,5 +45,5 @@ services:
       - suwayomi-data:/home/suwayomi/.local/share/Tachidesk
 
 volumes:
-  yomu-data:
+  mangarove-data:
   suwayomi-data:

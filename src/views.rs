@@ -64,7 +64,7 @@ icon_set!(
     "droplet", "tree", "flower1", "gem", "moon-stars", "music-note-beamed", "controller", "globe2", "eye",
 );
 
-/// The icon of a category, if it has one Yomu knows.
+/// The icon of a category, if it has one Mangarove knows.
 fn shelf_icon(category: &Category) -> Option<PreEscaped<&'static str>> {
     category.icon().and_then(named_icon)
 }
@@ -166,7 +166,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Marku
     document(title, "app.js", "pb-20 md:pb-0 md:pl-60", frame, html! {
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                span class="text-obi" { (icon!("book-half")) } "Yomu"
+                span class="text-obi" { (icon!("book-half")) } "Mangarove"
             }
             nav aria-label="Main" class="text-sm" {
                 div class="flex items-center" {
@@ -307,23 +307,23 @@ fn sidebar_dialog(settings: &Settings) -> Markup {
     })
 }
 
-const REPOSITORY: &str = "https://github.com/Gren-95/yomu";
+const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
 const DONATE: &str = "https://paypal.me/gren9559";
 const SHORTCUTS: [(&str, &str); 4] =
     [("/", "Search the library"), ("n or →", "Next chapter"), ("p or ←", "Previous chapter"), ("Esc", "Leave the reader")];
 
 fn about_dialog() -> Markup {
     let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
-    dialog("about", "About Yomu", html! {
+    dialog("about", "About Mangarove", html! {
         p class="text-sm text-mute" { "A fast web reader for your Suwayomi library." }
         // Filled in when the dialog opens, so pages do not wait for it.
-        dl id="about-facts" class="facts" data-source="/about" { dt { "Yomu" } dd { (env!("CARGO_PKG_VERSION")) } }
+        dl id="about-facts" class="facts" data-source="/about" { dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) } }
         h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
         dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
         p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
             (link(REPOSITORY.into(), "Source code"))
             (link(format!("{REPOSITORY}/issues"), "Report a problem"))
-            (link(DONATE.into(), "Support Yomu"))
+            (link(DONATE.into(), "Support Mangarove"))
         }
         p class="mt-2 text-xs text-mute" { "Free software under the GPL-3.0 license." }
     })
@@ -331,7 +331,7 @@ fn about_dialog() -> Markup {
 
 pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
     html! {
-        dt { "Yomu" } dd { (env!("CARGO_PKG_VERSION")) }
+        dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) }
         dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
         dt { "Library" } dd { (frame.total) @if frame.total == 1 { " title" } @else { " titles" } }
     }

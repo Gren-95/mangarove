@@ -22,10 +22,10 @@ COPY --from=css /build/web/ web/
 RUN touch src/main.rs && cargo test && cargo build --release
 
 FROM debian:bookworm-slim
-RUN useradd -u 3000 -U -M app && install -d -o app -g app /data /run/yomu
-COPY --from=build /build/target/release/yomu /usr/local/bin/yomu
+RUN useradd -u 3000 -U -M app && install -d -o app -g app /data /run/mangarove
+COPY --from=build /build/target/release/mangarove /usr/local/bin/mangarove
 USER app
 # Decoding images would otherwise keep far more memory than it uses: fewer pools, and large
 # buffers go back to the system right away.
-ENV LISTEN=unix:/run/yomu/yomu.sock DATA_DIR=/data MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576
-CMD ["yomu"]
+ENV LISTEN=unix:/run/mangarove/mangarove.sock DATA_DIR=/data MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576
+CMD ["mangarove"]

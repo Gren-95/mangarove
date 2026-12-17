@@ -52,11 +52,11 @@ pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
 }
 
 /// Holds the order of `PLACES` and which are hidden: `updates.browse.-history`.
-const SIDEBAR_COOKIE: &str = "yomu_sidebar";
+const SIDEBAR_COOKIE: &str = "mangarove_sidebar";
 /// `closed` when the categories under Library are folded away.
-const TREE_COOKIE: &str = "yomu_tree";
+const TREE_COOKIE: &str = "mangarove_tree";
 /// The page the app opens on.
-const START_COOKIE: &str = "yomu_start";
+const START_COOKIE: &str = "mangarove_start";
 
 /// Where the app opens: the library as it was last left, a category, or another place.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -87,10 +87,12 @@ impl Start {
     }
 }
 
-pub const COOKIE_PREFIX: &str = "yomu_";
+pub const COOKIE_PREFIX: &str = "mangarove_";
+/// Cookies from before the rename to Mangarove. Still read, so nobody loses their settings.
+const LEGACY_PREFIX: &str = "yomu_";
 
 /// Holds the last library view: category, sorting and filters.
-const LIBRARY_COOKIE: &str = "yomu_library";
+const LIBRARY_COOKIE: &str = "mangarove_library";
 
 #[derive(Clone)]
 pub struct Settings {
@@ -110,6 +112,11 @@ pub fn remember(view: &View) -> String {
     let address = view.with(|v| v.search.clear());
     let query = address.trim_start_matches("/?");
     format!("{LIBRARY_COOKIE}={query}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+}
+
+/// Removes the library cookie of the old name, which only the server can reach.
+pub fn forget_legacy_library() -> String {
+    format!("{LEGACY_PREFIX}library=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly")
 }
 
 impl Default for Settings {
@@ -147,7 +154,12 @@ impl Settings {
     /// Unknown names and values are ignored: cookies can hold anything.
     fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
-        for (name, value) in header.split(';').filter_map(|cookie| cookie.trim().split_once('=')) {
+        let pairs = header.split(';').filter_map(|cookie| cookie.trim().split_once('='));
+        // Old names first, so a cookie of the new name wins over one left from before.
+        let (legacy, current): (Vec<_>, Vec<_>) = pairs.partition(|(name, _)| name.starts_with(LEGACY_PREFIX));
+        let renamed = legacy.into_iter().map(|(name, value)| (format!("{COOKIE_PREFIX}{}", &name[LEGACY_PREFIX.len()..]), value));
+        for (name, value) in renamed.chain(current.into_iter().map(|(name, value)| (name.to_string(), value))) {
+            let name = name.as_str();
             match name {
                 SIDEBAR_COOKIE => settings.sidebar = sidebar(value),
                 TREE_COOKIE => settings.tree_open = value != "closed",
@@ -193,7 +205,7 @@ mod tests {
 
     #[test]
     fn reads_known_values_and_ignores_the_rest() {
-        let settings = Settings::from_cookies("other=1; yomu_gap=small; yomu_width=\"><script>; yomu_nope=1; yomu_quality=low");
+        let settings = Settings::from_cookies("other=1; mangarove_gap=small; mangarove_width=\"><script>; mangarove_nope=1; mangarove_quality=low");
         assert_eq!((settings.get("gap"), settings.get("width"), settings.get("quality")), ("small", "normal", "low"));
     }
 
@@ -203,12 +215,12 @@ mod tests {
         let cookie = remember(&view);
         let back = Settings::from_cookies(cookie.split(';').next().unwrap()).library;
         assert_eq!(back.address(), view.with(|v| v.search.clear()));
-        assert_eq!(Settings::from_cookies("yomu_library=sort=nonsense").library.address(), View::default().address());
+        assert_eq!(Settings::from_cookies("mangarove_library=sort=nonsense").library.address(), View::default().address());
     }
 
     #[test]
     fn sidebar_keeps_known_places_once_and_adds_missing_ones() {
-        let settings = Settings::from_cookies("yomu_sidebar=updates.-browse.nope.updates.-history; yomu_tree=closed");
+        let settings = Settings::from_cookies("mangarove_sidebar=updates.-browse.nope.updates.-history; mangarove_tree=closed");
         let order: Vec<_> = settings.sidebar.iter().map(|(k, shown)| format!("{}{k}", if *shown { "" } else { "-" })).collect();
         assert_eq!(order[..4], ["updates", "-browse", "-history", "bookmarks"]);
         assert_eq!(order.len(), PLACES.len());
@@ -218,10 +230,17 @@ mod tests {
 
     #[test]
     fn start_page_reads_places_and_categories() {
-        assert_eq!(Settings::from_cookies("yomu_start=cat-7").start, Start::Category(7));
-        assert_eq!(Settings::from_cookies("yomu_start=updates").start, Start::Place("updates"));
-        assert_eq!(Settings::from_cookies("yomu_start=automation").start, Start::Library);
+        assert_eq!(Settings::from_cookies("mangarove_start=cat-7").start, Start::Category(7));
+        assert_eq!(Settings::from_cookies("mangarove_start=updates").start, Start::Place("updates"));
+        assert_eq!(Settings::from_cookies("mangarove_start=automation").start, Start::Library);
         assert_eq!(Start::parse(&Start::Category(3).value()), Start::Category(3));
+    }
+
+    #[test]
+    fn cookies_from_before_the_rename_still_count_unless_newer_ones_exist() {
+        let settings = Settings::from_cookies("yomu_gap=large; yomu_quality=low; mangarove_quality=medium; yomu_library=sort=title&cat=4");
+        assert_eq!((settings.get("gap"), settings.get("quality")), ("large", "medium"));
+        assert_eq!(settings.library.category, Some(4));
     }
 
     #[test]
