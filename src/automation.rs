@@ -356,6 +356,7 @@ mod tests {
             categories: Nodes { nodes: vec![Id { id: category }] },
             status: String::new(),
             source: None,
+            genre: vec![],
         }
     }
 

@@ -3,6 +3,7 @@ mod browse;
 mod cached;
 mod decode;
 mod failure;
+mod extensions;
 mod filters;
 mod health;
 mod library;
@@ -65,6 +66,8 @@ pub struct App {
     saving: saving::Saving,
     /// Filters of each source; they only change with its extension.
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
+    /// Extensions being updated, and when updates were last looked for.
+    pub source_updates: extensions::Updates,
     /// Address of this site, from `PUBLIC_URL`.
     public_url: String,
 }
@@ -190,6 +193,7 @@ async fn main() {
         filters: Mutex::default(),
         covers: library::Covers::new(data.join("covers")),
         public_url: setting("PUBLIC_URL", "").trim_end_matches('/').to_string(),
+        source_updates: extensions::Updates::default(),
         api,
     });
     // Ready before the first visit.
@@ -206,6 +210,8 @@ async fn main() {
         .route("/r/{id}", get(reader))
         .route("/part/{id}", get(reader_part))
         .route("/browse", get(browse_home))
+        .route("/browse/extensions", get(extension_panel))
+        .route("/api/extensions", post(change_extensions))
         .route("/browse/{source}", get(browse_source))
         .route("/browse/{source}/part", get(browse_part))
         .route("/browse/{source}/filters", get(browse_filters))
@@ -380,6 +386,8 @@ pub struct Explained {
     pub manga: Option<suwayomi::Manga>,
     /// The chapter after the one that failed.
     pub next: Option<i64>,
+    /// The extension of its source, when it has an update that may fix this.
+    pub update: Option<extensions::Extension>,
 }
 
 async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
@@ -397,7 +405,14 @@ async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
         let index = list.iter().position(|c| c.id == chapter)?;
         next_index(list, index).map(|i| list[i].id)
     });
-    Explained { why, cause, manga, next }
+    let pkg = manga.as_ref().and_then(|m| m.source.as_ref()?.extension.as_ref().map(|e| e.pkg_name.clone()));
+    let update = match (pkg, why) {
+        (Some(pkg), failure::Why::GoneAtSource | failure::Why::SourceFailed) => {
+            app.api.extensions().await.ok().and_then(|all| all.into_iter().find(|e| e.pkg_name == pkg && e.has_update))
+        }
+        _ => None,
+    };
+    Explained { why, cause, manga, next, update }
 }
 
 #[derive(Deserialize)]
@@ -504,8 +519,52 @@ struct Search {
 }
 
 async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
-    let sources = app.source_list().await?;
-    Ok(views_browse::home(&sources, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
+    let (sources, panel) = tokio::join!(app.source_list(), extension_panel_html(&app));
+    Ok(views_browse::home(&sources?, panel, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
+}
+
+/// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
+async fn extension_panel_html(app: &App) -> Option<maud::Markup> {
+    let (installed, cards) = tokio::try_join!(app.api.extensions(), app.cards()).ok()?;
+    Some(views_browse::extensions(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()))
+}
+
+async fn extension_panel(State(app): Shared) -> Response {
+    extension_panel_html(&app).await.unwrap_or_default().into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+enum ExtensionChange {
+    /// Ask the stores for new versions.
+    Look,
+    /// Update these, or every one that has an update.
+    Update { ids: Option<Vec<String>> },
+}
+
+async fn change_extensions(State(app): Shared, headers: HeaderMap, Json(body): Json<ExtensionChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match body {
+        ExtensionChange::Look => outcome(app.source_updates.look(&app).await),
+        ExtensionChange::Update { ids } => {
+            let installed = match app.api.extensions().await {
+                Ok(installed) => installed,
+                Err(cause) => return outcome(Err(cause)),
+            };
+            // Only extensions that are installed and have an update; anything else is ignored.
+            let wanted: Vec<String> = installed
+                .into_iter()
+                .filter(|e| e.has_update && ids.as_ref().is_none_or(|ids| ids.contains(&e.pkg_name)))
+                .map(|e| e.pkg_name)
+                .collect();
+            if !wanted.is_empty() {
+                extensions::Updates::start(app.clone(), wanted);
+            }
+            StatusCode::NO_CONTENT.into_response()
+        }
+    }
 }
 
 #[derive(Deserialize)]

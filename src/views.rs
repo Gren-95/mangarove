@@ -350,6 +350,12 @@ pub fn chapter_failure(explained: &crate::Explained) -> Markup {
             @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
                 p class="break-words text-xs text-mute" { "The source said: " (explained.cause) }
             }
+            @if let Some(extension) = &explained.update {
+                div class="flex flex-wrap items-center gap-3 rounded-md bg-panel p-3 text-sm" {
+                    p class="min-w-0 flex-1" { "An update for this source is available. It often fixes this." }
+                    button class=(PRIMARY) data-extensions="update" data-pkg=(extension.pkg_name) data-then-reload { (icon!("cloud-download")) "Update" }
+                }
+            }
             div class="flex flex-wrap gap-2" {
                 @match (why, title) {
                     (Why::GoneAtSource, Some(manga)) => {

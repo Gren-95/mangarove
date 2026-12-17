@@ -51,6 +51,11 @@ impl Request {
 }
 
 impl Results {
+    /// After an extension changed, its results may differ.
+    pub fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+
     pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {
         if let Some((at, listing)) = self.0.lock().unwrap().get(&request) {
             if at.elapsed() < REMEMBERED {

@@ -209,6 +209,7 @@ mod tests {
             categories: Nodes { nodes: vec![] },
             status: "ONGOING".into(),
             source: None,
+            genre: vec![],
         }
     }
 

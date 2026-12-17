@@ -39,6 +39,9 @@ pub struct Card {
     pub categories: Nodes<Id>,
     pub status: String,
     pub source: Option<Source>,
+    /// Tags the source gives the title.
+    #[serde(default)]
+    pub genre: Vec<String>,
 }
 
 impl Card {
@@ -218,6 +221,15 @@ pub struct Manga {
 #[serde(rename_all = "camelCase")]
 pub struct Source {
     pub display_name: String,
+    /// The extension the source comes from, to know when it has an update.
+    #[serde(default)]
+    pub extension: Option<Pkg>,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Pkg {
+    pub pkg_name: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -285,7 +297,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 thumbnailUrl inLibraryAt status source{displayName} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+                 thumbnailUrl inLibraryAt status source{displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
                 json!({}),
             )
             .await?;
@@ -295,7 +307,7 @@ impl Suwayomi {
     pub async fn manga(&self, id: i64) -> Res<Manga> {
         let query = format!(
             "query($id:Int!){{manga(id:$id){{id title author description genre status realUrl inLibrary initialized \
-             source{{displayName}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
+             source{{displayName extension{{pkgName}}}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "id": id })).await?;
         let mut manga: Manga = parse(&data["manga"])?;
@@ -632,6 +644,28 @@ impl Suwayomi {
     pub async fn delete_downloads(&self, ids: &[i64]) -> Res<()> {
         self.gql(
             "mutation($ids:[Int!]!){deleteDownloadedChapters(input:{ids:$ids}){chapters{id}}}",
+            json!({ "ids": ids }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Installed extensions, with whether each has an update or no longer gets any.
+    pub async fn extensions(&self) -> Res<Vec<crate::extensions::Extension>> {
+        let data = self
+            .gql("{extensions(condition:{isInstalled:true}){nodes{pkgName name versionName hasUpdate isObsolete}}}", json!({}))
+            .await?;
+        parse(&data["extensions"]["nodes"])
+    }
+
+    /// Asks the extension stores for new versions.
+    pub async fn fetch_extensions(&self) -> Res<()> {
+        self.gql("mutation{fetchExtensions(input:{}){extensions{pkgName}}}", json!({})).await.map(drop)
+    }
+
+    pub async fn update_extensions(&self, ids: &[String]) -> Res<()> {
+        self.gql(
+            "mutation($ids:[String!]!){updateExtensions(input:{ids:$ids,patch:{update:true}}){extensions{pkgName}}}",
             json!({ "ids": ids }),
         )
         .await

@@ -1,7 +1,9 @@
 //! HTML for finding new titles.
 use crate::browse::{Listed, Request, Shown};
 use crate::library::encode;
-use crate::suwayomi::{Found, Listing, SourceInfo};
+use crate::extensions::{titles_of, Extension, State};
+use crate::suwayomi::{Card, Found, Listing, SourceInfo};
+use std::collections::HashMap;
 use crate::views::{dialog, layout, Frame, Place, BUTTON, CHIP, EMPTY, FIELD, PRIMARY};
 use maud::{html, Markup};
 
@@ -21,12 +23,13 @@ fn search_box(action: &str, label: &str, value: &str) -> Markup {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn home(sources: &[SourceInfo], search: &str, is_loose: bool, frame: &Frame) -> Markup {
+pub fn home(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
     layout("Browse", Place::Browse, frame, &Default::default(), html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Browse" }
             div class="mt-4 flex max-w-2xl" { (search_box("/browse", "Search all sources", search)) }
             @if search.is_empty() {
+                @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                 @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
                 ul class="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
                     @for source in sources {
@@ -49,6 +52,64 @@ pub fn home(sources: &[SourceInfo], search: &str, is_loose: bool, frame: &Frame)
             }
         }
     })
+}
+
+/// Source updates, how they go, and extensions that no longer get any, with the titles that use them.
+pub fn extensions(installed: &[Extension], cards: &[Card], states: &HashMap<String, State>, last_look: Option<i64>, is_busy: bool) -> Markup {
+    let updates: Vec<_> = installed.iter().filter(|e| e.has_update || states.contains_key(&e.pkg_name)).collect();
+    let obsolete: Vec<_> = installed.iter().filter(|e| e.is_obsolete).collect();
+    let can_update = installed.iter().any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(State::Waiting | State::Updating)));
+    let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok())
+        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string());
+    html! {
+        div data-busy[is_busy] {
+            div class="flex flex-wrap items-center gap-2 rounded-md bg-panel p-3 text-sm" {
+                p class="min-w-0 flex-1" {
+                    @if updates.is_empty() { "Sources are up to date." }
+                    @else { b { (updates.len()) @if updates.len() == 1 { " source update" } @else { " source updates" } } }
+                    span class="text-mute" { @if let Some(at) = &looked { " Looked " (at) "." } @else { " Not looked for updates since Mangarove started." } }
+                }
+                button class=(BUTTON) data-extensions="look" disabled[is_busy] title="Ask the extension stores for new versions" { (icon!("arrow-repeat")) "Look now" }
+                @if can_update { button class=(PRIMARY) data-extensions="update" disabled[is_busy] { (icon!("cloud-download")) "Update all" } }
+            }
+            @if !updates.is_empty() {
+                ul class="mt-1 text-sm" {
+                    @for extension in &updates {
+                        li class="flex min-h-11 items-center gap-3 border-b border-line px-1" {
+                            span class="min-w-0 flex-1 truncate" { (extension.name) span class="text-mute" { " " (extension.version_name) } }
+                            @match states.get(&extension.pkg_name) {
+                                Some(State::Waiting) => span class="text-mute" { "Waiting" },
+                                Some(State::Updating) => span class="text-obi" { "Updating…" },
+                                Some(State::Failed(cause)) => {
+                                    span class="truncate text-obi" title=(cause) { "Failed" }
+                                    button class=(BUTTON) data-extensions="update" data-pkg=(extension.pkg_name) disabled[is_busy] { "Try again" }
+                                },
+                                None => span class="text-mute" { "Update available" },
+                            }
+                        }
+                    }
+                }
+            }
+            @if !obsolete.is_empty() {
+                details class="mt-3 text-sm" {
+                    summary class="cursor-pointer py-2 text-obi" { (obsolete.len()) @if obsolete.len() == 1 { " extension no longer gets updates" } @else { " extensions no longer get updates" } }
+                    p class="pb-2 text-mute" { "When their sites change, these break for good. Move their titles to another source." }
+                    @for extension in &obsolete {
+                        h3 class="mt-2 font-semibold" { (extension.name) }
+                        ul {
+                            @for card in titles_of(cards, &extension.pkg_name) {
+                                li class="flex items-center" {
+                                    a href={ "/m/" (card.id) } class="flex-1 truncate py-2" { (card.title) }
+                                    a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) "Move" }
+                                }
+                            }
+                            @if titles_of(cards, &extension.pkg_name).is_empty() { li class="py-1 text-mute" { "No titles in your library use it." } }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Switches between exact and all results of the same search.
