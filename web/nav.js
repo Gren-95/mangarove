@@ -6,11 +6,28 @@ const CHANGED = "changed", LIBRARY = "library";
 /** Reading or marking chapters makes the pages behind this one out of date. */
 function markChanged() { store.setItem(CHANGED, Date.now()); }
 
-const openedAt = Date.now();
-addEventListener("pageshow", (e) => {
-  // Restored from memory: reload if needed. A reload keeps the scroll position.
-  if (e.persisted && +store.getItem(CHANGED) > openedAt) location.reload();
+// When this page was first shown. The server marks every page it sends, so a copy the browser
+// kept and shows again on going back is recognised, and keeps its first time.
+const openedAt = (() => {
+  const made = document.documentElement.dataset.made;
+  const seen = JSON.parse(store.getItem("seen") ?? "{}");
+  if (!(made in seen)) {
+    seen[made] = Date.now();
+    // Only the latest pages matter; going back further is rare.
+    const latest = Object.entries(seen).sort(([, a], [, b]) => b - a).slice(0, 100);
+    store.setItem("seen", JSON.stringify(Object.fromEntries(latest)));
+  }
+  return seen[made];
+})();
+addEventListener("pageshow", () => {
+  // Out of date, whether kept in memory or in the browser's cache. A reload keeps the scroll position.
+  if (+store.getItem(CHANGED) > openedAt) location.reload();
 });
+
+/** Waits a little for progress still on its way, so the next page shows it. Set by the reader. */
+let beforeLeaving = () => Promise.resolve();
+const LEAVE_PATIENCE = 1000;
+const leave = (go) => Promise.race([beforeLeaving(), new Promise((resolve) => setTimeout(resolve, LEAVE_PATIENCE))]).then(go, go);
 
 const rememberLibrary = () => { if (location.pathname === "/") store.setItem(LIBRARY, location.pathname + location.search); };
 addEventListener("pagehide", rememberLibrary);
@@ -24,9 +41,12 @@ document.addEventListener("click", (e) => {
   // The reader keeps one history entry, so the entry behind it is always what opened it.
   if (cameFromHere && (inReader || !from.startsWith("/r/"))) {
     e.preventDefault();
-    history.back();
-  } else if (link.getAttribute("href") === "/") {
-    link.href = store.getItem(LIBRARY) || "/";
+    leave(() => history.back());
+  } else if (inReader) {
+    e.preventDefault();
+    leave(() => location.assign(link.href));
+  } else if (link.getAttribute("href").startsWith("/?")) {
+    link.href = store.getItem(LIBRARY) || link.href; // the library as it was left, search included
   }
 });
 

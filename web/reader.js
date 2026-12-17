@@ -8,6 +8,11 @@ const root = document.documentElement;
 // Screens left in the chapter when the next one is added.
 const LOAD_AHEAD = { early: 4, late: 1 };
 const SAVE_DELAY = 700;
+// Pauses before a page that did not load is asked for again by itself; after these, ask the reader.
+const RETRY_PAUSES = [2000, 6000];
+// The exact place is kept for this many chapters.
+const PLACES_KEPT = 200;
+const PLACE_DELAY = 400;
 
 const send = (url, body, keepalive = false) =>
   fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-yomu": "1" }, body: JSON.stringify(body) })
@@ -18,27 +23,25 @@ const setting = (name) => root.dataset[name];
 addEventListener("setting", ({ detail }) => {
   if (detail !== "quality") return locate();
   // Pages that are already loaded have the old quality, so start again from this page.
+  remember();
   flush(true);
   const save = part && !("read" in part.dataset) ? saveProgress({ id: +part.dataset.id, page, read: false }, true) : Promise.resolve();
   save.catch(() => {}).finally(() => location.reload());
 });
 
 /* ---- loading pages: one after another, so the page being read always comes first ---- */
+const withQuality = (src) => (setting("quality") === "original" ? src : `${src}&q=${setting("quality")}`);
 let loading = false;
 function pump() {
   if (loading) return;
   const page = strip.querySelector("img[data-src].urgent") || strip.querySelector("img[data-src]");
   if (!page) return;
   loading = true;
-  const done = (ok) => {
-    loading = false;
-    page.classList.remove("unsized", "urgent");
-    page.classList.toggle("failed", !ok);
-    pump();
-  };
-  page.onload = () => done(true);
-  page.onerror = () => { page.dataset.retry = page.src; done(false); };
-  page.src = setting("quality") === "original" ? page.dataset.src : `${page.dataset.src}&q=${setting("quality")}`;
+  const src = page.dataset.src;
+  const done = () => { loading = false; pump(); };
+  page.onload = () => { page.classList.remove("unsized", "urgent"); done(); };
+  page.onerror = () => { page.classList.remove("urgent"); broken(page, src); done(); };
+  page.src = withQuality(src);
   page.removeAttribute("data-src");
 }
 const near = new IntersectionObserver((entries) => {
@@ -46,8 +49,63 @@ const near = new IntersectionObserver((entries) => {
   pump();
 }, { rootMargin: "100% 0px" });
 
+/* ---- pages that did not load ---- */
+// A failed page is replaced by a box of the same height, so nothing above or below moves while it
+// is asked for again. The image loads on its own and takes the box's place once it is there.
+const failed = new Map(); // box -> { img, src, number, tries, isLoading }
+function broken(img, src) {
+  const box = $("failed-page").content.firstElementChild.cloneNode(true);
+  // A broken image loses its shape, so take it from the size the server gave, if it knew one.
+  const [width, height] = [+img.getAttribute("width"), +img.getAttribute("height")];
+  if (width && height) box.style.aspectRatio = `${width} / ${height}`;
+  else box.style.height = `${Math.max(img.getBoundingClientRect().height, 192)}px`;
+  const number = [...img.parentElement.querySelectorAll(".page")].indexOf(img) + 1;
+  img.replaceWith(box);
+  failed.set(box, { img, src, number, tries: 0, isLoading: false });
+  later(box);
+}
+function describe(box, text, canRetry) {
+  box.querySelector(".failed-text").textContent = text;
+  box.querySelector("[data-retry]").hidden = !canRetry;
+}
+const isWaitingForYou = (entry) => entry.tries >= RETRY_PAUSES.length && !entry.isLoading;
+function later(box) {
+  const entry = failed.get(box);
+  if (entry.tries < RETRY_PAUSES.length) {
+    describe(box, `Page ${entry.number} did not load. Trying again…`, false);
+    setTimeout(() => retry(box), RETRY_PAUSES[entry.tries++]);
+  } else {
+    describe(box, `Page ${entry.number} did not load`, true);
+  }
+  offerAll();
+}
+function retry(box) {
+  const entry = failed.get(box);
+  if (!entry || entry.isLoading) return;
+  entry.isLoading = true;
+  describe(box, `Loading page ${entry.number}…`, false);
+  offerAll();
+  const { img } = entry;
+  img.onload = () => {
+    failed.delete(box);
+    img.classList.remove("unsized");
+    box.replaceWith(img);
+    offerAll();
+    locate();
+  };
+  img.onerror = () => { entry.isLoading = false; later(box); };
+  // A new address, so no cache can answer with the failure again.
+  img.src = `${withQuality(entry.src)}&retry=${Date.now()}`;
+}
+/** "Try all again" shows when more than one page waits for a tap. */
+function offerAll() {
+  const waiting = [...failed.values()].filter(isWaitingForYou).length;
+  for (const box of failed.keys()) box.querySelector("[data-retry-all]").hidden = waiting < 2 || !isWaitingForYou(failed.get(box));
+}
+const retryAll = () => { for (const box of failed.keys()) retry(box); };
+
 /* ---- chapters ---- */
-let busy = false;
+let busy = false, isOfflineEnd = false;
 const parts = () => strip.children;
 function adopt(part) {
   for (const page of part.querySelectorAll("img")) near.observe(page);
@@ -69,21 +127,39 @@ async function addNext() {
     adopt(part);
     showDevice();
     busy = false;
-  } catch {
-    $("stuck").hidden = false; // busy stays set until "Try again"
+  } catch (error) {
+    // busy stays set until "Try again" or the connection returns.
+    if (error instanceof TypeError && !(last.dataset.next in onDevice.read())) {
+      // No connection, and the next chapter was not kept: the way out, not a button that cannot work.
+      isOfflineEnd = true;
+      $("end-text").textContent = "The next chapter is not on this device.";
+      $("end").hidden = false;
+    } else {
+      $("stuck").hidden = false;
+    }
   }
 }
-$("again").onclick = () => { busy = false; addNext(); };
+function tryNextAgain() {
+  isOfflineEnd = false;
+  $("end").hidden = true;
+  busy = false;
+  addNext();
+}
+$("again").onclick = tryNextAgain;
+addEventListener("online", () => {
+  if (isOfflineEnd || !$("stuck").hidden) tryNextAgain();
+  retryAll();
+});
 
 /* ---- where am I ---- */
-let part = null, page = -1, timer = 0, pending = null;
+let part = null, page = -1, timer = 0, pending = null, saving = Promise.resolve();
 function flush(keepalive = false) {
   clearTimeout(timer);
   if (!pending) return;
   const body = pending;
   pending = null;
   markChanged();
-  saveProgress(body, keepalive);
+  saving = saveProgress(body, keepalive).catch(() => {});
 }
 function note(chapter, index, read) {
   if ("read" in chapter.dataset) return; // never move a finished chapter back
@@ -96,11 +172,36 @@ function note(chapter, index, read) {
   clearTimeout(timer);
   if (read) flush(); else timer = setTimeout(flush, SAVE_DELAY);
 }
+// Leaving through the back arrow waits a moment for the last progress (web/nav.js).
+beforeLeaving = () => { remember(); flush(true); return saving; };
+
+/* ---- the exact place: how far down the page, kept on this device ---- */
+// Suwayomi only stores the page. Pages of long strips can be many screens tall, so the share of the
+// page that was scrolled past is kept too. As a share it fits any screen, width and quality.
+const places = deviceStore("places"); // chapter id -> { page, offset, at }
+const ended = new Set(); // chapters whose end was reached here
+let placeTimer = 0;
+function remember() {
+  clearTimeout(placeTimer);
+  if (!moved || !part || page < 0) return;
+  const id = part.dataset.id;
+  const box = part.getBoundingClientRect();
+  if (box.bottom <= innerHeight + 2) return; // at the end the place is forgotten, not kept
+  const current = part.querySelectorAll(".page")[page].getBoundingClientRect();
+  const offset = Math.min(1, Math.max(0, (innerHeight / 2 - current.top) / current.height));
+  places.edit((all) => {
+    all[id] = { page, offset: Math.round(offset * 1e4) / 1e4, at: Date.now() };
+    const ids = Object.keys(all);
+    if (ids.length > PLACES_KEPT) ids.sort((a, b) => all[a].at - all[b].at).slice(0, ids.length - PLACES_KEPT).forEach((old) => delete all[old]);
+  });
+}
+const rememberSoon = () => { clearTimeout(placeTimer); placeTimer = setTimeout(remember, PLACE_DELAY); };
+
 function locate() {
   const middle = innerHeight / 2;
   let current = parts()[0];
   for (const candidate of parts()) if (candidate.getBoundingClientRect().top <= middle) current = candidate;
-  const pages = current.querySelectorAll("img");
+  const pages = current.querySelectorAll(".page");
   let low = 0, high = pages.length - 1;
   while (low < high) {
     const mid = (low + high + 1) >> 1;
@@ -108,9 +209,16 @@ function locate() {
   }
   // Every chapter that has been scrolled past is finished.
   for (const candidate of parts()) {
-    const images = candidate.querySelectorAll("img");
-    const loaded = !images[images.length - 1].classList.contains("unsized");
-    if (loaded && candidate.getBoundingClientRect().bottom <= innerHeight + 2) note(candidate, images.length - 1, true);
+    const all = candidate.querySelectorAll(".page");
+    const loaded = !all[all.length - 1].classList.contains("unsized");
+    if (loaded && candidate.getBoundingClientRect().bottom <= innerHeight + 2) {
+      const id = candidate.dataset.id;
+      if (!ended.has(id)) {
+        ended.add(id);
+        if (id in places.read()) places.edit((kept) => { delete kept[id]; });
+      }
+      note(candidate, all.length - 1, true);
+    }
   }
   if (current !== part) {
     part = current;
@@ -142,6 +250,7 @@ function locate() {
     $("count").textContent = `${page + 1} / ${pages.length}`;
     if (moved) note(part, page, false);
   }
+  if (moved) rememberSoon();
   if (root.scrollHeight - scrollY - innerHeight < innerHeight * LOAD_AHEAD[setting("ahead")]) addNext();
 }
 
@@ -162,14 +271,10 @@ addEventListener("scroll", () => {
 for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => { moved = true; }, { passive: true });
 
 strip.addEventListener("click", (e) => {
-  const image = e.target;
-  if (image.classList.contains("failed")) {
-    image.dataset.src = image.dataset.retry.replace(/&q=\w+$/, "");
-    image.classList.replace("failed", "unsized");
-    image.classList.add("urgent");
-    image.removeAttribute("src");
-    return pump();
-  }
+  const button = e.target.closest("button");
+  const box = e.target.closest(".page-failed");
+  if (button && box) return "retryAll" in button.dataset ? retryAll() : retry(box);
+  if (box) return;
   root.classList.toggle("immersed");
 });
 $("mark").onclick = async () => {
@@ -199,25 +304,39 @@ for (const holder of ["bottom", "toc"]) $(holder).addEventListener("click", (e) 
   const link = e.target.closest("a[href]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  remember();
   flush(true);
   location.replace(link.href);
 });
-addEventListener("pagehide", () => flush(true));
-document.addEventListener("visibilitychange", () => { if (document.hidden) flush(true); });
+// Also when the system closes the app in the background: it is hidden first.
+addEventListener("pagehide", () => { remember(); flush(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { remember(); flush(true); } });
 
 /* ---- start ---- */
 history.scrollRestoration = "manual";
 const first = parts()[0];
+const firstPages = () => first.querySelectorAll(".page");
 // Progress made without a connection is newer than what the server put in the page.
 const offlineProgress = unsent.read()[first.dataset.id];
-const start = offlineProgress && !offlineProgress.read ? offlineProgress.page : +first.dataset.start;
-const images = first.querySelectorAll("img");
-for (const image of [...images].slice(start, start + 2)) image.classList.add("urgent");
-if (start > 0) {
-  const target = images[start];
-  const jump = () => { if (!moved) target.scrollIntoView(); };
-  jump();
-  target.addEventListener("load", jump, { once: true });
+let start = offlineProgress && !offlineProgress.read ? offlineProgress.page : +first.dataset.start;
+// The exact place, unless the server knows of a later page because reading went on elsewhere.
+const kept = places.read()[first.dataset.id];
+const isKept = !!kept && kept.page >= start && kept.page < firstPages().length;
+if (isKept) start = kept.page;
+start = Math.min(start, firstPages().length - 1);
+for (const image of [...firstPages()].slice(start, start + 2)) image.classList.add("urgent");
+if (start > 0 || (isKept && kept.offset > 0)) {
+  // Pages above may still change height as they load, so keep the place until the reader scrolls.
+  const anchor = isKept ? innerHeight / 2 : 0;
+  const offset = isKept ? kept.offset : 0;
+  const settle = () => {
+    if (moved) return watcher.disconnect();
+    const box = firstPages()[start].getBoundingClientRect();
+    scrollTo(0, scrollY + box.top + offset * box.height - anchor);
+  };
+  const watcher = new ResizeObserver(settle);
+  watcher.observe(strip);
+  settle();
 }
 adopt(first);
 locate();

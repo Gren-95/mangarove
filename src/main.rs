@@ -7,6 +7,7 @@ mod library;
 mod migrate;
 mod pages;
 mod prune;
+mod saving;
 mod quality;
 mod search;
 mod settings;
@@ -58,11 +59,18 @@ pub struct App {
     pub automation: automation::Automation,
     /// The chapter that last reported progress.
     reading: AtomicI64,
+    /// Progress on its way to Suwayomi.
+    saving: saving::Saving,
     /// Filters of each source; they only change with its extension.
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
 }
 
 impl App {
+    /// Lets progress that is being saved arrive first, so the page shows it.
+    async fn settle(&self) {
+        self.saving.settle(saving::LIMIT).await;
+    }
+
     async fn cards(&self) -> Result<Vec<Card>, String> {
         self.library.get(&self.api, |api| async move { api.library().await }).await
     }
@@ -147,7 +155,8 @@ impl From<String> for Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         eprintln!("error: {}", self.0);
-        (StatusCode::BAD_GATEWAY, views::failure()).into_response()
+        // Tells the service worker that Yomu answered, so this is not taken for "Yomu is down".
+        (StatusCode::BAD_GATEWAY, [("x-yomu-error", "1")], views::failure()).into_response()
     }
 }
 
@@ -164,6 +173,7 @@ async fn main() {
         sources: Cached::new(),
         results: browse::Results::default(),
         reading: AtomicI64::new(-1),
+        saving: saving::Saving::default(),
         automation: automation::Automation::new(
             data.join("automation.json"),
             setting("TELEGRAM_BOT_TOKEN", ""),
@@ -248,6 +258,7 @@ async fn home(
     RawQuery(query): RawQuery,
     Query(view): Query<View>,
 ) -> Result<Response, Failure> {
+    app.settle().await;
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
     // Only the bare address opens the start page; every link in the app carries a view.
     if query.is_none() {
@@ -286,6 +297,7 @@ async fn manga(
     Path(id): Path<i64>,
     Query(only): Query<Only>,
 ) -> Result<Response, Failure> {
+    app.settle().await;
     let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
     // A title fresh from the results only has a name so far.
     if !manga.in_library && (!manga.initialized || manga.chapters.nodes.is_empty()) {
@@ -298,6 +310,7 @@ async fn manga(
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
+    app.settle().await;
     let manga = app.api.manga(id).await?;
     let list = &manga.chapters.nodes;
     let target = list.iter().find(|c| !c.is_read).or(list.last());
@@ -343,6 +356,7 @@ struct UpdatesQuery {
 }
 
 async fn updates_page(State(app): Shared, settings: Settings, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
+    app.settle().await;
     let feed = async {
         if query.from == 0 {
             app.latest_updates().await
@@ -526,6 +540,7 @@ struct ReadQuery {
 }
 
 async fn history(State(app): Shared, settings: Settings, Query(query): Query<ReadQuery>) -> Result<Response, Failure> {
+    app.settle().await;
     let (chapters, older) = app.api.history(query.from.min(1_000_000)).await?;
     let now = jiff::Zoned::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
@@ -561,6 +576,7 @@ async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    app.settle().await;
     let days = updates::by_title(app.api.bookmarks().await?);
     Ok(views_lists::bookmarks(&days, &app.frame(settings).await).into_response())
 }
@@ -762,8 +778,12 @@ async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progr
     if !is_own_request(&headers) || body.page < 0 {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let result = app.api.save_progress(body.id, body.page, body.read).await;
-    app.forget();
+    let result = {
+        let _turn = app.saving.start();
+        let result = app.api.save_progress(body.id, body.page, body.read).await;
+        app.forget();
+        result
+    };
     if body.read && result.is_ok() {
         app.mark_updates(&[body.id], true);
     }

@@ -2,11 +2,13 @@
 "use strict";
 const SHELL = `shell-${VERSION}`;
 const PATIENCE = 4000; // ms to wait for the network when a saved copy exists
+const PROBE_AFTER = 2000; // ms without an answer before asking whether the server is there at all
+const PROBE_LIMIT = 2000; // ms that question may take
 
 /** Pages are stored without their quality, so they are found whatever is chosen later. */
 const keyOf = (url) => {
   const key = new URL(url);
-  if (key.pathname.startsWith("/img/")) key.searchParams.delete("q");
+  if (key.pathname.startsWith("/img/")) { key.searchParams.delete("q"); key.searchParams.delete("retry"); }
   return key.href;
 };
 
@@ -27,19 +29,55 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 
 const savedFirst = async (request) => (await caches.match(keyOf(request.url))) ?? fetch(request);
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** True when the server answers at all. A sign in redirect is an answer too. */
+async function isReachable() {
+  try {
+    const reply = await fetch("/healthz", { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(PROBE_LIMIT) });
+    return reply.type === "opaqueredirect" || reply.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Rejects once the server is known to be out of reach; never settles while it answers. */
+async function unreachable() {
+  await wait(PROBE_AFTER);
+  if (await isReachable()) return new Promise(() => {}); // slow for a reason, such as a first visit to a title
+  throw new Error("unreachable");
+}
+
+/** The page with the kept chapters, saying what went wrong. */
+async function offlinePage(reason) {
+  const page = await caches.match("/offline");
+  if (!page) return null;
+  const html = (await page.text()).replace("<html ", `<html data-offline="${reason}" `);
+  return new Response(html, { headers: page.headers });
+}
+
 async function networkFirst(request) {
   const saved = await caches.match(keyOf(request.url));
   const network = fetch(request);
+  network.catch(() => {});
+  let reply = null, reason;
   try {
-    const late = new Promise((_, reject) => { if (saved) setTimeout(reject, PATIENCE); });
-    const reply = await Promise.race([network, late]);
+    const racers = [network, unreachable()];
+    if (saved) racers.push(wait(PATIENCE).then(() => { throw new Error("slow"); }));
+    reply = await Promise.race(racers);
     if (reply.status < 500) return reply;
-    if (!saved) return reply;
-  } catch {
-    network.catch(() => {});
+    // Yomu's own error page: Suwayomi or a source failed, Yomu itself is fine.
+    if (reply.headers.has("x-yomu-error")) return saved ?? reply;
+    reason = "down"; // the proxy answered for a Yomu that is not running
+  } catch (error) {
+    reason = error.message === "slow" ? "slow" : self.navigator.onLine === false ? "network" : "unreachable";
   }
   if (saved) return saved;
-  return (request.mode === "navigate" && (await caches.match("/offline"))) || Response.error();
+  if (request.mode === "navigate") {
+    const page = await offlinePage(reason);
+    if (page) return page;
+  }
+  return reply ?? Response.error();
 }
 
 self.addEventListener("fetch", (e) => {

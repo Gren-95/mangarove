@@ -147,7 +147,18 @@ function listDevice() {
 }
 if (deviceList) {
   addEventListener("device", listDevice);
-  document.getElementById("device-offline").hidden = location.pathname === "/offline" && navigator.onLine;
+  // Set by web/sw.js when it shows this page in place of one that could not be loaded.
+  const REASONS = {
+    network: "This device has no network.",
+    unreachable: "The server cannot be reached. Away from home, the VPN may be off.",
+    down: "The server answers, but Yomu is not running.",
+    slow: "The server is taking too long.",
+  };
+  const reason = document.documentElement.dataset.offline || (navigator.onLine ? "" : "network");
+  document.getElementById("device-offline").hidden = !reason;
+  document.getElementById("device-reason").textContent = REASONS[reason] ?? "";
+  // This page stands in for the one that was asked for, so loading it again asks for that one.
+  document.getElementById("device-again").addEventListener("click", () => location.reload());
   document.getElementById("device").addEventListener("click", (e) => {
     const button = e.target.closest("button");
     if (button?.dataset.drop) dropChapters([button.dataset.drop]);

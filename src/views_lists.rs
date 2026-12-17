@@ -191,7 +191,13 @@ pub fn device(frame: &Frame) -> Markup {
     layout("On this device", Place::Device, frame, &Default::default(), html! {
         main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "On this device" }
-            p id="device-offline" hidden class="mt-3 rounded-md bg-panel p-3 text-sm" { "No connection to the server. You can read what is kept here; your progress is sent later." }
+            // web/offline.js fills in why, from what web/sw.js found.
+            div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-panel p-3 text-sm" {
+                p class="min-w-0 flex-1" {
+                    span id="device-reason" {} " You can read what is kept here; your progress is sent later."
+                }
+                button id="device-again" class={ (BUTTON) " border border-line" } { (icon!("arrow-repeat")) "Try again" }
+            }
             p id="device-empty" hidden class=(EMPTY) { "Nothing here yet. Open the menu of a chapter and choose Keep on this device." }
             div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-mute" {
                 span id="device-total" {}

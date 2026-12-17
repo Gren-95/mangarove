@@ -100,7 +100,13 @@
 
   .page { display: block; width: 100%; height: auto; }
   .page.unsized { min-height: 100vh; background: var(--color-panel); }
-  .page.failed { min-height: 12rem; cursor: pointer; background: var(--color-panel); }
+  .page-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem;
+    text-align: center; background: var(--color-panel);
+    /* Its text moves when the buttons hide; the browser must not scroll to follow it. */
+    overflow-anchor: none; }
+  /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */
+  .end { display: grid; place-content: center; justify-items: center; gap: 1.25rem; min-height: 50svh; padding: 2rem 1rem;
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); text-align: center; }
   .bar { position: fixed; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: .5rem;
     padding: .25rem .5rem; background: var(--color-ink); border-color: var(--color-line); }
   #top { padding-top: max(.25rem, env(safe-area-inset-top)); }

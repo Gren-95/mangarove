@@ -31,6 +31,13 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
     format!("{:x}", hasher.finish())
 });
 
+/// Different for every page sent, so web/nav.js can tell a copy the browser kept from a new page.
+fn made() -> String {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    format!("{now}-{}", COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+}
+
 /// With the version inside, browsers notice a new release.
 pub fn service_worker() -> String {
     format!("const VERSION = \"{}\";\n{SW_JS}", *VERSION)
@@ -104,7 +111,7 @@ fn document(title: &str, script: &str, body_class: &str, frame: &Frame, body: Ma
         (DOCTYPE)
         html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
-            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) {
+            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -614,7 +621,23 @@ pub fn reader(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
         }
         main id="strip" { (first) }
-        p id="end" hidden class={ (EMPTY) " pb-24 text-center" } { "That was the latest chapter." }
+        // Part of the page, reached by scrolling, with the way out in reach of a thumb.
+        div id="end" hidden class="end" {
+            p id="end-text" class="text-mute" {
+                @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { "You finished this title." } @else { "That was the latest chapter." }
+            }
+            a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) "Back" }
+        }
+        // web/reader.js puts this in place of a page that did not load.
+        template id="failed-page" {
+            div class="page page-failed" role="group" aria-label="Page that did not load" {
+                p class="failed-text text-sm text-mute" {}
+                div class="flex flex-wrap justify-center gap-2" {
+                    button type="button" class=(PRIMARY) data-retry hidden { (icon!("arrow-counterclockwise")) "Try again" }
+                    button type="button" class={ (BUTTON) " border border-line" } data-retry-all hidden { "Try all again" }
+                }
+            }
+        }
         div id="stuck" hidden class="p-12 text-center" {
             p class="mb-4 text-mute" { "The next chapter did not load." }
             button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Try again" }
