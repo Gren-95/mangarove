@@ -102,27 +102,18 @@ const saveSetting = (key, value) => {
   if (old) { localStorage.removeItem("quality"); saveSetting("quality", old); }
 }
 
-async function fillAbout() {
-  const facts = document.getElementById("about-facts");
-  try {
-    const reply = await fetch(facts.dataset.source);
-    if (reply.ok) facts.innerHTML = await reply.text();
-  } catch { /* the version stays visible */ }
-}
-
 document.addEventListener("click", (e) => {
   const open = document.querySelector("dialog[open]");
   const opener = e.target.closest("[data-open]");
   if (opener) {
     open?.close();
     document.getElementById(opener.dataset.open).showModal();
-    if (opener.dataset.open === "about") fillAbout();
   } else if (open && (e.target === open || e.target.closest("[data-close]"))) {
     open.close(); // the dialog itself is only hit when its backdrop is clicked
   }
 });
 
-document.getElementById("settings-form").addEventListener("change", ({ target }) => {
+document.getElementById("settings-form")?.addEventListener("change", ({ target }) => {
   saveSetting(target.name, target.value);
   dispatchEvent(new CustomEvent("setting", { detail: target.name }));
 });
@@ -143,7 +134,7 @@ document.addEventListener("click", (e) => {
 });
 
 const order = document.getElementById("sidebar-order");
-order.addEventListener("click", (e) => {
+order?.addEventListener("click", (e) => {
   const button = e.target.closest("[data-step]");
   if (!button) return;
   const item = button.closest("li");
@@ -152,12 +143,12 @@ order.addEventListener("click", (e) => {
   if (+button.dataset.step < 0) other.before(item); else other.after(item);
   button.focus();
 });
-document.getElementById("sidebar-save").addEventListener("click", () => {
+document.getElementById("sidebar-save")?.addEventListener("click", () => {
   const places = [...order.children].map((item) => (item.querySelector("input").checked ? "" : "-") + item.dataset.key);
   keep("sidebar", places.join("."));
   location.reload();
 });
-document.getElementById("sidebar-reset").addEventListener("click", () => {
+document.getElementById("sidebar-reset")?.addEventListener("click", () => {
   keep("sidebar", "");
   location.reload();
 });

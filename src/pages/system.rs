@@ -2,7 +2,6 @@
 use crate::app::*;
 use crate::ui::*;
 use crate::library;
-use crate::settings::Settings;
 use axum::{
     extract::{Path, Query, State},
     http::{header, StatusCode},
@@ -15,7 +14,6 @@ use std::{sync::Arc, time::Duration};
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/sw.js", get(service_worker))
-        .route("/about", get(about))
         .route("/cover/{id}", get(cover))
         .route("/static/{name}", get(asset))
         .route("/healthz", get(healthz))
@@ -40,10 +38,6 @@ pub async fn healthz(State(app): Shared, Query(query): Query<Deep>) -> Response 
     }
 }
 
-pub async fn about(State(app): Shared, settings: Settings) -> Response {
-    let (version, frame) = tokio::join!(app.api.version(), app.frame(settings));
-    about_facts(version.as_deref().ok(), &frame).into_response()
-}
 
 pub async fn asset(Path(name): Path<String>) -> Response {
     let binary = match name.as_str() {

@@ -1,7 +1,7 @@
 "use strict";
 // The settings of what the server does by itself.
 /* ---- automation ---- */
-const automation = document.getElementById("automation");
+const automation = document.getElementById("automation-form");
 if (automation) {
   const state = document.getElementById("automation-state");
   const attempt = async (request, done) => {

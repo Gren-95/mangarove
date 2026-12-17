@@ -46,9 +46,16 @@ def test(browser):
     ok("folding them away is remembered", not g.locator("#shelves").is_visible() and cookie(g, "tree") == "closed")
     g.click("[data-tree]")
 
-    # The menu editor
+    # Settings is a page, with a section for each part
     g.click("aside >> text=Settings")
-    g.click("#settings [data-open=sidebar-editor]")
+    g.wait_for_url("**/settings")
+    ok("Settings is a page with its sections", all(g.locator(f"#{s}").count() == 1 for s in ("device", "reader", "menu", "automation", "about")))
+    ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
+    g.goto(APP + "/automation")
+    ok("the old Automation address leads to its section", g.url.endswith("/settings#automation"), g.url)
+
+    # The menu editor
+    g.goto(APP + "/settings#menu")
     g.click("#sidebar-order li[data-key=updates] [data-step='-1']")
     g.uncheck("#sidebar-order li[data-key=history] input")
     g.click("#sidebar-save")
@@ -57,25 +64,25 @@ def test(browser):
     ok("the menu keeps a new order and hidden places", order[:2] == ["/updates", "/browse"] and "/history" not in order, order)
 
     # The page the app opens on
-    g.click("aside >> text=Settings")
-    g.select_option("#settings select[name=start]", "updates")
+    g.goto(APP + "/settings")
+    g.select_option("select[name=start]", "updates")
     g.goto(APP + "/")
     ok("the app opens on the chosen page", g.url.endswith("/updates"), g.url)
     g.click("aside a:has-text('Mangarove')")
     ok("the logo still opens the library", "/?sort=" in g.url, g.url)
-    g.click("aside >> text=Settings")
-    g.select_option("#settings select[name=start]", f"cat-{READING}")
+    g.goto(APP + "/settings")
+    g.select_option("select[name=start]", f"cat-{READING}")
     g.goto(APP + "/")
     ok("or a category", f"cat={READING}" in g.url, g.url)
-    g.click("aside >> text=Settings")
-    g.select_option("#settings select[name=start]", "library")
+    g.goto(APP + "/settings")
+    g.select_option("select[name=start]", "library")
 
     # Buttons with icons only
     g.goto(APP + f"/m/{MIXED}")
     wide = g.evaluate("document.querySelector('[data-manga-do=refresh]').getBoundingClientRect().width")
-    g.click("aside >> text=Settings")
-    g.locator("#settings label:has(input[name=labels][value=icons])").click()
-    g.keyboard.press("Escape")
+    g.goto(APP + "/settings")
+    g.locator("label:has(input[name=labels][value=icons])").click()
+    g.goto(APP + f"/m/{MIXED}")
     narrow = g.evaluate("document.querySelector('[data-manga-do=refresh]').getBoundingClientRect().width")
     ok("icon-only buttons are small and keep their tooltip", narrow <= 48 < wide and g.get_attribute("[data-manga-do=refresh]", "title"), (wide, narrow))
 

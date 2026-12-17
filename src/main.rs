@@ -93,6 +93,7 @@ async fn main() {
         .merge(pages::categories::routes())
         .merge(pages::downloads::routes())
         .merge(pages::system::routes())
+        .merge(pages::settings::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

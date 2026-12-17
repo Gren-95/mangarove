@@ -2,12 +2,11 @@
 use crate::app::*;
 use crate::ui::*;
 use crate::automation;
-use crate::settings::Settings;
 use crate::suwayomi::*;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Response, Redirect},
     routing::{get, post},
     Json, Router,
 };
@@ -22,10 +21,9 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/automation/test", post(test_message))
 }
 
-pub async fn automation_page(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    let (config, categories) = (app.automation.config().await, app.category_list().await?);
-    let has_telegram = app.automation.has_telegram();
-    Ok(automation_settings(&config, &categories, has_telegram, &app.frame(settings).await).into_response())
+/// The old address of the automation page.
+pub async fn automation_page() -> Redirect {
+    Redirect::permanent("/settings#automation")
 }
 
 pub async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(config): Json<automation::Config>) -> Response {
@@ -43,16 +41,16 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool, frame: &Frame) -> Markup {
+pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool) -> Markup {
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };
     let heading = "mb-2 text-sm font-semibold";
-    layout("Automation", Place::Automation, frame, &Default::default(), &["automation.js"], html! {
-        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Automation" }
-            p class="mt-2 text-sm text-mute" { "The server does this by itself, for every device." }
-            form id="automation" {
+    html! {
+        section id="automation" class="settings-section" {
+            h2 { "Automation" }
+            p class="text-sm text-mute" { "Kept on the server, for every device: what it does by itself." }
+            form id="automation-form" {
                 h2 class="mt-8 border-b border-line pb-2 font-bold" { "Downloads" }
                 fieldset class="mt-4" {
                     legend class=(heading) { "While reading, keep the next chapters downloaded" }
@@ -113,5 +111,5 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
             }
             p id="automation-state" role="status" class="mt-6 text-sm text-mute" {}
         }
-    })
+    }
 }

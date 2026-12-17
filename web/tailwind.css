@@ -108,6 +108,8 @@
   .choices span:hover { color: var(--color-paper); }
   .choices input:checked + span { background: var(--color-raised); color: var(--color-paper); font-weight: 600; }
   .choices input:focus-visible + span { outline: 2px solid var(--color-obi); outline-offset: 2px; }
+  .settings-section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
+  .settings-section > h2 { padding-bottom: .5rem; border-bottom: 1px solid var(--color-line); font-weight: 700; }
   .facts { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin-top: .75rem; font-size: .875rem; }
   .facts dt { color: var(--color-mute); }
   .facts dd { text-align: right; }

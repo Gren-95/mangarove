@@ -102,7 +102,7 @@ pub enum Place {
     Updates,
     History,
     Bookmarks,
-    Automation,
+    Settings,
     Device,
     Downloads,
     Categories,
@@ -143,9 +143,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             }
             body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } {
                 (body)
-                (settings_dialog(frame))
-                (sidebar_dialog(settings))
-                (about_dialog())
+                // Elsewhere Settings is a page; the reader keeps a short dialog so reading goes on.
+                @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
                 p id="toast" role="status" hidden {}
             }
         }
@@ -162,7 +161,6 @@ pub fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static
         "bookmarks" => (icon!("bookmark"), Place::Bookmarks),
         "downloads" => (icon!("download"), Place::Downloads),
         "device" => (icon!("phone"), Place::Device),
-        "automation" => (icon!("magic"), Place::Automation),
         _ => (icon!("pencil"), Place::Categories),
     };
     (label, path, icon, place)
@@ -217,8 +215,8 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 }
             }
             div class="mt-auto pt-6 text-sm" {
-                button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
-                button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
+                a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) "Settings" }
+                a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
             }
         }
         (body)
@@ -236,8 +234,8 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
                     a class="side-link" href=(path) { (icon) (label) }
                 }
-                button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
-                button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
+                a class="side-link" href="/settings" { (icon!("gear")) "Settings" }
+                a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
             }
         }))
     })
@@ -265,50 +263,69 @@ pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
     }
 }
 
-pub fn settings_dialog(frame: &Frame) -> Markup {
+/// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
+pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
     let chosen = &frame.settings;
     let start = chosen.start.value();
-    dialog("settings", "Settings", html! {
-        p class="text-sm text-mute" { "Saved on this device." }
-        form id="settings-form" {
+    let choices = |reader: bool| html! {
+        @for setting in settings::ALL.iter().filter(|s| s.reader == reader) {
             fieldset class="mt-5" {
-                legend class="mb-2 text-sm font-semibold" { "Open the app on" }
-                select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
-                    option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
-                    @for (_, shelf) in &frame.tabs {
-                        option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }
-                    }
-                    // A category that is not known here, such as in the reader.
-                    @if let Start::Category(id) = chosen.start {
-                        @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { "A category" } }
-                    }
-                    @for key in settings::START_PLACES {
-                        option value=(key) selected[start == key] { (place_link(key).0) }
-                    }
-                }
-            }
-            @for setting in &settings::ALL {
-                fieldset class="mt-5" {
-                    legend class="mb-2 text-sm font-semibold" { (setting.label) }
-                    div class="choices" {
-                        @for (value, label) in setting.options {
-                            label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
-                        }
+                legend class="mb-2 text-sm font-semibold" { (setting.label) }
+                div class="choices" {
+                    @for (value, label) in setting.options {
+                        label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
                     }
                 }
             }
         }
-        button class={ (BUTTON) " -ml-3 mt-4" } data-open="sidebar-editor" { (icon!("layout-sidebar")) "Change the menu" }
-        div class="mt-4 flex items-center justify-between" {
-            button class={ (BUTTON) " -ml-3" } data-open="about" { (icon!("info-circle")) "About" }
+    };
+    html! {
+        form id="settings-form" {
+            @if !reader_only {
+                section id="device" class="settings-section" {
+                    h2 { "This device" }
+                    p class="text-sm text-mute" { "Kept on this device only, in its cookies." }
+                    fieldset class="mt-5" {
+                        legend class="mb-2 text-sm font-semibold" { "Open the app on" }
+                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
+                            option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
+                            @for (_, shelf) in &frame.tabs {
+                                option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }
+                            }
+                            @if let Start::Category(id) = chosen.start {
+                                @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { "A category" } }
+                            }
+                            @for key in settings::START_PLACES {
+                                option value=(key) selected[start == key] { (place_link(key).0) }
+                            }
+                        }
+                    }
+                    (choices(false))
+                }
+            }
+            section id="reader" class=[(!reader_only).then_some("settings-section")] {
+                @if !reader_only { h2 { "Reader" } p class="text-sm text-mute" { "Also on this device only." } }
+                (choices(true))
+            }
+        }
+    }
+}
+
+/// The reader's short settings, so changing one does not leave the chapter.
+pub fn reader_settings_dialog(frame: &Frame) -> Markup {
+    dialog("settings", "Reader settings", html! {
+        p class="text-sm text-mute" { "Saved on this device." }
+        (device_settings(frame, true))
+        div class="mt-6 flex items-center justify-between" {
+            a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
             button class=(PRIMARY) data-close { "Done" }
         }
     })
 }
 
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
-pub fn sidebar_dialog(settings: &Settings) -> Markup {
-    dialog("sidebar-editor", "Menu", html! {
+pub fn menu_editor(settings: &Settings) -> Markup {
+    html! {
         p class="text-sm text-mute" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
         ol id="sidebar-order" class="mt-4" {
             @for (key, is_shown) in &settings.sidebar {
@@ -327,7 +344,7 @@ pub fn sidebar_dialog(settings: &Settings) -> Markup {
             button type="button" class={ (BUTTON) " -ml-3" } id="sidebar-reset" { "Reset" }
             button type="button" class=(PRIMARY) id="sidebar-save" { "Save" }
         }
-    })
+    }
 }
 
 pub const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
@@ -343,12 +360,11 @@ pub const SHORTCUTS: [(&str, &str); 6] = [
     ("Esc", "Leave the reader"),
 ];
 
-pub fn about_dialog() -> Markup {
+pub fn about(facts: Markup) -> Markup {
     let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
-    dialog("about", "About Mangarove", html! {
+    html! {
         p class="text-sm text-mute" { "A fast web reader for your Suwayomi library." }
-        // Filled in when the dialog opens, so pages do not wait for it.
-        dl id="about-facts" class="facts" data-source="/about" { dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) } }
+        dl id="about-facts" class="facts" { (facts) }
         h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
         dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
         p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
@@ -357,7 +373,7 @@ pub fn about_dialog() -> Markup {
             (link(DONATE.into(), "Support Mangarove"))
         }
         p class="mt-2 text-xs text-mute" { "Free software under the GPL-3.0 license." }
-    })
+    }
 }
 
 pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {

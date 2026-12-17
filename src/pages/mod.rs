@@ -8,5 +8,6 @@ pub mod lists;
 pub mod moving;
 pub mod offline;
 pub mod reader;
+pub mod settings;
 pub mod system;
 pub mod title;

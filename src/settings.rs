@@ -10,55 +10,56 @@ pub struct Setting {
     pub default: &'static str,
     /// Value and label.
     pub options: &'static [(&'static str, &'static str)],
+    /// Shown in the reader's quick settings too.
+    pub reader: bool,
 }
 
 pub const ALL: [Setting; 11] = [
     Setting {
         key: "quality", default: "original",
         label: "Image quality",
-        options: &[("original", "Original"), ("medium", "Medium"), ("low", "Low")],
+        options: &[("original", "Original"), ("medium", "Medium"), ("low", "Low")], reader: true
     },
     Setting {
         key: "width", default: "normal",
         label: "Page width on large screens",
-        options: &[("narrow", "Narrow"), ("normal", "Normal"), ("wide", "Wide"), ("full", "Full")],
+        options: &[("narrow", "Narrow"), ("normal", "Normal"), ("wide", "Wide"), ("full", "Full")], reader: true
     },
-    Setting { key: "gap", default: "none", label: "Gap between pages", options: &[("none", "None"), ("small", "Small"), ("large", "Large")] },
+    Setting { key: "gap", default: "none", label: "Gap between pages", options: &[("none", "None"), ("small", "Small"), ("large", "Large")], reader: true },
     Setting {
         key: "ahead", default: "early",
         label: "Load the next chapter",
-        options: &[("early", "Early"), ("late", "Near the end")],
+        options: &[("early", "Early"), ("late", "Near the end")], reader: true
     },
-    Setting { key: "bars", default: "hide", label: "Reader bars", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")] },
-    Setting { key: "covers", default: "medium", label: "Cover size", options: &[("small", "Small"), ("medium", "Medium"), ("large", "Large")] },
+    Setting { key: "bars", default: "hide", label: "Reader bars", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")], reader: true },
+    Setting { key: "covers", default: "medium", label: "Cover size", options: &[("small", "Small"), ("medium", "Medium"), ("large", "Large")], reader: false },
     Setting {
         key: "chapters", default: "new",
         label: "Chapter list of a title",
-        options: &[("new", "Newest first"), ("old", "Oldest first")],
+        options: &[("new", "Newest first"), ("old", "Oldest first")], reader: false
     },
     Setting {
         key: "speed", default: "4",
         label: "Scrolling by itself, screens a minute",
-        options: &[("2", "2"), ("4", "4"), ("6", "6"), ("10", "10"), ("16", "16")],
+        options: &[("2", "2"), ("4", "4"), ("6", "6"), ("10", "10"), ("16", "16")], reader: true
     },
     Setting {
         key: "autostop", default: "never",
         label: "When scrolling by itself reaches the end of a chapter",
-        options: &[("never", "Go on"), ("chapter", "Stop")],
+        options: &[("never", "Go on"), ("chapter", "Stop")], reader: true
     },
-    Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")] },
-    Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")] },
+    Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
+    Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
 ];
 
 /// Places in the sidebar after the library, in their first order: key, label and address.
-pub const PLACES: [(&str, &str, &str); 8] = [
+pub const PLACES: [(&str, &str, &str); 7] = [
     ("browse", "Browse", "/browse"),
     ("updates", "Updates", "/updates"),
     ("history", "History", "/history"),
     ("bookmarks", "Bookmarks", "/bookmarks"),
     ("downloads", "Downloads", "/downloads"),
     ("device", "On this device", "/offline"),
-    ("automation", "Automation", "/automation"),
     ("categories", "Edit categories", "/categories"),
 ];
 
