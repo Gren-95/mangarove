@@ -26,9 +26,9 @@ pub enum Why {
 }
 
 /// Words sources use when a chapter is not there any more. Compared without case.
-const GONE: [&str; 9] = [
-    "404", "not found", "refresh chapter list", "no pages", "page list is empty", "removed", "doesn't exist",
-    "does not exist", "no longer available",
+const GONE: [&str; 10] = [
+    "404", "not found", "refresh chapter list", "refresh the chapter list", "no pages", "page list is empty", "removed",
+    "doesn't exist", "does not exist", "no longer available",
 ];
 
 impl Why {
@@ -83,6 +83,7 @@ mod tests {
         assert_eq!(Why::of("Page list is empty"), Why::GoneAtSource);
         assert_eq!(Why::of("The source returned no pages"), Why::GoneAtSource);
         assert_eq!(Why::of("Refresh Chapter List"), Why::GoneAtSource);
+        assert_eq!(Why::of("Exception while fetching data (/fetchChapterPages) : Refresh the chapter list\n\tat x"), Why::GoneAtSource);
         assert_eq!(Why::of("HTTP error 503"), Why::SourceFailed);
         assert_eq!(Why::of("timeout"), Why::SourceFailed);
     }

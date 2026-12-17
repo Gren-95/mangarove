@@ -8,7 +8,7 @@ use crate::suwayomi::*;
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Response, Redirect},
     routing::{get, post},
     Json, Router,
 };
@@ -47,6 +47,10 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
     match part(&app, id).await {
         Ok((manga, html)) => reader_page(&manga, html, &app.frame(settings).await).into_response(),
         Err(Failure(cause)) => {
+            // An old link to a chapter the source renumbered: the same number in the list now.
+            if let Some(current) = same_number_now(&app, id).await {
+                return Redirect::to(&format!("/r/{current}")).into_response();
+            }
             let explained = explain(&app, id, cause).await;
             (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], chapter_failure(&explained)).into_response()
         }
@@ -64,6 +68,20 @@ pub async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Response {
     }
 }
 
+/// When a chapter left its title's list (the source renumbered it and the list was refreshed),
+/// the chapter that has its number now.
+async fn same_number_now(app: &App, chapter: i64) -> Option<i64> {
+    let (manga, number) = app.api.chapter_place(chapter).await.ok()?;
+    if number < 0.0 {
+        return None;
+    }
+    let list = app.api.manga(manga).await.ok()?.chapters.nodes;
+    if list.iter().any(|c| c.id == chapter) {
+        return None;
+    }
+    list.iter().find(|c| c.chapter_number == number).map(|c| c.id)
+}
+
 /// What is known about a chapter that did not open.
 pub struct Explained {
     pub why: failure::Why,
@@ -71,6 +89,8 @@ pub struct Explained {
     pub manga: Option<suwayomi::Manga>,
     /// The chapter after the one that failed.
     pub next: Option<i64>,
+    /// Its number, to find it again after the chapter list was refreshed.
+    pub number: Option<f64>,
     /// The extension of its source, when it has an update that may fix this.
     pub update: Option<extensions::Extension>,
 }
@@ -85,6 +105,7 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
             Err(_) => None,
         },
     };
+    let number = manga.as_ref().and_then(|m| m.chapters.nodes.iter().find(|c| c.id == chapter)).map(|c| c.chapter_number).filter(|n| *n >= 0.0);
     let next = manga.as_ref().and_then(|manga| {
         let list = &manga.chapters.nodes;
         let index = list.iter().position(|c| c.id == chapter)?;
@@ -97,7 +118,7 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
         }
         _ => None,
     };
-    Explained { why, cause, manga, next, update }
+    Explained { why, cause, manga, next, number, update }
 }
 
 #[derive(Deserialize)]
@@ -276,7 +297,7 @@ pub fn chapter_failure(explained: &Explained) -> Markup {
                 @match (why, title) {
                     (Why::GoneAtSource, Some(manga)) => {
                         span data-id=(manga.id) {
-                            button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) } { (icon!("arrow-repeat")) "Refresh the chapter list" }
+                            button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) (explained.number.map_or(String::new(), |n| format!("/number/{n}"))) } { (icon!("arrow-repeat")) "Refresh the chapter list" }
                         }
                     }
                     (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { "Open the title" } }

@@ -21,6 +21,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/m/{id}", get(manga))
         .route("/m/{id}/continue", get(continue_reading))
+        .route("/m/{id}/number/{number}", get(chapter_by_number))
         .route("/api/manga", post(change_manga))
         .route("/api/chapters", post(chapters))
 }
@@ -84,6 +85,16 @@ pub async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<Str
     manga.genre.iter()
         .filter_map(|tag| tags::source_filter(&filters, tag).map(|param| (tags::key(tag), format!("/browse/{}?{param}", source.id))))
         .collect()
+}
+
+/// The chapter with this number, as after the chapter list changed; else the title.
+pub async fn chapter_by_number(State(app): Shared, Path((id, number)): Path<(i64, f64)>) -> Result<Redirect, Failure> {
+    app.settle().await;
+    let manga = app.api.manga(id).await?;
+    Ok(match manga.chapters.nodes.iter().find(|c| c.chapter_number == number) {
+        Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
+        None => Redirect::to(&format!("/m/{id}")),
+    })
 }
 
 pub async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {

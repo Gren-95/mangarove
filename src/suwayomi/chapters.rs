@@ -108,6 +108,13 @@ impl Suwayomi {
         parse(&data["chapters"]["nodes"])
     }
 
+    /// The title and number of a chapter, also of one that left the title's chapter list.
+    pub async fn chapter_place(&self, chapter: i64) -> Res<(i64, f64)> {
+        let data = self.gql("query($id:Int!){chapter(id:$id){mangaId chapterNumber}}", json!({ "id": chapter })).await?;
+        let place = &data["chapter"];
+        Ok((place["mangaId"].as_i64().ok_or("No such chapter")?, place["chapterNumber"].as_f64().unwrap_or(-1.0)))
+    }
+
     pub async fn manga_id_of(&self, chapter: i64) -> Res<i64> {
         let data = self
             .gql("query($id:Int!){chapter(id:$id){mangaId}}", json!({ "id": chapter }))

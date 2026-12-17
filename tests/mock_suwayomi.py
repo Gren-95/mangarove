@@ -13,6 +13,8 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
+                                      new chapter with the same number takes its place
         "fail_refresh": [<title id>]  asking these titles' source for new details fails
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
@@ -161,7 +163,7 @@ def manga_brief(m):
 
 
 def chapters_of(mid):
-    return sorted((c for c in STATE["chapters"].values() if c["mangaId"] == mid), key=lambda c: c["sourceOrder"])
+    return sorted((c for c in STATE["chapters"].values() if c["mangaId"] == mid and not c.get("gone")), key=lambda c: c["sourceOrder"])
 
 
 def manga_obj(m, with_chapters):
@@ -217,6 +219,8 @@ def answer(query, v):
         c = s["chapters"].get(v["id"])
         if c is None:
             return None, "Chapter not found"
+        if c.get("gone"):
+            return None, "Exception while fetching data (/fetchChapterPages) : Refresh the chapter list\n\tat kotlinx.Something"
         if str(c["id"]) in faults.get("fail_pages", {}):
             return None, faults["fail_pages"][str(c["id"])]
         m = s["mangas"][c["mangaId"]]
@@ -230,7 +234,7 @@ def answer(query, v):
         c = s["chapters"].get(v["id"])
         if c is None:
             return None, "The field at path '/chapter' was declared as a non null type, but the code involved in retrieving data has wrongly returned a null value."
-        return {"chapter": {"mangaId": c["mangaId"]}}, None
+        return {"chapter": {"mangaId": c["mangaId"], "chapterNumber": c["chapterNumber"]}}, None
     if "{sources{" in q:
         nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
         return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None
@@ -502,6 +506,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__control":
             faults = self.body()
             with LOCK:
+                for old in faults.pop("renumber", []):
+                    chapter = STATE["chapters"][old]
+                    chapter["gone"] = True
+                    new = old + 5000  # the same number under a new id, as a refreshed list has it
+                    STATE["chapters"][new] = dict(chapter, id=new, gone=False)
                 STATE["faults"].update(faults)
             return self.send(200, STATE["faults"])
         if self.path == "/__extensions":

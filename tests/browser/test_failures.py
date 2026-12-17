@@ -15,8 +15,8 @@ def test(browser):
     ok("offers the next chapter and moving", g.locator("main a:has-text('Next chapter')").count() == 1 and g.locator("main a:has-text('Move')").count() == 1)
     shot(g, "failure")
     g.click("text=Refresh the chapter list")
-    g.wait_for_url(f"**/m/{SPARE}")
-    ok("refreshing asks the source and opens the title", changes("fetchMangaAndChapters"))
+    g.wait_for_url(f"**/r/{NEXT}")  # the chapter with the same number, found again after refreshing
+    ok("refreshing asks the source and opens the chapter with that number again", changes("fetchMangaAndChapters"))
 
     g.goto(APP + f"/r/{FIRST}", wait_until="domcontentloaded")
     reader_ready(g)
@@ -34,6 +34,13 @@ def test(browser):
     g.click("button:has-text('Try again')")
     reader_ready(g)
     ok("Try again opens it once Suwayomi is back", g.locator("#strip .part").count() >= 1)
+
+    # The source renumbered a chapter and the list was refreshed: an old link finds it by number
+    old = SPARE * 10000 + 7
+    mock("/__control", {"renumber": [old]})
+    g.goto(APP + f"/r/{old}", wait_until="domcontentloaded")
+    reader_ready(g)
+    ok("an old link to a renumbered chapter opens the chapter with its number", g.url.endswith(f"/r/{old + 5000}"), g.url)
 
     g.goto(APP + "/r/999999")
     ok("a chapter Suwayomi does not know says so", "no longer exists" in g.inner_text("h1"), g.inner_text("h1"))
