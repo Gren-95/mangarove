@@ -167,6 +167,7 @@ pub fn check_status(status: &Check) -> Markup {
         @if !status.is_running && !status.failed.is_empty() {
             details class="text-sm text-mute" {
                 summary class="cursor-pointer py-2" { (status.failed.len()) " titles could not be checked" }
+                p { a class=(BUTTON) href={ "/move?titles=" (status.failed.iter().map(|m| m.id.to_string()).collect::<Vec<_>>().join(",")) } { (icon!("shuffle")) "Move all of them" } }
                 ul class="pb-2" {
                     @for manga in &status.failed {
                         li class="flex items-center" {

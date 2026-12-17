@@ -7,7 +7,7 @@ use crate::suwayomi::*;
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -23,6 +23,12 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/m/{id}/move", get(move_search))
         .route("/m/{id}/move/{target}", get(move_confirm))
         .route("/api/move", post(move_manga))
+        .route("/move", get(move_many))
+        .route("/moves", get(moves_page))
+        .route("/moves/list", get(moves_list))
+        .route("/api/moves", post(start_moves))
+        .route("/api/moves/item", post(change_move))
+        .route("/api/moves/all", post(change_moves))
 }
 
 pub async fn move_search(
@@ -36,7 +42,7 @@ pub async fn move_search(
         sources.retain(|source| source.display_name != current.display_name);
     }
     let text = if search.q.trim().is_empty() { manga.title.clone() } else { search.q.trim().into() };
-    Ok(move_search_page(&manga, &text, search.loose, &sources, &app.frame(settings).await).into_response())
+    Ok(move_search_page(&manga, &text, search.loose, search.list, &sources, &app.frame(settings).await).into_response())
 }
 
 /// Both titles, with the chapters of the new one loaded.
@@ -55,10 +61,15 @@ pub async fn move_pair(app: &App, old: i64, new: i64) -> Result<(suwayomi::Manga
     Ok((from, to))
 }
 
-pub async fn move_confirm(State(app): Shared, settings: Settings, Path((old, new)): Path<(i64, i64)>) -> Result<Response, Failure> {
+pub async fn move_confirm(
+    State(app): Shared,
+    settings: Settings,
+    Path((old, new)): Path<(i64, i64)>,
+    Query(search): Query<Search>,
+) -> Result<Response, Failure> {
     let (from, to) = move_pair(&app, old, new).await?;
     let plan = migrate::plan(&from.chapters.nodes, &to.chapters.nodes);
-    Ok(move_confirm_page(&from, &to, &plan, &app.frame(settings).await).into_response())
+    Ok(move_confirm_page(&from, &to, &plan, search.list, &app.frame(settings).await).into_response())
 }
 
 #[derive(Deserialize)]
@@ -82,7 +93,7 @@ pub async fn move_manga(State(app): Shared, headers: HeaderMap, Json(body): Json
 }
 
 /// Choosing the new source for a title.
-pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, sources: &[SourceInfo], frame: &Frame) -> Markup {
+pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], frame: &Frame) -> Markup {
     let path = format!("/m/{}/move", manga.id);
     layout("Move to another source", Place::Manga, frame, &Default::default(), &["browse.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
@@ -96,14 +107,14 @@ pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, sources: &[
             (exactness(&format!("{path}?q={}", encode(search)), is_loose))
             p id="search-state" role="status" class="mt-2 text-sm text-mute" { "Searching " (sources.len()) " sources" }
             div id="search-results" {
-                @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } } {} }
+                @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }
             }
         }
     })
 }
 
 /// The last look before a title is moved.
-pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, frame: &Frame) -> Markup {
+pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, frame: &Frame) -> Markup {
     let side = |manga: &Manga, label: &str| html! {
         div class="min-w-0 flex-1" {
             div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
@@ -128,8 +139,260 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, frame: &Frame) -
             @if new.chapters.nodes.is_empty() {
                 p class="mt-6 text-sm text-obi" { "The new source has no chapters for this title, so it cannot be moved there." }
             } @else {
-                button class={ (PRIMARY) " mt-6" } data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) "Move title" }
+                @if list {
+                    button class={ (PRIMARY) " mt-6" } data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) "Use this one in the move list" }
+                } @else {
+                    button class={ (PRIMARY) " mt-6" } data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) "Move title" }
+                }
             }
         }
     })
+}
+
+/* ---- many titles at once ---- */
+
+#[derive(Deserialize)]
+pub struct Which {
+    /// Comma separated title ids.
+    #[serde(default)]
+    titles: String,
+    /// Every title in the library from this source.
+    #[serde(default)]
+    source: String,
+    /// Every title in the library whose source comes from this extension.
+    #[serde(default)]
+    extension: String,
+}
+
+/// Choosing the sources to look in, for the titles given.
+pub async fn move_many(State(app): Shared, settings: Settings, Query(which): Query<Which>) -> Result<Response, Failure> {
+    if app.moves.job().await.is_some_and(|j| j.is_busy()) {
+        return Ok(Redirect::to("/moves").into_response());
+    }
+    let cards = app.cards().await?;
+    let ids: Vec<i64> = which.titles.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+    let chosen: Vec<&Card> = cards
+        .iter()
+        .filter(|c| {
+            ids.contains(&c.id)
+                || (!which.source.is_empty() && c.source.as_ref().is_some_and(|s| s.id == which.source))
+                || (!which.extension.is_empty() && crate::extensions::pkg_of(c) == Some(which.extension.as_str()))
+        })
+        .collect();
+    let own: Vec<&str> = chosen.iter().filter_map(|c| c.source.as_ref().map(|s| s.display_name.as_str())).collect();
+    let sources: Vec<SourceInfo> = app.source_list().await?.into_iter().filter(|s| !own.contains(&s.display_name.as_str())).collect();
+    Ok(move_many_page(&chosen, &sources, &app.frame(settings).await).into_response())
+}
+
+pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -> Markup {
+    layout("Move titles", Place::Manga, frame, &Default::default(), &["moving.js"], html! {
+        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            h1 class="text-2xl font-bold tracking-tight" { "Move " (titles.len()) @if titles.len() == 1 { " title" } @else { " titles" } " to other sources" }
+            @if titles.is_empty() {
+                p class=(EMPTY) { "No titles to move." }
+            } @else {
+                p class="mt-2 text-sm text-mute" {
+                    @for (i, card) in titles.iter().take(5).enumerate() { @if i > 0 { ", " } (card.title) }
+                    @if titles.len() > 5 { " and " (titles.len() - 5) " more" }
+                }
+                form id="move-start" data-titles=(titles.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(",")) {
+                    h2 class="mt-6 font-semibold" { "Look in these sources, in this order" }
+                    p class="text-sm text-mute" { "Each title is looked for in the first source; if it is not there, in the next. Nothing moves before you accept it." }
+                    ol id="move-sources" class="mt-3" {
+                        @for (i, source) in sources.iter().enumerate() {
+                            li class="flex items-center gap-1 border-b border-line" data-source=(source.id) {
+                                label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                                    input type="checkbox" class="size-5 accent-obi" checked[i < 5] autocomplete="off";
+                                    (source.display_name)
+                                }
+                                button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (source.display_name) " up" } { (icon!("arrow-up")) }
+                                button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (source.display_name) " down" } { (icon!("arrow-down")) }
+                            }
+                        }
+                    }
+                    button class={ (PRIMARY) " mt-6" } { (icon!("search")) "Look for them" }
+                }
+            }
+        }
+    })
+}
+
+#[derive(Deserialize)]
+pub struct StartMoves {
+    titles: Vec<i64>,
+    sources: Vec<String>,
+}
+
+pub async fn start_moves(State(app): Shared, headers: HeaderMap, Json(body): Json<StartMoves>) -> Response {
+    if !is_own_request(&headers) || body.titles.is_empty() || body.sources.is_empty() || body.titles.len() > 2000 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    if app.moves.job().await.is_some_and(|j| j.is_busy()) {
+        return StatusCode::CONFLICT.into_response();
+    }
+    let mut items = Vec::new();
+    for id in &body.titles {
+        match app.api.manga(*id).await {
+            Ok(manga) => items.push(crate::moves::item(&manga)),
+            Err(cause) => return outcome(Err(cause)),
+        }
+    }
+    app.moves.edit(|job| *job = Some(crate::moves::Job { sources: body.sources, items })).await;
+    crate::moves::Moves::wake(app.clone());
+    StatusCode::NO_CONTENT.into_response()
+}
+
+pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
+    let job = app.moves.job().await;
+    layout("Moving titles", Place::Manga, &app.frame(settings).await, &Default::default(), &["moving.js"], html! {
+        main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            h1 class="text-2xl font-bold tracking-tight" { "Moving titles" }
+            div id="moves" data-poll="/moves/list" aria-live="polite" { (moves_html(job.as_ref())) }
+        }
+    })
+    .into_response()
+}
+
+pub async fn moves_list(State(app): Shared) -> Markup {
+    moves_html(app.moves.job().await.as_ref())
+}
+
+fn moves_html(job: Option<&crate::moves::Job>) -> Markup {
+    use crate::moves::State as S;
+    let Some(job) = job else { return html! { p class=(EMPTY) { "Nothing is being moved. Choose titles in the library and pick Move." } } };
+    let count = |f: &dyn Fn(&S) -> bool| job.items.iter().filter(|i| f(&i.state)).count();
+    let looking = count(&|s| matches!(s, S::Waiting | S::Looking));
+    let sure = job.items.iter().filter(|i| i.is_sure()).count();
+    let moved = count(&|s| *s == S::Moved);
+    html! {
+        div data-busy[job.is_busy()] class="mt-2 flex flex-wrap items-center gap-3 text-sm text-mute" {
+            p class="min-w-0 flex-1" {
+                (job.items.len()) @if job.items.len() == 1 { " title. " } @else { " titles. " }
+                @if looking > 0 { "Looking for " (looking) " more. " }
+                (moved) " moved, " (count(&|s| *s == S::Found)) " to check, " (count(&|s| matches!(s, S::NotFound(_)))) " not found, "
+                (count(&|s| matches!(s, S::Failed(_)))) " failed, " (count(&|s| *s == S::Skipped)) " skipped."
+            }
+            @if sure > 0 { button class=(PRIMARY) data-moves-all="accept_sure" { "Accept " (sure) " exact matches that keep every chapter" } }
+            @if !job.is_busy() { button class=(BUTTON) data-moves-all="clear" { "Clear the list" } }
+        }
+        ul class="mt-4" {
+            @for item in &job.items {
+                li class="border-b border-line py-3" data-old=(item.old) {
+                    div class="flex flex-wrap items-start gap-x-6 gap-y-2" {
+                        div class="min-w-0 flex-1 basis-56" {
+                            a class="font-semibold hover:text-obi" href={ "/m/" (item.old) } { (item.title) }
+                            p class="text-sm text-mute" { (item.source) ", " (item.chapters) " chapters, " (item.read) " read" }
+                        }
+                        div class="min-w-0 flex-1 basis-56 text-sm" {
+                            @match (&item.state, item.candidates.first()) {
+                                (S::Waiting | S::Looking, _) => { p class="text-mute" { "Looking…" } },
+                                (S::NotFound(why), _) => { p class="text-obi" { (why) } },
+                                (S::Failed(why), _) => { p class="text-obi" { "Did not move: " (why) } },
+                                (S::Skipped, _) => { p class="text-mute" { "Skipped" } },
+                                (state, Some(c)) => {
+                                    p { span class="text-mute" { "→ " } a class="font-semibold hover:text-obi" href={ "/m/" (c.id) } { (c.title) } }
+                                    p class="text-mute" {
+                                        (c.source) ", " (c.chapters) " chapters"
+                                        @if let Some(author) = &c.author { ", " (author) }
+                                        @if !c.exact { span class="text-obi" { ". A similar name" } }
+                                        @if c.missing > 0 { span class="text-obi" { ". " (c.missing) " chapters missing" } }
+                                        @match item.candidates.len() { 0 | 1 => {}, 2 => { ". 1 other match" }, n => { ". " (n - 1) " other matches" } }
+                                    }
+                                    @match state { S::Accepted | S::Moving => { p class="text-obi" { "Moving…" } }, S::Moved => { p class="text-obi" { "Moved" } }, _ => {} }
+                                },
+                                (_, None) => { p class="text-mute" { "No match" } },
+                            }
+                        }
+                    }
+                    @if matches!(item.state, S::Found | S::NotFound(_) | S::Failed(_)) {
+                        div class="mt-1 flex flex-wrap gap-1" {
+                            @if item.state == S::Found { button class={ (BUTTON) " border border-obi" } data-move-item="accept" { (icon!("check2")) "Accept" } }
+                            a class=(BUTTON) href={ "/m/" (item.old) "/move?list=1" } { (icon!("search")) @if item.state == S::Found { "Choose another" } @else { "Look by hand" } }
+                            button class=(BUTTON) data-move-item="skip" { "Skip" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct MoveItem {
+    old: i64,
+    /// accept, skip, or choose (with `new`).
+    action: String,
+    new: Option<i64>,
+}
+
+pub async fn change_move(State(app): Shared, headers: HeaderMap, Json(body): Json<MoveItem>) -> Response {
+    use crate::moves::{Candidate, State as S};
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    // A title picked by hand: looked at like the found ones, then accepted.
+    let chosen = match (body.action.as_str(), body.new) {
+        ("choose", Some(new)) => match tokio::try_join!(app.api.manga(body.old), app.api.manga(new)) {
+            Ok((old, new)) => Some(Candidate {
+                id: new.id,
+                title: new.title.clone(),
+                source: new.source.as_ref().map_or(String::new(), |s| s.display_name.clone()),
+                author: new.author.clone(),
+                chapters: new.chapters.nodes.len(),
+                exact: crate::search::key(&new.title) == crate::search::key(&old.title),
+                missing: crate::moves::missing(&old.chapters.nodes, &new.chapters.nodes),
+            }),
+            Err(cause) => return outcome(Err(cause)),
+        },
+        _ => None,
+    };
+    let changed = app
+        .moves
+        .edit(|job| {
+            let Some(item) = job.as_mut().and_then(|j| j.items.iter_mut().find(|i| i.old == body.old)) else { return false };
+            match body.action.as_str() {
+                "accept" if item.state == S::Found => item.state = S::Accepted,
+                "skip" => item.state = S::Skipped,
+                "choose" => {
+                    let Some(chosen) = chosen else { return false };
+                    item.candidates.retain(|c| c.id != chosen.id);
+                    item.candidates.insert(0, chosen);
+                    item.state = S::Accepted;
+                }
+                _ => return false,
+            }
+            true
+        })
+        .await;
+    if !changed {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    crate::moves::Moves::wake(app.clone());
+    StatusCode::NO_CONTENT.into_response()
+}
+
+#[derive(Deserialize)]
+pub struct MovesAll {
+    /// accept_sure: every exact match that keeps every chapter; clear: forget a finished list.
+    op: String,
+}
+
+pub async fn change_moves(State(app): Shared, headers: HeaderMap, Json(body): Json<MovesAll>) -> Response {
+    use crate::moves::State as S;
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    app.moves
+        .edit(|job| match body.op.as_str() {
+            "accept_sure" => {
+                for item in job.iter_mut().flat_map(|j| j.items.iter_mut()).filter(|i| i.is_sure()) {
+                    item.state = S::Accepted;
+                }
+            }
+            "clear" if !job.as_ref().is_some_and(|j| j.is_busy()) => *job = None,
+            _ => {}
+        })
+        .await;
+    crate::moves::Moves::wake(app.clone());
+    StatusCode::NO_CONTENT.into_response()
 }

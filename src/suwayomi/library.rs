@@ -161,7 +161,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 inLibraryAt status genre source{displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+                 inLibraryAt status genre source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
                 json!({}),
             )
             .await?;

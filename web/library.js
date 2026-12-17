@@ -185,6 +185,7 @@ if (bar) {
       return busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); });
     }
     if (what === "refresh") return busy(() => refresh(list));
+    if (what === "move") return location.assign(`/move?titles=${list.join(",")}`);
     if (what === "remove") return busy(() => remove(list));
   });
 

@@ -38,6 +38,9 @@ pub struct Search {
     /// Browse: leave out sources that do not answer.
     #[serde(default, deserialize_with = "library::flag")]
     pub answering: bool,
+    /// Moving: the choice is for the list of titles being moved, not a move right away.
+    #[serde(default, deserialize_with = "library::flag")]
+    pub list: bool,
     /// Show everything the source returned, not only exact matches.
     #[serde(default, deserialize_with = "library::flag")]
     pub loose: bool,
@@ -111,6 +114,8 @@ pub struct PartQuery {
     loose: bool,
     #[serde(rename = "move")]
     moving: Option<i64>,
+    #[serde(default, deserialize_with = "library::flag")]
+    list: bool,
 }
 
 pub async fn browse_source(
@@ -149,7 +154,7 @@ pub async fn browse_part(
     let listing = app.results.get(&app.api, request).await?;
     let cards = app.cards().await?;
     let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
-    let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving);
+    let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
 
@@ -294,7 +299,12 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
                     summary class="cursor-pointer py-2 text-obi" { (obsolete.len()) @if obsolete.len() == 1 { " extension no longer gets updates" } @else { " extensions no longer get updates" } }
                     p class="pb-2 text-mute" { "When their sites change, these break for good. Move their titles to another source." }
                     @for extension in &obsolete {
-                        h3 class="mt-2 font-semibold" { (extension.name) }
+                        h3 class="mt-2 flex items-center gap-2 font-semibold" {
+                            span class="flex-1" { (extension.name) }
+                            @if !titles_of(cards, &extension.pkg_name).is_empty() {
+                                a class=(BUTTON) href={ "/move?extension=" (extension.pkg_name) } { (icon!("shuffle")) "Move all" }
+                            }
+                        }
                         ul {
                             @for card in titles_of(cards, &extension.pkg_name) {
                                 li class="flex items-center" {
@@ -327,7 +337,7 @@ pub fn source_icon_img(source: &SourceInfo) -> Markup {
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
+pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<(i64, bool)>) -> Markup {
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
@@ -340,8 +350,12 @@ pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: 
     }
 }
 
-pub fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
-    let address = moving.map_or_else(|| format!("/m/{}", title.id), |old| format!("/m/{old}/move/{}", title.id));
+/// `moving`: the title looking for a new source, and whether the choice is for the move list.
+pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Markup {
+    let address = moving.map_or_else(
+        || format!("/m/{}", title.id),
+        |(old, list)| format!("/m/{old}/move/{}{}", title.id, if list { "?list=1" } else { "" }),
+    );
     html! {
         li class="card" {
             a href=(address) class="block" title=(title.title) {
@@ -368,6 +382,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                 h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
                     (source.display_name) (source_dot(status))
                     button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title="Ask this source now whether it answers" { "Check" }
+                    a class={ (BUTTON) " text-sm font-normal" } href={ "/move?source=" (source.id) } title="Move every title in your library from this source to others" { (icon!("shuffle")) "Move all titles" }
                 }
                 nav class="flex" aria-label="Lists" {
                     (tab("Popular", Listed::Popular, home.clone()))

@@ -38,6 +38,8 @@ pub struct App {
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
     /// Extensions being updated, and when updates were last looked for.
     pub source_updates: extensions::Updates,
+    /// Moving many titles to other sources.
+    pub moves: crate::moves::Moves,
     /// Whether each source answers.
     pub source_status: crate::status::Statuses,
     /// Address of this site, from `PUBLIC_URL`.

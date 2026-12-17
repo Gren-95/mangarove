@@ -39,6 +39,8 @@ AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak",
 # Titles with a role in the tests; tests/browser/fixtures.py names the same numbers.
 LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
+# Titles of the first source with a copy in the second one, to move them there.
+COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
 
 
 def build():
@@ -85,6 +87,17 @@ def build():
                 "lastReadAt": str(NOW - (count - n) * 1800 - mid * 60) if n <= read_upto else "0",
                 "pages": 3 if mid == LONG_STRIP else 5,
             }
+    # Copies in the other source, for moving many titles: (copy, original, chapters compared to it, author)
+    for copy, original, extra, author in COPIES:
+        base = mangas[original]
+        mangas[copy] = dict(base, id=copy, sourceId=SOURCES[1]["id"], inLibrary=False, inLibraryAt="0", categories=[], meta=[],
+                            author=author or base["author"], realUrl=f"https://example.com/title/{copy}")
+        count = len([c for c in chapters.values() if c["mangaId"] == original]) + extra
+        for n in range(1, count + 1):
+            cid = copy * 10000 + n
+            chapters[cid] = {"id": cid, "mangaId": copy, "name": f"Chapter {n}", "chapterNumber": float(n), "sourceOrder": n, "isRead": False,
+                             "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
+                             "uploadDate": str((NOW - DAY) * 1000), "fetchedAt": str(NOW - DAY), "lastReadAt": "0", "pages": 5}
     extensions = [{"pkgName": s["pkg"], "name": s["name"], "versionName": "1.4.2", "hasUpdate": False, "isObsolete": False,
                    "isInstalled": True, "lang": "en"} for s in SOURCES]
     return {"mangas": mangas, "chapters": chapters, "categories": categories, "extensions": extensions,

@@ -147,6 +147,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 button class=(BUTTON) data-select="download" data-needs title="Download unread chapters" { (act(icon!("cloud-download"), "Download")) }
                 button class=(BUTTON) data-select="delete_downloads" data-needs title="Delete downloaded chapters" { (act(icon!("trash3"), "Delete downloads")) }
                 button class=(BUTTON) data-select="refresh" data-needs title="Ask the sources for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
+                button class=(BUTTON) data-select="move" data-needs title="Move to other sources" { (act(icon!("shuffle"), "Move")) }
                 button class=(BUTTON) data-select="remove" data-needs title="Remove from the library" { (act(icon!("x-lg"), "Remove")) }
                 button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
             }

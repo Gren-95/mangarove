@@ -16,6 +16,7 @@ mod health;
 mod images;
 mod library;
 mod migrate;
+mod moves;
 mod pages;
 mod prune;
 mod quality;
@@ -67,6 +68,7 @@ async fn main() {
         public_url: setting("PUBLIC_URL", "").trim_end_matches('/').to_string(),
         source_updates: extensions::Updates::default(),
         source_status: status::Statuses::default(),
+        moves: moves::Moves::new(data.join("moves.json")),
         api,
     });
     // Ready before the first visit.
@@ -76,6 +78,7 @@ async fn main() {
     });
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
+    moves::Moves::wake(app.clone()); // carries on with a list left by a restart
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
         .merge(pages::library::routes())
