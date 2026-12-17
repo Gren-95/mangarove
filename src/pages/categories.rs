@@ -79,10 +79,10 @@ pub fn categories_page(categories: &[Category], frame: &Frame) -> Markup {
             }
             @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
             (dialog("icon-picker", "Icon", html! {
-                p class="text-sm text-mute" { "Shown next to the category in the menu." }
+                p class="text-sm text-muted" { "Shown next to the category in the menu." }
                 div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {
                     @for name in CATEGORY_ICONS {
-                        button class={ (BUTTON) " text-lg aria-pressed:bg-obi aria-pressed:text-ink" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
+                        button class={ (BUTTON) " text-lg aria-pressed:bg-brand aria-pressed:text-on-brand" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
                             @if let Some(icon) = named_icon(name) { (icon) }
                         }
                     }
@@ -93,7 +93,7 @@ pub fn categories_page(categories: &[Category], frame: &Frame) -> Markup {
                 @for (i, category) in own.iter().enumerate() {
                     li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) {
                         button class=(BUTTON) data-pick-icon aria-label={ "Icon of " (category.name) } title="Choose an icon" {
-                            @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-mute" { (icon!("plus-lg")) } }
+                            @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
                         }
                         span class="min-w-0 flex-1 truncate" { (category.name) }
                         button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label="Move up" { (icon!("arrow-up")) }

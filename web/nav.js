@@ -81,7 +81,7 @@ document.addEventListener("click", (e) => {
 const saveSetting = (key, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
   document.cookie = `mangarove_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
-  document.documentElement.dataset[key] = value;
+  document.documentElement.dataset[key === "readerbg" ? "readerBg" : key] = value;
   markChanged(); // pages kept in memory behind this one were made with the old setting
 };
 {
@@ -152,3 +152,9 @@ document.getElementById("sidebar-reset")?.addEventListener("click", () => {
   keep("sidebar", "");
   location.reload();
 });
+
+// The page kept for reading without a connection was made with the settings of that moment.
+for (const [key, name] of [["theme", "theme"], ["readerbg", "readerBg"]]) {
+  const chosen = document.cookie.match(new RegExp(`mangarove_${key}=([a-z]+)`))?.[1];
+  if (chosen && document.documentElement.dataset[name] !== chosen) document.documentElement.dataset[name] = chosen;
+}

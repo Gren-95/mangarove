@@ -84,7 +84,7 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Markup {
         html! {
             label class="flex w-full items-center justify-between gap-4 text-sm" {
                 span { (filter.name) }
-                select name=(name) data-default=(default) class="min-h-11 max-w-3/5 rounded-md border border-line bg-ink px-2" {
+                select name=(name) data-default=(default) class="min-h-11 max-w-3/5 rounded-md border border-line bg-canvas px-2" {
                     @for (key, label) in &options { option value=(key) selected[*key == value] { (label) } }
                 }
             }
@@ -118,12 +118,12 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Markup {
             let (value, default) = value(default.clone());
             html! {
                 label class="w-full text-sm" { span class="mb-2 block" { (filter.name) }
-                    input name=(name) value=(value) data-default=(default) autocomplete="off" class="min-h-11 w-full rounded-md border border-line bg-ink px-3 text-base";
+                    input name=(name) value=(value) data-default=(default) autocomplete="off" class="min-h-11 w-full rounded-md border border-line bg-canvas px-3 text-base";
                 }
             }
         }
         FilterKind::Group { .. } => html! {},
-        FilterKind::Other => html! { p class="text-sm text-mute" { (filter.name) } },
+        FilterKind::Other => html! { p class="text-sm text-muted" { (filter.name) } },
     }
 }
 

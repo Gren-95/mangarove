@@ -14,7 +14,17 @@ pub struct Setting {
     pub reader: bool,
 }
 
-pub const ALL: [Setting; 11] = [
+pub const ALL: [Setting; 13] = [
+    Setting {
+        key: "theme", default: "system",
+        label: "Theme",
+        options: &[("system", "System"), ("light", "Light"), ("dark", "Dark"), ("black", "Black")], reader: false
+    },
+    Setting {
+        key: "readerbg", default: "theme",
+        label: "Background behind the pages",
+        options: &[("theme", "As the theme"), ("black", "Black"), ("grey", "Grey"), ("white", "White")], reader: true
+    },
     Setting {
         key: "quality", default: "original",
         label: "Image quality",

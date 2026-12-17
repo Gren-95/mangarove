@@ -173,7 +173,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
 pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
     document(&manga.title, &["reader.js"], "", frame, html! {
         // Sits in the empty margin of wide screens, so the pages do not move.
-        aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-panel xl:flex" {
+        aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
             a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
             nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" {
                 // Newest first, as on the page of the title.
@@ -186,17 +186,17 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label="Back" { (icon!("arrow-left")) }
             div class="min-w-0 flex-1" {
                 p class="truncate text-sm font-semibold" { (manga.title) }
-                p id="where" class="truncate text-xs text-mute" {}
+                p id="where" class="truncate text-xs text-muted" {}
             }
             button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
-            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-obi" { (icon!("bookmark-fill")) } }
-            button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-obi" { (icon!("phone-fill")) } }
+            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } }
+            button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } }
             button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
         }
         main id="strip" { (first) }
         // Part of the page, reached by scrolling, with the way out in reach of a thumb.
         div id="end" hidden class="end" {
-            p id="end-text" class="text-mute" {
+            p id="end-text" class="text-muted" {
                 @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { "You finished this title." } @else { "That was the latest chapter." }
             }
             a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) "Back" }
@@ -204,7 +204,7 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
         // web/reader.js puts this in place of a page that did not load.
         template id="failed-page" {
             div class="page page-failed" role="group" aria-label="Page that did not load" {
-                p class="failed-text text-sm text-mute" {}
+                p class="failed-text text-sm text-muted" {}
                 div class="flex flex-wrap justify-center gap-2" {
                     button type="button" class=(PRIMARY) data-retry hidden { (icon!("arrow-counterclockwise")) "Try again" }
                     button type="button" class={ (BUTTON) " border border-line" } data-retry-all hidden { "Try all again" }
@@ -212,7 +212,7 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             }
         }
         div id="stuck" hidden class="p-12 text-center" {
-            div id="stuck-why" { p class="mb-4 text-mute" { "The next chapter did not load." } }
+            div id="stuck-why" { p class="mb-4 text-muted" { "The next chapter did not load." } }
             button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Try again" }
         }
         footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
@@ -243,7 +243,7 @@ pub fn part_html(
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
             data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
-            h2 class="pb-6 pt-20 text-center text-sm text-mute" { (chapter.name) }
+            h2 class="pb-6 pt-20 text-center text-sm text-muted" { (chapter.name) }
             @for (page, size) in sizes.iter().enumerate() {
                 img class={ "page" @if size.is_none() { " unsized" } } alt={ "Page " (page + 1) } decoding="async"
                     width=[size.map(|s| s.0)] height=[size.map(|s| s.1)]
@@ -260,14 +260,14 @@ pub fn chapter_failure(explained: &Explained) -> Markup {
     let title = explained.manga.as_ref();
     document(why.title(), &["app.js", "sources.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
-            @if let Some(manga) = title { p class="text-sm text-mute" { (manga.title) } }
+            @if let Some(manga) = title { p class="text-sm text-muted" { (manga.title) } }
             h1 class="text-2xl font-bold" { (why.title()) }
-            p class="text-mute" { (why.advice()) }
+            p class="text-muted" { (why.advice()) }
             @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
-                p class="break-words text-xs text-mute" { "The source said: " (crate::failure::short(&explained.cause)) }
+                p class="break-words text-xs text-muted" { "The source said: " (crate::failure::short(&explained.cause)) }
             }
             @if let Some(extension) = &explained.update {
-                div class="flex flex-wrap items-center gap-3 rounded-md bg-panel p-3 text-sm" {
+                div class="flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
                     p class="min-w-0 flex-1" { "An update for this source is available. It often fixes this." }
                     button class=(PRIMARY) data-extensions="update" data-pkg=(extension.pkg_name) data-then-reload { (icon!("cloud-download")) "Update" }
                 }
@@ -302,7 +302,7 @@ pub fn part_failure(explained: &Explained) -> Markup {
     use crate::failure::Why;
     html! {
         p class="mb-1 font-semibold" { (explained.why.title()) }
-        p class="mx-auto mb-4 max-w-md text-sm text-mute" { (explained.why.advice()) }
+        p class="mx-auto mb-4 max-w-md text-sm text-muted" { (explained.why.advice()) }
         @if let Some(next) = explained.next.filter(|_| matches!(explained.why, Why::GoneAtSource | Why::Unknown)) {
             p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } { "Skip to the chapter after it" (icon!("arrow-right")) } }
         }

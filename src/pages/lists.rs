@@ -139,20 +139,20 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
     let next = last.filter(|_| hours > 0).and_then(|ms| jiff::Timestamp::from_millisecond(ms + i64::from(hours) * 3_600_000).ok());
     let rule = |name: &str, label: &str, on: bool| html! {
         label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-            input type="checkbox" class="size-5 accent-obi" data-rule=(name) checked[on] autocomplete="off"; (label)
+            input type="checkbox" class="size-5 accent-brand" data-rule=(name) checked[on] autocomplete="off"; (label)
         }
     };
     html! {
-        details id="what-is-checked" class="mt-4 rounded-md bg-panel px-4 text-sm" {
+        details id="what-is-checked" class="mt-4 rounded-md bg-surface px-4 text-sm" {
             summary class="cursor-pointer py-3 font-semibold" {
                 "What is checked, and how often"
-                span class="font-normal text-mute" {
+                span class="font-normal text-muted" {
                     @if hours == 0 { " · never by itself" } @else { " · every " (hours) " hours" }
                     @if let Some(next) = next { ", next about " (next.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M")) }
                 }
             }
             div class="pb-4" {
-                p class="text-mute" { "These are Suwayomi's settings, so they count there too." }
+                p class="text-muted" { "These are Suwayomi's settings, so they count there too." }
                 label class="mt-3 flex items-center gap-3" {
                     span class="flex-1" { "Check by itself" }
                     select class=(MENU) data-rule="globalUpdateInterval" autocomplete="off" {
@@ -178,8 +178,8 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
                     ul {
                         @for (title, why) in skipped {
                             li class="flex items-baseline gap-3 py-1" {
-                                a class="min-w-0 flex-1 truncate hover:text-obi" href={ "/m/" (title.id) } { (title.title) }
-                                span class="text-mute" { (why) }
+                                a class="min-w-0 flex-1 truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
+                                span class="text-muted" { (why) }
                             }
                         }
                     }
@@ -246,16 +246,16 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Markup {
                 img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
             }
             div class="min-w-0 flex-1" {
-                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-obi" { (manga.title) }
+                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-highlight" { (manga.title) }
                 div class="mt-1 flex flex-wrap gap-2 text-sm" {
                     @for chapter in shown {
-                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-panel px-3 hover:bg-raised" data-read[chapter.is_read] {
+                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
                             span class="truncate" { (chapter.name) }
                             @if chapter.is_read { span class="sr-only" { " (read)" } }
                         }
                     }
                     @if group.len() > CHAPTERS_PER_UPDATE {
-                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-mute hover:text-paper" { (group.len() - CHAPTERS_PER_UPDATE) " more" }
+                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-muted hover:text-fg" { (group.len() - CHAPTERS_PER_UPDATE) " more" }
                     }
                 }
             }
@@ -267,7 +267,7 @@ pub fn check_status(status: &Check) -> Markup {
     let last = status.last.and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok());
     html! {
         div class="flex items-center gap-3" data-running[status.is_running] {
-            div class="min-w-0 flex-1 text-sm text-mute" {
+            div class="min-w-0 flex-1 text-sm text-muted" {
                 @if status.is_running {
                     p { "Checking " (status.finished) " of " (status.total) }
                     progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
@@ -282,13 +282,13 @@ pub fn check_status(status: &Check) -> Markup {
             }
         }
         @if !status.is_running && !status.failed.is_empty() {
-            details class="text-sm text-mute" {
+            details class="text-sm text-muted" {
                 summary class="cursor-pointer py-2" { (status.failed.len()) " titles could not be checked" }
                 p { a class=(BUTTON) href={ "/move?titles=" (status.failed.iter().map(|m| m.id.to_string()).collect::<Vec<_>>().join(",")) } { (icon!("shuffle")) "Move all of them" } }
                 ul class="pb-2" {
                     @for manga in &status.failed {
                         li class="flex items-center" {
-                            a href={ "/m/" (manga.id) } class="flex-1 truncate py-2 text-paper" { (manga.title) }
+                            a href={ "/m/" (manga.id) } class="flex-1 truncate py-2 text-fg" { (manga.title) }
                             a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { "Move" }
                         }
                     }
@@ -344,14 +344,14 @@ pub fn title_row(group: &[Update]) -> Markup {
                 img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
             }
             div class="min-w-0 flex-1" {
-                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-obi" { (manga.title) }
+                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-highlight" { (manga.title) }
                 div class="mt-1 flex flex-wrap gap-2 text-sm" {
                     @for chapter in group.iter().take(CHAPTERS_PER_TITLE) {
-                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-panel px-3 hover:bg-raised" data-read[chapter.is_read] {
+                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
                             span class="truncate" { (chapter.name) @if !chapter.is_read && chapter.last_page_read > 0 { ", page " (chapter.last_page_read + 1) } }
                         }
                     }
-                    @if group.len() > CHAPTERS_PER_TITLE { span class="inline-flex min-h-11 items-center px-2 text-mute" { (group.len() - CHAPTERS_PER_TITLE) " more" } }
+                    @if group.len() > CHAPTERS_PER_TITLE { span class="inline-flex min-h-11 items-center px-2 text-muted" { (group.len() - CHAPTERS_PER_TITLE) " more" } }
                 }
             }
         }

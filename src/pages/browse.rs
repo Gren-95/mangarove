@@ -224,9 +224,9 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                 @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                 @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
                 @if !sources.is_empty() {
-                    div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-mute" {
+                    div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
                         p class="min-w-0 flex-1" {
-                            @if failing > 0 { b class="text-paper" { (failing) @if failing == 1 { " source does not answer" } @else { " sources do not answer" } } ". " }
+                            @if failing > 0 { b class="text-fg" { (failing) @if failing == 1 { " source does not answer" } @else { " sources do not answer" } } ". " }
                             "Each one is asked now and then whether it still answers."
                         }
                         a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
@@ -238,7 +238,7 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                 ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
                     @for source in &shown {
                         li {
-                            a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-panel px-3 hover:bg-raised" {
+                            a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
                                 (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
                             }
                         }
@@ -246,7 +246,7 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                 }
             } @else {
                 (exactness(&format!("/browse?q={}", encode(search)), is_loose))
-                p id="search-state" role="status" class="mt-2 text-sm text-mute" { "Searching " (sources.len()) " sources" }
+                p id="search-state" role="status" class="mt-2 text-sm text-muted" { "Searching " (sources.len()) " sources" }
                 // Filled in by web/app.js, a few sources at a time.
                 div id="search-results" {
                     @for source in sources {
@@ -267,11 +267,11 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
         .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string());
     html! {
         div data-busy[is_busy] {
-            div class="flex flex-wrap items-center gap-2 rounded-md bg-panel p-3 text-sm" {
+            div class="flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
                 p class="min-w-0 flex-1" {
                     @if updates.is_empty() { "Sources are up to date." }
                     @else { b { (updates.len()) @if updates.len() == 1 { " source update" } @else { " source updates" } } }
-                    span class="text-mute" { @if let Some(at) = &looked { " Looked " (at) "." } @else { " Not looked for updates since Mangarove started." } }
+                    span class="text-muted" { @if let Some(at) = &looked { " Looked " (at) "." } @else { " Not looked for updates since Mangarove started." } }
                 }
                 button class=(BUTTON) data-extensions="look" disabled[is_busy] title="Ask the extension stores for new versions" { (icon!("arrow-repeat")) "Look now" }
                 @if can_update { button class=(PRIMARY) data-extensions="update" disabled[is_busy] { (icon!("cloud-download")) "Update all" } }
@@ -280,15 +280,15 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
                 ul class="mt-1 text-sm" {
                     @for extension in &updates {
                         li class="flex min-h-11 items-center gap-3 border-b border-line px-1" {
-                            span class="min-w-0 flex-1 truncate" { (extension.name) span class="text-mute" { " " (extension.version_name) } }
+                            span class="min-w-0 flex-1 truncate" { (extension.name) span class="text-muted" { " " (extension.version_name) } }
                             @match states.get(&extension.pkg_name) {
-                                Some(extensions::State::Waiting) => span class="text-mute" { "Waiting" },
-                                Some(extensions::State::Updating) => span class="text-obi" { "Updating…" },
+                                Some(extensions::State::Waiting) => span class="text-muted" { "Waiting" },
+                                Some(extensions::State::Updating) => span class="text-highlight" { "Updating…" },
                                 Some(extensions::State::Failed(cause)) => {
-                                    span class="truncate text-obi" title=(cause) { "Failed" }
+                                    span class="truncate text-highlight" title=(cause) { "Failed" }
                                     button class=(BUTTON) data-extensions="update" data-pkg=(extension.pkg_name) disabled[is_busy] { "Try again" }
                                 },
-                                None => span class="text-mute" { "Update available" },
+                                None => span class="text-muted" { "Update available" },
                             }
                         }
                     }
@@ -296,8 +296,8 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
             }
             @if !obsolete.is_empty() {
                 details class="mt-3 text-sm" {
-                    summary class="cursor-pointer py-2 text-obi" { (obsolete.len()) @if obsolete.len() == 1 { " extension no longer gets updates" } @else { " extensions no longer get updates" } }
-                    p class="pb-2 text-mute" { "When their sites change, these break for good. Move their titles to another source." }
+                    summary class="cursor-pointer py-2 text-highlight" { (obsolete.len()) @if obsolete.len() == 1 { " extension no longer gets updates" } @else { " extensions no longer get updates" } }
+                    p class="pb-2 text-muted" { "When their sites change, these break for good. Move their titles to another source." }
                     @for extension in &obsolete {
                         h3 class="mt-2 flex items-center gap-2 font-semibold" {
                             span class="flex-1" { (extension.name) }
@@ -312,7 +312,7 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
                                     a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) "Move" }
                                 }
                             }
-                            @if titles_of(cards, &extension.pkg_name).is_empty() { li class="py-1 text-mute" { "No titles in your library use it." } }
+                            @if titles_of(cards, &extension.pkg_name).is_empty() { li class="py-1 text-muted" { "No titles in your library use it." } }
                         }
                     }
                 }
@@ -341,7 +341,7 @@ pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: 
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
-                a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-obi" {
+                a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
                     (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("arrow-right"))
                 }
             }
@@ -361,7 +361,7 @@ pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Mark
             a href=(address) class="block" title=(title.title) {
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
-                @if is_owned { p class="text-xs text-mute" { "In your library" } }
+                @if is_owned { p class="text-xs text-muted" { "In your library" } }
             }
         }
     }
@@ -389,7 +389,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                     @if source.supports_latest { (tab("Latest", Listed::Latest, format!("{home}?listed=latest"))) }
                 }
                 (search_box(&home, &format!("Search {}", source.display_name), &request.search))
-                button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-obi!" } } data-open="filters" {
+                button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-brand!" } } data-open="filters" {
                     (icon!("funnel")) "Filters" @if !request.filters.is_empty() { " (" (request.filters.len()) ")" }
                 }
             }
@@ -409,7 +409,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                     @if request.page > 1 || listing.has_next_page {
                         nav aria-label="Pages" class="flex items-center justify-center gap-2 pt-8" {
                             @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) "Previous" } }
-                            span class="px-2 text-sm tabular-nums text-mute" { "Page " (request.page) }
+                            span class="px-2 text-sm tabular-nums text-muted" { "Page " (request.page) }
                             @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { "Next" (icon!("arrow-right")) } }
                         }
                     }
@@ -420,7 +420,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
             // Filled in when it opens: asking a source for its filters can take a moment.
             form id="filter-form" action=(home) data-source={ (home) "/filters" } {
                 @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
-                div id="filter-list" { p class="py-6 text-mute" { "Loading" } }
+                div id="filter-list" { p class="py-6 text-muted" { "Loading" } }
                 div class="mt-5 flex justify-between" {
                     a class={ (BUTTON) " -ml-3" } href=(home) { "Clear" }
                     button class=(PRIMARY) { "Show results" }

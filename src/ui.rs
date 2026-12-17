@@ -86,14 +86,14 @@ pub fn act(icon: PreEscaped<&'static str>, label: &str) -> Markup {
 }
 
 pub const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
-                      text-paper hover:bg-raised disabled:opacity-40";
+                      text-fg hover:bg-raised disabled:opacity-40";
 
-pub const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
-                       text-ink hover:brightness-110";
+pub const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-brand px-5 text-sm font-bold \
+                       text-on-brand hover:brightness-110";
 
-pub const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-panel px-3 text-base text-paper placeholder:text-mute";
+pub const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-surface px-3 text-base text-fg placeholder:text-muted";
 
-pub const EMPTY: &str = "py-10 text-mute";
+pub const EMPTY: &str = "py-10 text-muted";
 
 #[derive(PartialEq, Clone, Copy)]
 pub enum Place {
@@ -126,11 +126,20 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
         html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
-            data-autostop=(settings.get("autostop")) data-made=(made()) {
+            data-autostop=(settings.get("autostop")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
-                meta name="theme-color" content="#171a27";
+                // The browser's bar follows the theme; System follows the device.
+                @match settings.get("theme") {
+                    "light" => { meta name="theme-color" content="#f5f4ef"; },
+                    "black" => { meta name="theme-color" content="#000000"; },
+                    "dark" => { meta name="theme-color" content="#171a27"; },
+                    _ => {
+                        meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)";
+                        meta name="theme-color" content="#171a27" media="(prefers-color-scheme: dark)";
+                    },
+                }
                 title { (title) }
                 link rel="preload" href="/static/m-plus-2.woff2" as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ "/static/app.css?v=" (*VERSION) };
@@ -141,7 +150,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 script defer src={ "/static/offline.js?v=" (*VERSION) } {}
                 @for script in scripts { script defer src={ "/static/" (script) "?v=" (*VERSION) } {} }
             }
-            body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } {
+            body class={ "min-h-dvh bg-canvas text-fg antialiased " (body_class) } {
                 (body)
                 // Elsewhere Settings is a page; the reader keeps a short dialog so reading goes on.
                 @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
@@ -178,9 +187,9 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
     let shown: Vec<_> = frame.settings.shown_places().map(place_link).collect();
     let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
     document(title, &[&["app.js"], scripts].concat(), "pb-20 md:pb-0 md:pl-60", frame, html! {
-        aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
+        aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                span class="text-obi" { (icon!("book-half")) } "Mangarove"
+                span class="text-highlight" { (icon!("book-half")) } "Mangarove"
             }
             nav aria-label="Main" class="text-sm" {
                 div class="flex items-center" {
@@ -196,7 +205,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                     @for (count, shelf) in &frame.tabs {
                         a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
                             aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
-                            @if let Some(icon) = shelf_icon(shelf) { span class="text-mute" { (icon) } }
+                            @if let Some(icon) = shelf_icon(shelf) { span class="text-muted" { (icon) } }
                             span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
                         }
                     }
@@ -207,7 +216,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                             (icon) span class="flex-1" { (label) }
                             @if *target == Place::Downloads && frame.downloads != (0, 0) {
                                 span class="tabular-nums" title={ (frame.downloads.0) " waiting, " (frame.downloads.1) " failed" } {
-                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-obi" { " · " (frame.downloads.1) " failed" } }
+                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (frame.downloads.1) " failed" } }
                                 }
                             }
                         }
@@ -220,7 +229,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
             }
         }
         (body)
-        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
             (tab(&view.address(), "Library", icon!("collection"), is_here(Place::Library)))
             @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
                 (tab(path, label, *icon, is_here(*target)))
@@ -241,7 +250,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
     })
 }
 
-pub const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-mute aria-[current]:font-semibold aria-[current]:text-obi";
+pub const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-muted aria-[current]:font-semibold aria-[current]:text-highlight";
 
 pub fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Option<&str>) -> Markup {
     html! {
@@ -284,7 +293,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
             @if !reader_only {
                 section id="device" class="settings-section" {
                     h2 { "This device" }
-                    p class="text-sm text-mute" { "Kept on this device only, in its cookies." }
+                    p class="text-sm text-muted" { "Kept on this device only, in its cookies." }
                     fieldset class="mt-5" {
                         legend class="mb-2 text-sm font-semibold" { "Open the app on" }
                         select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
@@ -304,7 +313,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
                 }
             }
             section id="reader" class=[(!reader_only).then_some("settings-section")] {
-                @if !reader_only { h2 { "Reader" } p class="text-sm text-mute" { "Also on this device only." } }
+                @if !reader_only { h2 { "Reader" } p class="text-sm text-muted" { "Also on this device only." } }
                 (choices(true))
             }
         }
@@ -314,7 +323,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
 /// The reader's short settings, so changing one does not leave the chapter.
 pub fn reader_settings_dialog(frame: &Frame) -> Markup {
     dialog("settings", "Reader settings", html! {
-        p class="text-sm text-mute" { "Saved on this device." }
+        p class="text-sm text-muted" { "Saved on this device." }
         (device_settings(frame, true))
         div class="mt-6 flex items-center justify-between" {
             a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
@@ -326,14 +335,14 @@ pub fn reader_settings_dialog(frame: &Frame) -> Markup {
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
 pub fn menu_editor(settings: &Settings) -> Markup {
     html! {
-        p class="text-sm text-mute" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
+        p class="text-sm text-muted" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
         ol id="sidebar-order" class="mt-4" {
             @for (key, is_shown) in &settings.sidebar {
                 @let (label, _, icon, _) = place_link(key);
                 li class="flex items-center gap-1 border-b border-line" data-key=(key) {
                     label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
-                        input type="checkbox" class="size-5 accent-obi" autocomplete="off" checked[*is_shown];
-                        span class="text-mute" { (icon) } (label)
+                        input type="checkbox" class="size-5 accent-brand" autocomplete="off" checked[*is_shown];
+                        span class="text-muted" { (icon) } (label)
                     }
                     button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (label) " up" } { (icon!("arrow-up")) }
                     button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (label) " down" } { (icon!("arrow-down")) }
@@ -361,9 +370,9 @@ pub const SHORTCUTS: [(&str, &str); 6] = [
 ];
 
 pub fn about(facts: Markup) -> Markup {
-    let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
+    let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-highlight" href=(href) target="_blank" rel="noopener" { (label) } };
     html! {
-        p class="text-sm text-mute" { "A fast web reader for your Suwayomi library." }
+        p class="text-sm text-muted" { "A fast web reader for your Suwayomi library." }
         dl id="about-facts" class="facts" { (facts) }
         h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
         dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
@@ -372,7 +381,7 @@ pub fn about(facts: Markup) -> Markup {
             (link(format!("{REPOSITORY}/issues"), "Report a problem"))
             (link(DONATE.into(), "Support Mangarove"))
         }
-        p class="mt-2 text-xs text-mute" { "Free software under the GPL-3.0 license." }
+        p class="mt-2 text-xs text-muted" { "Free software under the GPL-3.0 license." }
     }
 }
 
@@ -388,7 +397,7 @@ pub fn failure() -> Markup {
     document("This page did not load", &["app.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "This page did not load" }
-            p class="text-mute" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            p class="text-muted" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
             div class="flex gap-2" {
                 button class=(PRIMARY) data-reload { "Try again" }
                 a class=(BUTTON) href=(View::default().address()) { "Go to library" }
@@ -397,13 +406,13 @@ pub fn failure() -> Markup {
     })
 }
 
-pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
-                    aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
+pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-muted hover:text-fg \
+                    aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-fg";
 
-pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-panel px-2 text-sm text-mute";
+pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surface px-2 text-sm text-muted";
 
-pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-mute hover:text-paper \
-                      aria-[current]:border-obi aria-[current]:bg-obi aria-[current]:font-semibold aria-[current]:text-ink";
+pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
+                      aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand";
 
 pub fn toggle(label: &str, is_on: bool, address: String) -> Markup {
     html! {
@@ -416,7 +425,7 @@ pub fn toggle(label: &str, is_on: bool, address: String) -> Markup {
 /// A filter menu. Each option holds the address to open.
 pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Markup {
     html! {
-        select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-obi! text-paper!" } } data-go aria-label=(label) autocomplete="off" {
+        select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-brand! text-fg!" } } data-go aria-label=(label) autocomplete="off" {
             option value=(address("")) { (label) ": any" }
             // Another filter can rule the chosen value out; still show what is chosen.
             @if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) { option value=(address(chosen)) selected { (chosen) } }

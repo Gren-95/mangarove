@@ -138,7 +138,7 @@ if (bar) {
     toast.replaceChildren(text);
     if (undo) {
       const button = document.createElement("button");
-      button.className = "ml-3 font-semibold text-obi underline";
+      button.className = "ml-3 font-semibold text-highlight underline";
       button.textContent = "Undo";
       button.onclick = () => { toast.hidden = true; undo().catch(() => tell("Undo did not work.")); };
       toast.append(button);

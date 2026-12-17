@@ -184,11 +184,11 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
     let about = |text: &str| html! {
-        p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
+        p class="whitespace-pre-line leading-relaxed text-muted" { (text) }
     };
     layout(&manga.title, Place::Manga, frame, &View::default(), &["title.js"], html! {
         main class="max-w-7xl px-3 pb-12 sm:px-6" {
-            div class="sticky top-0 z-5 -mx-3 flex items-center bg-ink px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
+            div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
                 a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title="Back" { (act(icon!("arrow-left"), "Back")) }
             }
             div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
@@ -203,7 +203,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         div class="min-w-0 flex-1 lg:mt-5" {
                             h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
                             @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
-                            p class="mt-1 text-sm text-mute" {
+                            p class="mt-1 text-sm text-muted" {
                                 (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) " " (source_dot(source_status)) }
                             }
                         }
@@ -211,20 +211,20 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     // Visible without opening anything; a tag opens the library with it.
                     div id="tags" class="mt-3 flex flex-wrap gap-1.5 text-sm" {
                         @if manga.genre.is_empty() {
-                            p class="text-mute" { "No tags yet." }
+                            p class="text-muted" { "No tags yet." }
                             @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
                         }
                         @for (i, tag) in manga.genre.iter().enumerate() {
                             @let key = crate::tags::key(tag);
-                            span class="inline-flex items-center rounded-full bg-panel" hidden[i >= TAGS_AT_FIRST] {
-                                a class="inline-flex min-h-8 items-center px-3 hover:text-obi" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
+                            span class="inline-flex items-center rounded-full bg-surface" hidden[i >= TAGS_AT_FIRST] {
+                                a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
                                 @if let Some(address) = source_tags.get(&key) {
-                                    a class="inline-flex min-h-8 items-center pr-2 text-mute hover:text-obi" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
+                                    a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
                                 }
                             }
                         }
                         @if manga.genre.len() > TAGS_AT_FIRST {
-                            button class="inline-flex min-h-8 items-center rounded-full px-3 text-mute hover:text-paper" data-all-tags { "Show all " (manga.genre.len()) }
+                            button class="inline-flex min-h-8 items-center rounded-full px-3 text-muted hover:text-fg" data-all-tags { "Show all " (manga.genre.len()) }
                         }
                     }
                     @if let Some(chapter) = next.or(chapters.last()) {
@@ -237,7 +237,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         @if manga.in_library {
                             button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
                         } @else {
-                            button class={ (BUTTON) " w-full border border-obi" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
+                            button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
                         }
                         @if manga.source.is_some() {
                             button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
@@ -252,8 +252,8 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             legend class="text-sm font-semibold" { "Categories" }
                             div class="flex flex-wrap gap-x-5" {
                                 @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
-                                    label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mute has-checked:text-paper" {
-                                        input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-obi"
+                                    label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
+                                        input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
                                             checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
                                         @if let Some(icon) = shelf_icon(category) { (icon) }
                                         (category.name)
@@ -263,7 +263,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         }
                     }
                     @if manga.source.is_none() {
-                        p class="mt-3 text-sm text-obi" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
+                        p class="mt-3 text-sm text-highlight" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
                     }
                     @if let Some(text) = description {
                         // Folded on small screens, where it would push the chapters down; open beside them.
@@ -282,7 +282,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
                         h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" {
                             (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" }
-                            @if shown < chapters.len() { span id="chapters-shown" class="text-sm font-normal text-mute" { ", " (shown) " shown" } }
+                            @if shown < chapters.len() { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (shown) " shown" } }
                         }
                         button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
                         button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
@@ -362,9 +362,9 @@ pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden:
             data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] hidden[is_hidden] {
             a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
                 span class="name block truncate font-medium" { (chapter.name) }
-                span class="block truncate text-xs text-mute" {
+                span class="block truncate text-xs text-muted" {
                     @if !chapter.is_read && chapter.last_page_read > 0 {
-                        span class="text-obi" { "Stopped at page " (chapter.last_page_read + 1) }
+                        span class="text-highlight" { "Stopped at page " (chapter.last_page_read + 1) }
                     } @else if let Some(group) = chapter.scanlator.as_deref().filter(|g| has_groups && !g.is_empty()) {
                         (group)
                     }
@@ -374,8 +374,8 @@ pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden:
                     }
                 }
             }
-            span class="flex items-center gap-2 px-2 text-mute" {
-                span class="if-marked text-obi" title="Bookmarked" { (icon!("bookmark-fill")) }
+            span class="flex items-center gap-2 px-2 text-muted" {
+                span class="if-marked text-highlight" title="Bookmarked" { (icon!("bookmark-fill")) }
                 span class="if-device" title="On this device" { (icon!("phone-fill")) }
                 span class="if-saved" title="On the server" { (icon!("hdd")) }
             }

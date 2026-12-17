@@ -38,7 +38,7 @@ pub fn moved_page(target: &str) -> Markup {
     document("Mangarove has moved", &[], "", &Frame::default(), html! {
         main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "Mangarove has a new address" }
-            p class="text-mute" { "Taking you there now. Chapters kept on this device stay at the old address; keep them again there." }
+            p class="text-muted" { "Taking you there now. Chapters kept on this device stay at the old address; keep them again there." }
             a class=(PRIMARY) href=(target) { "Go now" }
         }
     })
@@ -50,14 +50,14 @@ pub fn device_page(frame: &Frame) -> Markup {
         main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "On this device" }
             // web/offline.js fills in why, from what web/sw.js found.
-            div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-panel p-3 text-sm" {
+            div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
                 p class="min-w-0 flex-1" {
                     span id="device-reason" {} " You can read what is kept here; your progress is sent later."
                 }
                 button id="device-again" class={ (BUTTON) " border border-line" } { (icon!("arrow-repeat")) "Try again" }
             }
             p id="device-empty" hidden class=(EMPTY) { "Nothing here yet. Open the menu of a chapter and choose Keep on this device." }
-            div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-mute" {
+            div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-muted" {
                 span id="device-total" {}
                 button id="device-read" class=(BUTTON) { (icon!("trash3")) "Remove read chapters" }
             }
@@ -66,7 +66,7 @@ pub fn device_page(frame: &Frame) -> Markup {
                 h2 class="mt-6 truncate border-b border-line pb-2 font-bold" {}
                 div class="flex items-center" {
                     a class="chapter-link flex min-h-12 min-w-0 flex-1 items-center gap-3 px-2" { span class="truncate" {} }
-                    span class="size text-xs tabular-nums text-mute" {}
+                    span class="size text-xs tabular-nums text-muted" {}
                     button class=(BUTTON) aria-label="Remove from this device" { (icon!("trash3")) }
                 }
             }

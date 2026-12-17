@@ -99,13 +99,13 @@ pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool,
         main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             a class={ (BUTTON) " -ml-3" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) "Back" }
             h1 class="text-2xl font-bold tracking-tight text-balance" { "Move " (manga.title) }
-            p class="mt-2 max-w-prose text-sm text-mute" { "Pick the same title in another source. Read chapters, bookmarks and categories come along." }
+            p class="mt-2 max-w-prose text-sm text-muted" { "Pick the same title in another source. Read chapters, bookmarks and categories come along." }
             form action=(path) role="search" class="mt-4 flex max-w-2xl gap-2" {
                 input name="q" type="search" required autocomplete="off" aria-label="Title to look for" value=(search) class={ (FIELD) " flex-1" };
                 button class=(PRIMARY) aria-label="Search" { (icon!("search")) }
             }
             (exactness(&format!("{path}?q={}", encode(search)), is_loose))
-            p id="search-state" role="status" class="mt-2 text-sm text-mute" { "Searching " (sources.len()) " sources" }
+            p id="search-state" role="status" class="mt-2 text-sm text-muted" { "Searching " (sources.len()) " sources" }
             div id="search-results" {
                 @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }
             }
@@ -118,10 +118,10 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
     let side = |manga: &Manga, label: &str| html! {
         div class="min-w-0 flex-1" {
             div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
-            p class="mt-3 text-sm text-mute" { (label) }
+            p class="mt-3 text-sm text-muted" { (label) }
             p class="font-semibold leading-snug" { (manga.title) }
-            p class="text-sm text-mute" { (manga.source.as_ref().map_or("Source not installed", |s| &s.display_name)) }
-            p class="text-sm text-mute" { (manga.chapters.nodes.len()) " chapters" }
+            p class="text-sm text-muted" { (manga.source.as_ref().map_or("Source not installed", |s| &s.display_name)) }
+            p class="text-sm text-muted" { (manga.chapters.nodes.len()) " chapters" }
         }
     };
     let was_read = old.chapters.nodes.iter().filter(|c| c.is_read).count();
@@ -137,7 +137,7 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
                 li { "The old title leaves your library. Chapters already downloaded from it stay on the server." }
             }
             @if new.chapters.nodes.is_empty() {
-                p class="mt-6 text-sm text-obi" { "The new source has no chapters for this title, so it cannot be moved there." }
+                p class="mt-6 text-sm text-highlight" { "The new source has no chapters for this title, so it cannot be moved there." }
             } @else {
                 @if list {
                     button class={ (PRIMARY) " mt-6" } data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) "Use this one in the move list" }
@@ -191,18 +191,18 @@ pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -
             @if titles.is_empty() {
                 p class=(EMPTY) { "No titles to move." }
             } @else {
-                p class="mt-2 text-sm text-mute" {
+                p class="mt-2 text-sm text-muted" {
                     @for (i, card) in titles.iter().take(5).enumerate() { @if i > 0 { ", " } (card.title) }
                     @if titles.len() > 5 { " and " (titles.len() - 5) " more" }
                 }
                 form id="move-start" data-titles=(titles.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(",")) {
                     h2 class="mt-6 font-semibold" { "Look in these sources, in this order" }
-                    p class="text-sm text-mute" { "Each title is looked for in the first source; if it is not there, in the next. Nothing moves before you accept it." }
+                    p class="text-sm text-muted" { "Each title is looked for in the first source; if it is not there, in the next. Nothing moves before you accept it." }
                     ol id="move-sources" class="mt-3" {
                         @for (i, source) in sources.iter().enumerate() {
                             li class="flex items-center gap-1 border-b border-line" data-source=(source.id) {
                                 label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
-                                    input type="checkbox" class="size-5 accent-obi" checked[i < 5] autocomplete="off";
+                                    input type="checkbox" class="size-5 accent-brand" checked[i < 5] autocomplete="off";
                                     (source.display_name)
                                 }
                                 button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (source.display_name) " up" } { (icon!("arrow-up")) }
@@ -265,7 +265,7 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Markup {
     let sure = job.items.iter().filter(|i| i.is_sure()).count();
     let moved = count(&|s| *s == S::Moved);
     html! {
-        div data-busy[job.is_busy()] class="mt-2 flex flex-wrap items-center gap-3 text-sm text-mute" {
+        div data-busy[job.is_busy()] class="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted" {
             p class="min-w-0 flex-1" {
                 (job.items.len()) @if job.items.len() == 1 { " title. " } @else { " titles. " }
                 @if looking > 0 { "Looking for " (looking) " more. " }
@@ -280,33 +280,33 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Markup {
                 li class="border-b border-line py-3" data-old=(item.old) {
                     div class="flex flex-wrap items-start gap-x-6 gap-y-2" {
                         div class="min-w-0 flex-1 basis-56" {
-                            a class="font-semibold hover:text-obi" href={ "/m/" (item.old) } { (item.title) }
-                            p class="text-sm text-mute" { (item.source) ", " (item.chapters) " chapters, " (item.read) " read" }
+                            a class="font-semibold hover:text-highlight" href={ "/m/" (item.old) } { (item.title) }
+                            p class="text-sm text-muted" { (item.source) ", " (item.chapters) " chapters, " (item.read) " read" }
                         }
                         div class="min-w-0 flex-1 basis-56 text-sm" {
                             @match (&item.state, item.candidates.first()) {
-                                (S::Waiting | S::Looking, _) => { p class="text-mute" { "Looking…" } },
-                                (S::NotFound(why), _) => { p class="text-obi" { (why) } },
-                                (S::Failed(why), _) => { p class="text-obi" { "Did not move: " (why) } },
-                                (S::Skipped, _) => { p class="text-mute" { "Skipped" } },
+                                (S::Waiting | S::Looking, _) => { p class="text-muted" { "Looking…" } },
+                                (S::NotFound(why), _) => { p class="text-highlight" { (why) } },
+                                (S::Failed(why), _) => { p class="text-highlight" { "Did not move: " (why) } },
+                                (S::Skipped, _) => { p class="text-muted" { "Skipped" } },
                                 (state, Some(c)) => {
-                                    p { span class="text-mute" { "→ " } a class="font-semibold hover:text-obi" href={ "/m/" (c.id) } { (c.title) } }
-                                    p class="text-mute" {
+                                    p { span class="text-muted" { "→ " } a class="font-semibold hover:text-highlight" href={ "/m/" (c.id) } { (c.title) } }
+                                    p class="text-muted" {
                                         (c.source) ", " (c.chapters) " chapters"
                                         @if let Some(author) = &c.author { ", " (author) }
-                                        @if !c.exact { span class="text-obi" { ". A similar name" } }
-                                        @if c.missing > 0 { span class="text-obi" { ". " (c.missing) " chapters missing" } }
+                                        @if !c.exact { span class="text-highlight" { ". A similar name" } }
+                                        @if c.missing > 0 { span class="text-highlight" { ". " (c.missing) " chapters missing" } }
                                         @match item.candidates.len() { 0 | 1 => {}, 2 => { ". 1 other match" }, n => { ". " (n - 1) " other matches" } }
                                     }
-                                    @match state { S::Accepted | S::Moving => { p class="text-obi" { "Moving…" } }, S::Moved => { p class="text-obi" { "Moved" } }, _ => {} }
+                                    @match state { S::Accepted | S::Moving => { p class="text-highlight" { "Moving…" } }, S::Moved => { p class="text-highlight" { "Moved" } }, _ => {} }
                                 },
-                                (_, None) => { p class="text-mute" { "No match" } },
+                                (_, None) => { p class="text-muted" { "No match" } },
                             }
                         }
                     }
                     @if matches!(item.state, S::Found | S::NotFound(_) | S::Failed(_)) {
                         div class="mt-1 flex flex-wrap gap-1" {
-                            @if item.state == S::Found { button class={ (BUTTON) " border border-obi" } data-move-item="accept" { (icon!("check2")) "Accept" } }
+                            @if item.state == S::Found { button class={ (BUTTON) " border border-brand" } data-move-item="accept" { (icon!("check2")) "Accept" } }
                             a class=(BUTTON) href={ "/m/" (item.old) "/move?list=1" } { (icon!("search")) @if item.state == S::Found { "Choose another" } @else { "Look by hand" } }
                             button class=(BUTTON) data-move-item="skip" { "Skip" }
                         }

@@ -70,11 +70,11 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
     let has_match = cards.iter().any(|card| view.matches(&card.title));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
     layout(name, Place::Library, frame, view, &["library.js"], html! {
-        header class="z-5 bg-ink px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
+        header class="z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
                 h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
                 div class="relative flex-1 basis-56" {
-                    span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-mute" { (icon!("search")) }
+                    span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
                     input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search titles"
                         autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" };
                 }
@@ -96,7 +96,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     (menu("Source", &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
                     @let chosen_tags = crate::tags::parse(&view.tag);
                     @if !menus.tags.is_empty() || !chosen_tags.is_empty() {
-                        button class={ (TOGGLE) @if !chosen_tags.is_empty() { " border-obi! text-paper!" } } data-open="tags" {
+                        button class={ (TOGGLE) @if !chosen_tags.is_empty() { " border-brand! text-fg!" } } data-open="tags" {
                             (icon!("tag")) "Tags" @if !chosen_tags.is_empty() { span class="tabular-nums" { (chosen_tags.len()) } }
                         }
                     }
@@ -122,13 +122,13 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                                 (obi(card.unread_count))
                             }
                             p class="mt-2 line-clamp-2 text-sm leading-snug" { (card.title) }
-                            @if card.download_count > 0 { p class="text-xs text-mute" { (card.download_count) " downloaded" } }
+                            @if card.download_count > 0 { p class="text-xs text-muted" { (card.download_count) " downloaded" } }
                         }
                     }
                 }
             }
             (dialog("tags", "Tags", html! {
-                p class="text-sm text-mute" { "Tap once for titles with a tag, again for titles without it." }
+                p class="text-sm text-muted" { "Tap once for titles with a tag, again for titles without it." }
                 div class="mt-3 flex flex-wrap gap-2" {
                     // A chosen tag stays on offer even when other filters leave no title with it.
                     @for (tag, _) in crate::tags::parse(&view.tag).iter().filter(|(t, _)| !menus.tags.iter().any(|c| c.key == *t)) {
@@ -152,18 +152,18 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
             }
             (dialog("select-categories", "Categories", html! {
-                p class="text-sm text-mute" { "For every selected title. A half ticked box: only some have it." }
+                p class="text-sm text-muted" { "For every selected title. A half ticked box: only some have it." }
                 div class="mt-3" {
                     @for (_, shelf) in frame.tabs.iter().filter(|(_, c)| c.id != crate::suwayomi::DEFAULT_CATEGORY) {
                         label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                            input type="checkbox" class="size-5 accent-obi" data-category=(shelf.id) autocomplete="off";
+                            input type="checkbox" class="size-5 accent-brand" data-category=(shelf.id) autocomplete="off";
                             (shelf.name)
                         }
                     }
                 }
             }))
             (dialog("select-download", "Download", html! {
-                p class="text-sm text-mute" { "The next unread chapters of every selected title." }
+                p class="text-sm text-muted" { "The next unread chapters of every selected title." }
                 form id="select-download-form" class="mt-4" method="dialog" {
                     div class="choices" {
                         @for (value, label) in [("5", "Next 5"), ("10", "Next 10"), ("0", "All unread")] {

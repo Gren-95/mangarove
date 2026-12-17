@@ -168,15 +168,15 @@ pub fn downloads_page(
             div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
             section class="mt-10" {
                 h2 class="border-b border-line pb-2 font-bold" { "New chapters" }
-                p class="mt-3 text-sm text-mute" {
+                p class="mt-3 text-sm text-muted" {
                     "Two things download chapters by themselves. "
-                    b class="text-paper" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
-                    b class="text-paper" { "Mangarove" } " keeps the next "
+                    b class="text-fg" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
+                    b class="text-fg" { "Mangarove" } " keeps the next "
                     @if ahead == 0 { "chapters" } @else { (ahead) }
                     " chapters downloaded while you read, under " a class="underline" href="/automation" { "Automation" } @if ahead == 0 { " (now off)" } "."
                 }
                 label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                    input type="checkbox" id="auto-download" class="size-5 accent-obi" checked[auto_download] autocomplete="off";
+                    input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
                     "Suwayomi downloads new chapters"
                 }
                 @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
@@ -195,7 +195,7 @@ pub fn downloads_page(
                     p class=(EMPTY) { "No chapters are downloaded." }
                 } @else {
                     div class="flex flex-wrap items-center gap-2 py-3" {
-                        p class="flex-1 text-sm text-mute" {
+                        p class="flex-1 text-sm text-muted" {
                             (chapters(total)) " of " (stored.len()) @if stored.len() == 1 { " title" } @else { " titles" } ", " (read) " of them read."
                         }
                         button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
@@ -210,8 +210,8 @@ pub fn downloads_page(
                         @for title in stored {
                             li class="flex items-center gap-1 border-b border-line py-1" data-id=(title.id) {
                                 div class="min-w-0 flex-1" {
-                                    a class="block truncate hover:text-obi" href={ "/m/" (title.id) } { (title.title) }
-                                    p class="text-xs text-mute" { (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" } }
+                                    a class="block truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
+                                    p class="text-xs text-muted" { (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" } }
                                 }
                                 @if title.read > 0 {
                                     button class=(BUTTON) data-prune="read" data-confirm={ "Delete the read chapters of " (title.title) "?" }
@@ -240,17 +240,17 @@ pub fn queue_list(queue: &[Download], running: bool) -> Markup {
     }
     html! {
         div class="flex flex-wrap items-center gap-2 text-sm" data-running[running] {
-            p class="min-w-0 flex-1 text-mute" {
+            p class="min-w-0 flex-1 text-muted" {
                 @if queue.is_empty() { "Nothing is waiting." }
                 @else {
                     (queue.len() - failed.len()) " waiting"
-                    @if !failed.is_empty() { ", " span class="text-obi" { (failed.len()) " failed" } }
+                    @if !failed.is_empty() { ", " span class="text-highlight" { (failed.len()) " failed" } }
                     @if !running { ". Paused." }
                 }
             }
             @if !queue.is_empty() {
                 @if running { button class=(BUTTON) data-queue="stop" { (icon!("pause-circle")) "Pause" } }
-                @else { button class={ (BUTTON) " border border-obi" } data-queue="start" { (icon!("play-fill")) "Go on" } }
+                @else { button class={ (BUTTON) " border border-brand" } data-queue="start" { (icon!("play-fill")) "Go on" } }
                 @if !failed.is_empty() {
                     button class=(BUTTON) data-queue="retry" data-chapters=(failed.iter().map(|d| d.chapter.id.to_string()).collect::<Vec<_>>().join(",")) {
                         (icon!("arrow-repeat")) "Try all again"
@@ -263,18 +263,18 @@ pub fn queue_list(queue: &[Download], running: bool) -> Markup {
         @for (manga, title, items) in &titles {
             section class="mt-4" data-manga=(manga) {
                 div class="flex items-center gap-1 border-b border-line pb-1" {
-                    a class="min-w-0 flex-1 truncate font-semibold hover:text-obi" href={ "/m/" (manga) } { (title) }
+                    a class="min-w-0 flex-1 truncate font-semibold hover:text-highlight" href={ "/m/" (manga) } { (title) }
                     @if items[0].0 > 0 { button class=(BUTTON) data-queue="first" title="Download these first" { (icon!("arrow-up")) "First" } }
                     button class=(BUTTON) data-queue="cancel_title" title="Cancel all of this title" aria-label={ "Cancel all of " (title) } { (icon!("x-lg")) }
                 }
                 ul {
                     @for (place, item) in items {
                         li class="queue-row flex items-center gap-2 py-2" draggable="true" data-id=(item.chapter.id) data-place=(place) {
-                            span class="drag cursor-grab px-1 text-mute" aria-hidden="true" { "⠿" }
+                            span class="drag cursor-grab px-1 text-muted" aria-hidden="true" { "⠿" }
                             div class="min-w-0 flex-1" {
                                 p class="truncate text-sm" {
                                     (item.chapter.name)
-                                    @if item.state == "ERROR" { span class="text-obi" { " · failed" @if item.tries > 0 { " after " (item.tries) @if item.tries == 1 { " try" } @else { " tries" } } } }
+                                    @if item.state == "ERROR" { span class="text-highlight" { " · failed" @if item.tries > 0 { " after " (item.tries) @if item.tries == 1 { " try" } @else { " tries" } } } }
                                 }
                                 progress class="mt-1 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
                             }
