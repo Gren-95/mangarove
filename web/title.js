@@ -38,6 +38,7 @@ document.addEventListener("click", (e) => {
   chapterRow = opener.closest(".chapter");
   for (const flag of ["data-marked", "data-saved", "data-device"]) chapterMenu.toggleAttribute(flag, chapterRow.hasAttribute(flag));
   document.getElementById("chapter-menu-title").textContent = chapterRow.dataset.name;
+  document.getElementById("chapter-source").href = `/r/${chapterRow.dataset.id}/source`;
   chapterMenu.showModal();
 });
 document.getElementById("chapter-actions")?.addEventListener("click", async (e) => {
@@ -203,3 +204,40 @@ if (bar && chapterList) {
     show();
   });
 }
+
+/* ---- a note of one's own, sharing, and the larger cover ---- */
+document.getElementById("note-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget, note = form.note.value.trim();
+  const button = form.querySelector("button:not([type])");
+  button.disabled = true;
+  try {
+    await send("/api/note", { id: +form.dataset.manga, note });
+    const text = document.getElementById("note-text");
+    text.textContent = note;
+    text.hidden = !note;
+    text.previousElementSibling.querySelector("h2").hidden = !note;
+    document.getElementById("note-button").textContent = note ? "Edit" : "Add a note";
+    form.closest("dialog").close();
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+  button.disabled = false;
+});
+actions.share = async (button) => {
+  const url = new URL(location.pathname, location.origin).href;
+  if (navigator.share) {
+    try { await navigator.share({ title: button.dataset.share, url }); } catch { /* closed without sharing */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    tell("Link copied");
+  } catch {
+    prompt("Copy the link:", url);
+  }
+};
+document.querySelector("[data-open=cover-view]")?.addEventListener("click", () => {
+  const full = document.getElementById("cover-full");
+  if (!full.src) full.src = full.dataset.src; // only fetched when asked for
+});

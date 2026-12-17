@@ -67,7 +67,7 @@ pub struct Menus<'a> {
 
 pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Markup {
     let (category, sort) = (view.category, view.sort);
-    let has_match = cards.iter().any(|card| view.matches(&card.title));
+    let has_match = cards.iter().any(|card| view.matches(card));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
     layout(name, Place::Library, frame, view, &["library.js"], html! {
         header class="z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
@@ -115,7 +115,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
                     li class="card" data-id=(card.id) data-cats=(card.categories.nodes.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))
-                        data-title=(crate::search::key(&card.title)) hidden[!view.matches(&card.title)] {
+                        data-title=(crate::search::key(&card.title)) data-note=[card.note().map(crate::search::key)] hidden[!view.matches(card)] {
                         a href={ "/m/" (card.id) } class="block" title=(card.title) {
                             div class="cover" {
                                 img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];

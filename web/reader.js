@@ -231,6 +231,7 @@ function locate() {
     $("where").textContent = name;
     document.title = name;
     history.replaceState(null, "", `/r/${id}`);
+    $("at-source").href = `/r/${id}/source`;
     for (const [link, target] of [["prev", prev], ["next", next]]) {
       if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
     }

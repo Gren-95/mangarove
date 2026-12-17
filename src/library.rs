@@ -131,8 +131,9 @@ impl View {
         crate::tags::parse(&self.tag).into_iter().find(|(t, _)| t == tag).map(|(_, keep)| keep)
     }
 
-    pub fn matches(&self, title: &str) -> bool {
-        crate::search::is_match(title, &self.search, true)
+    /// The search is in the title, or in the note of one's own.
+    pub fn matches(&self, card: &Card) -> bool {
+        crate::search::is_match(&card.title, &self.search, true) || card.note().is_some_and(|note| crate::search::is_match(note, &self.search, true))
     }
 }
 
@@ -229,6 +230,7 @@ mod tests {
             status: "ONGOING".into(),
             source: None,
             genre: vec![],
+            meta: vec![],
         }
     }
 

@@ -24,6 +24,56 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/m/{id}/number/{number}", get(chapter_by_number))
         .route("/api/manga", post(change_manga))
         .route("/api/chapters", post(chapters))
+        .route("/api/note", post(set_note))
+        .route("/r/{id}/source", get(chapter_at_source))
+        .route("/cover/{id}/full", get(full_cover))
+}
+
+#[derive(Deserialize)]
+pub struct Note {
+    id: i64,
+    note: String,
+}
+
+/// Keeps a note of one's own on a title, or removes it when empty.
+pub async fn set_note(State(app): Shared, headers: HeaderMap, Json(body): Json<Note>) -> Response {
+    let note = body.note.trim();
+    if !is_own_request(&headers) || note.chars().count() > NOTE_MOST {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = if note.is_empty() { app.api.delete_manga_meta(body.id, NOTE_META).await } else { app.api.set_manga_meta(body.id, NOTE_META, note).await };
+    app.library.forget(); // the library searches notes too
+    outcome(result)
+}
+
+/// Opens a chapter on its source's site; the title's page there when the chapter has none.
+pub async fn chapter_at_source(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+    Ok(match app.api.chapter_url(id).await? {
+        Some(url) => Redirect::to(&url).into_response(),
+        None => {
+            let frame = app.frame(settings).await;
+            layout("Not on the web", Place::Manga, &frame, &View::default(), &[], html! {
+                main class="max-w-xl px-3 pt-6 sm:px-6" {
+                    h1 class="text-xl font-bold" { "No web page for this chapter" }
+                    p class="mt-2 text-muted" { "Its source does not give an address on the web." }
+                    a class={ (BUTTON) " mt-4 -ml-3" } href={ "/r/" (id) } { (icon!("arrow-left")) "Back to the chapter" }
+                }
+            })
+            .into_response()
+        }
+    })
+}
+
+/// The cover as the source has it, for the larger view and saving.
+pub async fn full_cover(State(app): Shared, Path(id): Path<i64>) -> Response {
+    let fetched = async { app.api.bytes(&app.api.thumbnail_url(id).await?).await }.await;
+    match fetched {
+        Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
+        Err(cause) => {
+            eprintln!("full cover {id}: {cause}");
+            StatusCode::NOT_FOUND.into_response()
+        }
+    }
 }
 
 /// Where the chapter view of a title is remembered, in Suwayomi, so every device shares it.
@@ -194,6 +244,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
     // Only links to a web site, never anything a source made up.
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
+    let note = note_in(&manga.meta);
     let about = |text: &str| html! {
         p class="whitespace-pre-line leading-relaxed text-muted" { (text) }
     };
@@ -207,7 +258,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                 // always in reach and never waits for the end of the chapter list.
                 section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
                     div class="flex gap-4 lg:block" {
-                        div class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:w-56" {
+                        button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" aria-label="Larger cover" title="Larger cover" {
                             img src={ "/cover/" (manga.id) } alt="" width="320" height="480";
                             (obi(unread as i64))
                         }
@@ -257,6 +308,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         @if let Some(url) = at_source {
                             a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" title="Open on the source's site" { (act(icon!("box-arrow-up-right"), "Source")) }
                         }
+                        button class=(BUTTON) data-share=(manga.title) title="Share or copy the link" { (act(icon!("share"), "Share")) }
                     }
                     @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
                         fieldset id="categories" data-manga=(manga.id) class="mt-5" {
@@ -272,6 +324,16 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                                 }
                             }
                         }
+                    }
+                    // A note of one's own; Suwayomi keeps it, so every device shows it.
+                    section id="note" class="mt-4" data-manga=(manga.id) {
+                        div class="flex items-center justify-between gap-2" {
+                            h2 class="text-sm font-semibold" hidden[note.is_none()] { "Note" }
+                            button class={ (BUTTON) " -ml-3" } data-open="note-edit" title="A note of your own on this title" {
+                                (icon!("pencil")) span id="note-button" { @if note.is_some() { "Edit" } @else { "Add a note" } }
+                            }
+                        }
+                        p id="note-text" class="whitespace-pre-line break-words text-sm leading-relaxed" hidden[note.is_none()] { (note.unwrap_or_default()) }
                     }
                     @if manga.source.is_none() {
                         p class="mt-3 text-sm text-highlight" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
@@ -315,6 +377,25 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
             }
         }
         (chapter_menu())
+        (dialog("note-edit", "Note", html! {
+            form id="note-form" data-manga=(manga.id) {
+                label class="sr-only" for="note-field" { "Note" }
+                textarea id="note-field" name="note" rows="5" maxlength=(NOTE_MOST) autocomplete="off" class={ (FIELD) " w-full" }
+                    placeholder="Such as: stopped at the tournament" { (note.unwrap_or_default()) }
+                p class="mt-1 text-xs text-muted" { "Kept in Suwayomi, so every device shows it. The library search looks in notes too." }
+                div class="mt-4 flex justify-end gap-2" {
+                    button type="button" class=(BUTTON) data-close { "Cancel" }
+                    button class=(PRIMARY) { "Save" }
+                }
+            }
+        }))
+        (dialog("cover-view", &manga.title, html! {
+            img id="cover-full" data-src={ "/cover/" (manga.id) "/full" } alt={ "Cover of " (manga.title) } class="mx-auto max-h-[75dvh] w-auto rounded";
+            div class="mt-4 flex justify-end gap-2" {
+                a class=(BUTTON) href={ "/cover/" (manga.id) "/full" } download={ (manga.title) " cover" } { (icon!("download")) "Save" }
+                button class=(PRIMARY) data-close { "Done" }
+            }
+        }))
         // Choosing several chapters: web/title.js shows this bar and does the work.
         div id="selection" hidden role="toolbar" aria-label="Selected chapters" {
             span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
@@ -409,6 +490,7 @@ pub fn chapter_menu() -> Markup {
             button class={ (item) " unless-saved" } data-act="download" { (icon!("cloud-download")) "Download to the server" }
             button class={ (item) " if-saved" } data-act="delete" { (icon!("trash3")) "Delete from the server" }
             button class=(item) data-act="read-before" { (icon!("check2")) "Mark all earlier chapters as read" }
+            a id="chapter-source" class=(item) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on the source's site" }
         }
     })
 }

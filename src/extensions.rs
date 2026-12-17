@@ -141,6 +141,7 @@ mod tests {
             status: String::new(),
             source: Some(Source { id: String::new(), display_name: "S".into(), extension: pkg.map(|p| Pkg { pkg_name: p.into() }) }),
             genre: vec![],
+            meta: vec![],
         }
     }
 

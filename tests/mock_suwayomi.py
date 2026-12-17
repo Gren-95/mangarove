@@ -76,6 +76,8 @@ def build():
             "inLibraryAt": str(added if in_library else 0), "meta": [], "sourceId": source["id"],
             "categories": [] if not in_library else ([1] if mid % 4 == 1 else [2] if mid % 4 == 2 else []),
         }
+        if mid == NO_TAGS:
+            manga["realUrl"] = "javascript:alert(1)"  # a source that gives no web address
         mangas[mid] = manga
         read_upto = {LONG_STRIP: 0, MIXED: 30, BIG: 1200, SPARE: 0}.get(mid, rng.randint(0, count))
         for n in range(1, count + 1):
@@ -235,7 +237,11 @@ def answer(query, v):
         c = s["chapters"].get(v["id"])
         if c is None:
             return None, "The field at path '/chapter' was declared as a non null type, but the code involved in retrieving data has wrongly returned a null value."
-        return {"chapter": {"mangaId": c["mangaId"], "chapterNumber": c["chapterNumber"]}}, None
+        m = s["mangas"][c["mangaId"]]
+        # Titles 1 and 2 have web pages per chapter; the others only that of the title.
+        url = f"https://example.com/chapter/{c['id']}" if c["mangaId"] in (1, 2) else None
+        return {"chapter": {"mangaId": c["mangaId"], "chapterNumber": c["chapterNumber"], "realUrl": url,
+                            "manga": {"realUrl": m["realUrl"]}}}, None
     if "{sources{" in q:
         nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
         return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None
@@ -358,6 +364,10 @@ def answer(query, v):
         m = s["mangas"][v["id"]]
         m["meta"] = [x for x in m["meta"] if x["key"] != v["k"]] + [{"key": v["k"], "value": v["v"]}]
         return {"setMangaMeta": {"meta": {"key": v["k"]}}}, None
+    if "deleteMangaMeta" in q:
+        m = s["mangas"][v["id"]]
+        m["meta"] = [x for x in m["meta"] if x["key"] != v["k"]]
+        return {"deleteMangaMeta": {"manga": {"id": m["id"]}}}, None
     if "fetchMangaAndChapters" in q:
         if v["id"] in faults.get("fail_refresh", []):
             return None, f"HTTP error 503 while refreshing {v['id']}"

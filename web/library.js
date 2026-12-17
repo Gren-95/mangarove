@@ -12,7 +12,9 @@ if (filter) {
     const isUnspaced = /[\u2E80-\u{10FFFF}]/u.test(search);
     let shown = 0;
     for (const card of cards) {
-      card.hidden = !(isUnspaced ? card.dataset.title.includes(search) : ` ${card.dataset.title}`.includes(search && ` ${search}`));
+      // The title or a note of one's own.
+      const has = (text = "") => isUnspaced ? text.includes(search) : ` ${text}`.includes(search && ` ${search}`);
+      card.hidden = !(has(card.dataset.title) || (search && has(card.dataset.note)));
       if (!card.hidden) shown++;
     }
     document.getElementById("none").hidden = shown > 0;

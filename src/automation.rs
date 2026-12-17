@@ -365,6 +365,7 @@ mod tests {
             status: String::new(),
             source: None,
             genre: vec![],
+            meta: vec![],
         }
     }
 

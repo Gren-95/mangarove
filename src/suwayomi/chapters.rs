@@ -121,6 +121,17 @@ impl Suwayomi {
         Ok((place["mangaId"].as_i64().ok_or("No such chapter")?, place["chapterNumber"].as_f64().unwrap_or(-1.0)))
     }
 
+    /// The page of a chapter on its source's site, else that of its title: only web addresses.
+    pub async fn chapter_url(&self, chapter: i64) -> Res<Option<String>> {
+        let data = self.gql("query($id:Int!){chapter(id:$id){realUrl manga{realUrl}}}", json!({ "id": chapter })).await?;
+        let place = &data["chapter"];
+        let found = [&place["realUrl"], &place["manga"]["realUrl"]].into_iter()
+            .filter_map(|url| url.as_str())
+            .find(|url| url.starts_with("https://") || url.starts_with("http://"))
+            .map(str::to_string);
+        Ok(found)
+    }
+
     pub async fn manga_id_of(&self, chapter: i64) -> Res<i64> {
         let data = self
             .gql("query($id:Int!){chapter(id:$id){mangaId}}", json!({ "id": chapter }))

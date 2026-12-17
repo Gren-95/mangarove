@@ -325,6 +325,8 @@ pub fn reader_settings_dialog(frame: &Frame) -> Markup {
     dialog("settings", "Reader settings", html! {
         p class="text-sm text-muted" { "Saved on this device." }
         (device_settings(frame, true))
+        // web/reader.js points it at the chapter being read.
+        a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open this chapter on the source's site" }
         div class="mt-6 flex items-center justify-between" {
             a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
             button class=(PRIMARY) data-close { "Done" }

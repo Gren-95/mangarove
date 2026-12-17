@@ -16,9 +16,26 @@ pub struct Card {
     /// Tags the source gives the title.
     #[serde(default)]
     pub genre: Vec<String>,
+    #[serde(default)]
+    pub meta: Vec<Meta>,
+}
+
+/// Where a note of one's own on a title is kept, in Suwayomi, so every device shares it.
+pub const NOTE_META: &str = "mangarove_note";
+
+/// The longest note kept.
+pub const NOTE_MOST: usize = 2000;
+
+/// The note among the metadata of a title, if there is one.
+pub fn note_in(meta: &[Meta]) -> Option<&str> {
+    meta.iter().find(|m| m.key == NOTE_META).map(|m| m.value.as_str()).filter(|n| !n.trim().is_empty())
 }
 
 impl Card {
+    pub fn note(&self) -> Option<&str> {
+        note_in(&self.meta)
+    }
+
     pub fn source_name(&self) -> &str {
         self.source.as_ref().map_or("", |source| &source.display_name)
     }
@@ -172,7 +189,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 inLibraryAt status genre source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+                 inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
                 json!({}),
             )
             .await?;
@@ -265,6 +282,15 @@ impl Suwayomi {
         self.gql(
             "mutation($id:Int!,$k:String!,$v:String!){setMangaMeta(input:{meta:{mangaId:$id,key:$k,value:$v}}){meta{key}}}",
             json!({ "id": id, "k": key, "v": value }),
+        )
+        .await
+        .map(drop)
+    }
+
+    pub async fn delete_manga_meta(&self, id: i64, key: &str) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!,$k:String!){deleteMangaMeta(input:{mangaId:$id,key:$k}){manga{id}}}",
+            json!({ "id": id, "k": key }),
         )
         .await
         .map(drop)

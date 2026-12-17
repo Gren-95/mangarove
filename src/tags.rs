@@ -116,6 +116,7 @@ mod tests {
             status: String::new(),
             source: None,
             genre: tags.iter().map(|t| t.to_string()).collect(),
+            meta: vec![],
         }
     }
 
