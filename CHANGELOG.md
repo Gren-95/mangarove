@@ -1,5 +1,22 @@
 # Changes
 
+## 0.12.0
+
+- **Notes:** a note of your own on a title, kept in Suwayomi so every device shows it; the library
+  search looks in notes too.
+- **Links and sharing:** chapters open on their source's site from the chapter menu and the reader.
+  Share a title through the device's share menu, or copy its link. The cover opens larger, with Save.
+- **Searches:** recent searches under the search field of the library and Browse, on this device.
+  Searches of a source can be saved with their filters, for every device, and still work when an
+  update of the source moves its filters around.
+- **Saved data:** files in the data folder are written whole or not at all. A damaged one no longer
+  stops the server; it is kept aside and Settings says so. Settings > Saved data exports and imports
+  the settings of a device and of automation. The README says what to back up.
+- **Settings:** each section on a card, a search through all settings, and categories as a section.
+- **Renumbered chapters:** an old link to a chapter that a source renumbered opens the chapter with
+  that number, also after Suwayomi forgot the old one.
+- A new install checks every hour whether sources answer, as it was meant to.
+
 ## 0.11.0
 
 - **Settings is a page** at `/settings`, with sections for this device, the reader, the menu,
