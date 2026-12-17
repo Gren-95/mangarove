@@ -97,6 +97,18 @@ If Mangarove is useful to you, you can [buy me a coffee](https://paypal.me/gren9
 [GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
 The typeface is [M PLUS 2](https://github.com/coz-m/MPLUS_FONTS) ([OFL](assets/fonts/LICENSE)).
 
+## Health checks
+
+The image has a Docker `HEALTHCHECK`: `mangarove --health` asks the running server over the socket
+or port in `LISTEN`, and exits with 1 when it does not answer. It does not need curl.
+
+- `/healthz` answers `ok` while Mangarove works.
+- `/healthz?deep=1` also asks Suwayomi, and answers 503 with the reason when Suwayomi is down.
+  Restarting Mangarove does not help then, so keep the two apart in monitoring.
+
+With Uptime Kuma, for example: an HTTP monitor on `https://manga.example.com/healthz?deep=1` that
+expects the keyword `ok`. Behind a login, use the address the proxy reaches Mangarove on instead.
+
 ## Moving to a new address
 
 Set `PUBLIC_URL` to the new address, and let the proxy send page loads on the old one to

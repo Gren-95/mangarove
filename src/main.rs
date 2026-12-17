@@ -3,6 +3,7 @@ mod browse;
 mod cached;
 mod decode;
 mod filters;
+mod health;
 mod library;
 mod migrate;
 mod pages;
@@ -165,6 +166,9 @@ impl IntoResponse for Failure {
 #[tokio::main]
 async fn main() {
     let setting = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    if std::env::args().nth(1).as_deref() == Some("--health") {
+        std::process::exit(health::check(&setting("LISTEN", "127.0.0.1:8080")).await);
+    }
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
     let app = Arc::new(App {
@@ -230,7 +234,7 @@ async fn main() {
         .route("/api/progress", post(progress))
         .route("/api/chapters", post(chapters))
         .route("/static/{name}", get(asset))
-        .route("/healthz", get(|| async { "ok" }))
+        .route("/healthz", get(healthz))
         .route("/moved", get(moved))
         .route("/moved/{*path}", get(moved))
         .route("/api/stale", get(stale))
@@ -554,6 +558,25 @@ async fn history(State(app): Shared, settings: Settings, Query(query): Query<Rea
     let now = jiff::Zoned::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
     Ok(views_lists::history(&days, older, &app.frame(settings).await).into_response())
+}
+
+#[derive(Deserialize)]
+struct Deep {
+    #[serde(default, deserialize_with = "library::flag")]
+    deep: bool,
+}
+
+/// "ok" while Mangarove answers. With `?deep=1` Suwayomi must answer too: restarting Mangarove
+/// does not help when Suwayomi is down, so that is a separate question.
+async fn healthz(State(app): Shared, Query(query): Query<Deep>) -> Response {
+    if !query.deep {
+        return "ok".into_response();
+    }
+    match tokio::time::timeout(Duration::from_secs(5), app.api.version()).await {
+        Ok(Ok(_)) => "ok".into_response(),
+        Ok(Err(cause)) => (StatusCode::SERVICE_UNAVAILABLE, format!("Suwayomi: {cause}")).into_response(),
+        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "Suwayomi: no answer within 5 s").into_response(),
+    }
 }
 
 /// For an old address of the site: the proxy sends page loads here as `/moved/<path>`. Devices

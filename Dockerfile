@@ -28,4 +28,6 @@ USER app
 # Decoding images would otherwise keep far more memory than it uses: fewer pools, and large
 # buffers go back to the system right away.
 ENV LISTEN=unix:/run/mangarove/mangarove.sock DATA_DIR=/data MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=1048576
+# Asks the server itself over its socket or port; Suwayomi being down does not make it unhealthy.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 CMD ["mangarove", "--health"]
 CMD ["mangarove"]
