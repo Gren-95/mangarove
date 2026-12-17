@@ -299,6 +299,9 @@ $("keep").onclick = async () => {
 };
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.key === "s") return autoRunning ? stopAuto() : startAuto();
+  if (autoRunning && (e.key === "-" || e.key === "+" || e.key === "=")) return changeSpeed(e.key === "-" ? -1 : 1);
+  if (autoRunning && e.key !== "Shift") stopAuto(); // any other key takes over
   if (e.key === "n" || e.key === "ArrowRight") $("next").click();
   if (e.key === "p" || e.key === "ArrowLeft") $("prev").click();
   if (e.key === "Escape") document.querySelector("#top a").click();
@@ -315,6 +318,76 @@ for (const holder of ["bottom", "toc"]) $(holder).addEventListener("click", (e) 
 // Also when the system closes the app in the background: it is hidden first.
 addEventListener("pagehide", () => { remember(); flush(true); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { remember(); flush(true); } });
+
+/* ---- scrolling by itself ---- */
+// A steady speed in screens a minute, whatever the refresh rate: each frame moves by the time
+// that passed. Touching, scrolling, a key or a dialog hands control back.
+const SPEEDS = [2, 4, 6, 10, 16]; // keep in step with the "speed" setting in src/settings.rs
+let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null, wakeLock = null;
+const speed = () => +setting("speed") || 4;
+const showSpeed = () => { $("auto-speed").textContent = `${speed()}/min`; };
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+    }
+  } catch { /* not allowed here; reading goes on without it */ }
+}
+function startAuto() {
+  if (autoRunning) return;
+  autoRunning = true;
+  moved = true; // progress is saved as with scrolling by hand
+  autoY = scrollY;
+  autoLast = performance.now();
+  autoPart = part;
+  $("autoscroll").hidden = false;
+  $("auto").setAttribute("aria-pressed", "true");
+  showSpeed();
+  keepAwake(true);
+  autoFrame = requestAnimationFrame(stepAuto);
+}
+function stopAuto() {
+  if (!autoRunning) return;
+  autoRunning = false;
+  cancelAnimationFrame(autoFrame);
+  $("autoscroll").hidden = true;
+  $("auto").setAttribute("aria-pressed", "false");
+  keepAwake(false);
+}
+function stepAuto(now) {
+  if (!autoRunning) return;
+  if (document.querySelector("dialog[open]")) return stopAuto();
+  const elapsed = Math.min(now - autoLast, 100); // a frame that came late does not jump
+  autoLast = now;
+  // Pages that load above move the view; go on from where it is now.
+  if (Math.abs(scrollY - autoY) > 2) autoY = scrollY;
+  const bottom = root.scrollHeight - innerHeight;
+  autoY = Math.min(autoY + (innerHeight * speed() * elapsed) / 60000, bottom);
+  scrollTo(0, autoY);
+  const isChapterEnd = autoPart && autoPart.getBoundingClientRect().bottom <= innerHeight + 1;
+  if (isChapterEnd && setting("autostop") === "chapter") return stopAuto();
+  if (autoY >= bottom - 1 && !$("end").hidden) return stopAuto(); // nothing more to read
+  if (isChapterEnd) autoPart = part;
+  autoFrame = requestAnimationFrame(stepAuto);
+}
+function changeSpeed(step) {
+  const index = Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed()) + step));
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `mangarove_speed=${SPEEDS[index]}; path=/; max-age=31536000; samesite=lax${secure}`;
+  root.dataset.speed = SPEEDS[index];
+  showSpeed();
+}
+$("auto").onclick = () => (autoRunning ? stopAuto() : startAuto());
+$("auto-stop").onclick = stopAuto;
+$("auto-slower").onclick = () => changeSpeed(-1);
+$("auto-faster").onclick = () => changeSpeed(1);
+for (const type of ["wheel", "touchstart"]) addEventListener(type, stopAuto, { passive: true });
+addEventListener("pointerdown", (e) => { if (!e.target.closest("#autoscroll, #auto")) stopAuto(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && autoRunning) keepAwake(true); });
+addEventListener("setting", ({ detail }) => { if (detail === "speed") showSpeed(); });
 
 /* ---- start ---- */
 history.scrollRestoration = "manual";

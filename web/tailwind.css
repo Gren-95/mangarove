@@ -114,6 +114,10 @@
   #top { padding-top: max(.25rem, env(safe-area-inset-top)); }
   #bottom { padding-bottom: max(.25rem, env(safe-area-inset-bottom)); }
   .immersed :is(.bar, #contents) { visibility: hidden; }
+  #autoscroll { position: fixed; right: 1rem; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 12; display: flex; align-items: center;
+    gap: .125rem; padding: .25rem; border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-panel); box-shadow: 0 2px 10px rgb(0 0 0 / .5); }
+  #autoscroll[hidden] { display: none; }
+  #auto[aria-pressed="true"] { color: var(--color-obi); }
   #progress { display: none; position: fixed; inset: auto 0 0; z-index: 11; height: 3px; background: rgb(0 0 0 / .35); pointer-events: none; }
   [data-progress="on"] #progress { display: block; }
   #progress div { height: 100%; background: var(--color-obi); transform-origin: left; transform: scaleX(0); }

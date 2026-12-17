@@ -111,7 +111,8 @@ fn document(title: &str, script: &str, body_class: &str, frame: &Frame, body: Ma
         (DOCTYPE)
         html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
-            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-made=(made()) {
+            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
+            data-autostop=(settings.get("autostop")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -310,8 +311,14 @@ fn sidebar_dialog(settings: &Settings) -> Markup {
 
 const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
 const DONATE: &str = "https://paypal.me/gren9559";
-const SHORTCUTS: [(&str, &str); 4] =
-    [("/", "Search the library"), ("n or →", "Next chapter"), ("p or ←", "Previous chapter"), ("Esc", "Leave the reader")];
+const SHORTCUTS: [(&str, &str); 6] = [
+    ("/", "Search the library"),
+    ("n or →", "Next chapter"),
+    ("p or ←", "Previous chapter"),
+    ("s", "Scroll by itself, or stop"),
+    ("- and +", "Slower and faster while it scrolls"),
+    ("Esc", "Leave the reader"),
+];
 
 fn about_dialog() -> Markup {
     let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
@@ -787,6 +794,7 @@ pub fn reader(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
                 p class="truncate text-sm font-semibold" { (manga.title) }
                 p id="where" class="truncate text-xs text-mute" {}
             }
+            button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
             button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-obi" { (icon!("bookmark-fill")) } }
             button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-obi" { (icon!("phone-fill")) } }
             button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
@@ -817,6 +825,13 @@ pub fn reader(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             a id="prev" class=(BUTTON) aria-label="Previous chapter" { (icon!("arrow-left")) }
             p id="count" class="flex-1 text-center text-sm tabular-nums" {}
             a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
+        }
+        // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
+        div id="autoscroll" hidden role="group" aria-label="Scrolling by itself" {
+            button id="auto-stop" class=(BUTTON) aria-label="Stop scrolling" title="Stop (s)" { (icon!("pause-circle")) }
+            button id="auto-slower" class=(BUTTON) aria-label="Slower" title="Slower (-)" { "−" }
+            span id="auto-speed" class="min-w-10 text-center text-sm tabular-nums" {}
+            button id="auto-faster" class=(BUTTON) aria-label="Faster" title="Faster (+)" { "+" }
         }
         // How far into the chapter, when chosen in the settings. Stays while the bars hide.
         div id="progress" aria-hidden="true" { div {} }

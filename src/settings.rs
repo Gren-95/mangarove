@@ -12,7 +12,7 @@ pub struct Setting {
     pub options: &'static [(&'static str, &'static str)],
 }
 
-pub const ALL: [Setting; 9] = [
+pub const ALL: [Setting; 11] = [
     Setting {
         key: "quality", default: "original",
         label: "Image quality",
@@ -35,6 +35,16 @@ pub const ALL: [Setting; 9] = [
         key: "chapters", default: "new",
         label: "Chapter list of a title",
         options: &[("new", "Newest first"), ("old", "Oldest first")],
+    },
+    Setting {
+        key: "speed", default: "4",
+        label: "Scrolling by itself, screens a minute",
+        options: &[("2", "2"), ("4", "4"), ("6", "6"), ("10", "10"), ("16", "16")],
+    },
+    Setting {
+        key: "autostop", default: "never",
+        label: "When scrolling by itself reaches the end of a chapter",
+        options: &[("never", "Go on"), ("chapter", "Stop")],
     },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")] },
     Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")] },
