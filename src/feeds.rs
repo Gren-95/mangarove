@@ -25,7 +25,7 @@ impl Key {
         use std::io::Read;
         std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut bytes)).map_err(|e| e.to_string())?;
         let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        std::fs::write(&self.file, &key).map_err(|e| e.to_string())?;
+        crate::store::write_bytes(&self.file, key.as_bytes())?;
         *self.key.lock().unwrap() = Some(key.clone());
         Ok(key)
     }
@@ -127,7 +127,9 @@ mod tests {
         let keys = Key::new(file.clone());
         assert!(!keys.opens(""));
         let key = keys.renew().unwrap();
-        assert!(keys.opens(&key) && !keys.opens(&key[..63]) && !keys.opens(&format!("{}0", &key[..63])));
+        // The same length with the last character changed (a fixed "0" would match a key ending in 0).
+        let changed = format!("{}{}", &key[..63], if key.ends_with('0') { '1' } else { '0' });
+        assert!(keys.opens(&key) && !keys.opens(&key[..63]) && !keys.opens(&changed));
         let again = keys.renew().unwrap();
         assert!(!keys.opens(&key) && keys.opens(&again));
         keys.remove();

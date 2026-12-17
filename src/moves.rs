@@ -81,7 +81,7 @@ pub struct Moves {
 
 impl Moves {
     pub fn new(file: PathBuf) -> Self {
-        let mut job: Option<Job> = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok());
+        let mut job: Option<Job> = crate::store::read(&file, &crate::store::PLAIN);
         // Work cut short by a restart starts again.
         if let Some(job) = &mut job {
             for item in &mut job.items {
@@ -100,10 +100,8 @@ impl Moves {
     }
 
     async fn save(&self, job: &Option<Job>) {
-        let text = serde_json::to_vec(job).unwrap_or_default();
-        let partial = self.file.with_extension("part");
-        if tokio::fs::write(&partial, text).await.is_ok() {
-            let _ = tokio::fs::rename(&partial, &self.file).await;
+        if let Err(cause) = crate::store::write(&self.file, job) {
+            eprintln!("{cause}");
         }
     }
 

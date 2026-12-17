@@ -42,7 +42,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             section id="menu" class="settings-section" {
@@ -53,7 +53,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             (crate::pages::automation::automation_settings(&config, &categories, has_telegram))
             section id="feeds" class="settings-section" {
                 h2 { "Feeds and dashboards" }
-                p class="text-sm text-mute" {
+                p class="text-sm text-muted" {
                     "Feed readers and dashboards cannot sign in, so they get an address with a long secret key in it. "
                     "It only opens the feed, the status and covers, only for reading."
                 }
@@ -61,8 +61,8 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     div data-unit {
                     h3 class="mt-4 text-sm font-semibold" { "New chapters, as an Atom feed" }
                     (address("updates.xml"))
-                    p class="mt-1 text-xs text-mute" { "Add " code { "?group=1" } " for one entry per title, or " code { "?category=<id>" } " for one category:" }
-                    ul class="text-xs text-mute" {
+                    p class="mt-1 text-xs text-muted" { "Add " code { "?group=1" } " for one entry per title, or " code { "?category=<id>" } " for one category:" }
+                    ul class="text-xs text-muted" {
                         @for (_, c) in frame.tabs.iter().filter(|(_, c)| c.id != crate::suwayomi::DEFAULT_CATEGORY) { li { (c.name) ": " code { "?category=" (c.id) } } }
                     }
                     }
@@ -76,6 +76,29 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     }
                 } @else {
                     button class={ (BUTTON) " mt-4 border border-line" } data-feed-key="new" { (icon!("plus-lg")) "Make an address" }
+                }
+            }
+            section id="data" class="settings-section" {
+                h2 { "Saved data" }
+                @for text in crate::store::notices() {
+                    p class="mb-3 text-sm text-highlight" role="alert" { (icon!("exclamation-triangle")) " " (text) }
+                }
+                div data-unit {
+                    p class="text-sm text-muted" { "The settings of this device and of automation, in one file: to keep, or to carry to another device or another Mangarove." }
+                    div class="mt-3 flex flex-wrap gap-2" {
+                        button class={ (BUTTON) " border border-line" } id="export" data-automation=(serde_json::to_string(&config).unwrap_or_default()) { (icon!("download")) "Export" }
+                        label class={ (BUTTON) " cursor-pointer border border-line" } {
+                            (icon!("upload")) "Import"
+                            input id="import" type="file" accept=".json,application/json" class="sr-only" autocomplete="off";
+                        }
+                    }
+                }
+                div data-unit {
+                    h3 class="mt-5 text-sm font-semibold" { "Backups" }
+                    p class="mt-1 text-sm text-muted" {
+                        "Mangarove keeps its own data in its data folder: automation, which downloads it made itself, titles being moved, the feed key and small covers. "
+                        "Copy that folder to back it up. Reading progress, categories, notes and the library itself are kept by Suwayomi, so back up Suwayomi too."
+                    }
                 }
             }
             section id="about" class="settings-section" {

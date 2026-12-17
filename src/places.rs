@@ -14,7 +14,7 @@ pub struct Places {
 
 impl Places {
     pub fn new(file: PathBuf) -> Self {
-        let map = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let map = crate::store::read(&file, &crate::store::PLAIN);
         Self { file, map: Mutex::new(map), unsaved: Default::default() }
     }
 
@@ -46,9 +46,9 @@ impl Places {
             return;
         }
         let text = serde_json::to_vec(&*self.map.lock().unwrap()).unwrap_or_default();
-        let partial = self.file.with_extension("part");
-        if std::fs::write(&partial, text).is_ok() {
-            let _ = std::fs::rename(&partial, &self.file);
+        if let Err(cause) = crate::store::write_bytes(&self.file, &text) {
+            eprintln!("{cause}");
+            self.unsaved.store(true, std::sync::atomic::Ordering::Relaxed); // try again next time
         }
     }
 }

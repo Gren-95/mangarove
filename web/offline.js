@@ -1,8 +1,26 @@
 "use strict";
 // Chapters kept on this device, and progress made without a connection.
+// A damaged entry is kept aside and started afresh, so one bad value never stops the page; a full
+// storage is said, not hidden.
 const deviceStore = (key) => ({
-  read: () => JSON.parse(localStorage.getItem(key) ?? "{}"),
-  edit(change) { const all = this.read(); change(all); localStorage.setItem(key, JSON.stringify(all)); },
+  read() {
+    const text = localStorage.getItem(key);
+    try {
+      const all = JSON.parse(text ?? "{}");
+      if (all && typeof all === "object" && !Array.isArray(all)) return all;
+    } catch { /* below */ }
+    try { localStorage.setItem(`${key}-damaged`, text); localStorage.removeItem(key); } catch { /* full: at least go on */ }
+    return {};
+  },
+  edit(change) {
+    const all = this.read();
+    change(all);
+    try {
+      localStorage.setItem(key, JSON.stringify(all));
+    } catch {
+      tell("This device has no room left to save that. Remove some chapters kept on it.");
+    }
+  },
 });
 const onDevice = deviceStore("on-device"); // chapter id -> { manga, title, name, pages, bytes, isRead }
 const unsent = deviceStore("unsent"); // chapter id -> last progress the server does not know

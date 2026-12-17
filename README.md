@@ -58,7 +58,7 @@ docker run -d --name mangarove \
 |---|---|---|
 | `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself. Tested with Suwayomi v2.4 builds 2373 to 2373; About says when yours differs |
 | `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
-| `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
+| `DATA_DIR` | `/data` | Mangarove's own data (see [Backups](#backups)). The container user has id 3000 |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages and for moving from an old address |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
 | `TZ` | UTC | Time zone for the updates page and the do not disturb hours |
@@ -168,6 +168,27 @@ or port in `LISTEN`, and exits with 1 when it does not answer. It does not need 
 
 With Uptime Kuma, for example: an HTTP monitor on `https://manga.example.com/healthz?deep=1` that
 expects the keyword `ok`. Behind a login, use the address the proxy reaches Mangarove on instead.
+
+## Backups
+
+Mangarove keeps little of its own. In `DATA_DIR`:
+
+| File | Holds | If it is lost |
+|---|---|---|
+| `automation.json` | Automation settings, and which downloads Mangarove made itself | Settings start over; downloads it made before are no longer cleaned up |
+| `moves.json` | Titles being moved to other sources | The list has to be made again |
+| `feed-key` | The key in the feed and status addresses | Make a new address in Settings |
+| `chapters.json` | Titles and numbers of chapters shown, to find renumbered ones | Old links to renumbered chapters open the title instead |
+| `covers/` | Small copies of covers | Made again on the next visit |
+
+Copy the folder to back it up. Reading progress, categories, notes, chapter views and the library
+itself are kept by Suwayomi, so back up Suwayomi too. Settings > Saved data exports the settings
+of a device and of automation as one file, to carry to another device or another Mangarove.
+
+Files are written whole or not at all, so a full disk or a crash leaves the old file. A damaged
+file never stops the server: it is kept beside the original as `<name>.damaged-<time>`, Mangarove
+starts without it, and Settings says so. A file from a newer Mangarove is used as far as it is
+understood, and copied as `<name>.v<format>` before it is written over, so going back loses nothing.
 
 ## Moving to a new address
 

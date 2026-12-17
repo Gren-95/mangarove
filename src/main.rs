@@ -26,6 +26,7 @@ mod saving;
 mod search;
 mod settings;
 mod status;
+mod store;
 mod suwayomi;
 mod tags;
 mod ui;

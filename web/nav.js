@@ -9,7 +9,7 @@ function markChanged() { store.setItem(CHANGED, Date.now()); }
 // When this page was first shown. The server marks every page it sends, so a copy the browser
 // kept and shows again on going back is recognised, and keeps its first time.
 const made = document.documentElement.dataset.made;
-const seen = JSON.parse(store.getItem("seen") ?? "{}");
+const seen = (() => { try { return JSON.parse(store.getItem("seen") ?? "{}") ?? {}; } catch { return {}; } })();
 /** Shown before: the browser took it from its cache instead of asking the server. */
 const isCopy = made in seen;
 if (!isCopy) {

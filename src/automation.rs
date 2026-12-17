@@ -16,7 +16,7 @@ const GIVE_UP_AFTER: i64 = 24 * 3600;
 /// Seconds between tries, to spare sources that are down or check their visitors.
 const RETRY_AFTER: i64 = 15 * 60;
 
-#[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default)]
 pub struct Config {
     /// Unread chapters to keep downloaded after the one being read.
@@ -37,6 +37,16 @@ pub struct Config {
 
 fn hourly() -> u32 {
     1
+}
+
+impl Default for Config {
+    /// A new install checks sources every hour, as an older file without the setting does.
+    fn default() -> Self {
+        Self {
+            ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
+            quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(),
+        }
+    }
 }
 
 pub const QUIET_FROM: &str = "22:00";
@@ -83,9 +93,14 @@ fn local_minutes() -> i64 {
     i64::from(now.hour()) * 60 + i64::from(now.minute())
 }
 
+/// The format of automation.json. Version 0 is every file from before versions were written
+/// (up to 0.11); each release only added fields, so it needs no change.
+const FORMAT: crate::store::Format = crate::store::Format { version: 1, upgrade: |_, _| {} };
+
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct Saved {
+    version: u64,
     config: Config,
     /// Chapters up to this time (seconds) have been looked at.
     told: i64,
@@ -113,11 +128,8 @@ pub struct Automation {
 
 impl Automation {
     pub fn new(file: PathBuf, token: String, chat: String, public_url: String) -> Self {
-        let saved = match std::fs::read(&file) {
-            // Starting with empty settings would forget which downloads are ours, so stop instead.
-            Ok(text) => serde_json::from_slice(&text).expect("automation.json is damaged"),
-            Err(_) => Saved::default(),
-        };
+        // A damaged file starts empty: then no download counts as ours, so nothing is deleted.
+        let saved = Saved { version: FORMAT.version, ..crate::store::read(&file, &FORMAT) };
         let telegram = (!token.is_empty() && !chat.is_empty()).then(|| Telegram { http: reqwest::Client::new(), token, chat });
         Self { file, saved: Mutex::new(saved), telegram, public_url }
     }
@@ -140,9 +152,7 @@ impl Automation {
     }
 
     fn write(&self, saved: &Saved) -> Res<()> {
-        let partial = self.file.with_extension("part");
-        std::fs::write(&partial, serde_json::to_vec(saved).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        std::fs::rename(&partial, &self.file).map_err(|e| e.to_string())
+        crate::store::write(&self.file, saved)
     }
 
     /// Called while a chapter is being read.
@@ -336,6 +346,36 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// automation.json as each earlier release wrote it.
+    const EARLIER: [(&str, &str); 4] = [
+        ("first automation", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"downloaded":[20010,20011]}"#),
+        ("waiting chapters", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"waiting":[],"tried":1765000100,"downloaded":[20010,20011]}"#),
+        ("quiet hours", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":true,"quiet_from":"23:00","quiet_to":""},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
+        ("source checks", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":6},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
+    ];
+
+    #[test]
+    fn opens_the_files_of_every_earlier_release() {
+        let dir = std::env::temp_dir().join(format!("mangarove-automation-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (release, text) in EARLIER {
+            let file = dir.join(format!("{}.json", release.replace(' ', "-")));
+            std::fs::write(&file, text).unwrap();
+            let automation = Automation::new(file.clone(), String::new(), String::new(), String::new());
+            let saved = automation.saved.try_lock().unwrap();
+            assert_eq!((saved.config.ahead, saved.config.notify, saved.told), (3, true, 1765000000), "{release}");
+            assert_eq!(saved.downloaded, HashSet::from([20010, 20011]), "{release}: which downloads are ours");
+            assert!(saved.config.is_valid(), "{release}");
+            assert_eq!(saved.config.source_checks, if release == "source checks" { 6 } else { 1 }, "{release}");
+            automation.write(&saved).unwrap();
+            let written: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+            assert_eq!(written["version"], FORMAT.version, "{release}: written in the current format");
+        }
+        assert!(!crate::store::notices().iter().any(|n| n.contains("source-checks") || n.contains("first-automation")));
+        let fresh = Automation::new(dir.join("none.json"), String::new(), String::new(), String::new());
+        assert_eq!(fresh.saved.try_lock().unwrap().config.source_checks, 1, "a new install checks sources every hour");
+    }
     use crate::suwayomi::{Id, Nodes, UpdateManga};
 
     fn chapter(id: i64, is_read: bool, is_downloaded: bool) -> Chapter {
