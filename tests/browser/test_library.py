@@ -51,6 +51,7 @@ def test(browser):
     g.wait_for_url("**/settings")
     ok("Settings is a page with its sections", all(g.locator(f"#{s}").count() == 1 for s in ("device", "reader", "menu", "automation", "about")))
     ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
+    ok("About says when Suwayomi is a version that was not tested", "was tested with Suwayomi builds" in g.inner_text("#about-facts"))
     g.goto(APP + "/automation")
     ok("the old Automation address leads to its section", g.url.endswith("/settings#automation"), g.url)
 

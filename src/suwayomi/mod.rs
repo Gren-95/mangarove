@@ -16,6 +16,22 @@ use std::time::Duration;
 
 pub type Res<T> = Result<T, String>;
 
+/// Suwayomi builds Mangarove was tested with (the last number of the version, such as v2.4.2373).
+/// Also in the README.
+pub const TESTED: (u32, u32) = (2373, 2373);
+
+/// The build of a version such as "v2.4.2373".
+pub fn build_of(version: &str) -> Option<u32> {
+    version.rsplit('.').next()?.trim_start_matches(['v', 'r']).parse().ok()
+}
+
+pub fn is_tested(version: &str) -> bool {
+    build_of(version).is_some_and(|b| (TESTED.0..=TESTED.1).contains(&b))
+}
+
+/// Requests Suwayomi did not understand: its API changed. Shown in About.
+pub static NOT_UNDERSTOOD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 #[derive(Clone)]
 pub struct Suwayomi {
     http: reqwest::Client,
@@ -44,6 +60,15 @@ impl Suwayomi {
             .json()
             .await
             .map_err(|e| format!("{}{e}", crate::failure::UNREACHABLE))?;
+        if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) {
+            // A field or argument this Suwayomi does not have: a different API, not a failing source.
+            let operation: String = query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
+            let mut seen = NOT_UNDERSTOOD.lock().unwrap();
+            if !seen.contains(&operation) {
+                eprintln!("Suwayomi did not understand {operation}: {error}");
+                seen.push(operation);
+            }
+        }
         if let Some(error) = reply["errors"][0]["message"].as_str() {
             return Err(error.to_string());
         }
@@ -73,4 +98,16 @@ fn parse<T: serde::de::DeserializeOwned>(value: &Value) -> Res<T> {
         return Err("Not found".into());
     }
     T::deserialize(value).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_build_of_a_version() {
+        assert_eq!(build_of("v2.4.2373"), Some(2373));
+        assert_eq!(build_of("r2373"), Some(2373));
+        assert!(is_tested(&format!("v2.4.{}", TESTED.0)) && !is_tested("v1.0.1500") && !is_tested("nonsense"));
+    }
 }

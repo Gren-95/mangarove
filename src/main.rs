@@ -82,6 +82,26 @@ async fn main() {
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
     moves::Moves::wake(app.clone()); // carries on with a list left by a restart
+    tokio::spawn({
+        let api = app.api.clone();
+        async move {
+            // Mangarove's read-only requests once, so a changed Suwayomi shows in the log right away.
+            match api.version().await {
+                Ok(version) if !suwayomi::is_tested(&version) => eprintln!("Suwayomi {version} is outside the tested builds {:?}", suwayomi::TESTED),
+                Ok(_) => {}
+                Err(cause) => eprintln!("Suwayomi: {cause}"),
+            }
+            let checks = [
+                api.library().await.err(), api.categories().await.err(), api.sources().await.err(), api.check().await.err(),
+                api.downloads().await.err(), api.stored().await.err(), api.extensions().await.err(), api.check_settings().await.err(),
+                api.updates(0).await.err(), api.history(0).await.err(), api.downloader_running().await.err(),
+            ];
+            let failed: Vec<String> = checks.into_iter().flatten().collect();
+            if !failed.is_empty() {
+                eprintln!("{} requests to Suwayomi failed at start: {}", failed.len(), failed.join("; "));
+            }
+        }
+    });
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
         .merge(pages::library::routes())

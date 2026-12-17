@@ -57,8 +57,8 @@ def test(browser):
     # Downloads: freeing space
     g.goto(APP + "/downloads")
     ok("downloaded chapters are listed by title", g.locator("#stored li").count() == 1)
-    g.click("#stored [data-prune=read] >> nth=0")
-    g.wait_for_load_state()
+    with g.expect_navigation():  # it loads the page again when done
+        g.click("#stored [data-prune=read] >> nth=0")
     deleted = [i for e in changes("deleteDownloadedChapters") for i in e["variables"]["ids"]]
     ok("Delete read deletes only read chapters", sorted(deleted) == [MIXED * 10000 + n for n in (7, 14, 21, 28)], deleted)
 

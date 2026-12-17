@@ -56,7 +56,7 @@ docker run -d --name mangarove \
 
 | Setting | Default in the image | Meaning |
 |---|---|---|
-| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself |
+| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself. Tested with Suwayomi v2.4 builds 2373 to 2373; About says when yours differs |
 | `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
 | `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages and for moving from an old address |

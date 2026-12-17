@@ -389,6 +389,16 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
     html! {
         dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) }
         dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
+        @if let Some(version) = server.filter(|v| !crate::suwayomi::is_tested(v)) {
+            dd class="col-span-2 text-left text-highlight" {
+                "Mangarove was tested with Suwayomi builds " (crate::suwayomi::TESTED.0) " to " (crate::suwayomi::TESTED.1)
+                ", not " (version) ". Most things should work; if something fails, please report it."
+            }
+        }
+        @let missing = crate::suwayomi::NOT_UNDERSTOOD.lock().unwrap().clone();
+        @if !missing.is_empty() {
+            dd class="col-span-2 text-left text-highlight" { "Suwayomi did not understand: " (missing.join(", ")) ". Its API changed; please report it." }
+        }
         dt { "Library" } dd { (frame.total) @if frame.total == 1 { " title" } @else { " titles" } }
     }
 }
