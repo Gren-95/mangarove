@@ -350,6 +350,17 @@ pub fn failure() -> Markup {
     })
 }
 
+/// The old address of the site: web/offline.js sends what it still holds, then goes on.
+pub fn moved(target: &str) -> Markup {
+    document("Mangarove has moved", "app.js", "", &Frame::default(), html! {
+        main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+            h1 class="text-2xl font-bold" { "Mangarove has a new address" }
+            p class="text-mute" { "Taking you there now. Chapters kept on this device stay at the old address; keep them again there." }
+            a class=(PRIMARY) href=(target) { "Go now" }
+        }
+    })
+}
+
 pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
                     aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
 

@@ -169,5 +169,9 @@ if (deviceList) {
 showDevice();
 addEventListener("pageshow", (e) => { if (e.persisted) showDevice(); });
 addEventListener("online", sendAll);
-sendAll();
+const sending = sendAll();
 navigator.serviceWorker?.register("/sw.js").catch(() => {});
+
+/* ---- the site moved: send what this address still holds, then go ---- */
+const movedTo = document.getElementById("moved")?.dataset.to;
+if (movedTo) Promise.race([sending, new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => location.replace(movedTo));

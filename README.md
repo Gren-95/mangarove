@@ -59,7 +59,7 @@ docker run -d --name mangarove \
 | `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself |
 | `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
 | `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
-| `PUBLIC_URL` | empty | Address of this site, for the link in messages |
+| `PUBLIC_URL` | empty | Address of this site, for the link in messages and for moving from an old address |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
 | `TZ` | UTC | Time zone for the updates page and the do not disturb hours |
 
@@ -96,3 +96,20 @@ If Mangarove is useful to you, you can [buy me a coffee](https://paypal.me/gren9
 
 [GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
 The typeface is [M PLUS 2](https://github.com/coz-m/MPLUS_FONTS) ([OFL](assets/fonts/LICENSE)).
+
+## Moving to a new address
+
+Set `PUBLIC_URL` to the new address, and let the proxy send page loads on the old one to
+`/moved` followed by the path. Devices then send the progress they still hold for the old address
+before they go on, and other requests keep working meanwhile. With Caddy:
+
+```caddy
+@old host old.example.com
+handle @old {
+	@page expression `method('GET') && !path('/moved*') && (header({'Sec-Fetch-Mode': 'navigate'}) || header({'Accept': '*text/html*'}))`
+	rewrite @page /moved{uri}
+	reverse_proxy mangarove:8080
+}
+```
+
+Chapters kept on a device stay at the old address and have to be kept again at the new one.

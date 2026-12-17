@@ -63,6 +63,8 @@ pub struct App {
     saving: saving::Saving,
     /// Filters of each source; they only change with its extension.
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
+    /// Address of this site, from `PUBLIC_URL`.
+    public_url: String,
 }
 
 impl App {
@@ -182,6 +184,7 @@ async fn main() {
         ),
         filters: Mutex::default(),
         covers: library::Covers::new(data.join("covers")),
+        public_url: setting("PUBLIC_URL", "").trim_end_matches('/').to_string(),
         api,
     });
     // Ready before the first visit.
@@ -228,6 +231,8 @@ async fn main() {
         .route("/api/chapters", post(chapters))
         .route("/static/{name}", get(asset))
         .route("/healthz", get(|| async { "ok" }))
+        .route("/moved", get(moved))
+        .route("/moved/{*path}", get(moved))
         .route("/api/stale", get(stale))
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
@@ -549,6 +554,18 @@ async fn history(State(app): Shared, settings: Settings, Query(query): Query<Rea
     let now = jiff::Zoned::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
     Ok(views_lists::history(&days, older, &app.frame(settings).await).into_response())
+}
+
+/// For an old address of the site: the proxy sends page loads here as `/moved/<path>`. Devices
+/// first send progress they still hold for the old address, then go on to the same page at
+/// `PUBLIC_URL`. Only ever leads there, so it cannot send anyone elsewhere.
+async fn moved(State(app): Shared, path: Option<Path<String>>, RawQuery(query): RawQuery) -> Response {
+    if app.public_url.is_empty() {
+        return Redirect::to("/").into_response();
+    }
+    let path = path.map(|Path(path)| path).unwrap_or_default();
+    let query = query.map(|q| format!("?{q}")).unwrap_or_default();
+    views::moved(&format!("{}/{}{query}", app.public_url, path.trim_start_matches('/'))).into_response()
 }
 
 async fn offline(State(app): Shared, settings: Settings) -> Response {
