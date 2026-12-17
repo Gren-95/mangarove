@@ -24,6 +24,9 @@ pub struct Chapter {
     pub is_bookmarked: bool,
     pub last_page_read: i64,
     pub scanlator: Option<String>,
+    /// When the source published it, in ms; "0" when unknown.
+    #[serde(default)]
+    pub upload_date: String,
 }
 
 #[derive(Deserialize, Clone)]
@@ -215,6 +218,8 @@ pub struct Manga {
     pub initialized: bool,
     pub categories: Nodes<Id>,
     pub chapters: Nodes<Chapter>,
+    #[serde(default)]
+    pub meta: Vec<Meta>,
 }
 
 #[derive(Deserialize, Clone)]
@@ -263,7 +268,7 @@ const MAX_UPDATE_BATCHES: usize = 5;
 const ENOUGH_UPDATES: usize = 60;
 
 const CHAPTER: &str =
-    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator";
+    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate";
 
 impl Suwayomi {
     pub fn new(base: String) -> Self {
@@ -306,7 +311,7 @@ impl Suwayomi {
 
     pub async fn manga(&self, id: i64) -> Res<Manga> {
         let query = format!(
-            "query($id:Int!){{manga(id:$id){{id title author description genre status realUrl inLibrary initialized \
+            "query($id:Int!){{manga(id:$id){{id title author description genre status realUrl inLibrary initialized meta{{key value}} \
              source{{displayName extension{{pkgName}}}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "id": id })).await?;
@@ -423,6 +428,15 @@ impl Suwayomi {
         self.gql(
             "mutation($id:Int!){deleteCategory(input:{categoryId:$id}){category{id}}}",
             json!({ "id": id }),
+        )
+        .await
+        .map(drop)
+    }
+
+    pub async fn set_manga_meta(&self, id: i64, key: &str, value: &str) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!,$k:String!,$v:String!){setMangaMeta(input:{meta:{mangaId:$id,key:$k,value:$v}}){meta{key}}}",
+            json!({ "id": id, "k": key, "v": value }),
         )
         .await
         .map(drop)
@@ -739,6 +753,7 @@ mod tests {
                 is_bookmarked: false,
                 last_page_read: 0,
                 scanlator: None,
+                upload_date: String::new(),
             })
             .collect()
     }

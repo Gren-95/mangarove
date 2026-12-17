@@ -6,6 +6,9 @@ const change = (ids, action) => send("/api/chapters", { ids, action });
 
 const category = (body) => send("/api/category", body);
 
+/** Every chapter row in reading order, whatever the list shows and in which order. */
+const readingOrder = () => [...document.querySelectorAll(".chapter")].sort((a, b) => a.dataset.order - b.dataset.order);
+
 // The words as typed, in that order; the last one may be unfinished. Keep in step with src/search.rs.
 const searchKey = (text) =>
   text.normalize("NFKD").replace(/\p{M}|['\u2019`]/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -53,7 +56,7 @@ document.addEventListener("click", async (e) => {
       await change([+row.dataset.id], read ? "read" : "unread");
       row.toggleAttribute("data-read", read);
     } else if (button.dataset.downloadNext) {
-      const rows = [...document.querySelectorAll(".chapter:not([data-read]):not([data-saved])")].reverse();
+      const rows = readingOrder().filter((r) => !("read" in r.dataset) && !("saved" in r.dataset));
       const ids = rows.slice(0, +button.dataset.downloadNext).map((r) => +r.dataset.id);
       if (ids.length) await change(ids, "download");
       location.href = "/downloads";
@@ -272,13 +275,12 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
     } else if (act === "keep") {
       await keepChapters([row.dataset.id]);
     } else if (act === "keep-5") {
-      const rows = [...document.querySelectorAll(".chapter")].reverse();
+      const rows = readingOrder();
       const from = rows.indexOf(row);
       await keepChapters(rows.slice(from, from + 5).map((r) => r.dataset.id));
     } else if (act === "read-before") {
-      // Rows are newest first, so earlier chapters come after this one.
-      const rows = [...document.querySelectorAll(".chapter")];
-      const earlier = rows.slice(rows.indexOf(row) + 1).filter((r) => !("read" in r.dataset));
+      const rows = readingOrder();
+      const earlier = rows.slice(0, rows.indexOf(row)).filter((r) => !("read" in r.dataset));
       if (!earlier.length) return;
       await change(earlier.map((r) => +r.dataset.id), "read");
       for (const r of earlier) r.setAttribute("data-read", "");
@@ -290,6 +292,46 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
     alert("That did not work. Please try again.");
   }
 });
+
+/* ---- chapter list: the device filter and jumps ---- */
+const chapterList = document.getElementById("chapters");
+if (chapterList) {
+  // Only this browser knows what it keeps, so that filter is applied here.
+  const applyDeviceFilter = () => {
+    const wanted = chapterList.dataset.deviceFilter;
+    if (!wanted) return;
+    for (const row of chapterList.children) {
+      if (row.dataset.serverHidden === undefined) row.dataset.serverHidden = row.hidden ? "1" : "";
+      const kept = "device" in row.dataset;
+      row.hidden = row.dataset.serverHidden === "1" || (wanted === "only" ? !kept : kept);
+    }
+    const shown = [...chapterList.children].filter((row) => !row.hidden).length;
+    document.getElementById("chapters-none").hidden = shown > 0;
+  };
+  addEventListener("device", applyDeviceFilter);
+  applyDeviceFilter();
+
+  const jumpTo = (row) => {
+    if (!row) return alert("There is no such chapter here.");
+    row.hidden = false;
+    row.scrollIntoView({ block: "center" });
+    row.classList.remove("flash");
+    void row.offsetWidth; // start the highlight again
+    row.classList.add("flash");
+    row.querySelector("a")?.focus({ preventScroll: true });
+  };
+  document.querySelector("[data-jump=stopped]")?.addEventListener("click", () => {
+    jumpTo(chapterList.querySelector("[data-next]") ?? readingOrder().at(-1));
+  });
+  document.querySelector("form[data-jump=number]")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const wanted = parseFloat(e.target.elements.n.value);
+    if (Number.isNaN(wanted)) return;
+    // The exact number, else the first one after it.
+    const rows = readingOrder().filter((row) => +row.dataset.number >= 0).sort((a, b) => a.dataset.number - b.dataset.number);
+    jumpTo(rows.find((row) => +row.dataset.number === wanted) ?? rows.find((row) => +row.dataset.number > wanted));
+  });
+}
 
 /* ---- source filters ---- */
 const filterForm = document.getElementById("filter-form");

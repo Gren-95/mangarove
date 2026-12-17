@@ -341,6 +341,7 @@ mod tests {
             is_bookmarked: false,
             last_page_read: 0,
             scanlator: None,
+            upload_date: String::new(),
         }
     }
 

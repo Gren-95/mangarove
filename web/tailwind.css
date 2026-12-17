@@ -64,6 +64,8 @@
 
   .chapter { border-radius: 6px; }
   .chapter:hover { background: var(--color-panel); }
+  .chapter.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: color-mix(in srgb, var(--color-obi) 35%, transparent); } to { background: transparent; } }
 
   #strip { max-width: 48rem; margin-inline: auto; }
   [data-width="narrow"] #strip { max-width: 36rem; }

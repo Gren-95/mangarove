@@ -1,5 +1,6 @@
 //! All HTML. Tailwind reads the class names from this file.
 use crate::library::{self, Sort, View};
+use crate::chapters::{self, ChapterView};
 use crate::prune;
 use crate::settings::{self, Settings, Start};
 use crate::suwayomi::{Card, Category, Chapter, Check, Download, Manga, DEFAULT_CATEGORY};
@@ -518,7 +519,7 @@ fn obi(unread: i64) -> Markup {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }
 
-pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &Frame) -> Markup {
+pub fn manga(manga: &Manga, categories: &[Category], view: &ChapterView, frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
     let next = chapters.iter().find(|c| !c.is_read);
@@ -605,17 +606,28 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                     }
                 }
                 section class="mt-6 lg:mt-0" {
+                    @let shown = chapters.iter().filter(|c| view.admits(c)).count();
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                        h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" { (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" } }
-                        (unread_toggle(&format!("/m/{}", manga.id), only_unread))
+                        h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" {
+                            (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" }
+                            @if shown < chapters.len() { span id="chapters-shown" class="text-sm font-normal text-mute" { ", " (shown) " shown" } }
+                        }
                         button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
                         button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
                     }
+                    (chapter_controls(manga.id, view, next.is_some() || started))
                     @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
-                    ul id="chapters" class="pt-2" {
-                        @for chapter in chapters.iter().rev().filter(|c| !only_unread || !c.is_read) { (chapter_row(chapter, has_groups)) }
+                    // Every chapter is in the list, in reading order in data-order, so "Next 5" and
+                    // the chapter menu mean the same whatever is shown.
+                    ul id="chapters" class="pt-2" data-device-filter=[view.state(chapters::Flag::Device).map(|keep| if keep { "only" } else { "out" })] {
+                        @for index in view.order(chapters) {
+                            @let chapter = &chapters[index];
+                            (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id)))
+                        }
                     }
-                    @if only_unread && unread == 0 { p class=(EMPTY) { "You have read every chapter." } }
+                    p id="chapters-none" class=(EMPTY) hidden[shown > 0 || chapters.is_empty()] {
+                        @if view.state(chapters::Flag::Unread) == Some(true) && unread == 0 { "You have read every chapter." } @else { "No chapters match these filters." }
+                    }
                 }
             }
         }
@@ -627,16 +639,57 @@ fn unread_toggle(path: &str, is_on: bool) -> Markup {
     toggle("Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
-fn chapter_row(chapter: &Chapter, has_groups: bool) -> Markup {
+/// Order, filters and jumps for the chapter list of a title.
+fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Markup {
+    let address = |query: String| format!("/m/{manga}{query}");
     html! {
-        li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-read[chapter.is_read]
-            data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
+        div class="flex flex-wrap items-center gap-2 py-2" {
+            select class=(MENU) data-go aria-label="Order" autocomplete="off" {
+                option value=(address(view.with(|v| v.newest_first = true))) selected[view.newest_first] { "Newest first" }
+                option value=(address(view.with(|v| v.newest_first = false))) selected[!view.newest_first] { "Oldest first" }
+            }
+            select class=(MENU) data-go aria-label="Order by" autocomplete="off" {
+                @for (by, _, label) in chapters::BY { option value=(address(view.with(|v| v.by = by))) selected[view.by == by] { "By " (label.to_lowercase()) } }
+            }
+            nav class="flex flex-wrap gap-2" aria-label="Filter chapters" {
+                @for (flag, _, label) in chapters::FLAGS {
+                    @let state = view.state(flag);
+                    a class={ (TOGGLE) @if state == Some(false) { " line-through" } } href=(address(view.cycled(flag))) data-replace
+                        aria-current=[state.map(|_| "true")] title=(match state { None => "Show only these", Some(true) => "Leave these out", Some(false) => "Show all" }) {
+                        @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
+                        (label)
+                    }
+                }
+            }
+            div class="flex flex-wrap items-center gap-2 md:ml-auto" {
+                @if has_place { button class=(BUTTON) data-jump="stopped" title="Scroll to the chapter to read next" { (act(icon!("play-fill"), "Where I stopped")) } }
+                form class="flex items-center gap-1" data-jump="number" {
+                    input name="n" type="number" step="any" min="0" placeholder="Ch." aria-label="Go to chapter number" autocomplete="off" class={ (FIELD) " w-20" };
+                    button class=(BUTTON) aria-label="Go to chapter" title="Go to chapter" { (icon!("arrow-right")) }
+                }
+            }
+        }
+    }
+}
+
+fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool) -> Markup {
+    let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter)).ok().filter(|_| chapters::upload(chapter) > 0)
+        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b %Y").to_string());
+    html! {
+        li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
+            data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] hidden[is_hidden] {
             a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
                 span class="name block truncate font-medium" { (chapter.name) }
-                @if !chapter.is_read && chapter.last_page_read > 0 {
-                    span class="block text-xs text-obi" { "Stopped at page " (chapter.last_page_read + 1) }
-                } @else if let Some(group) = chapter.scanlator.as_deref().filter(|g| has_groups && !g.is_empty()) {
-                    span class="block truncate text-xs text-mute" { (group) }
+                span class="block truncate text-xs text-mute" {
+                    @if !chapter.is_read && chapter.last_page_read > 0 {
+                        span class="text-obi" { "Stopped at page " (chapter.last_page_read + 1) }
+                    } @else if let Some(group) = chapter.scanlator.as_deref().filter(|g| has_groups && !g.is_empty()) {
+                        (group)
+                    }
+                    @if let Some(date) = &uploaded {
+                        @if (!chapter.is_read && chapter.last_page_read > 0) || chapter.scanlator.as_deref().is_some_and(|g| has_groups && !g.is_empty()) { " · " }
+                        (date)
+                    }
                 }
             }
             span class="flex items-center gap-2 px-2 text-mute" {

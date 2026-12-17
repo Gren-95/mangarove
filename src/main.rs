@@ -4,6 +4,7 @@ mod cached;
 mod decode;
 mod failure;
 mod extensions;
+mod chapters;
 mod filters;
 mod health;
 mod library;
@@ -304,18 +305,14 @@ async fn home(
     Ok((cookie, views::library(&shown, &menus, &frame, &view)).into_response())
 }
 
-/// `?unread=1` on the pages that list chapters.
-#[derive(Deserialize)]
-struct Only {
-    #[serde(default, deserialize_with = "library::flag")]
-    unread: bool,
-}
+/// Where the chapter view of a title is remembered, in Suwayomi, so every device shares it.
+const CHAPTER_VIEW_META: &str = "mangarove_chapters";
 
 async fn manga(
     State(app): Shared,
     settings: Settings,
     Path(id): Path<i64>,
-    Query(only): Query<Only>,
+    RawQuery(query): RawQuery,
 ) -> Result<Response, Failure> {
     app.settle().await;
     let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
@@ -326,7 +323,26 @@ async fn manga(
             Err(cause) => eprintln!("details of {id}: {cause}"),
         }
     }
-    Ok(views::manga(&manga, &categories, only.unread, &app.frame(settings).await).into_response())
+    let general = chapters::ChapterView::new(settings.get("chapters") != "old");
+    let remembered = manga.meta.iter().find(|m| m.key == CHAPTER_VIEW_META).map(|m| m.value.clone());
+    let kept = remembered.as_deref().map_or(general.clone(), |text| chapters::ChapterView::parse(text, &general));
+    let view = match query.as_deref().filter(|q| !q.is_empty()) {
+        Some(query) => {
+            let view = chapters::ChapterView::parse(query, &kept);
+            // A choice made here is kept for this title; writing it never holds the page up.
+            if remembered.as_deref() != Some(view.query().as_str()) && view != kept && manga.in_library {
+                let (api, value) = (app.api.clone(), view.query());
+                tokio::spawn(async move {
+                    if let Err(cause) = api.set_manga_meta(id, CHAPTER_VIEW_META, &value).await {
+                        eprintln!("chapter view of {id}: {cause}");
+                    }
+                });
+            }
+            view
+        }
+        None => kept,
+    };
+    Ok(views::manga(&manga, &categories, &view, &app.frame(settings).await).into_response())
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
