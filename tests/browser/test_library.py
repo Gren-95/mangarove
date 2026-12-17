@@ -100,6 +100,7 @@ def test(browser):
 
     # Category icons are kept in Suwayomi
     g.goto(APP + "/categories")
+    ok("the old Edit categories address leads to its section of Settings", g.url.endswith("/settings#categories"), g.url)
     g.locator(f"li[data-id='{READING}'] [data-pick-icon]").click()
     with g.expect_navigation():  # choosing reloads the page
         g.click("#icon-choices [data-icon=heart]")

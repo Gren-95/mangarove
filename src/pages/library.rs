@@ -85,7 +85,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                             @if let Some(icon) = shelf_icon(shelf) { (icon) } (shelf.name) span class="text-xs tabular-nums" { (count) }
                         }
                     }
-                    a href="/categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
+                    a href="/settings#categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
                 }
                 nav class="-mx-1 flex basis-full items-center gap-2 overflow-x-auto px-1 py-1" aria-label="Filters" {
                     button id="select-start" class=(TOGGLE) title="Choose several titles to change at once" { (icon!("check2-circle")) "Select" }

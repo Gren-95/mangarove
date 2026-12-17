@@ -11,7 +11,7 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub async fn settings_page(State(app): Shared, settings: Settings, headers: HeaderMap) -> Result<Response, Failure> {
-    let (config, categories) = (app.automation.config().await, app.category_list().await?);
+    let (config, categories) = (app.automation.config().await, app.api.categories().await?);
     let has_telegram = app.automation.has_telegram();
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
@@ -33,7 +33,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
         }
     };
-    Ok(layout("Settings", Place::Settings, &frame, &Default::default(), &["automation.js", "settings.js"], html! {
+    Ok(layout("Settings", Place::Settings, &frame, &Default::default(), &["automation.js", "categories.js", "settings.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Settings" }
             div class="relative mt-4" {
@@ -42,13 +42,14 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             section id="menu" class="settings-section" {
                 h2 { "Menu" }
                 (menu_editor(&frame.settings))
             }
+            (crate::pages::categories::categories_editor(&categories))
             (crate::pages::automation::automation_settings(&config, &categories, has_telegram))
             section id="feeds" class="settings-section" {
                 h2 { "Feeds and dashboards" }

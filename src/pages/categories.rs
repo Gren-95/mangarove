@@ -1,13 +1,11 @@
 //! Editing categories.
 use crate::app::*;
 use crate::ui::*;
-use crate::library::View;
-use crate::settings::Settings;
 use crate::suwayomi::*;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Response, Redirect},
     routing::{get, post},
     Json, Router,
 };
@@ -21,8 +19,9 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/category", post(category))
 }
 
-pub async fn categories(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    Ok(categories_page(&app.api.categories().await?, &app.frame(settings).await).into_response())
+/// The old address of the category editor, now a section of Settings.
+pub async fn categories() -> Redirect {
+    Redirect::permanent("/settings#categories")
 }
 
 #[derive(Deserialize)]
@@ -68,30 +67,21 @@ pub async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     outcome(result)
 }
 
-pub fn categories_page(categories: &[Category], frame: &Frame) -> Markup {
+/// Adding, ordering, renaming, deleting categories, and their icons: a section of Settings.
+pub fn categories_editor(categories: &[Category]) -> Markup {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
-    layout("Categories", Place::Categories, frame, &View::default(), &["categories.js"], html! {
-        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Categories" }
-            form id="new-category" class="mt-4 flex gap-2" {
+    html! {
+        section id="categories" class="settings-section" {
+            h2 { "Categories" }
+            p class="text-sm text-muted" { "Kept in Suwayomi, for every device." }
+            form id="new-category" class="mt-4 flex gap-2" data-unit {
                 input name="name" required maxlength="60" autocomplete="off" aria-label="New category" placeholder="New category" class={ (FIELD) " flex-1" };
                 button class=(PRIMARY) { (icon!("plus-lg")) "Add" }
             }
             @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
-            (dialog("icon-picker", "Icon", html! {
-                p class="text-sm text-muted" { "Shown next to the category in the menu." }
-                div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {
-                    @for name in CATEGORY_ICONS {
-                        button class={ (BUTTON) " text-lg aria-pressed:bg-brand aria-pressed:text-on-brand" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
-                            @if let Some(icon) = named_icon(name) { (icon) }
-                        }
-                    }
-                }
-                button class={ (BUTTON) " -ml-3 mt-4" } data-icon="" { (icon!("x-lg")) "No icon" }
-            }))
             ul class="mt-4" {
                 @for (i, category) in own.iter().enumerate() {
-                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) {
+                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
                         button class=(BUTTON) data-pick-icon aria-label={ "Icon of " (category.name) } title="Choose an icon" {
                             @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
                         }
@@ -103,6 +93,17 @@ pub fn categories_page(categories: &[Category], frame: &Frame) -> Markup {
                     }
                 }
             }
+            (dialog("icon-picker", "Icon", html! {
+                p class="text-sm text-muted" { "Shown next to the category in the menu." }
+                div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {
+                    @for name in CATEGORY_ICONS {
+                        button class={ (BUTTON) " text-lg aria-pressed:bg-brand aria-pressed:text-on-brand" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
+                            @if let Some(icon) = named_icon(name) { (icon) }
+                        }
+                    }
+                }
+                button class={ (BUTTON) " -ml-3 mt-4" } data-icon="" { (icon!("x-lg")) "No icon" }
+            }))
         }
-    })
+    }
 }

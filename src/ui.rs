@@ -106,7 +106,6 @@ pub enum Place {
     Settings,
     Device,
     Downloads,
-    Categories,
     Manga,
 }
 
@@ -171,7 +170,7 @@ pub fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static
         "bookmarks" => (icon!("bookmark"), Place::Bookmarks),
         "downloads" => (icon!("download"), Place::Downloads),
         "device" => (icon!("phone"), Place::Device),
-        _ => (icon!("pencil"), Place::Categories),
+        _ => (icon!("compass"), Place::Browse),
     };
     (label, path, icon, place)
 }

@@ -63,14 +63,13 @@ pub const ALL: [Setting; 13] = [
 ];
 
 /// Places in the sidebar after the library, in their first order: key, label and address.
-pub const PLACES: [(&str, &str, &str); 7] = [
+pub const PLACES: [(&str, &str, &str); 6] = [
     ("browse", "Browse", "/browse"),
     ("updates", "Updates", "/updates"),
     ("history", "History", "/history"),
     ("bookmarks", "Bookmarks", "/bookmarks"),
     ("downloads", "Downloads", "/downloads"),
     ("device", "On this device", "/offline"),
-    ("categories", "Edit categories", "/categories"),
 ];
 
 pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
