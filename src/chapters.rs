@@ -64,12 +64,10 @@ impl ChapterView {
     /// The query, without the leading "?". Also how it is remembered.
     pub fn query(&self) -> String {
         let by = BY.iter().find(|(by, ..)| *by == self.by).map_or("source", |(_, key, _)| key);
-        let mut query = format!("order={}&by={by}", if self.newest_first { "new" } else { "old" });
-        if !self.filters.is_empty() {
-            let filters: Vec<String> = self.filters.iter().map(|(flag, keep)| format!("{}{}", if *keep { "" } else { "-" }, key(*flag))).collect();
-            query += &format!("&f={}", filters.join(","));
-        }
-        query
+        // Always with the filters, also when there are none, so an address says all of the view
+        // and never picks up filters remembered for the title.
+        let filters: Vec<String> = self.filters.iter().map(|(flag, keep)| format!("{}{}", if *keep { "" } else { "-" }, key(*flag))).collect();
+        format!("order={}&by={by}&f={}", if self.newest_first { "new" } else { "old" }, filters.join(","))
     }
 
     pub fn with(&self, change: impl FnOnce(&mut Self)) -> String {

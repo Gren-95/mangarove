@@ -1,0 +1,458 @@
+"""A stand-in for the Suwayomi API with made-up data, for the browser tests and screenshots.
+
+It answers the GraphQL queries and page requests Mangarove makes, and keeps state: reading,
+bookmarks, categories, the library and downloads change as they would in Suwayomi. Standard
+library only.
+
+    python3 mock_suwayomi.py [port]
+
+Test hooks (not part of Suwayomi):
+    POST /__reset            back to the starting data
+    POST /__control {..}     faults, merged into the current ones:
+        "down": true                  every request fails at once
+        "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
+        "slow_writes": 0.6            changes answer after this many seconds
+        "update_fails": ["<pkg>"]     updating these extensions fails
+    POST /__extensions [..]  replace the installed extensions
+    GET  /__log              the changes made since the last reset, oldest first
+"""
+import json, random, re, struct, sys, threading, time, zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+NOW = int(time.time())
+DAY = 86400
+SOURCES = [
+    {"id": "1001", "displayName": "Harbor Comics", "name": "Harbor Comics", "lang": "en", "supportsLatest": True, "pkg": "org.example.harbor"},
+    {"id": "1002", "displayName": "Lantern Scans", "name": "Lantern Scans", "lang": "en", "supportsLatest": False, "pkg": "org.example.lantern"},
+]
+GENRES = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
+          "Horror", "Historical", "School Life", "Supernatural", "Cooking", "Music"]
+FIRST = ["The Quiet", "Paper Moon", "Last Train to", "Copper", "Seven Lanterns of", "Midnight", "Glass", "The Lighthouse",
+         "Northern", "Small", "Velvet", "Hollow", "The Clockmaker of", "Saltwater", "Ember", "Winter"]
+SECOND = ["Courier", "Garden", "Harbor", "Orchard", "Archive", "Bakery", "Detective", "Kingdom", "Sky", "Library",
+          "Station", "Atlas", "Workshop", "River", "Market", "Observatory"]
+AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak", "Tomas Lind", "Yuna Park", "Sam Ortiz"]
+
+# Titles with a role in the tests; tests/browser/fixtures.py names the same numbers.
+LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
+IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
+
+
+def build():
+    rng = random.Random(42)
+    categories = [{"id": 0, "name": "Default", "order": 0, "meta": []}, {"id": 1, "name": "Reading", "order": 1, "meta": []},
+                  {"id": 2, "name": "Finished", "order": 2, "meta": []}, {"id": 3, "name": "Later", "order": 3, "meta": []}]
+    mangas, chapters = {}, {}
+    for mid in range(1, 56):
+        title = f"{FIRST[(mid * 7) % len(FIRST)]} {SECOND[(mid * 5) % len(SECOND)]}"
+        if mid > 16:
+            title += f" {['II', 'Returns', 'Stories', 'Zero', 'Remix'][mid % 5]}"
+        count = {LONG_STRIP: 3, MIXED: 90, BIG: 1200, SPARE: 8, DUPLICATE_NUMBERS: 6}.get(mid, rng.randint(3, 40))
+        genre = rng.sample(GENRES, rng.randint(2, 5))
+        if mid == MANY_TAGS:
+            genre = GENRES[:13]
+        if mid == NO_TAGS:
+            genre = []
+        source = SOURCES[0] if mid % 3 else SOURCES[1]
+        in_library = mid <= IN_LIBRARY
+        added = NOW - (60 - mid) * DAY * 3
+        manga = {
+            "id": mid, "title": title, "author": AUTHORS[mid % len(AUTHORS)], "artist": None,
+            "description": f"A made-up story for testing, number {mid}.\nIt has a second line, and a third.\nNothing here is real.",
+            "genre": genre, "status": ["ONGOING", "COMPLETED", "ON_HIATUS", "ONGOING"][mid % 4],
+            "realUrl": f"https://example.com/title/{mid}", "inLibrary": in_library, "initialized": True,
+            "inLibraryAt": str(added if in_library else 0), "meta": [], "sourceId": source["id"],
+            "categories": [] if not in_library else ([1] if mid % 4 == 1 else [2] if mid % 4 == 2 else []),
+        }
+        mangas[mid] = manga
+        read_upto = {LONG_STRIP: 0, MIXED: 30, BIG: 1200, SPARE: 0}.get(mid, rng.randint(0, count))
+        for n in range(1, count + 1):
+            cid = mid * 10000 + n
+            number = float(n)
+            if mid == DUPLICATE_NUMBERS and n in (3, 4):
+                number = 3.0  # two groups released chapter 3
+            uploaded = added + n * DAY // 2
+            fetched = added + 60 if n < count - 2 or mid > 20 else NOW - (count - n) * 3600 - mid * 600
+            chapters[cid] = {
+                "id": cid, "mangaId": mid, "name": f"Chapter {n if mid != DUPLICATE_NUMBERS else number:g}", "chapterNumber": number,
+                "sourceOrder": n, "isRead": n <= read_upto, "isDownloaded": mid == MIXED and n % 7 == 0,
+                "isBookmarked": mid == MIXED and n in (12, 40), "lastPageRead": 0,
+                "scanlator": (["Team Tide", "Night Owls"][n % 2]) if mid in (MIXED, DUPLICATE_NUMBERS) else None,
+                "uploadDate": str(uploaded * 1000), "fetchedAt": str(fetched),
+                "lastReadAt": str(NOW - (count - n) * 1800 - mid * 60) if n <= read_upto else "0",
+                "pages": 3 if mid == LONG_STRIP else 5,
+            }
+    extensions = [{"pkgName": s["pkg"], "name": s["name"], "versionName": "1.4.2", "hasUpdate": False, "isObsolete": False,
+                   "isInstalled": True, "lang": "en"} for s in SOURCES]
+    return {"mangas": mangas, "chapters": chapters, "categories": categories, "extensions": extensions,
+            "downloads": [], "log": [], "faults": {}, "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600},
+            "global_meta": {}}
+
+
+STATE = build()
+LOCK = threading.RLock()
+
+
+# ---------------------------------------------------------------- pictures
+def png(width, height, color, stripe):
+    """A plain picture with a band every 600 px, so scrolling can be seen."""
+    def rows():
+        dark = bytes(max(0, c - 40) for c in color)
+        plain, band = b"\x00" + bytes(color) * width, b"\x00" + dark * width
+        return b"".join(band if (y // 60) % 10 == stripe else plain for y in range(height))
+    body = zlib.compress(rows(), 6)
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+
+
+PICTURES = {}
+
+
+def picture(key, width, height, color, stripe=0):
+    if key not in PICTURES:
+        PICTURES[key] = png(width, height, color, stripe)
+    return PICTURES[key]
+
+
+def color_of(n):
+    rng = random.Random(n)
+    return (rng.randint(60, 200), rng.randint(60, 200), rng.randint(60, 200))
+
+
+# ---------------------------------------------------------------- objects
+def source_of(manga):
+    s = next(s for s in SOURCES if s["id"] == manga["sourceId"])
+    return {"id": s["id"], "displayName": s["displayName"], "name": s["name"], "extension": {"pkgName": s["pkg"]}}
+
+
+def chapter_obj(c):
+    return {k: v for k, v in c.items() if k != "pages"} | {"manga": manga_brief(STATE["mangas"][c["mangaId"]])}
+
+
+def manga_brief(m):
+    return {"id": m["id"], "title": m["title"], "inLibraryAt": m["inLibraryAt"]}
+
+
+def chapters_of(mid):
+    return sorted((c for c in STATE["chapters"].values() if c["mangaId"] == mid), key=lambda c: c["sourceOrder"])
+
+
+def manga_obj(m, with_chapters):
+    own = chapters_of(m["id"])
+    read = [c for c in own if c["lastReadAt"] != "0"]
+    last = max(read, key=lambda c: int(c["lastReadAt"]), default=None)
+    out = {k: v for k, v in m.items() if k not in ("categories", "sourceId")}
+    out |= {
+        "thumbnailUrl": f"/api/v1/manga/{m['id']}/thumbnail", "source": source_of(m),
+        "categories": {"nodes": [{"id": i} for i in m["categories"]]},
+        "unreadCount": sum(not c["isRead"] for c in own), "downloadCount": sum(c["isDownloaded"] for c in own),
+        "lastReadChapter": {"lastReadAt": last["lastReadAt"]} if last else None,
+    }
+    if with_chapters:
+        out["chapters"] = {"nodes": [{k: v for k, v in c.items() if k != "pages"} for c in own]}
+    return out
+
+
+def category_obj(c):
+    return {"id": c["id"], "name": c["name"], "order": c["order"], "meta": c["meta"], "default": c["id"] == 0}
+
+
+def filters():
+    leaf = lambda name: {"__typename": "TriStateFilter", "name": name, "state": "IGNORE"}
+    return [
+        {"__typename": "HeaderFilter", "name": "Filters are ignored with a text search"},
+        {"__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing", "Completed"], "index": 0},
+        {"__typename": "SortFilter", "name": "Sort", "values": ["Popular", "Latest", "A-Z"], "sort": {"index": 0, "ascending": False}},
+        {"__typename": "CheckBoxFilter", "name": "Only completed", "on": False},
+        {"__typename": "GroupFilter", "name": "Genres", "filters": [leaf(g) for g in GENRES]},
+    ]
+
+
+# ---------------------------------------------------------------- GraphQL
+def page_of(items, variables):
+    offset, first = variables.get("o", 0), variables.get("n", len(items))
+    return items[offset:offset + first]
+
+
+def answer(query, v):
+    """Returns (data, error). Only what Mangarove asks for; the shapes follow Suwayomi."""
+    s, faults = STATE, STATE["faults"]
+    q = query
+    is_change = q.lstrip().startswith("mutation")
+    if is_change:
+        name = re.search(r"\{\s*(\w+)", q[q.index("{"):]).group(1)
+        s["log"].append({"at": time.time(), "name": name, "variables": v})
+        if faults.get("slow_writes") and name in ("updateChapter", "updateChapters"):
+            time.sleep(faults["slow_writes"])
+
+    if "fetchChapterPages" in q:
+        c = s["chapters"].get(v["id"])
+        if c is None:
+            return None, "Chapter not found"
+        if str(c["id"]) in faults.get("fail_pages", {}):
+            return None, faults["fail_pages"][str(c["id"])]
+        m = s["mangas"][c["mangaId"]]
+        return {"fetchChapterPages": {"pages": [f"/api/v1/manga/{m['id']}/chapter/{c['sourceOrder']}/page/{p}" for p in range(c["pages"])]}}, None
+    if "mangas(condition:{inLibrary:true})" in q:
+        return {"mangas": {"nodes": [manga_obj(m, False) for m in s["mangas"].values() if m["inLibrary"]]}}, None
+    if re.search(r"\bmanga\(id:", q) and not is_change:
+        m = s["mangas"].get(v["id"])
+        return ({"manga": manga_obj(m, True)}, None) if m else (None, "Manga not found")
+    if re.search(r"\bchapter\(id:", q):
+        c = s["chapters"].get(v["id"])
+        if c is None:
+            return None, "The field at path '/chapter' was declared as a non null type, but the code involved in retrieving data has wrongly returned a null value."
+        return {"chapter": {"mangaId": c["mangaId"]}}, None
+    if "{sources{" in q:
+        nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
+        return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None
+    if "fetchSourceManga" in q:
+        i = v["i"]
+        found = [m for m in s["mangas"].values() if m["sourceId"] == i["source"]]
+        if i["type"] == "SEARCH" and i.get("query"):
+            words = i["query"].lower().split()
+            found = [m for m in found if any(w in m["title"].lower() for w in words)]
+        if i["type"] == "LATEST":
+            found = found[::-1]
+        page = found[(i["page"] - 1) * 20: i["page"] * 20]
+        return {"fetchSourceManga": {"hasNextPage": len(found) > i["page"] * 20, "mangas": [{"id": m["id"], "title": m["title"]} for m in page]}}, None
+    if "source(id:" in q and "filters" in q:
+        return {"source": {"filters": filters()}}, None
+    if "source(id:" in q and "iconUrl" in q:
+        pkg = next((x["pkg"] for x in SOURCES if x["id"] == v["id"]), "unknown")
+        return {"source": {"iconUrl": f"/api/v1/extension/icon/{pkg}.png"}}, None
+    if "aboutServer" in q:
+        return {"aboutServer": {"version": "v2.1.1867", "name": "Suwayomi-Server (stand-in)"}}, None
+    if "categories(order" in q:
+        return {"categories": {"nodes": [category_obj(c) for c in sorted(s["categories"], key=lambda c: c["order"])]}}, None
+    if "lastUpdateTimestamp" in q:
+        ch = s["check"]
+        return {"lastUpdateTimestamp": {"timestamp": str(ch["last"] * 1000)},
+                "libraryUpdateStatus": {"jobsInfo": {"isRunning": ch["running"], "totalJobs": ch["total"], "finishedJobs": ch["finished"]}, "mangaUpdates": []}}, None
+    if "downloadStatus{queue" in q:
+        queue = [{"progress": d["progress"], "state": d["state"], "chapter": {"id": d["id"], "name": s["chapters"][d["id"]]["name"]},
+                  "manga": manga_brief(s["mangas"][s["chapters"][d["id"]]["mangaId"]])} for d in s["downloads"]]
+        return {"downloadStatus": {"queue": queue}}, None
+    if "extensions(condition" in q:
+        return {"extensions": {"nodes": s["extensions"]}}, None
+    if "chapters(" in q and not is_change:
+        everything = list(s["chapters"].values())
+        if "isDownloaded:true" in q:
+            return {"chapters": {"nodes": [chapter_obj(c) for c in everything if c["isDownloaded"]]}}, None
+        if "isBookmarked:true" in q or "lastReadAt:{greaterThan" in q:
+            chosen = [c for c in everything if (c["isBookmarked"] if "isBookmarked:true" in q else c["lastReadAt"] != "0")]
+            chosen.sort(key=lambda c: -int(c["lastReadAt"]))
+            nodes = [chapter_obj(c) | {"fetchedAt": c["lastReadAt"]} for c in page_of(chosen, v)]  # the query asks fetchedAt:lastReadAt
+            return {"chapters": {"nodes": nodes}}, None
+        chosen = [c for c in everything if s["mangas"][c["mangaId"]]["inLibrary"]]
+        chosen.sort(key=lambda c: (-int(c["fetchedAt"]), -c["sourceOrder"]))
+        return {"chapters": {"nodes": [chapter_obj(c) for c in page_of(chosen, v)]}}, None
+
+    # ---- changes
+    if "updateChapter(" in q:
+        apply_chapter([v["id"]], v["p"])
+        return {"updateChapter": {"chapter": {"id": v["id"]}}}, None
+    if "updateChapters(" in q:
+        patch = v.get("p") or {"isBookmarked": v.get("on")}
+        apply_chapter(v["ids"], patch)
+        return {"updateChapters": {"chapters": [{"id": i} for i in v["ids"]]}}, None
+    if "updateManga(" in q:
+        s["mangas"][v["id"]]["inLibrary"] = v["in"]
+        s["mangas"][v["id"]]["inLibraryAt"] = str(int(time.time()) if v["in"] else 0)
+        return {"updateManga": {"manga": {"id": v["id"]}}}, None
+    if "updateMangaCategories" in q:
+        own = s["mangas"][v["id"]]["categories"]
+        for cid in v["p"].get("addToCategories", []):
+            if cid not in own:
+                own.append(cid)
+        for cid in v["p"].get("removeFromCategories", []):
+            if cid in own:
+                own.remove(cid)
+        return {"updateMangaCategories": {"manga": {"id": v["id"]}}}, None
+    if "createCategory" in q:
+        new = {"id": max(c["id"] for c in s["categories"]) + 1, "name": v["n"], "order": len(s["categories"]), "meta": []}
+        s["categories"].append(new)
+        return {"createCategory": {"category": {"id": new["id"]}}}, None
+    if "updateCategoryOrder" in q:
+        own = sorted((c for c in s["categories"] if c["id"] != 0), key=lambda c: c["order"])
+        moving = next(c for c in own if c["id"] == v["id"])
+        own.remove(moving)
+        own.insert(v["p"] - 1, moving)
+        for i, c in enumerate(own, 1):
+            c["order"] = i
+        return {"updateCategoryOrder": {"categories": [{"id": c["id"]} for c in own]}}, None
+    if "updateCategory(" in q:
+        next(c for c in s["categories"] if c["id"] == v["id"])["name"] = v["n"]
+        return {"updateCategory": {"category": {"id": v["id"]}}}, None
+    if "deleteCategory(" in q:
+        s["categories"] = [c for c in s["categories"] if c["id"] != v["id"]]
+        for m in s["mangas"].values():
+            m["categories"] = [i for i in m["categories"] if i != v["id"]]
+        return {"deleteCategory": {"category": {"id": v["id"]}}}, None
+    if "setCategoryMeta" in q or "deleteCategoryMeta" in q:
+        c = next(c for c in s["categories"] if c["id"] == v["id"])
+        c["meta"] = [m for m in c["meta"] if m["key"] != v["k"]] + ([{"key": v["k"], "value": v["v"]}] if "setCategoryMeta" in q else [])
+        return {"ok": {}}, None
+    if "setMangaMeta" in q:
+        m = s["mangas"][v["id"]]
+        m["meta"] = [x for x in m["meta"] if x["key"] != v["k"]] + [{"key": v["k"], "value": v["v"]}]
+        return {"setMangaMeta": {"meta": {"key": v["k"]}}}, None
+    if "fetchMangaAndChapters" in q:
+        return {"fetchMangaAndChapters": {"manga": {"id": v["id"]}}}, None
+    if "enqueueChapterDownloads" in q:
+        for cid in v["ids"]:
+            if not s["chapters"][cid]["isDownloaded"] and all(d["id"] != cid for d in s["downloads"]):
+                s["downloads"].append({"id": cid, "progress": 0.0, "state": "QUEUED"})
+        return {"enqueueChapterDownloads": {"downloadStatus": {"state": "STARTED"}}}, None
+    if "dequeueChapterDownloads" in q:
+        s["downloads"] = [d for d in s["downloads"] if d["id"] not in v["ids"]]
+        return {"dequeueChapterDownloads": {"downloadStatus": {"state": "STARTED"}}}, None
+    if "deleteDownloadedChapters" in q:
+        for cid in v["ids"]:
+            s["chapters"][cid]["isDownloaded"] = False
+        return {"deleteDownloadedChapters": {"chapters": [{"id": i} for i in v["ids"]]}}, None
+    if "updateLibrary" in q:
+        start_check()
+        return {"updateLibrary": {"updateStatus": {"jobsInfo": {"isRunning": True}}}}, None
+    if "updateStop" in q:
+        s["check"]["running"] = False
+        return {"updateStop": {"clientMutationId": None}}, None
+    if "fetchExtensions" in q:
+        return {"fetchExtensions": {"extensions": s["extensions"]}}, None
+    if "updateExtensions" in q:
+        failed = [i for i in v["ids"] if i in faults.get("update_fails", [])]
+        if failed:
+            return None, f"Could not update {failed[0]}"
+        for e in s["extensions"]:
+            if e["pkgName"] in v["ids"]:
+                e["hasUpdate"] = False
+        return {"updateExtensions": {"extensions": [{"pkgName": i} for i in v["ids"]]}}, None
+    return None, f"The stand-in does not know this query: {q[:80]}"
+
+
+def apply_chapter(ids, patch):
+    for cid in ids:
+        c = STATE["chapters"][cid]
+        if "isRead" in patch:
+            c["isRead"] = patch["isRead"]
+            if patch["isRead"]:
+                c["lastReadAt"] = str(int(time.time()))
+        if "lastPageRead" in patch:
+            c["lastPageRead"] = patch["lastPageRead"]
+            c["lastReadAt"] = str(int(time.time()))
+        if "isBookmarked" in patch:
+            c["isBookmarked"] = patch["isBookmarked"]
+
+
+def start_check():
+    """A check that takes two seconds and finds one new chapter."""
+    check = STATE["check"]
+    check.update(running=True, finished=0, total=IN_LIBRARY)
+
+    def run():
+        for i in range(4):
+            time.sleep(0.5)
+            with LOCK:
+                if not check["running"]:
+                    return
+                check["finished"] = (i + 1) * IN_LIBRARY // 4
+        with LOCK:
+            mid = 9
+            n = len(chapters_of(mid)) + 1
+            STATE["chapters"][mid * 10000 + n] = {
+                "id": mid * 10000 + n, "mangaId": mid, "name": f"Chapter {n}", "chapterNumber": float(n), "sourceOrder": n,
+                "isRead": False, "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
+                "uploadDate": str(int(time.time()) * 1000), "fetchedAt": str(int(time.time())), "lastReadAt": "0", "pages": 5}
+            check.update(running=False, last=int(time.time()))
+    threading.Thread(target=run, daemon=True).start()
+
+
+def downloader():
+    """Works through the queue, half a chapter a second."""
+    while True:
+        time.sleep(0.5)
+        with LOCK:
+            queue = STATE["downloads"]
+            if queue:
+                first = queue[0]
+                first["state"] = "DOWNLOADING"
+                first["progress"] = round(first["progress"] + 0.25, 2)
+                if first["progress"] >= 1:
+                    STATE["chapters"][first["id"]]["isDownloaded"] = True
+                    queue.pop(0)
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    # One packet per answer: headers and body written apart stall on delayed ACKs (40 ms each).
+    wbufsize = 1 << 16
+    disable_nagle_algorithm = True
+
+    def log_message(self, *_):
+        pass
+
+    def send(self, status, body, kind="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+
+    def do_POST(self):
+        global STATE
+        if self.path == "/__reset":
+            self.body()
+            with LOCK:
+                STATE = build()
+            return self.send(200, {"ok": True})
+        if self.path == "/__control":
+            faults = self.body()
+            with LOCK:
+                STATE["faults"].update(faults)
+            return self.send(200, STATE["faults"])
+        if self.path == "/__extensions":
+            installed = self.body()
+            with LOCK:
+                STATE["extensions"] = installed
+            return self.send(200, {"ok": True})
+        if STATE["faults"].get("down"):
+            self.close_connection = True
+            return
+        request = self.body()
+        with LOCK:
+            data, error = answer(request.get("query", ""), request.get("variables") or {})
+        self.send(200, {"data": data, "errors": [{"message": error}]} if error else {"data": data})
+
+    def do_GET(self):
+        if self.path == "/__log":
+            with LOCK:
+                return self.send(200, STATE["log"])
+        if STATE["faults"].get("down"):
+            self.close_connection = True
+            return
+        page = re.match(r"/api/v1/manga/(\d+)/chapter/(\d+)/page/(\d+)", self.path)
+        if page:
+            mid, order, number = map(int, page.groups())
+            if mid == LONG_STRIP:  # long strip pages, 9000 to 15000 px tall
+                height = 9000 + (order * 1237 + number * 2911) % 6000
+                return self.send(200, picture(("tall", order, number), 720, height, color_of(order * 10 + number), number), "image/png")
+            group = (mid % 6, number % 5)
+            return self.send(200, picture(("page",) + group, 720, 1100, color_of(group[0] * 10 + group[1]), number), "image/png")
+        cover = re.match(r"/api/v1/manga/(\d+)/thumbnail", self.path)
+        if cover:
+            mid = int(cover.group(1))
+            return self.send(200, picture(("cover", mid), 320, 480, color_of(mid), stripe=mid % 10), "image/png")
+        if self.path.startswith("/api/v1/extension/icon/"):
+            return self.send(200, picture(("icon", self.path), 64, 64, color_of(len(self.path))), "image/png")
+        self.send(404, b"not found", "text/plain")
+
+
+if __name__ == "__main__":
+    threading.Thread(target=downloader, daemon=True).start()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 4567
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

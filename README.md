@@ -97,6 +97,16 @@ If Mangarove is useful to you, you can [buy me a coffee](https://paypal.me/gren9
 [GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
 The typeface is [M PLUS 2](https://github.com/coz-m/MPLUS_FONTS) ([OFL](assets/fonts/LICENSE)).
 
+## Tests
+
+`cargo test` runs the unit tests; the Docker build runs them too.
+
+`bash tests/run.sh` runs the browser tests in Chromium and Firefox, in about a minute. They use
+[a stand-in for the Suwayomi API](tests/mock_suwayomi.py) with made-up titles, so they never touch a
+real library, and each file starts from the same data with a freshly started app. It needs Docker
+on Linux. `bash tests/run.sh test_reader` runs one file; `SHOTS=1` also saves screenshots in
+`tests/shots`.
+
 ## Health checks
 
 The image has a Docker `HEALTHCHECK`: `mangarove --health` asks the running server over the socket

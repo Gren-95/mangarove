@@ -1,0 +1,96 @@
+"""Shared by the browser tests: the browser, checks, and the made-up data's titles.
+
+Each test file runs on its own: tests/run.sh resets the Suwayomi stand-in and restarts the app
+before it, and passes the addresses in the environment."""
+import json, os, sys, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+APP = os.environ.get("APP", "http://127.0.0.1:18280")      # Mangarove under test
+MOCK = os.environ.get("MOCK", "http://127.0.0.1:18295")    # the Suwayomi stand-in
+PROXY = os.environ.get("PROXY", "http://127.0.0.1:18290")  # a proxy in front of the app that can fail on purpose
+BROWSER = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("BROWSER", "chromium")
+SHOTS = os.environ.get("SHOTS", "")                        # a folder: also save screenshots there
+
+# Titles of tests/mock_suwayomi.py with a role, and their chapters (title * 10000 + number).
+LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
+NOT_IN_LIBRARY = 41
+LIBRARY_SIZE = 40
+READING, FINISHED, LATER = 1, 2, 3
+
+results = []
+
+
+def ok(name, condition, extra=""):
+    results.append(bool(condition))
+    print(" ", "PASS" if condition else "FAIL", name, "" if extra == "" else extra, flush=True)
+
+
+def finish():
+    print("ALL PASS" if results and all(results) else f"{results.count(False)} FAILED")
+    sys.exit(0 if results and all(results) else 1)
+
+
+def mock(path, body=None):
+    """Talks to the stand-in: /__control, /__extensions, /__log."""
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(MOCK + path, data, {"Content-Type": "application/json"}, method="POST" if data is not None else "GET")
+    return json.load(urllib.request.urlopen(request, timeout=10))
+
+
+def changes(name=None):
+    """What was changed in the stand-in, optionally only one kind of change."""
+    return [entry for entry in mock("/__log") if name is None or entry["name"] == name]
+
+
+class Browser:
+    def __init__(self, playwright):
+        options = {"args": ["--no-sandbox"]} if BROWSER == "chromium" else {}
+        self.browser = getattr(playwright, BROWSER).launch(**options)
+        self.errors = []
+
+    def page(self, width=1280, height=900, workers="block"):
+        # bypass_csp lets wait_for_function evaluate its text; the pages themselves never need it.
+        context = self.browser.new_context(viewport={"width": width, "height": height}, service_workers=workers, bypass_csp=True)
+        page = context.new_page()
+        page.on("pageerror", lambda e: self.errors.append(str(e)[:200]))
+        page.on("dialog", lambda d: d.accept())
+        return page
+
+    def close(self):
+        ok("no script errors", not self.errors, self.errors[:3])
+        self.browser.close()
+
+
+def run(test):
+    """Runs test(browser) and prints the verdict."""
+    with sync_playwright() as playwright:
+        browser = Browser(playwright)
+        try:
+            test(browser)
+        finally:
+            browser.close()
+    finish()
+
+
+def reader_ready(page):
+    page.wait_for_function("document.getElementById('count')?.textContent.includes('/')")
+
+
+def opened(page):
+    return page.evaluate("[...document.querySelectorAll('dialog[open]')].map(d => d.id).join()")
+
+
+def cookie(page, name):
+    return page.evaluate(f"(document.cookie.match(/mangarove_{name}=([^;]*)/) || [])[1] || ''")
+
+
+def shot(page, name):
+    if SHOTS:
+        page.screenshot(path=os.path.join(SHOTS, f"{name}-{BROWSER}.png"))
+
+
+def until(page, check, limit=10.0):
+    end = time.time() + limit
+    while not check() and time.time() < end:
+        page.wait_for_timeout(50)
+    return check()

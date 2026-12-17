@@ -1,0 +1,51 @@
+"""Chapters that do not open say why and offer what helps."""
+from common import *
+
+FIRST, NEXT = SPARE * 10000 + 1, SPARE * 10000 + 2
+PKG = "org.example.lantern"  # the source of the spare title (titles divisible by 3)
+
+
+def test(browser):
+    g = browser.page()
+    # All faults first: opening a chapter preloads the next ones, and their page counts are kept.
+    faults = {str(NEXT): "HTTP error 404", str(NEXT + 1): "HTTP error 503", str(NEXT + 3): "HTTP error 503"}
+    mock("/__control", {"fail_pages": faults})
+    g.goto(APP + f"/r/{NEXT}", wait_until="domcontentloaded")
+    ok("gone at the source: says so, with the source's words", "gone at the source" in g.inner_text("h1") and "HTTP error 404" in g.inner_text("main"))
+    ok("offers the next chapter and moving", g.locator("main a:has-text('Next chapter')").count() == 1 and g.locator("main a:has-text('Move')").count() == 1)
+    shot(g, "failure")
+    g.click("text=Refresh the chapter list")
+    g.wait_for_url(f"**/m/{SPARE}")
+    ok("refreshing asks the source and opens the title", changes("fetchMangaAndChapters"))
+
+    g.goto(APP + f"/r/{FIRST}", wait_until="domcontentloaded")
+    reader_ready(g)
+    g.wait_for_function("(() => { scrollTo(0, document.documentElement.scrollHeight); return !document.getElementById('stuck').hidden })()", timeout=20000)
+    ok("in the reader, the next chapter says why", "gone at the source" in g.inner_text("#stuck"))
+    ok("with a way past it", g.locator("#stuck a:has-text('Skip to the chapter after it')").count() == 1)
+
+    g.goto(APP + f"/r/{NEXT + 1}", wait_until="domcontentloaded")
+    ok("a failing source says so, with Try again", "source did not answer" in g.inner_text("h1") and g.locator("button:has-text('Try again')").count() == 1)
+
+    mock("/__control", {"down": True})
+    g.goto(APP + f"/r/{NEXT + 2}", wait_until="domcontentloaded")
+    ok("Suwayomi down says so", "Suwayomi did not answer" in g.inner_text("h1"))
+    mock("/__control", {"down": False})
+    g.click("button:has-text('Try again')")
+    reader_ready(g)
+    ok("Try again opens it once Suwayomi is back", g.locator("#strip .part").count() >= 1)
+
+    g.goto(APP + "/r/999999")
+    ok("a chapter Suwayomi does not know says so", "no longer exists" in g.inner_text("h1"), g.inner_text("h1"))
+
+    # When the source has an update, the page offers it and tries again afterwards
+    mock("/__extensions", [{"pkgName": PKG, "name": "Lantern Scans", "versionName": "1.4.2", "hasUpdate": True, "isObsolete": False}])
+    g.goto(APP + f"/r/{NEXT + 3}", wait_until="domcontentloaded")
+    ok("a failing chapter says an update for its source is available", "update for this source is available" in g.inner_text("main"))
+    g.click("main button:has-text('Update')")
+    mock("/__control", {"fail_pages": {}})  # the update fixed it
+    reader_ready(g)
+    ok("after the update it tries again by itself", [e["variables"]["ids"] for e in changes("updateExtensions")] == [[PKG]])
+
+
+run(test)
