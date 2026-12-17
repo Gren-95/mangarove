@@ -4,6 +4,7 @@
 mod icons;
 mod app;
 mod automation;
+mod batch;
 mod browse;
 mod cached;
 mod chapters;

@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "../src";
+@source "../web/*.js";
 
 @font-face {
   font-family: "M PLUS 2";
@@ -47,6 +48,21 @@
   .row-covers > * { scroll-snap-align: start; }
   @media (width >= 40rem) { .row-covers { grid-auto-columns: 9rem; gap: 1.25rem; } }
   .card a:hover p { color: var(--color-obi); }
+  /* Choosing several titles */
+  .selecting #cards .card a { cursor: pointer; }
+  .card.selected .cover { outline: 3px solid var(--color-obi); outline-offset: 2px; }
+  .card.selected .cover::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
+    border-radius: 999px; background: var(--color-obi); color: var(--color-ink); font-weight: 800; }
+  #selection { position: fixed; z-index: 15; left: .5rem; right: .5rem; bottom: calc(4rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap;
+    align-items: center; gap: .125rem; padding: .375rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-panel);
+    box-shadow: 0 4px 16px rgb(0 0 0 / .5); }
+  #selection[hidden] { display: none; }
+  @media (width >= 48rem) { #selection { left: 16rem; right: 1.5rem; bottom: 1rem; } }
+  .selecting main { padding-bottom: 9rem; }
+  .selecting #toast { bottom: 10rem; }
+  .selecting .chapter a { cursor: pointer; }
+  .chapter.selected { background: color-mix(in srgb, var(--color-obi) 18%, transparent); }
+  .chapter.selected .name::before { content: "✓ "; color: var(--color-obi); }
 
   .side-link { display: flex; align-items: center; text-align: left; gap: .75rem; min-height: 2.75rem; padding: 0 .75rem; border-radius: 6px; color: var(--color-mute); }
   .side-link:hover { color: var(--color-paper); background: var(--color-raised); }

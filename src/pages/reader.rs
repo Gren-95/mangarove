@@ -264,7 +264,7 @@ pub fn chapter_failure(explained: &Explained) -> Markup {
             h1 class="text-2xl font-bold" { (why.title()) }
             p class="text-mute" { (why.advice()) }
             @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
-                p class="break-words text-xs text-mute" { "The source said: " (explained.cause) }
+                p class="break-words text-xs text-mute" { "The source said: " (crate::failure::short(&explained.cause)) }
             }
             @if let Some(extension) = &explained.update {
                 div class="flex flex-wrap items-center gap-3 rounded-md bg-panel p-3 text-sm" {

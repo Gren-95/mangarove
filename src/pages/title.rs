@@ -301,6 +301,19 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
             }
         }
         (chapter_menu())
+        // Choosing several chapters: web/title.js shows this bar and does the work.
+        div id="selection" hidden role="toolbar" aria-label="Selected chapters" {
+            span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
+            button class=(BUTTON) data-select="all" title="Select every chapter shown" { (act(icon!("check2-circle"), "All shown")) }
+            button class=(BUTTON) data-select="read" data-needs title="Mark read" { (act(icon!("check2"), "Read")) }
+            button class=(BUTTON) data-select="unread" data-needs title="Mark unread" { (act(icon!("arrow-counterclockwise"), "Unread")) }
+            button class=(BUTTON) data-select="bookmark" data-needs title="Bookmark" { (act(icon!("bookmark"), "Bookmark")) }
+            button class=(BUTTON) data-select="unbookmark" data-needs title="Remove bookmarks" { (act(icon!("bookmark-fill"), "Unbookmark")) }
+            button class=(BUTTON) data-select="download" data-needs title="Download to the server" { (act(icon!("cloud-download"), "Download")) }
+            button class=(BUTTON) data-select="keep" data-needs title="Keep on this device" { (act(icon!("phone"), "Keep here")) }
+            button class=(BUTTON) data-select="delete" data-needs title="Delete from the server" { (act(icon!("trash3"), "Delete")) }
+            button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
+        }
     })
 }
 
@@ -327,6 +340,7 @@ pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Mark
                 }
             }
             div class="flex flex-wrap items-center gap-2 md:ml-auto" {
+                button id="chapters-select" class=(BUTTON) title="Choose several chapters to change at once" { (act(icon!("check2-circle"), "Select")) }
                 @if has_place { button class=(BUTTON) data-jump="stopped" title="Scroll to the chapter to read next" { (act(icon!("play-fill"), "Where I stopped")) } }
                 form class="flex items-center gap-1" data-jump="number" {
                     input name="n" type="number" step="any" min="0" placeholder="Ch." aria-label="Go to chapter number" autocomplete="off" class={ (FIELD) " w-20" };

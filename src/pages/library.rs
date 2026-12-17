@@ -9,7 +9,7 @@ use axum::{
     extract::{Query, RawQuery, State},
     http::header,
     response::{IntoResponse, Redirect, Response},
-    routing::get, Router,
+    routing::{get, post}, Router,
 };
 use maud::{html, Markup};
 use std::sync::Arc;
@@ -17,6 +17,7 @@ use std::sync::Arc;
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/", get(home))
+        .route("/api/titles", post(crate::batch::change_titles))
 }
 
 pub async fn home(
@@ -87,6 +88,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     a href="/categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
                 }
                 nav class="-mx-1 flex basis-full items-center gap-2 overflow-x-auto px-1 py-1" aria-label="Filters" {
+                    button id="select-start" class=(TOGGLE) title="Choose several titles to change at once" { (icon!("check2-circle")) "Select" }
                     (toggle("Unread", view.unread, view.with(|v| v.unread = !v.unread)))
                     (toggle("Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
                     (toggle("Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
@@ -112,7 +114,8 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
         main class="p-3 sm:px-6 sm:pb-12" {
             ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
-                    li class="card" data-title=(crate::search::key(&card.title)) hidden[!view.matches(&card.title)] {
+                    li class="card" data-id=(card.id) data-cats=(card.categories.nodes.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))
+                        data-title=(crate::search::key(&card.title)) hidden[!view.matches(&card.title)] {
                         a href={ "/m/" (card.id) } class="block" title=(card.title) {
                             div class="cover" {
                                 img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];
@@ -132,6 +135,41 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         (tag_chip(tag, tag, None, view))
                     }
                     @for choice in &menus.tags { (tag_chip(&choice.key, &choice.label, Some(choice.count), view)) }
+                }
+            }))
+            // Choosing several titles: web/library.js shows this bar and does the work.
+            div id="selection" hidden role="toolbar" aria-label="Selected titles" {
+                span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
+                button class=(BUTTON) data-select="all" title="Select every title shown" { (act(icon!("check2-circle"), "All shown")) }
+                button class=(BUTTON) data-select="categories" data-needs title="Categories" { (act(icon!("collection"), "Categories")) }
+                button class=(BUTTON) data-select="read" data-needs title="Mark every chapter read" { (act(icon!("check2"), "Read")) }
+                button class=(BUTTON) data-select="unread" data-needs title="Mark every chapter unread" { (act(icon!("arrow-counterclockwise"), "Unread")) }
+                button class=(BUTTON) data-select="download" data-needs title="Download unread chapters" { (act(icon!("cloud-download"), "Download")) }
+                button class=(BUTTON) data-select="delete_downloads" data-needs title="Delete downloaded chapters" { (act(icon!("trash3"), "Delete downloads")) }
+                button class=(BUTTON) data-select="refresh" data-needs title="Ask the sources for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
+                button class=(BUTTON) data-select="remove" data-needs title="Remove from the library" { (act(icon!("x-lg"), "Remove")) }
+                button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
+            }
+            (dialog("select-categories", "Categories", html! {
+                p class="text-sm text-mute" { "For every selected title. A half ticked box: only some have it." }
+                div class="mt-3" {
+                    @for (_, shelf) in frame.tabs.iter().filter(|(_, c)| c.id != crate::suwayomi::DEFAULT_CATEGORY) {
+                        label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                            input type="checkbox" class="size-5 accent-obi" data-category=(shelf.id) autocomplete="off";
+                            (shelf.name)
+                        }
+                    }
+                }
+            }))
+            (dialog("select-download", "Download", html! {
+                p class="text-sm text-mute" { "The next unread chapters of every selected title." }
+                form id="select-download-form" class="mt-4" method="dialog" {
+                    div class="choices" {
+                        @for (value, label) in [("5", "Next 5"), ("10", "Next 10"), ("0", "All unread")] {
+                            label { input type="radio" name="limit" value=(value) checked[value == "5"] autocomplete="off"; span { (label) } }
+                        }
+                    }
+                    button class={ (PRIMARY) " mt-4 w-full" } { (icon!("cloud-download")) "Download" }
                 }
             }))
             p id="none" hidden[has_match] class=(EMPTY) {

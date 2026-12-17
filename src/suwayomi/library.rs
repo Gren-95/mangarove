@@ -113,7 +113,50 @@ pub struct LastRead {
     pub last_read_at: String,
 }
 
+/// A chapter of one of several titles, for changing them all at once.
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct OfTitle {
+    pub id: i64,
+    pub manga_id: i64,
+    pub source_order: i64,
+    pub is_read: bool,
+    pub is_downloaded: bool,
+}
+
 impl Suwayomi {
+    /// Adds many titles to the library or removes them, in one call.
+    pub async fn set_in_library_many(&self, ids: &[i64], is_in: bool) -> Res<()> {
+        self.gql(
+            "mutation($ids:[Int!]!,$in:Boolean!){updateMangas(input:{ids:$ids,patch:{inLibrary:$in}}){mangas{id}}}",
+            json!({ "ids": ids, "in": is_in }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Puts many titles in a category or takes them out, in one call.
+    pub async fn assign_category_many(&self, ids: &[i64], category: i64, on: bool) -> Res<()> {
+        let patch = if on { json!({ "addToCategories": [category] }) } else { json!({ "removeFromCategories": [category] }) };
+        self.gql(
+            "mutation($ids:[Int!]!,$p:UpdateMangaCategoriesPatchInput!){updateMangasCategories(input:{ids:$ids,patch:$p}){mangas{id}}}",
+            json!({ "ids": ids, "p": patch }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Every chapter of these titles.
+    pub async fn chapters_of(&self, titles: &[i64]) -> Res<Vec<OfTitle>> {
+        let data = self
+            .gql(
+                "query($ids:[Int!]!){chapters(filter:{mangaId:{in:$ids}}){nodes{id mangaId sourceOrder isRead isDownloaded}}}",
+                json!({ "ids": titles }),
+            )
+            .await?;
+        parse(&data["chapters"]["nodes"])
+    }
+
     pub async fn library(&self) -> Res<Vec<Card>> {
         let data = self
             .gql(

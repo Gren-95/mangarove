@@ -52,7 +52,7 @@ impl Status {
             Err(cause) => {
                 let failures = self.failures + 1;
                 let health = if failures >= 2 { Health::Failing } else { Health::Unsure };
-                Status { health, checked, took: None, error: Some(cause), failures }
+                Status { health, checked, took: None, error: Some(crate::failure::short(&cause)), failures }
             }
         }
     }

@@ -114,3 +114,92 @@ if (chapterList) {
     jumpTo(rows.find((row) => +row.dataset.number === wanted) ?? rows.find((row) => +row.dataset.number > wanted));
   });
 }
+
+/* ---- choosing several chapters and changing them at once ---- */
+const bar = document.getElementById("selection");
+if (bar && chapterList) {
+  const rows = () => [...chapterList.querySelectorAll(".chapter")];
+  const chosen = () => rows().filter((row) => row.classList.contains("selected"));
+  let selecting = false, last = null;
+  const mark = (row, on) => {
+    row.classList.toggle("selected", on);
+    row.querySelector("a").setAttribute("aria-pressed", on);
+  };
+  const show = () => {
+    const n = chosen().length;
+    document.getElementById("selection-count").textContent = n === 1 ? "1 chapter" : `${n} chapters`;
+    for (const button of bar.querySelectorAll("[data-needs]")) button.disabled = n === 0;
+  };
+  function start() {
+    if (selecting) return;
+    selecting = true;
+    document.body.classList.add("selecting");
+    bar.hidden = false;
+    history.pushState({ selecting: true }, "");
+    for (const row of rows()) {
+      row.querySelector("a").setAttribute("role", "button");
+      row.querySelector("a").setAttribute("aria-pressed", "false");
+    }
+    show();
+  }
+  function stop(fromHistory) {
+    if (!selecting) return;
+    selecting = false;
+    document.body.classList.remove("selecting");
+    bar.hidden = true;
+    for (const row of rows()) {
+      row.classList.remove("selected");
+      row.querySelector("a").removeAttribute("role");
+      row.querySelector("a").removeAttribute("aria-pressed");
+    }
+    if (!fromHistory && history.state?.selecting) history.back();
+  }
+  addEventListener("popstate", () => stop(true));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && selecting && !document.querySelector("dialog[open]")) stop(false); });
+  document.getElementById("chapters-select").addEventListener("click", () => (selecting ? stop(false) : start()));
+  chapterList.addEventListener("click", (e) => {
+    const row = e.target.closest(".chapter");
+    if (!selecting || !row || e.target.closest("button")) return;
+    e.preventDefault();
+    if (e.shiftKey && last) {
+      const shown = rows().filter((r) => !r.hidden);
+      const [from, to] = [shown.indexOf(last), shown.indexOf(row)].sort((a, b) => a - b);
+      for (const r of shown.slice(from, to + 1)) mark(r, true);
+    } else {
+      mark(row, !row.classList.contains("selected"));
+    }
+    last = row;
+    show();
+  });
+
+  // What each change does to the rows, so the list stays right without loading again.
+  const FLAG = { read: ["data-read", true], unread: ["data-read", false], bookmark: ["data-marked", true], unbookmark: ["data-marked", false], delete: ["data-saved", false] };
+  bar.addEventListener("click", async (e) => {
+    const what = e.target.closest("[data-select]")?.dataset.select;
+    if (!what) return;
+    if (what === "done") return stop(false);
+    if (what === "all") {
+      for (const row of rows()) if (!row.hidden) mark(row, true);
+      return show();
+    }
+    const list = chosen();
+    const count = list.length === 1 ? "1 chapter" : `${list.length} chapters`;
+    if (what === "delete" && !confirm(`Delete ${count} from the server?`)) return;
+    if (what === "download" && list.length > 10 && !confirm(`Download ${count} to the server?`)) return;
+    for (const button of bar.querySelectorAll("button")) button.disabled = true;
+    try {
+      if (what === "keep") {
+        await keepChapters(list.map((row) => row.dataset.id));
+      } else {
+        await change(list.map((row) => +row.dataset.id), what);
+        if (FLAG[what]) for (const row of list) row.toggleAttribute(...FLAG[what]);
+      }
+      if (what === "download") location.href = "/downloads";
+      else stop(false);
+    } catch {
+      alert("That did not work. Please try again.");
+    }
+    for (const button of bar.querySelectorAll("button")) button.disabled = false;
+    show();
+  });
+}

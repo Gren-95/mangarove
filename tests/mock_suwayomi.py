@@ -13,6 +13,7 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "fail_refresh": [<title id>]  asking these titles' source for new details fails
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
     POST /__extensions [..]  replace the installed extensions
@@ -240,6 +241,9 @@ def answer(query, v):
         return {"downloadStatus": {"queue": queue}}, None
     if "extensions(condition" in q:
         return {"extensions": {"nodes": s["extensions"]}}, None
+    if "mangaId:{in:" in q:
+        wanted = set(v["ids"])
+        return {"chapters": {"nodes": [{k: c[k] for k in ("id", "mangaId", "sourceOrder", "isRead", "isDownloaded")} for c in s["chapters"].values() if c["mangaId"] in wanted]}}, None
     if "chapters(" in q and not is_change:
         everything = list(s["chapters"].values())
         if "isDownloaded:true" in q:
@@ -303,7 +307,23 @@ def answer(query, v):
         m["meta"] = [x for x in m["meta"] if x["key"] != v["k"]] + [{"key": v["k"], "value": v["v"]}]
         return {"setMangaMeta": {"meta": {"key": v["k"]}}}, None
     if "fetchMangaAndChapters" in q:
+        if v["id"] in faults.get("fail_refresh", []):
+            return None, f"HTTP error 503 while refreshing {v['id']}"
         return {"fetchMangaAndChapters": {"manga": {"id": v["id"]}}}, None
+    if "updateMangasCategories" in q:
+        for mid in v["ids"]:
+            own = s["mangas"][mid]["categories"]
+            for cid in v["p"].get("addToCategories", []):
+                if cid not in own:
+                    own.append(cid)
+            for cid in v["p"].get("removeFromCategories", []):
+                if cid in own:
+                    own.remove(cid)
+        return {"updateMangasCategories": {"mangas": [{"id": i} for i in v["ids"]]}}, None
+    if "updateMangas(" in q:
+        for mid in v["ids"]:
+            s["mangas"][mid]["inLibrary"] = v["in"]
+        return {"updateMangas": {"mangas": [{"id": i} for i in v["ids"]]}}, None
     if "enqueueChapterDownloads" in q:
         for cid in v["ids"]:
             if not s["chapters"][cid]["isDownloaded"] and all(d["id"] != cid for d in s["downloads"]):

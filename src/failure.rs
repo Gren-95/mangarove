@@ -3,6 +3,16 @@
 /// Errors where Suwayomi itself did not answer start with this; the rest came from it or a source.
 pub const UNREACHABLE: &str = "Suwayomi did not answer: ";
 
+/// What a source said, without Suwayomi's wrapping and the Java stack trace that can follow.
+pub fn short(cause: &str) -> String {
+    let first = cause.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("");
+    let plain = match first.split_once(") : ") {
+        Some((wrapper, rest)) if wrapper.starts_with("Exception while fetching data") => rest,
+        _ => first,
+    };
+    plain.chars().take(200).collect()
+}
+
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Why {
     /// Suwayomi is down or restarting: nothing else can be known.
@@ -57,6 +67,13 @@ impl Why {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_only_what_the_source_said() {
+        let raw = "Exception while fetching data (/fetchSourceManga) : HTTP error 404\n\neu.kanade.tachiyomi.network.HttpException: HTTP error 404\n\tat x.y(z)";
+        assert_eq!(short(raw), "HTTP error 404");
+        assert_eq!(short("Page list is empty"), "Page list is empty");
+    }
 
     #[test]
     fn tells_the_causes_apart() {
