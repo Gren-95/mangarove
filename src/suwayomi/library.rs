@@ -287,6 +287,18 @@ impl Suwayomi {
         .map(drop)
     }
 
+    /// A value of Suwayomi's own, shared by every client: none when it was never set.
+    pub async fn global_meta(&self, key: &str) -> Res<Option<String>> {
+        let data = self.gql("query($k:String!){metas(filter:{key:{equalTo:$k}}){nodes{value}}}", json!({ "k": key })).await?;
+        Ok(data["metas"]["nodes"][0]["value"].as_str().map(str::to_string))
+    }
+
+    pub async fn set_global_meta(&self, key: &str, value: &str) -> Res<()> {
+        self.gql("mutation($k:String!,$v:String!){setGlobalMeta(input:{meta:{key:$k,value:$v}}){meta{key}}}", json!({ "k": key, "v": value }))
+            .await
+            .map(drop)
+    }
+
     pub async fn delete_manga_meta(&self, id: i64, key: &str) -> Res<()> {
         self.gql(
             "mutation($id:Int!,$k:String!){deleteMangaMeta(input:{mangaId:$id,key:$k}){manga{id}}}",

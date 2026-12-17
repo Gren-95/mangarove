@@ -77,3 +77,18 @@ document.addEventListener("click", async (e) => {
     button.disabled = false;
   }
 });
+
+/* ---- saved searches: kept in Suwayomi, for every device ---- */
+actions.searchSave = async (button) => {
+  const name = prompt("Save this search as:", button.dataset.name || document.title);
+  if (!name?.trim()) return;
+  await send("/api/searches", { action: "save", source: button.dataset.searchSave, name: name.trim(), query: location.search });
+  location.reload();
+  return "keep";
+};
+actions.searchRemove = async (button) => {
+  await send("/api/searches", { action: "remove", id: +button.dataset.searchRemove });
+  const list = button.closest("ul");
+  button.closest("li").remove();
+  if (!list.children.length) (list.closest("section") ?? list).remove();
+};

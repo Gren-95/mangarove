@@ -13,6 +13,7 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "new_filters": true           sources have other filters, as after an update
         "replace": [<chapter id>]     the same, but the old chapter is forgotten entirely
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
@@ -192,12 +193,14 @@ def category_obj(c):
 
 def filters():
     leaf = lambda name: {"__typename": "TriStateFilter", "name": name, "state": "IGNORE"}
+    # After the fault "new_filters", as after an update of the source: Status is gone, a genre came first.
+    changed = STATE["faults"].get("new_filters")
     return [
         {"__typename": "HeaderFilter", "name": "Filters are ignored with a text search"},
-        {"__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing", "Completed"], "index": 0},
+        *([] if changed else [{"__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing", "Completed"], "index": 0}]),
         {"__typename": "SortFilter", "name": "Sort", "values": ["Popular", "Latest", "A-Z"], "sort": {"index": 0, "ascending": False}},
         {"__typename": "CheckBoxFilter", "name": "Only completed", "on": False},
-        {"__typename": "GroupFilter", "name": "Genres", "filters": [leaf(g) for g in GENRES]},
+        {"__typename": "GroupFilter", "name": "Genres", "filters": [leaf(g) for g in (["Zombies"] if changed else []) + GENRES]},
     ]
 
 
@@ -242,6 +245,12 @@ def answer(query, v):
         url = f"https://example.com/chapter/{c['id']}" if c["mangaId"] in (1, 2) else None
         return {"chapter": {"mangaId": c["mangaId"], "chapterNumber": c["chapterNumber"], "realUrl": url,
                             "manga": {"realUrl": m["realUrl"]}}}, None
+    if "metas(filter:{key:{equalTo:$k}})" in q:
+        value = s["global_meta"].get(v["k"])
+        return {"metas": {"nodes": [] if value is None else [{"key": v["k"], "value": value}]}}, None
+    if "setGlobalMeta" in q:
+        s["global_meta"][v["k"]] = v["v"]
+        return {"setGlobalMeta": {"meta": {"key": v["k"]}}}, None
     if "{sources{" in q:
         nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
         return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None

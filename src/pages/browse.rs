@@ -16,7 +16,68 @@ use serde::Deserialize;
 use crate::browse::{Listed, Request, Shown};
 use crate::extensions::{titles_of, Extension};
 use crate::library::encode;
-use std::{collections::HashMap, sync::Arc};
+use crate::searches::{self, Saved};
+use std::{collections::HashMap, sync::Arc, time::Duration};
+
+/// Saved searches for a page. Never holds it up: on trouble there are none.
+async fn saved_searches(app: &App) -> Vec<Saved> {
+    tokio::time::timeout(Duration::from_millis(1500), searches::list(&app.api)).await.ok().and_then(Result::ok).unwrap_or_default()
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "lowercase")]
+pub enum SearchChange {
+    /// `query`: the address's query, with the search and the filters.
+    Save { source: String, name: String, query: String },
+    Remove { id: u64 },
+}
+
+pub async fn change_searches(State(app): Shared, headers: HeaderMap, Json(body): Json<SearchChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body {
+        SearchChange::Save { source, name, query } => {
+            let parameters: HashMap<String, String> = form_urlencoded::parse(query.trim_start_matches('?').as_bytes()).into_owned().collect();
+            let chosen = filters::from_query(&parameters);
+            let named = match chosen.is_empty() {
+                true => Ok(vec![]),
+                false => app.filters_of(&source).await.map(|list| filters::named(&list, &chosen)),
+            };
+            match named {
+                Ok(named) => {
+                    let search = Saved { id: 0, name, source, q: parameters.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), filters: named };
+                    searches::edit(&app.api, |all| searches::add(all, search)).await.map(drop)
+                }
+                Err(cause) => Err(cause),
+            }
+        }
+        SearchChange::Remove { id } => searches::edit(&app.api, |all| { all.retain(|s| s.id != id); Ok(()) }).await,
+    };
+    outcome(result)
+}
+
+/// Opens a saved search, with its filters found again in the source's list as it is now.
+pub async fn open_search(State(app): Shared, Path(id): Path<u64>) -> Result<axum::response::Redirect, Failure> {
+    let all = searches::list(&app.api).await?;
+    let Some(search) = all.into_iter().find(|s| s.id == id) else { return Ok(axum::response::Redirect::to("/browse")) };
+    let (chosen, lost) = match search.filters.is_empty() {
+        true => Default::default(),
+        false => filters::find_again(&app.filters_of(&search.source).await?, &search.filters),
+    };
+    let mut query = form_urlencoded::Serializer::new(String::new());
+    if !search.q.is_empty() {
+        query.append_pair("q", &search.q);
+    }
+    for (name, value) in &chosen {
+        query.append_pair(name, value);
+    }
+    if !lost.is_empty() {
+        query.append_pair("lost", &lost.join(", "));
+    }
+    let query = query.finish();
+    Ok(axum::response::Redirect::to(&format!("/browse/{}{}{query}", encode(&search.source), if query.is_empty() { "" } else { "?" })))
+}
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
@@ -29,6 +90,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/source-icon/{source}", get(source_icon))
         .route("/api/sources/check", post(check_sources))
         .route("/api/sources/status", get(sources_status))
+        .route("/api/searches", post(change_searches))
+        .route("/search/{id}", get(open_search))
 }
 
 #[derive(Deserialize)]
@@ -47,8 +110,8 @@ pub struct Search {
 }
 
 pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
-    let (sources, panel) = tokio::join!(app.source_list(), extension_panel_html(&app));
-    Ok(browse_page(&sources?, &app.source_status, search.answering, panel, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
+    let (sources, panel, saved) = tokio::join!(app.source_list(), extension_panel_html(&app), saved_searches(&app));
+    Ok(browse_page(&sources?, &app.source_status, search.answering, panel, search.q.trim(), search.loose, &saved, &app.frame(settings).await).into_response())
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
@@ -104,6 +167,8 @@ pub struct BrowseQuery {
     page: Option<u32>,
     #[serde(default, deserialize_with = "library::flag")]
     loose: bool,
+    /// Filters of a saved search that the source no longer has.
+    lost: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -133,7 +198,8 @@ pub async fn browse_source(
         filters: filters::from_query(&parameters),
         page: query.page.unwrap_or(1).max(1),
     };
-    let listing = app.results.get(&app.api, request.clone()).await;
+    let (listing, saved) = tokio::join!(app.results.get(&app.api, request.clone()), saved_searches(&app));
+    let saved: Vec<Saved> = saved.into_iter().filter(|s| s.source == source.id).collect();
     if let Err(cause) = &listing {
         eprintln!("source {}: {cause}", source.display_name);
     }
@@ -141,7 +207,7 @@ pub async fn browse_source(
     let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
     let found = listing.as_ref().ok().map(|l| (l, &shown));
-    Ok(source_page(&source, &app.source_status.of(&source.id), &request, found, query.loose, &app.frame(settings).await).into_response())
+    Ok(source_page(&source, &app.source_status.of(&source.id), &request, found, query.loose, &saved, query.lost.as_deref(), &app.frame(settings).await).into_response())
 }
 
 pub async fn browse_part(
@@ -163,15 +229,7 @@ pub async fn browse_filters(
     Path(id): Path<String>,
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response, Failure> {
-    let known = app.filters.lock().unwrap().get(&id).cloned();
-    let list = match known {
-        Some(list) => list,
-        None => {
-            let list = app.api.filters(&id).await?;
-            app.filters.lock().unwrap().insert(id, list.clone());
-            list
-        }
-    };
+    let list = app.filters_of(&id).await?;
     Ok(filters::form(&list, &filters::from_query(&parameters)).into_response())
 }
 
@@ -205,14 +263,14 @@ pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response
 pub fn search_box(action: &str, label: &str, value: &str) -> Markup {
     html! {
         form action=(action) role="search" class="flex min-w-0 flex-1 basis-64 gap-2" {
-            input name="q" type="search" required autocomplete="off" aria-label=(label) placeholder=(label) value=(value) class={ (FIELD) " flex-1" };
+            input name="q" type="search" required autocomplete="off" aria-label=(label) placeholder=(label) value=(value) class={ (FIELD) " flex-1" } data-recent="browse";
             button class=(PRIMARY) aria-label="Search" { (icon!("search")) }
         }
     }
 }
 
 /// The list of sources, or a search through all of them.
-pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
+pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Markup>, search: &str, is_loose: bool, saved: &[Saved], frame: &Frame) -> Markup {
     use crate::status::Health;
     let failing = sources.iter().filter(|s| status.of(&s.id).health == Health::Failing).count();
     let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
@@ -221,6 +279,12 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
             h1 class="text-2xl font-bold tracking-tight" { "Browse" }
             div class="mt-4 flex max-w-2xl" { (search_box("/browse", "Search all sources", search)) }
             @if search.is_empty() {
+                @if !saved.is_empty() {
+                    section class="mt-6" aria-labelledby="saved-title" {
+                        h2 id="saved-title" class="text-sm font-semibold" { "Saved searches" }
+                        (saved_list(saved, |id| sources.iter().find(|s| s.id == id).map(|s| s.display_name.as_str())))
+                    }
+                }
                 @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                 @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
                 @if !sources.is_empty() {
@@ -368,7 +432,25 @@ pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Mark
 }
 
 /// One source. `listing` is None when the source did not answer.
-pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
+/// Saved searches, each opened with one tap and removed with its cross.
+pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a str>) -> Markup {
+    html! {
+        ul id="saved-searches" class="mt-2 flex flex-wrap gap-2" {
+            @for search in saved {
+                li class="inline-flex items-center rounded-full bg-surface" {
+                    a class="inline-flex min-h-10 items-center gap-2 pl-4 pr-1 text-sm hover:text-highlight" href={ "/search/" (search.id) } {
+                        (icon!("search")) (search.name)
+                        @if let Some(name) = source_name(&search.source) { span class="text-xs text-muted" { (name) } }
+                    }
+                    button class="inline-flex size-10 items-center justify-center rounded-full text-muted hover:text-fg" data-search-remove=(search.id)
+                        aria-label={ "Remove the saved search " (search.name) } title="Remove" { (icon!("x-lg")) }
+                }
+            }
+        }
+    }
+}
+
+pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, saved: &[Saved], lost: Option<&str>, frame: &Frame) -> Markup {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
     let kept = if is_loose { "&loose=1" } else { "" };
@@ -392,7 +474,14 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                 button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-brand!" } } data-open="filters" {
                     (icon!("funnel")) "Filters" @if !request.filters.is_empty() { " (" (request.filters.len()) ")" }
                 }
+                @if is_search {
+                    button class=(BUTTON) data-search-save=(source.id) data-name=(request.search) title="Keep this search and its filters under a name, for every device" { (act(icon!("bookmark-plus"), "Save search")) }
+                }
             }
+            @if let Some(lost) = lost.filter(|l| !l.is_empty()) {
+                p class="-mt-2 pb-4 text-sm text-highlight" role="status" { "This source no longer has some filters of the saved search, so they were left out: " (lost) "." }
+            }
+            @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
             @match listing {
                 None => {
                     div class=(EMPTY) {

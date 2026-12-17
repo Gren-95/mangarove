@@ -2,6 +2,7 @@
 //! for example `t4.2=1`, so a filtered list can be reloaded, shared and gone back to.
 use crate::suwayomi::{Filter, FilterKind};
 use maud::{html, Markup, PreEscaped};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -38,6 +39,68 @@ fn change(name: &str, value: &str) -> Option<Value> {
     };
     state["position"] = json!(inner.unwrap_or(outer));
     Some(if inner.is_some() { json!({ "position": outer, "groupChange": state }) } else { state })
+}
+
+/// A chosen filter by the names leading to it, as saved searches keep it: a source update that
+/// moves its filters around changes their positions, not their names.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Named {
+    /// The filter's name, after the name of its group if it is in one.
+    pub path: Vec<String>,
+    /// The kind, as in the address: c, t, s, x or o.
+    pub kind: String,
+    pub value: String,
+}
+
+impl Named {
+    pub fn label(&self) -> String {
+        self.path.join(" › ")
+    }
+}
+
+/// The chosen filters by name. Ones the list does not have are left out.
+pub fn named(filters: &[Filter], chosen: &Chosen) -> Vec<Named> {
+    chosen.iter().filter_map(|(param, value)| {
+        let kind = param.chars().next()?;
+        let mut places = param[1..].split('.').map(|p| p.parse::<usize>().ok());
+        let outer = filters.get(places.next()??)?;
+        let path = match places.next() {
+            Some(inner) => match &outer.kind {
+                FilterKind::Group { filters } => vec![outer.name.clone(), filters.get(inner?)?.name.clone()],
+                _ => return None,
+            },
+            None => vec![outer.name.clone()],
+        };
+        Some(Named { path, kind: kind.to_string(), value: value.clone() })
+    }).collect()
+}
+
+/// Finds saved filters in the source's list as it is now. Returns the address parameters, and the
+/// names of filters that are gone, have another kind now, or no longer have the chosen value.
+pub fn find_again(filters: &[Filter], saved: &[Named]) -> (Chosen, Vec<String>) {
+    let mut chosen = Chosen::new();
+    let mut lost = Vec::new();
+    for item in saved {
+        let place = filters.iter().enumerate().find_map(|(i, outer)| match (item.path.as_slice(), &outer.kind) {
+            ([name], _) if *name == outer.name => Some((outer, format!("{}{i}", item.kind))),
+            ([group, name], FilterKind::Group { filters }) if *group == outer.name => filters.iter().enumerate()
+                .find(|(_, inner)| inner.name == *name).map(|(j, inner)| (inner, format!("{}{i}.{j}", item.kind))),
+            _ => None,
+        });
+        let fits = |filter: &Filter| match (&filter.kind, item.kind.as_str()) {
+            (FilterKind::CheckBox { .. }, "c") | (FilterKind::TriState { .. }, "t") | (FilterKind::Text { .. }, "x") => true,
+            (FilterKind::Select { values, .. }, "s") => item.value.parse::<usize>().is_ok_and(|i| i < values.len()),
+            (FilterKind::Sort { values, .. }, "o") => item.value.split_once('-').and_then(|(i, _)| i.parse::<usize>().ok()).is_some_and(|i| i < values.len()),
+            _ => false,
+        };
+        match place {
+            Some((filter, param)) if fits(filter) && change(&param, &item.value).is_some() => {
+                chosen.insert(param, item.value.clone());
+            }
+            _ => lost.push(item.label()),
+        }
+    }
+    (chosen, lost)
 }
 
 macro_rules! icon {
@@ -136,6 +199,47 @@ mod tests {
         assert_eq!(change("t4.2", "2"), Some(json!({ "position": 4, "groupChange": { "position": 2, "triState": "EXCLUDE" } })));
         assert_eq!(change("c1", "1"), Some(json!({ "position": 1, "checkBoxState": true })));
         assert_eq!(change("o7", "3-up"), Some(json!({ "position": 7, "sortState": { "index": 3, "ascending": true } })));
+    }
+
+    fn list(json: Value) -> Vec<Filter> {
+        serde_json::from_value(json).unwrap()
+    }
+
+    fn source(genres: &[&str], with_status: bool) -> Vec<Filter> {
+        let leaf = |name: &&str| json!({ "__typename": "TriStateFilter", "name": name, "state": "IGNORE" });
+        let mut all = vec![json!({ "__typename": "HeaderFilter", "name": "Note" })];
+        if with_status {
+            all.push(json!({ "__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing", "Completed"], "index": 0 }));
+        }
+        all.push(json!({ "__typename": "GroupFilter", "name": "Genres", "filters": genres.iter().map(leaf).collect::<Vec<_>>() }));
+        list(Value::Array(all))
+    }
+
+    #[test]
+    fn saved_filters_are_found_again_after_the_source_moved_them() {
+        let before = source(&["Action", "Comedy", "Drama"], true);
+        let chosen: Chosen = [("s1".into(), "2".into()), ("t2.1".into(), "1".into())].into();
+        let named = named(&before, &chosen);
+        assert_eq!(named[0].label(), "Status");
+        assert_eq!(named[1].label(), "Genres › Comedy");
+        // An update put a new genre first.
+        let after = source(&["Adventure", "Action", "Comedy", "Drama"], true);
+        let (found, lost) = find_again(&after, &named);
+        assert_eq!(found, [("s1".to_string(), "2".to_string()), ("t2.2".to_string(), "1".to_string())].into());
+        assert!(lost.is_empty());
+    }
+
+    #[test]
+    fn filters_that_are_gone_are_named() {
+        let before = source(&["Action", "Comedy"], true);
+        let named = named(&before, &[("s1".into(), "2".into()), ("t2.1".into(), "1".into()), ("t2.0".into(), "2".into())].into());
+        // Status and Comedy were removed.
+        let (found, lost) = find_again(&source(&["Action"], false), &named);
+        assert_eq!(found, [("t1.0".to_string(), "2".to_string())].into());
+        assert_eq!(lost, vec!["Status".to_string(), "Genres › Comedy".to_string()]);
+        // A choice past the end of a shorter list is lost too.
+        let shorter = list(json!([{ "__typename": "HeaderFilter", "name": "Note" }, { "__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing"], "index": 0 }]));
+        assert_eq!(find_again(&shorter, &named[..1]).1, vec!["Status".to_string()]);
     }
 
     #[test]

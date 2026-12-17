@@ -76,7 +76,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 div class="relative flex-1 basis-56" {
                     span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
                     input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search titles"
-                        autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" };
+                        autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
                 }
                 nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
                     a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }

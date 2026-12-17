@@ -24,6 +24,7 @@ mod prune;
 mod quality;
 mod saving;
 mod search;
+mod searches;
 mod settings;
 mod status;
 mod store;

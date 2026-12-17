@@ -52,3 +52,65 @@ document.addEventListener("change", async ({ target }) => {
   }
   target.disabled = false;
 });
+
+/* ---- recent searches, kept on this device, under fields marked data-recent ---- */
+const RECENT_KEPT = 8;
+for (const field of document.querySelectorAll("input[data-recent]")) {
+  const key = `recent-${field.dataset.recent}`;
+  const read = () => {
+    try { const list = JSON.parse(localStorage.getItem(key) ?? "[]"); return Array.isArray(list) ? list.filter((t) => typeof t === "string") : []; } catch { return []; }
+  };
+  const write = (list) => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* full: not worth a word */ } };
+  const remember = () => {
+    const text = field.value.trim();
+    if (text) write([text, ...read().filter((t) => t.toLowerCase() !== text.toLowerCase())].slice(0, RECENT_KEPT));
+  };
+  const box = document.createElement("div");
+  box.className = "recent absolute inset-x-0 top-full z-20 mt-1 rounded-md border border-line bg-raised py-1 shadow-lg";
+  box.hidden = true;
+  field.parentElement.classList.add("relative");
+  field.parentElement.append(box);
+  const show = () => {
+    const list = read();
+    box.hidden = !list.length || field.value.trim() !== "";
+    if (box.hidden) return;
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "flex items-center justify-between pl-3 text-xs text-muted";
+    head.innerHTML = '<span>Recent searches</span><button type="button" class="min-h-9 px-3 hover:text-fg" data-recent-clear>Clear</button>';
+    box.append(head);
+    for (const text of list) {
+      const row = document.createElement("div");
+      row.className = "flex items-center";
+      const use = Object.assign(document.createElement("button"), { type: "button", className: "min-h-10 min-w-0 flex-1 truncate px-3 text-left text-sm hover:text-highlight", textContent: text });
+      use.dataset.recentUse = text;
+      const drop = Object.assign(document.createElement("button"), { type: "button", className: "min-h-10 px-3 text-muted hover:text-fg", textContent: "×" });
+      drop.dataset.recentDrop = text;
+      drop.setAttribute("aria-label", `Remove ${text} from recent searches`);
+      row.append(use, drop);
+      box.append(row);
+    }
+  };
+  field.addEventListener("focus", show);
+  field.addEventListener("input", show);
+  field.addEventListener("blur", () => { box.hidden = true; });
+  field.addEventListener("keydown", (e) => { if (e.key === "Escape") box.hidden = true; });
+  box.addEventListener("mousedown", (e) => e.preventDefault()); // keeps the field focused
+  box.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if ("recentClear" in button.dataset) {
+      write([]);
+      box.hidden = true;
+    } else if ("recentDrop" in button.dataset) {
+      write(read().filter((t) => t !== button.dataset.recentDrop));
+      show();
+    } else {
+      field.value = button.dataset.recentUse;
+      box.hidden = true;
+      if (field.form) field.form.requestSubmit(); else field.dispatchEvent(new Event("input", { bubbles: true }));
+      remember();
+    }
+  });
+  if (field.form) field.form.addEventListener("submit", remember); else field.addEventListener("change", remember);
+}

@@ -117,6 +117,17 @@ impl App {
         Ok(browse::usable(sources, &languages, &cards))
     }
 
+    /// The filters of a source; they only change with its extension, so they are kept.
+    pub async fn filters_of(&self, id: &str) -> Result<Vec<suwayomi::Filter>, String> {
+        let known = self.filters.lock().unwrap().get(id).cloned();
+        if let Some(list) = known {
+            return Ok(list);
+        }
+        let list = self.api.filters(id).await?;
+        self.filters.lock().unwrap().insert(id.to_string(), list.clone());
+        Ok(list)
+    }
+
     pub async fn source(&self, id: &str) -> Result<SourceInfo, String> {
         self.source_list().await?.into_iter().find(|s| s.id == id).ok_or_else(|| "No such source".into())
     }
