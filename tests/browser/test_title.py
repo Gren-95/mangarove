@@ -57,7 +57,8 @@ def test(browser):
     ok("Where I stopped scrolls to the chapter to read next", g.evaluate(f"{in_view}(document.querySelector('.chapter[data-next]'))"))
     g.fill("form[data-jump=number] input", "77")
     g.press("form[data-jump=number] input", "Enter")
-    ok("Go to chapter scrolls there", g.evaluate(f"(r => {in_view}(r) && r.classList.contains('flash'))(document.querySelector('.chapter[data-number=\"77\"]'))"))
+    g.wait_for_function(f"(r => {in_view}(r) && r.classList.contains('flash'))(document.querySelector('.chapter[data-number=\"77\"]'))", timeout=3000)
+    ok("Go to chapter scrolls there", True)
     g.goto(APP + f"/m/{MIXED}?f=device")
     ok("On this device: nothing is kept yet", len(g.evaluate(ROWS)) == 0 and g.locator("#chapters-none").is_visible())
 
