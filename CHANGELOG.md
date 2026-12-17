@@ -1,5 +1,14 @@
 # Changes
 
+## 0.11.0
+
+- **Settings is a page** at `/settings`, with sections for this device, the reader, the menu,
+  automation, feeds and About. `/automation` leads to its section; the reader keeps a short dialog.
+- **Themes:** System (the default), Light, Dark and Black, and a background of its own for the reader.
+- **Feeds and dashboards:** a secret address for an Atom feed of new chapters and a JSON status.
+- **About warns** when Suwayomi is a version Mangarove was not tested with, or does not understand
+  a request.
+
 ## 0.10.0
 
 - **Select several titles** in the library (or hold a cover on a phone) and change them at once:
