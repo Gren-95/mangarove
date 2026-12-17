@@ -24,6 +24,23 @@ addEventListener("pageshow", () => {
   if (+store.getItem(CHANGED) > openedAt) location.reload();
 });
 
+// Opened just after reading: the last progress can reach the server after this page was made,
+// for example when leaving the reader with the phone's back gesture. Ask once, and reload if so.
+const ASK_WITHIN = 15000, ASK_AFTER = 400;
+{
+  const changed = +store.getItem(CHANGED);
+  const isFresh = openedAt > Date.now() - 1000; // a new page, not a copy shown again
+  if (isFresh && changed && changed <= openedAt && openedAt - changed < ASK_WITHIN && !location.pathname.startsWith("/r/")) {
+    setTimeout(async () => {
+      try {
+        const made = document.documentElement.dataset.made.split("-")[0];
+        const reply = await fetch(`/api/stale?made=${made}`, { cache: "no-store" });
+        if (reply.ok && (await reply.text()) === "1") location.reload();
+      } catch { /* the page stays as it is */ }
+    }, ASK_AFTER);
+  }
+}
+
 /** Waits a little for progress still on its way, so the next page shows it. Set by the reader. */
 let beforeLeaving = () => Promise.resolve();
 const LEAVE_PATIENCE = 1000;

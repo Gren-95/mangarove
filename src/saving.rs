@@ -1,8 +1,8 @@
 //! Progress that is still being saved. Lists wait for it briefly, so a page opened right after
 //! leaving the reader already shows what was just read.
 use std::{
-    sync::atomic::{AtomicUsize, Ordering},
-    time::Duration,
+    sync::atomic::{AtomicU64, AtomicUsize, Ordering},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::Notify;
 
@@ -13,6 +13,13 @@ pub const LIMIT: Duration = Duration::from_secs(2);
 pub struct Saving {
     count: AtomicUsize,
     done: Notify,
+    /// When reading progress or chapters last changed (ms since 1970, the server's clock).
+    changed: AtomicU64,
+}
+
+/// Now, in the unit of the page stamps (`data-made`).
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// Held while one save runs.
@@ -29,6 +36,17 @@ impl Saving {
     pub fn start(&self) -> Turn<'_> {
         self.count.fetch_add(1, Ordering::SeqCst);
         Turn(self)
+    }
+
+    /// Something was saved: pages made before now are out of date.
+    pub fn mark_changed(&self) {
+        self.changed.fetch_max(now_ms(), Ordering::SeqCst);
+    }
+
+    /// Whether a page made at `made` (ms) misses a change. Waits for saves still running first.
+    pub async fn is_stale(&self, made: u64) -> bool {
+        self.settle(LIMIT).await;
+        self.changed.load(Ordering::SeqCst) >= made
     }
 
     /// Returns once nothing is being saved, or after `limit`: a slow server must not hold pages up.
@@ -71,6 +89,13 @@ mod tests {
         let waited = started.elapsed();
         assert!(waited >= Duration::from_millis(100) && waited < Duration::from_millis(400), "{waited:?}");
         save.await.unwrap();
+
+        let made = now_ms();
+        assert!(!saving.is_stale(made + 1).await);
+        tokio::time::sleep(Duration::from_millis(2)).await;
+        saving.mark_changed();
+        assert!(saving.is_stale(made).await);
+        assert!(!saving.is_stale(now_ms() + 1).await);
 
         let _stuck = saving.start();
         let started = tokio::time::Instant::now();

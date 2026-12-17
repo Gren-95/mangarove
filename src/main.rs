@@ -228,6 +228,7 @@ async fn main() {
         .route("/api/chapters", post(chapters))
         .route("/static/{name}", get(asset))
         .route("/healthz", get(|| async { "ok" }))
+        .route("/api/stale", get(stale))
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
@@ -768,6 +769,18 @@ fn outcome(result: Result<(), String>) -> Response {
 }
 
 #[derive(Deserialize)]
+struct Made {
+    /// The `data-made` time of a page, in ms.
+    made: u64,
+}
+
+/// Whether a page misses progress saved after it was made: "1" or "0". A page asks when it
+/// opened right after reading, as the last progress can reach the server after the page did.
+async fn stale(State(app): Shared, Query(page): Query<Made>) -> &'static str {
+    if app.saving.is_stale(page.made).await { "1" } else { "0" }
+}
+
+#[derive(Deserialize)]
 struct Progress {
     id: i64,
     page: i64,
@@ -782,6 +795,9 @@ async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<Progr
         let _turn = app.saving.start();
         let result = app.api.save_progress(body.id, body.page, body.read).await;
         app.forget();
+        if result.is_ok() {
+            app.saving.mark_changed();
+        }
         result
     };
     if body.read && result.is_ok() {
@@ -831,6 +847,9 @@ async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Chang
     };
     if result.is_ok() && matches!(body.action, Action::Read | Action::Unread) {
         app.mark_updates(ids, matches!(body.action, Action::Read));
+    }
+    if result.is_ok() {
+        app.saving.mark_changed();
     }
     app.forget();
     outcome(result)

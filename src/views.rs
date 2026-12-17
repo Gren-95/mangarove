@@ -34,8 +34,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
 /// Different for every page sent, so web/nav.js can tell a copy the browser kept from a new page.
 fn made() -> String {
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
-    format!("{now}-{}", COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    format!("{}-{}", crate::saving::now_ms(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }
 
 /// With the version inside, browsers notice a new release.
