@@ -1,5 +1,21 @@
 # Changes
 
+## 0.10.0
+
+- **Select several titles** in the library (or hold a cover on a phone) and change them at once:
+  categories, read, unread, download, delete downloads, refresh, move, remove. Undo for
+  categories and removing. Chapters on the page of a title can be chosen the same way.
+- **Move many titles** to other sources at once, with a list to check before anything moves.
+- **Source status:** a dot next to each source says whether it still answers; every hour by
+  default, under Automation.
+- **Downloads:** pause and go on, clear, reorder by dragging or with buttons, the queue by title,
+  failed downloads with Try again, and which categories Suwayomi downloads new chapters for. The
+  menu counts waiting and failed downloads.
+- **What is checked for new chapters:** how often, which titles are left out, categories that are
+  always or never checked, checking one category now, and why titles were left out.
+- **Browser tests** in the repository (`bash tests/run.sh`), against a stand-in for Suwayomi.
+- The code is split by part of the site; nothing changes in how it works.
+
 ## 0.9.0
 
 - **Sources:** Browse shows source updates with Update all, Look now, and extensions that no
