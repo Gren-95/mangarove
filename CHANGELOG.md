@@ -1,5 +1,18 @@
 # Changes
 
+## 0.9.0
+
+- **Sources:** Browse shows source updates with Update all, Look now, and extensions that no
+  longer get updates, with the titles that use them.
+- **Chapters that do not open** say why (Suwayomi down, gone at the source, the source failing)
+  and offer what helps, including an update of the source when there is one.
+- **Chapter list:** newest or oldest first, by source order, number or upload date; filters for
+  unread, bookmarked, downloaded and on this device; Where I stopped and Go to chapter.
+- **Tags** on the page of a title, and a tag filter in the library.
+- **Scroll by itself** in the reader, with the speed in Settings.
+- **Health check:** `mangarove --health` and a Docker `HEALTHCHECK`; `/healthz?deep=1` also asks
+  Suwayomi.
+
 ## 0.8.0: Yomu is now Mangarove
 
 "Yomu" means "to read" in Japanese, and many reading apps already use it, other manga readers
