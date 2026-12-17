@@ -84,7 +84,7 @@ fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
     let address = moving.map_or_else(|| format!("/m/{}", title.id), |old| format!("/m/{old}/move/{}", title.id));
     html! {
         li class="card" {
-            a href=(address) class="block" {
+            a href=(address) class="block" title=(title.title) {
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
                 @if is_owned { p class="text-xs text-mute" { "In your library" } }

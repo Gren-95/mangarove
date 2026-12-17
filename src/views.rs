@@ -1,6 +1,7 @@
 //! All HTML. Tailwind reads the class names from this file.
 use crate::library::{self, Sort, View};
-use crate::settings::{self, Settings};
+use crate::prune;
+use crate::settings::{self, Settings, Start};
 use crate::suwayomi::{Card, Category, Chapter, Check, Download, Manga, DEFAULT_CATEGORY};
 use crate::updates::Day;
 use maud::{html, Markup, PreEscaped, DOCTYPE};
@@ -41,6 +42,33 @@ macro_rules! icon {
     };
 }
 
+/// Icons a category can have. Each needs its file in assets/icons.
+macro_rules! icon_set {
+    ($($name:literal),* $(,)?) => {
+        pub const CATEGORY_ICONS: &[&str] = &[$($name),*];
+        fn named_icon(name: &str) -> Option<PreEscaped<&'static str>> {
+            match name { $($name => Some(icon!($name)),)* _ => None }
+        }
+    };
+}
+
+icon_set!(
+    "book", "journal-bookmark", "bookmark", "heart", "star", "stars", "fire", "lightning", "hourglass-split", "check2-circle",
+    "pause-circle", "archive", "emoji-smile", "emoji-laughing", "trophy", "flag", "tag", "palette", "rocket", "cup-hot",
+    "droplet", "tree", "flower1", "gem", "moon-stars", "music-note-beamed", "controller", "globe2", "eye",
+);
+
+/// The icon of a category, if it has one Yomu knows.
+fn shelf_icon(category: &Category) -> Option<PreEscaped<&'static str>> {
+    category.icon().and_then(named_icon)
+}
+
+/// Icon and text of an action button. With "Icon only" chosen, the text is left to screen
+/// readers and the tooltip, so give the button `title` too.
+fn act(icon: PreEscaped<&'static str>, label: &str) -> Markup {
+    html! { (icon) span class="label" { (label) } }
+}
+
 pub const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
                       text-paper hover:bg-raised disabled:opacity-40";
 pub const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
@@ -70,11 +98,13 @@ pub struct Frame {
     pub settings: Settings,
 }
 
-fn document(title: &str, script: &str, body_class: &str, settings: &Settings, body: Markup) -> Markup {
+fn document(title: &str, script: &str, body_class: &str, frame: &Frame, body: Markup) -> Markup {
+    let settings = &frame.settings;
     html! {
         (DOCTYPE)
         html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
-            data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers")) {
+            data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
+            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -91,7 +121,8 @@ fn document(title: &str, script: &str, body_class: &str, settings: &Settings, bo
             }
             body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } {
                 (body)
-                (settings_dialog(settings))
+                (settings_dialog(frame))
+                (sidebar_dialog(settings))
                 (about_dialog())
                 p id="toast" role="status" hidden {}
             }
@@ -99,35 +130,62 @@ fn document(title: &str, script: &str, body_class: &str, settings: &Settings, bo
     }
 }
 
+/// Address, icon and place of each entry in `settings::PLACES`.
+fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static str>, Place) {
+    let (_, label, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
+    let (icon, place) = match key {
+        "browse" => (icon!("compass"), Place::Browse),
+        "updates" => (icon!("bell"), Place::Updates),
+        "history" => (icon!("clock-history"), Place::History),
+        "bookmarks" => (icon!("bookmark"), Place::Bookmarks),
+        "downloads" => (icon!("download"), Place::Downloads),
+        "device" => (icon!("phone"), Place::Device),
+        "automation" => (icon!("magic"), Place::Automation),
+        _ => (icon!("pencil"), Place::Categories),
+    };
+    (label, path, icon, place)
+}
+
+/// Places in the phone's bottom bar after Library; the others are under More.
+const TABS_ON_PHONES: usize = 3;
+
 /// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
 pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Markup) -> Markup {
     let is_here = |target: Place| (place == target).then_some("page");
     let in_library = place == Place::Library;
     // Elsewhere the links lead to the library as it was last looked at.
     let view = if in_library { view } else { &frame.settings.library };
-    document(title, "app.js", "pb-20 md:pb-0 md:pl-60", &frame.settings, html! {
+    let shown: Vec<_> = frame.settings.shown_places().map(place_link).collect();
+    let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
+    document(title, "app.js", "pb-20 md:pb-0 md:pl-60", frame, html! {
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
-            a href="/" class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
+            a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
                 span class="text-obi" { (icon!("book-half")) } "Yomu"
             }
             nav aria-label="Main" class="text-sm" {
-                a class="side-link" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
-                    (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
-                }
-                @for (count, shelf) in &frame.tabs {
-                    a class="side-link ml-8" href=(view.with(|v| v.category = Some(shelf.id)))
-                        aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
-                        span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                div class="flex items-center" {
+                    a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
+                        (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
+                    }
+                    @if !frame.tabs.is_empty() {
+                        button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
+                            aria-label="Show categories" title="Show or hide the categories" { (icon!("chevron-down")) }
                     }
                 }
-                a class="side-link mt-4" href="/browse" aria-current=[is_here(Place::Browse)] { (icon!("compass")) "Browse" }
-                a class="side-link" href="/updates" aria-current=[is_here(Place::Updates)] { (icon!("bell")) "Updates" }
-                a class="side-link" href="/history" aria-current=[is_here(Place::History)] { (icon!("clock-history")) "History" }
-                a class="side-link" href="/bookmarks" aria-current=[is_here(Place::Bookmarks)] { (icon!("bookmark")) "Bookmarks" }
-                a class="side-link" href="/downloads" aria-current=[is_here(Place::Downloads)] { (icon!("download")) "Downloads" }
-                a class="side-link" href="/offline" aria-current=[is_here(Place::Device)] { (icon!("phone")) "On this device" }
-                a class="side-link" href="/automation" aria-current=[is_here(Place::Automation)] { (icon!("magic")) "Automation" }
-                a class="side-link" href="/categories" aria-current=[is_here(Place::Categories)] { (icon!("pencil")) "Edit categories" }
+                div id="shelves" class="tree" hidden[!tree_open] {
+                    @for (count, shelf) in &frame.tabs {
+                        a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
+                            aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
+                            @if let Some(icon) = shelf_icon(shelf) { span class="text-mute" { (icon) } }
+                            span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                        }
+                    }
+                }
+                div class="mt-4" {
+                    @for (label, path, icon, target) in &shown {
+                        a class="side-link" href=(path) aria-current=[is_here(*target)] { (icon) (label) }
+                    }
+                }
             }
             div class="mt-auto pt-6 text-sm" {
                 button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
@@ -136,20 +194,19 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, body: Marku
         }
         (body)
         nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
-            (tab("/", "Library", icon!("collection"), is_here(Place::Library)))
-            (tab("/browse", "Browse", icon!("compass"), is_here(Place::Browse)))
-            (tab("/updates", "Updates", icon!("bell"), is_here(Place::Updates)))
-            (tab("/history", "History", icon!("clock-history"), is_here(Place::History)))
+            (tab(&view.address(), "Library", icon!("collection"), is_here(Place::Library)))
+            @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
+                (tab(path, label, *icon, is_here(*target)))
+            }
+            @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
             button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } "More" }
         }
         // The places that do not fit in the bottom bar.
         (dialog("more", "More", html! {
             nav aria-label="More" class="-mx-2" {
-                a class="side-link" href="/bookmarks" { (icon!("bookmark")) "Bookmarks" }
-                a class="side-link" href="/offline" { (icon!("phone")) "On this device" }
-                a class="side-link" href="/downloads" { (icon!("download")) "Downloads" }
-                a class="side-link" href="/automation" { (icon!("magic")) "Automation" }
-                a class="side-link" href="/categories" { (icon!("pencil")) "Edit categories" }
+                @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
+                    a class="side-link" href=(path) { (icon) (label) }
+                }
                 button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
                 button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
             }
@@ -179,10 +236,28 @@ pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
     }
 }
 
-fn settings_dialog(chosen: &Settings) -> Markup {
+fn settings_dialog(frame: &Frame) -> Markup {
+    let chosen = &frame.settings;
+    let start = chosen.start.value();
     dialog("settings", "Settings", html! {
         p class="text-sm text-mute" { "Saved on this device." }
         form id="settings-form" {
+            fieldset class="mt-5" {
+                legend class="mb-2 text-sm font-semibold" { "Open the app on" }
+                select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
+                    option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
+                    @for (_, shelf) in &frame.tabs {
+                        option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }
+                    }
+                    // A category that is not known here, such as in the reader.
+                    @if let Start::Category(id) = chosen.start {
+                        @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { "A category" } }
+                    }
+                    @for key in settings::START_PLACES {
+                        option value=(key) selected[start == key] { (place_link(key).0) }
+                    }
+                }
+            }
             @for setting in &settings::ALL {
                 fieldset class="mt-5" {
                     legend class="mb-2 text-sm font-semibold" { (setting.label) }
@@ -194,9 +269,34 @@ fn settings_dialog(chosen: &Settings) -> Markup {
                 }
             }
         }
-        div class="mt-6 flex items-center justify-between" {
+        button class={ (BUTTON) " -ml-3 mt-4" } data-open="sidebar-editor" { (icon!("layout-sidebar")) "Change the menu" }
+        div class="mt-4 flex items-center justify-between" {
             button class={ (BUTTON) " -ml-3" } data-open="about" { (icon!("info-circle")) "About" }
             button class=(PRIMARY) data-close { "Done" }
+        }
+    })
+}
+
+/// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
+fn sidebar_dialog(settings: &Settings) -> Markup {
+    dialog("sidebar-editor", "Menu", html! {
+        p class="text-sm text-mute" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
+        ol id="sidebar-order" class="mt-4" {
+            @for (key, is_shown) in &settings.sidebar {
+                @let (label, _, icon, _) = place_link(key);
+                li class="flex items-center gap-1 border-b border-line" data-key=(key) {
+                    label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                        input type="checkbox" class="size-5 accent-obi" autocomplete="off" checked[*is_shown];
+                        span class="text-mute" { (icon) } (label)
+                    }
+                    button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (label) " up" } { (icon!("arrow-up")) }
+                    button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (label) " down" } { (icon!("arrow-down")) }
+                }
+            }
+        }
+        div class="mt-6 flex items-center justify-between" {
+            button type="button" class={ (BUTTON) " -ml-3" } id="sidebar-reset" { "Reset" }
+            button type="button" class=(PRIMARY) id="sidebar-save" { "Save" }
         }
     })
 }
@@ -232,13 +332,13 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
 }
 
 pub fn failure() -> Markup {
-    document("This page did not load", "app.js", "", &Settings::default(), html! {
+    document("This page did not load", "app.js", "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "This page did not load" }
             p class="text-mute" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
             div class="flex gap-2" {
                 button class=(PRIMARY) data-reload { "Try again" }
-                a class=(BUTTON) href="/" { "Go to library" }
+                a class=(BUTTON) href=(View::default().address()) { "Go to library" }
             }
         }
     })
@@ -253,8 +353,8 @@ const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-m
 
 /// Values in use in the library.
 pub struct Menus<'a> {
-    pub statuses: Vec<&'a str>,
-    pub sources: Vec<&'a str>,
+    pub statuses: Vec<(&'a str, usize)>,
+    pub sources: Vec<(&'a str, usize)>,
 }
 
 fn toggle(label: &str, is_on: bool, address: String) -> Markup {
@@ -266,13 +366,13 @@ fn toggle(label: &str, is_on: bool, address: String) -> Markup {
 }
 
 /// A filter menu. Each option holds the address to open.
-fn menu(label: &str, chosen: &str, values: &[&str], address: impl Fn(&str) -> String) -> Markup {
+fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Markup {
     html! {
         select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-obi! text-paper!" } } data-go aria-label=(label) autocomplete="off" {
             option value=(address("")) { (label) ": any" }
             // Another filter can rule the chosen value out; still show what is chosen.
-            @if !chosen.is_empty() && !values.contains(&chosen) { option value=(address(chosen)) selected { (chosen) } }
-            @for value in values { option value=(address(value)) selected[*value == chosen] { (value) } }
+            @if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) { option value=(address(chosen)) selected { (chosen) } }
+            @for (value, count) in values { option value=(address(value)) selected[*value == chosen] { (value) " (" (count) ")" } }
         }
     }
 }
@@ -294,7 +394,7 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
                     a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
                     @for (count, shelf) in &frame.tabs {
                         a href=(view.with(|v| v.category = Some(shelf.id))) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
-                            (shelf.name) span class="text-xs tabular-nums" { (count) }
+                            @if let Some(icon) = shelf_icon(shelf) { (icon) } (shelf.name) span class="text-xs tabular-nums" { (count) }
                         }
                     }
                     a href="/categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
@@ -320,7 +420,7 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
             ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
                     li class="card" data-title=(crate::search::key(&card.title)) hidden[!view.matches(&card.title)] {
-                        a href={ "/m/" (card.id) } class="block" {
+                        a href={ "/m/" (card.id) } class="block" title=(card.title) {
                             div class="cover" {
                                 img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];
                                 (obi(card.unread_count))
@@ -349,15 +449,24 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
     let started = chapters.iter().any(|c| c.is_read || c.last_page_read > 0);
     // One group for every chapter says nothing; only name groups when they differ.
     let has_groups = chapters.iter().any(|c| c.scanlator != chapters[0].scanlator);
+    // Only links to a web site, never anything a source made up.
+    let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
+    let description = manga.description.as_deref().filter(|d| !d.is_empty());
+    let about = |text: &str| html! {
+        p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
+        @if !manga.genre.is_empty() { p class="mt-3 leading-relaxed text-mute" { (manga.genre.join(", ")) } }
+    };
     layout(&manga.title, Place::Manga, frame, &View::default(), html! {
-        main class="max-w-6xl px-3 pb-12 sm:px-6" {
+        main class="max-w-7xl px-3 pb-12 sm:px-6" {
             div class="sticky top-0 z-5 -mx-3 flex items-center bg-ink px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
-                a class={ (BUTTON) " md:-ml-3" } href="/" data-back { (icon!("arrow-left")) "Back" }
+                a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title="Back" { (act(icon!("arrow-left"), "Back")) }
             }
-            div class="gap-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]" {
-                section class="lg:sticky lg:top-6 lg:self-start" {
+            div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
+                // On large screens this column scrolls by itself, so a long description is
+                // always in reach and never waits for the end of the chapter list.
+                section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
                     div class="flex gap-4 lg:block" {
-                        div class="cover w-28 shrink-0 self-start sm:w-40 lg:w-full" {
+                        div class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:w-56" {
                             img src={ "/cover/" (manga.id) } alt="" width="320" height="480";
                             (obi(unread as i64))
                         }
@@ -377,23 +486,27 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                     }
                     div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
                         @if manga.in_library {
-                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" { (icon!("bookmark-check-fill")) "In library" }
+                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
                         } @else {
                             button class={ (BUTTON) " w-full border border-obi" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
                         }
                         @if manga.source.is_some() {
-                            button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (icon!("arrow-repeat")) "Refresh" }
+                            button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
                         }
-                        @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move" } }
+                        @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } title="Move to another source" { (act(icon!("shuffle"), "Move")) } }
+                        @if let Some(url) = at_source {
+                            a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" title="Open on the source's site" { (act(icon!("box-arrow-up-right"), "Source")) }
+                        }
                     }
                     @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
                         fieldset id="categories" data-manga=(manga.id) class="mt-5" {
                             legend class="text-sm font-semibold" { "Categories" }
-                            div class="flex flex-wrap gap-x-5 lg:block" {
+                            div class="flex flex-wrap gap-x-5" {
                                 @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
                                     label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mute has-checked:text-paper" {
                                         input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-obi"
                                             checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                                        @if let Some(icon) = shelf_icon(category) { (icon) }
                                         (category.name)
                                     }
                                 }
@@ -403,11 +516,15 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                     @if manga.source.is_none() {
                         p class="mt-3 text-sm text-obi" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
                     }
-                    @if let Some(text) = manga.description.as_deref().filter(|d| !d.is_empty()) {
-                        details class="mt-2 text-sm" {
+                    @if let Some(text) = description {
+                        // Folded on small screens, where it would push the chapters down; open beside them.
+                        details class="mt-2 text-sm lg:hidden" {
                             summary class="cursor-pointer py-3 font-semibold" { "About" }
-                            p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
-                            @if !manga.genre.is_empty() { p class="mt-3 leading-relaxed text-mute" { (manga.genre.join(", ")) } }
+                            (about(text))
+                        }
+                        div class="mt-5 hidden text-sm lg:block" {
+                            h2 class="pb-2 font-semibold" { "About" }
+                            (about(text))
                         }
                     }
                 }
@@ -415,8 +532,8 @@ pub fn manga(manga: &Manga, categories: &[Category], only_unread: bool, frame: &
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
                         h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" { (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" } }
                         (unread_toggle(&format!("/m/{}", manga.id), only_unread))
-                        button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (icon!("cloud-download")) "Next 5" }
-                        button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (icon!("cloud-download")) "All unread" }
+                        button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
+                        button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
                     }
                     @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
                     ul id="chapters" class="pt-2" {
@@ -474,13 +591,14 @@ fn chapter_menu() -> Markup {
     })
 }
 
-pub fn reader(manga: &Manga, first: Markup, settings: &Settings) -> Markup {
-    document(&manga.title, "reader.js", "", settings, html! {
+pub fn reader(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
+    document(&manga.title, "reader.js", "", frame, html! {
         // Sits in the empty margin of wide screens, so the pages do not move.
         aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-panel xl:flex" {
             a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
             nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" {
-                @for chapter in &manga.chapters.nodes {
+                // Newest first, as on the page of the title.
+                @for chapter in manga.chapters.nodes.iter().rev() {
                     a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
                 }
             }
@@ -506,6 +624,8 @@ pub fn reader(manga: &Manga, first: Markup, settings: &Settings) -> Markup {
             p id="count" class="flex-1 text-center text-sm tabular-nums" {}
             a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
         }
+        // How far into the chapter, when chosen in the settings. Stays while the bars hide.
+        div id="progress" aria-hidden="true" { div {} }
     })
 }
 
@@ -596,9 +716,9 @@ pub fn check(status: &Check) -> Markup {
                 } @else { p { "Not checked yet" } }
             }
             @if status.is_running {
-                button class=(BUTTON) data-check="stop" { (icon!("stop-fill")) "Stop" }
+                button class=(BUTTON) data-check="stop" title="Stop" { (act(icon!("stop-fill"), "Stop")) }
             } @else {
-                button class=(BUTTON) data-check="run" { (icon!("arrow-repeat")) "Check now" }
+                button class=(BUTTON) data-check="run" title="Check now" { (act(icon!("arrow-repeat"), "Check now")) }
             }
         }
         @if !status.is_running && !status.failed.is_empty() {
@@ -627,9 +747,23 @@ pub fn categories(categories: &[Category], frame: &Frame) -> Markup {
                 button class=(PRIMARY) { (icon!("plus-lg")) "Add" }
             }
             @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
+            (dialog("icon-picker", "Icon", html! {
+                p class="text-sm text-mute" { "Shown next to the category in the menu." }
+                div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {
+                    @for name in CATEGORY_ICONS {
+                        button class={ (BUTTON) " text-lg aria-pressed:bg-obi aria-pressed:text-ink" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
+                            @if let Some(icon) = named_icon(name) { (icon) }
+                        }
+                    }
+                }
+                button class={ (BUTTON) " -ml-3 mt-4" } data-icon="" { (icon!("x-lg")) "No icon" }
+            }))
             ul class="mt-4" {
                 @for (i, category) in own.iter().enumerate() {
-                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) {
+                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) {
+                        button class=(BUTTON) data-pick-icon aria-label={ "Icon of " (category.name) } title="Choose an icon" {
+                            @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-mute" { (icon!("plus-lg")) } }
+                        }
                         span class="min-w-0 flex-1 truncate" { (category.name) }
                         button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label="Move up" { (icon!("arrow-up")) }
                         button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label="Move down" { (icon!("arrow-down")) }
@@ -642,11 +776,49 @@ pub fn categories(categories: &[Category], frame: &Frame) -> Markup {
     })
 }
 
-pub fn downloads(queue: &[Download], frame: &Frame) -> Markup {
+pub fn downloads(queue: &[Download], stored: &[prune::Title], frame: &Frame) -> Markup {
+    let total: usize = stored.iter().map(|t| t.total).sum();
+    let read: usize = stored.iter().map(|t| t.read).sum();
+    let chapters = |n: usize| if n == 1 { "1 chapter".to_string() } else { format!("{n} chapters") };
     layout("Downloads", Place::Downloads, frame, &View::default(), html! {
         main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
             div id="queue" data-poll="/downloads/list" class="mt-4" { (download_list(queue)) }
+            section id="stored" class="mt-10" {
+                h2 class="border-b border-line pb-2 font-bold" { "On the server" }
+                @if stored.is_empty() {
+                    p class=(EMPTY) { "No chapters are downloaded." }
+                } @else {
+                    div class="flex flex-wrap items-center gap-2 py-3" {
+                        p class="flex-1 text-sm text-mute" {
+                            (chapters(total)) " of " (stored.len()) @if stored.len() == 1 { " title" } @else { " titles" } ", " (read) " of them read."
+                        }
+                        button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
+                            data-confirm={ "Delete " (chapters(read)) " that you have read? Bookmarked ones stay." } title="Delete read chapters" {
+                            (act(icon!("trash3"), "Delete read"))
+                        }
+                        button class=(BUTTON) data-prune="all" data-confirm={ "Delete all " (chapters(total)) " from the server?" } title="Delete all downloads" {
+                            (act(icon!("trash3"), "Delete all"))
+                        }
+                    }
+                    ul {
+                        @for title in stored {
+                            li class="flex items-center gap-1 border-b border-line py-1" data-id=(title.id) {
+                                div class="min-w-0 flex-1" {
+                                    a class="block truncate hover:text-obi" href={ "/m/" (title.id) } { (title.title) }
+                                    p class="text-xs text-mute" { (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" } }
+                                }
+                                @if title.read > 0 {
+                                    button class=(BUTTON) data-prune="read" data-confirm={ "Delete the read chapters of " (title.title) "?" }
+                                        aria-label={ "Delete read chapters of " (title.title) } title="Delete read" { (act(icon!("trash3"), "Read")) }
+                                }
+                                button class=(BUTTON) data-prune="all" data-confirm={ "Delete every downloaded chapter of " (title.title) "?" }
+                                    aria-label={ "Delete all downloads of " (title.title) } title="Delete all" { (act(icon!("trash3"), "All")) }
+                            }
+                        }
+                    }
+                }
+            }
         }
     })
 }

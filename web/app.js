@@ -43,7 +43,7 @@ if (filter) {
 
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("button");
-  if (!button || button.closest("dialog, #automation, #device") || button.dataset.open || "menu" in button.dataset) return;
+  if (!button || button.closest("dialog, #automation, #device") || button.dataset.open || "menu" in button.dataset || "pickIcon" in button.dataset) return;
   if ("reload" in button.dataset) return location.reload();
   const row = button.closest("[data-id]");
   button.disabled = true;
@@ -63,6 +63,11 @@ document.addEventListener("click", async (e) => {
     } else if (button.dataset.mangaDo) {
       if (!button.dataset.confirm || confirm(button.dataset.confirm)) {
         await send("/api/manga", { id: +row.dataset.id, action: button.dataset.mangaDo });
+        return location.reload();
+      }
+    } else if (button.dataset.prune) {
+      if (confirm(button.dataset.confirm)) {
+        await send("/api/prune", { manga: row ? +row.dataset.id : null, all: button.dataset.prune === "all" });
         return location.reload();
       }
     } else if (button.dataset.check) {
@@ -125,6 +130,31 @@ chosen?.addEventListener("change", async ({ target }) => {
     alert("That did not work. Please try again.");
   }
   target.disabled = false;
+});
+
+/* ---- icons of categories ---- */
+const iconPicker = document.getElementById("icon-picker");
+let iconRow = null;
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-pick-icon]");
+  if (!opener) return;
+  iconRow = opener.closest("[data-id]");
+  document.getElementById("icon-picker-title").textContent = `Icon for ${iconRow.dataset.name}`;
+  for (const choice of iconPicker.querySelectorAll("[data-icon]")) {
+    choice.setAttribute("aria-pressed", choice.dataset.icon !== "" && choice.dataset.icon === iconRow.dataset.icon);
+  }
+  iconPicker.showModal();
+});
+iconPicker?.addEventListener("click", async (e) => {
+  const choice = e.target.closest("[data-icon]");
+  if (!choice) return;
+  iconPicker.close();
+  try {
+    await category({ op: "icon", id: +iconRow.dataset.id, icon: choice.dataset.icon });
+    location.reload();
+  } catch {
+    alert("That did not work. Please try again.");
+  }
 });
 
 /* ---- check for new chapters ---- */
@@ -265,8 +295,11 @@ if (automation) {
   automation.addEventListener("submit", (e) => e.preventDefault());
   automation.addEventListener("change", () => {
     const form = new FormData(automation);
+    // A time that is being typed is not whole yet; the next change sends it.
+    if (!automation.checkValidity()) return;
     attempt(send("/api/automation", {
       ahead: +form.get("ahead"), clean: !!form.get("clean"), notify: !!form.get("notify"), categories: form.getAll("categories").map(Number),
+      quiet: !!form.get("quiet"), quiet_from: form.get("quiet_from") ?? "", quiet_to: form.get("quiet_to") ?? "",
     }), "Saved");
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));

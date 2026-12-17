@@ -6,6 +6,7 @@ mod filters;
 mod library;
 mod migrate;
 mod pages;
+mod prune;
 mod quality;
 mod search;
 mod settings;
@@ -210,6 +211,7 @@ async fn main() {
         .route("/api/check", post(check))
         .route("/downloads", get(downloads))
         .route("/downloads/list", get(download_list))
+        .route("/api/prune", post(prune_downloads))
         .route("/img/{manga}/{order}/{page}", get(image))
         .route("/cover/{id}", get(cover))
         .route("/api/progress", post(progress))
@@ -246,11 +248,20 @@ async fn home(
     RawQuery(query): RawQuery,
     Query(view): Query<View>,
 ) -> Result<Response, Failure> {
-    let remembered = settings.library.address();
-    if query.is_none() && remembered != View::default().address() {
-        return Ok(Redirect::to(&remembered).into_response());
-    }
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
+    // Only the bare address opens the start page; every link in the app carries a view.
+    if query.is_none() {
+        let start = match settings.start {
+            settings::Start::Place(key) => settings::place(key).map(|(.., path)| path.to_string()),
+            settings::Start::Category(id) if categories.iter().any(|c| c.id == id) => {
+                Some(settings.library.with(|v| v.category = Some(id)))
+            }
+            _ => Some(settings.library.address()).filter(|remembered| *remembered != View::default().address()),
+        };
+        if let Some(address) = start {
+            return Ok(Redirect::to(&address).into_response());
+        }
+    }
     let frame = shelve(&cards, categories, settings);
     let menus = views::Menus {
         statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
@@ -316,7 +327,7 @@ async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Markup)
 
 async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
     let (manga, html) = part(&app, id).await?;
-    Ok(views::reader(&manga, html, &settings).into_response())
+    Ok(views::reader(&manga, html, &app.frame(settings).await).into_response())
 }
 
 async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Result<Response, Failure> {
@@ -381,6 +392,8 @@ enum CategoryChange {
     Move { id: i64, position: i64 },
     Delete { id: i64 },
     Assign { manga: i64, id: i64, on: bool },
+    /// An empty name removes the icon.
+    Icon { id: i64, icon: String },
 }
 
 const MAX_CATEGORY_NAME: usize = 60;
@@ -393,6 +406,7 @@ impl CategoryChange {
             Self::Rename { id, name } => *id != DEFAULT_CATEGORY && is_name(name),
             Self::Move { id, position } => *id != DEFAULT_CATEGORY && *position > 0,
             Self::Delete { id } | Self::Assign { id, .. } => *id != DEFAULT_CATEGORY,
+            Self::Icon { id, icon } => *id != DEFAULT_CATEGORY && (icon.is_empty() || views::CATEGORY_ICONS.contains(&icon.as_str())),
         }
     }
 }
@@ -407,6 +421,7 @@ async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<Categ
         CategoryChange::Move { id, position } => app.api.move_category(id, position).await,
         CategoryChange::Delete { id } => app.api.delete_category(id).await,
         CategoryChange::Assign { manga, id, on } => app.api.assign_category(manga, id, on).await,
+        CategoryChange::Icon { id, icon } => app.api.set_category_icon(id, &icon).await,
     };
     app.forget();
     outcome(result)
@@ -532,7 +547,7 @@ async fn automation_page(State(app): Shared, settings: Settings) -> Result<Respo
 }
 
 async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(config): Json<automation::Config>) -> Response {
-    if !is_own_request(&headers) || !automation::AHEAD_CHOICES.contains(&config.ahead) {
+    if !is_own_request(&headers) || !config.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
     }
     outcome(app.automation.configure(config).await)
@@ -647,7 +662,33 @@ async fn about(State(app): Shared, settings: Settings) -> Response {
 }
 
 async fn downloads(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    Ok(views::downloads(&app.api.downloads().await?, &app.frame(settings).await).into_response())
+    let (queue, stored) = tokio::try_join!(app.api.downloads(), app.api.stored())?;
+    let shelf = prune::summary(&stored);
+    Ok(views::downloads(&queue, &shelf, &app.frame(settings).await).into_response())
+}
+
+#[derive(Deserialize)]
+struct PruneBody {
+    /// One title, or all of them.
+    manga: Option<i64>,
+    #[serde(default)]
+    all: bool,
+}
+
+/// Deletes downloaded chapters to free space: the read ones, or all of them.
+async fn prune_downloads(State(app): Shared, headers: HeaderMap, Json(body): Json<PruneBody>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match app.api.stored().await {
+        Ok(stored) => {
+            let ids = prune::chosen(&stored, body.manga, body.all);
+            if ids.is_empty() { Ok(()) } else { app.api.delete_downloads(&ids).await }
+        }
+        Err(cause) => Err(cause),
+    };
+    app.forget();
+    outcome(result)
 }
 
 async fn download_list(State(app): Shared) -> Result<Response, Failure> {

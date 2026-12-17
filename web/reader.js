@@ -3,6 +3,7 @@
 // keeps track of the page being read, and adds the next chapter before it is needed.
 const $ = (id) => document.getElementById(id);
 const strip = $("strip");
+const bar = $("progress").firstElementChild;
 const root = document.documentElement;
 // Screens left in the chapter when the next one is added.
 const LOAD_AHEAD = { early: 4, late: 1 };
@@ -130,6 +131,11 @@ function locate() {
       entry.setAttribute("aria-current", "page");
       toc.scrollTop = entry.offsetTop - toc.offsetTop - toc.clientHeight / 3;
     }
+  }
+  if (setting("progress") === "on") {
+    const box = current.getBoundingClientRect();
+    const done = Math.min(1, Math.max(0, (innerHeight - box.top) / box.height));
+    bar.style.transform = `scaleX(${done})`;
   }
   if (low !== page) {
     page = low;

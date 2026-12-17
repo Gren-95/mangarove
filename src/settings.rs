@@ -12,7 +12,7 @@ pub struct Setting {
     pub options: &'static [(&'static str, &'static str)],
 }
 
-pub const ALL: [Setting; 6] = [
+pub const ALL: [Setting; 8] = [
     Setting {
         key: "quality", default: "original",
         label: "Image quality",
@@ -31,7 +31,61 @@ pub const ALL: [Setting; 6] = [
     },
     Setting { key: "bars", default: "hide", label: "Reader bars", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")] },
     Setting { key: "covers", default: "medium", label: "Cover size", options: &[("small", "Small"), ("medium", "Medium"), ("large", "Large")] },
+    Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")] },
+    Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")] },
 ];
+
+/// Places in the sidebar after the library, in their first order: key, label and address.
+pub const PLACES: [(&str, &str, &str); 8] = [
+    ("browse", "Browse", "/browse"),
+    ("updates", "Updates", "/updates"),
+    ("history", "History", "/history"),
+    ("bookmarks", "Bookmarks", "/bookmarks"),
+    ("downloads", "Downloads", "/downloads"),
+    ("device", "On this device", "/offline"),
+    ("automation", "Automation", "/automation"),
+    ("categories", "Edit categories", "/categories"),
+];
+
+pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    PLACES.iter().find(|(known, ..)| *known == key).copied()
+}
+
+/// Holds the order of `PLACES` and which are hidden: `updates.browse.-history`.
+const SIDEBAR_COOKIE: &str = "yomu_sidebar";
+/// `closed` when the categories under Library are folded away.
+const TREE_COOKIE: &str = "yomu_tree";
+/// The page the app opens on.
+const START_COOKIE: &str = "yomu_start";
+
+/// Where the app opens: the library as it was last left, a category, or another place.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Start {
+    #[default]
+    Library,
+    Category(i64),
+    Place(&'static str),
+}
+
+/// Places that make sense to open on.
+pub const START_PLACES: [&str; 5] = ["browse", "updates", "history", "bookmarks", "device"];
+
+impl Start {
+    fn parse(value: &str) -> Self {
+        if let Some(id) = value.strip_prefix("cat-").and_then(|id| id.parse().ok()) {
+            return Self::Category(id);
+        }
+        START_PLACES.iter().find(|place| **place == value).map_or(Self::Library, |place| Self::Place(place))
+    }
+
+    pub fn value(self) -> String {
+        match self {
+            Self::Library => "library".into(),
+            Self::Category(id) => format!("cat-{id}"),
+            Self::Place(place) => place.into(),
+        }
+    }
+}
 
 pub const COOKIE_PREFIX: &str = "yomu_";
 
@@ -44,6 +98,11 @@ pub struct Settings {
     chosen: [&'static str; ALL.len()],
     /// How the library was last looked at on this device.
     pub library: View,
+    /// Keys of `PLACES` in sidebar order, and whether each is shown.
+    pub sidebar: Vec<(&'static str, bool)>,
+    /// The categories under Library are shown.
+    pub tree_open: bool,
+    pub start: Start,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -55,8 +114,33 @@ pub fn remember(view: &View) -> String {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { chosen: ALL.map(|setting| setting.default), library: View::default() }
+        Self {
+            chosen: ALL.map(|setting| setting.default),
+            library: View::default(),
+            sidebar: PLACES.iter().map(|(key, ..)| (*key, true)).collect(),
+            tree_open: true,
+            start: Start::default(),
+        }
     }
+}
+
+/// Known keys in the order given, each once; the ones left out follow, shown.
+fn sidebar(value: &str) -> Vec<(&'static str, bool)> {
+    let mut order: Vec<(&'static str, bool)> = Vec::new();
+    for entry in value.split('.') {
+        let (name, is_shown) = match entry.strip_prefix('-') { Some(name) => (name, false), None => (entry, true) };
+        if let Some((key, ..)) = place(name) {
+            if !order.iter().any(|(known, _)| *known == key) {
+                order.push((key, is_shown));
+            }
+        }
+    }
+    for (key, ..) in PLACES {
+        if !order.iter().any(|(known, _)| *known == key) {
+            order.push((key, true));
+        }
+    }
+    order
 }
 
 impl Settings {
@@ -64,6 +148,12 @@ impl Settings {
     fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
         for (name, value) in header.split(';').filter_map(|cookie| cookie.trim().split_once('=')) {
+            match name {
+                SIDEBAR_COOKIE => settings.sidebar = sidebar(value),
+                TREE_COOKIE => settings.tree_open = value != "closed",
+                START_COOKIE => settings.start = Start::parse(value),
+                _ => {}
+            }
             if name == LIBRARY_COOKIE {
                 let address = format!("/?{value}").parse().ok();
                 settings.library = address.and_then(|a| Query::try_from_uri(&a).ok()).map(|Query(view)| view).unwrap_or_default();
@@ -80,6 +170,11 @@ impl Settings {
 
     pub fn get(&self, key: &str) -> &'static str {
         ALL.iter().position(|setting| setting.key == key).map_or("", |index| self.chosen[index])
+    }
+
+    /// Places shown in the sidebar, in order.
+    pub fn shown_places(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.sidebar.iter().filter(|(_, is_shown)| *is_shown).map(|(key, _)| *key)
     }
 }
 
@@ -109,6 +204,24 @@ mod tests {
         let back = Settings::from_cookies(cookie.split(';').next().unwrap()).library;
         assert_eq!(back.address(), view.with(|v| v.search.clear()));
         assert_eq!(Settings::from_cookies("yomu_library=sort=nonsense").library.address(), View::default().address());
+    }
+
+    #[test]
+    fn sidebar_keeps_known_places_once_and_adds_missing_ones() {
+        let settings = Settings::from_cookies("yomu_sidebar=updates.-browse.nope.updates.-history; yomu_tree=closed");
+        let order: Vec<_> = settings.sidebar.iter().map(|(k, shown)| format!("{}{k}", if *shown { "" } else { "-" })).collect();
+        assert_eq!(order[..4], ["updates", "-browse", "-history", "bookmarks"]);
+        assert_eq!(order.len(), PLACES.len());
+        assert!(!settings.tree_open);
+        assert_eq!(settings.shown_places().next(), Some("updates"));
+    }
+
+    #[test]
+    fn start_page_reads_places_and_categories() {
+        assert_eq!(Settings::from_cookies("yomu_start=cat-7").start, Start::Category(7));
+        assert_eq!(Settings::from_cookies("yomu_start=updates").start, Start::Place("updates"));
+        assert_eq!(Settings::from_cookies("yomu_start=automation").start, Start::Library);
+        assert_eq!(Start::parse(&Start::Category(3).value()), Start::Category(3));
     }
 
     #[test]

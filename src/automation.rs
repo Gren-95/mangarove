@@ -26,6 +26,53 @@ pub struct Config {
     pub notify: bool,
     /// Categories to tell about; empty means the whole library.
     pub categories: Vec<i64>,
+    /// Do not disturb: hold messages between these local times ("22:00" to "08:00").
+    pub quiet: bool,
+    pub quiet_from: String,
+    pub quiet_to: String,
+}
+
+pub const QUIET_FROM: &str = "22:00";
+pub const QUIET_TO: &str = "08:00";
+
+impl Config {
+    /// The quiet hours, also when none were saved yet.
+    pub fn quiet_hours(&self) -> (&str, &str) {
+        let from = if minutes(&self.quiet_from).is_some() { self.quiet_from.as_str() } else { QUIET_FROM };
+        let to = if minutes(&self.quiet_to).is_some() { self.quiet_to.as_str() } else { QUIET_TO };
+        (from, to)
+    }
+
+    pub fn is_valid(&self) -> bool {
+        AHEAD_CHOICES.contains(&self.ahead)
+            && [&self.quiet_from, &self.quiet_to].iter().all(|time| time.is_empty() || minutes(time).is_some())
+    }
+
+    /// True while messages should wait.
+    fn is_quiet_at(&self, now: i64) -> bool {
+        let (from, to) = self.quiet_hours();
+        match (minutes(from), minutes(to)) {
+            (Some(from), Some(to)) if self.quiet => in_window(from, to, now),
+            _ => false,
+        }
+    }
+}
+
+/// Minutes after midnight of "HH:MM".
+fn minutes(time: &str) -> Option<i64> {
+    let (hours, mins) = time.split_once(':')?;
+    let (hours, mins): (i64, i64) = (hours.parse().ok()?, mins.parse().ok()?);
+    ((0..24).contains(&hours) && (0..60).contains(&mins) && time.len() == 5).then_some(hours * 60 + mins)
+}
+
+/// Whether `now` (minutes after midnight) is in the window; it may run past midnight.
+fn in_window(from: i64, to: i64, now: i64) -> bool {
+    if from <= to { from <= now && now < to } else { now >= from || now < to }
+}
+
+fn local_minutes() -> i64 {
+    let now = jiff::Zoned::now();
+    i64::from(now.hour()) * 60 + i64::from(now.minute())
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -144,6 +191,10 @@ impl Automation {
             saved.waiting.extend(fresh);
             saved.told = newest;
             self.write(&saved)?;
+        }
+        // Do not disturb: the chapters wait, and go out in one message when it ends.
+        if saved.config.is_quiet_at(local_minutes()) {
+            return Ok(());
         }
         saved.tried = now();
         let oldest_kept = now() - GIVE_UP_AFTER;
@@ -357,6 +408,20 @@ mod tests {
         let text = message(&titles, "https://x");
         assert!(text.chars().count() < 4096 && text.contains("more titles"));
         assert_eq!(text.matches("<a ").count(), text.matches("</a>").count());
+    }
+
+    #[test]
+    fn quiet_hours_can_run_past_midnight() {
+        let config = |from: &str, to: &str| Config { quiet: true, quiet_from: from.into(), quiet_to: to.into(), ..Config::default() };
+        let night = config("22:00", "08:00");
+        assert!(night.is_quiet_at(23 * 60) && night.is_quiet_at(3 * 60) && night.is_quiet_at(22 * 60));
+        assert!(!night.is_quiet_at(8 * 60) && !night.is_quiet_at(12 * 60));
+        let lunch = config("12:00", "13:30");
+        assert!(lunch.is_quiet_at(12 * 60 + 15) && !lunch.is_quiet_at(14 * 60));
+        assert!(!Config { quiet: false, ..night.clone() }.is_quiet_at(23 * 60));
+        // Nothing saved yet means the usual night.
+        assert!(Config { quiet: true, ..Config::default() }.is_quiet_at(23 * 60));
+        assert!(!config("7:00", "x").is_valid() && config("", "").is_valid() && night.is_valid());
     }
 
     #[test]

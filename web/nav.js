@@ -75,3 +75,38 @@ document.getElementById("settings-form").addEventListener("change", ({ target })
   saveSetting(target.name, target.value);
   dispatchEvent(new CustomEvent("setting", { detail: target.name }));
 });
+
+/* ---- the menu: fold the categories, and order or hide places ---- */
+const keep = (name, value) => {
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `yomu_${name}=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
+  markChanged();
+};
+document.addEventListener("click", (e) => {
+  const toggle = e.target.closest("[data-tree]");
+  if (!toggle) return;
+  const isOpen = toggle.getAttribute("aria-expanded") !== "true";
+  toggle.setAttribute("aria-expanded", isOpen);
+  document.getElementById(toggle.getAttribute("aria-controls")).hidden = !isOpen;
+  keep("tree", isOpen ? "open" : "closed");
+});
+
+const order = document.getElementById("sidebar-order");
+order.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-step]");
+  if (!button) return;
+  const item = button.closest("li");
+  const other = +button.dataset.step < 0 ? item.previousElementSibling : item.nextElementSibling;
+  if (!other) return;
+  if (+button.dataset.step < 0) other.before(item); else other.after(item);
+  button.focus();
+});
+document.getElementById("sidebar-save").addEventListener("click", () => {
+  const places = [...order.children].map((item) => (item.querySelector("input").checked ? "" : "-") + item.dataset.key);
+  keep("sidebar", places.join("."));
+  location.reload();
+});
+document.getElementById("sidebar-reset").addEventListener("click", () => {
+  keep("sidebar", "");
+  location.reload();
+});

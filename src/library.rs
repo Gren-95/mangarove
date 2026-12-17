@@ -127,12 +127,19 @@ pub fn status(raw: &str) -> &'static str {
     }
 }
 
-/// Values for a filter menu. `others` is the view without that filter, so every choice finds something.
-pub fn choices<'a>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) -> &'a str) -> Vec<&'a str> {
+/// Values for a filter menu, with how many titles have each. `others` is the view without that
+/// filter, so every choice finds something.
+pub fn choices<'a>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) -> &'a str) -> Vec<(&'a str, usize)> {
     let mut values: Vec<_> = cards.iter().filter(|card| others.admits(card)).map(value).filter(|v| !v.is_empty()).collect();
     values.sort_unstable_by_key(|v| v.to_lowercase());
-    values.dedup();
-    values
+    let mut counted: Vec<(&str, usize)> = Vec::new();
+    for value in values {
+        match counted.last_mut() {
+            Some((last, count)) if *last == value => *count += 1,
+            _ => counted.push((value, 1)),
+        }
+    }
+    counted
 }
 
 pub fn encode(text: &str) -> String {
@@ -237,8 +244,8 @@ mod tests {
         done.status = "COMPLETED".into();
         let cards = [card("a", 1), card("b", 2), done];
         let statuses = |view: View| choices(&cards, &view, |c| status(&c.status));
-        assert_eq!(statuses(View::default()), ["Completed", "Ongoing"]);
-        assert_eq!(statuses(View { unread: true, ..View::default() }), ["Ongoing"]);
+        assert_eq!(statuses(View::default()), [("Completed", 1), ("Ongoing", 2)]);
+        assert_eq!(statuses(View { unread: true, ..View::default() }), [("Ongoing", 2)]);
     }
 
     #[test]

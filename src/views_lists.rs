@@ -166,6 +166,16 @@ pub fn automation(config: &Config, categories: &[Category], has_telegram: bool, 
                         }
                         p class="text-sm text-mute" { "Tick none to hear about the whole library." }
                     }
+                    fieldset class="mt-6" {
+                        legend class=(heading) { "Do not disturb" }
+                        div class="choices" { (choice("quiet", "", "Off", !config.quiet)) (choice("quiet", "1", "On", config.quiet)) }
+                        @let (from, to) = config.quiet_hours();
+                        div class="mt-3 flex flex-wrap items-center gap-3 text-sm" {
+                            label class="flex items-center gap-2" { "From" input type="time" name="quiet_from" value=(from) required autocomplete="off" class=(FIELD); }
+                            label class="flex items-center gap-2" { "to" input type="time" name="quiet_to" value=(to) required autocomplete="off" class=(FIELD); }
+                        }
+                        p class="mt-2 text-sm text-mute" { "Messages wait until then, and the chapters that came in the meantime arrive in one message. Times are the server's." }
+                    }
                     button type="button" id="test-message" class={ (BUTTON) " mt-4 border border-line" } { "Send a test message" }
                 } @else {
                     p class="mt-4 text-sm text-mute" { "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to get messages about new chapters." }

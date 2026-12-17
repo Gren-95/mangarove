@@ -13,9 +13,10 @@ you can use it next to any other Suwayomi client.
 - **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
   the one that comes next.
 - **Settings per device.** Image quality (original, up to 1080 px wide, or up to 540 px wide), page
-  width, gaps, cover size and more.
-- **Sidebar.** Categories and pages on the left; in the reader it lists the chapters. Phones get a
-  bottom bar instead.
+  width, gaps, cover size, buttons with or without text, a progress bar in the reader, and the page
+  the app opens on: the library, one category, Updates or another place.
+- **Sidebar.** Categories fold under the library and can have an icon; the other places can be
+  reordered and hidden. In the reader it lists the chapters. Phones get a bottom bar instead.
 - **Library.** Categories, sorting, instant search, and filters for unread, not started, downloaded,
   status and source. All of it is kept in the address, and remembered on the device.
 - **Browse.** Popular, latest and filtered titles of every source, or one search through all of them.
@@ -23,9 +24,11 @@ you can use it next to any other Suwayomi client.
 - **Updates.** New chapters by day, and a button to check for more.
 - **History and bookmarks.** Everything read recently, and chapters you marked.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
-- **Downloads.** Save chapters to the server, follow the queue, delete them again.
+- **Downloads.** Save chapters to the server, follow the queue, and free space again: delete the read
+  chapters or all of them, for one title or the whole library.
 - **Automation.** Keep the next chapters downloaded while reading, delete them when done, and get a
-  Telegram message about new chapters, with links, once they can really be opened.
+  Telegram message about new chapters, with links, once they can really be opened. Do not disturb
+  holds messages during the hours you choose.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 
@@ -56,7 +59,7 @@ docker run -d --name yomu \
 | `DATA_DIR` | `/data` | Small covers and the automation settings. The container user has id 3000 |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
-| `TZ` | UTC | Time zone for the updates page |
+| `TZ` | UTC | Time zone for the updates page and the do not disturb hours |
 
 The image is built for x86-64. Building runs the tests.
 

@@ -64,6 +64,27 @@ pub struct Id {
 pub struct Category {
     pub id: i64,
     pub name: String,
+    #[serde(default)]
+    pub meta: Vec<Meta>,
+}
+
+/// Where Yomu keeps the icon of a category, next to the settings of Suwayomi's own web page.
+pub const ICON_META: &str = "yomu_icon";
+
+impl Category {
+    pub fn icon(&self) -> Option<&str> {
+        self.meta.iter().find(|m| m.key == ICON_META).map(|m| m.value.as_str())
+    }
+}
+
+/// A downloaded chapter, for clearing space.
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Stored {
+    pub id: i64,
+    pub is_read: bool,
+    pub is_bookmarked: bool,
+    pub manga: Titled,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -182,6 +203,8 @@ pub struct Manga {
     pub genre: Vec<String>,
     pub status: String,
     pub source: Option<Source>,
+    /// The page of the title on the source's own site.
+    pub real_url: Option<String>,
     pub in_library: bool,
     pub initialized: bool,
     pub categories: Nodes<Id>,
@@ -268,7 +291,7 @@ impl Suwayomi {
 
     pub async fn manga(&self, id: i64) -> Res<Manga> {
         let query = format!(
-            "query($id:Int!){{manga(id:$id){{id title author description genre status inLibrary initialized \
+            "query($id:Int!){{manga(id:$id){{id title author description genre status realUrl inLibrary initialized \
              source{{displayName}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "id": id })).await?;
@@ -350,7 +373,7 @@ impl Suwayomi {
     }
 
     pub async fn categories(&self) -> Res<Vec<Category>> {
-        let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name}}}", json!({})).await?;
+        let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name meta{key value}}}}", json!({})).await?;
         parse(&data["categories"]["nodes"])
     }
 
@@ -388,6 +411,23 @@ impl Suwayomi {
         )
         .await
         .map(drop)
+    }
+
+    pub async fn set_category_icon(&self, id: i64, icon: &str) -> Res<()> {
+        let result = if icon.is_empty() {
+            self.gql(
+                "mutation($id:Int!,$k:String!){deleteCategoryMeta(input:{categoryId:$id,key:$k}){category{id}}}",
+                json!({ "id": id, "k": ICON_META }),
+            )
+            .await
+        } else {
+            self.gql(
+                "mutation($id:Int!,$k:String!,$v:String!){setCategoryMeta(input:{meta:{categoryId:$id,key:$k,value:$v}}){meta{key}}}",
+                json!({ "id": id, "k": ICON_META, "v": icon }),
+            )
+            .await
+        };
+        result.map(drop)
     }
 
     pub async fn assign_category(&self, manga: i64, category: i64, on: bool) -> Res<()> {
@@ -586,6 +626,14 @@ impl Suwayomi {
         )
         .await
         .map(drop)
+    }
+
+    /// Every chapter downloaded to the server.
+    pub async fn stored(&self) -> Res<Vec<Stored>> {
+        let data = self
+            .gql("{chapters(condition:{isDownloaded:true}){nodes{id isRead isBookmarked manga{id title}}}}", json!({}))
+            .await?;
+        parse(&data["chapters"]["nodes"])
     }
 
     pub async fn downloads(&self) -> Res<Vec<Download>> {
