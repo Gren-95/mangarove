@@ -3,6 +3,7 @@ pub mod automation;
 pub mod browse;
 pub mod categories;
 pub mod downloads;
+pub mod feeds;
 pub mod library;
 pub mod lists;
 pub mod moving;

@@ -21,3 +21,20 @@ if (automation) {
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));
 }
+
+/* ---- the secret address of feeds and dashboards ---- */
+document.addEventListener("click", async (e) => {
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.copy); copy.lastChild.textContent = "Copied"; } catch { copy.previousElementSibling.select(); }
+    return;
+  }
+  const button = e.target.closest("[data-feed-key]");
+  if (!button || (button.dataset.confirm && !confirm(button.dataset.confirm))) return;
+  try {
+    await send("/api/feeds", { op: button.dataset.feedKey });
+    location.reload();
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+});

@@ -38,6 +38,8 @@ pub struct App {
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
     /// Extensions being updated, and when updates were last looked for.
     pub source_updates: extensions::Updates,
+    /// The key of the read-only addresses for feed readers and dashboards.
+    pub feed_key: crate::feeds::Key,
     /// Waiting and failed downloads, for the menu.
     pub queue_counts: Cached<(usize, usize)>,
     /// Moving many titles to other sources.

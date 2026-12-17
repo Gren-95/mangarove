@@ -1,0 +1,191 @@
+//! /feed/<key>/…: the feed of new chapters, the status for dashboards, and covers for both. Only
+//! for reading, and only with the key; a wrong one gets the same answer as an unknown address.
+use crate::app::*;
+use crate::suwayomi::DEFAULT_CATEGORY;
+use axum::{
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use serde::{Deserialize, Serialize};
+use std::{hash::{Hash, Hasher}, sync::Arc};
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/feed/{key}/updates.xml", get(updates_feed))
+        .route("/feed/{key}/status.json", get(status))
+        .route("/feed/{key}/cover/{id}", get(cover))
+        .route("/api/feeds", post(change_key))
+}
+
+fn denied() -> Response {
+    StatusCode::NOT_FOUND.into_response()
+}
+
+/// Where Mangarove is, for the links in a feed: PUBLIC_URL, else the address it was asked on.
+fn site(app: &App, headers: &HeaderMap) -> String {
+    if !app.public_url.is_empty() {
+        return app.public_url.clone();
+    }
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("localhost");
+    let scheme = headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()).unwrap_or("http");
+    format!("{scheme}://{host}")
+}
+
+#[derive(Deserialize)]
+pub struct FeedQuery {
+    category: Option<i64>,
+    #[serde(default, deserialize_with = "crate::library::flag")]
+    group: bool,
+}
+
+pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(query): Query<FeedQuery>, headers: HeaderMap) -> Response {
+    if !app.feed_key.opens(&key) {
+        return denied();
+    }
+    let (updates, cards, categories) = match tokio::try_join!(app.latest_updates(), app.cards(), app.category_list()) {
+        Ok(((updates, _), cards, categories)) => (updates, cards, categories),
+        Err(cause) => return Failure(cause).into_response(),
+    };
+    let (updates, title) = match query.category {
+        Some(id) => match categories.iter().find(|c| c.id == id && c.id != DEFAULT_CATEGORY) {
+            Some(category) => (crate::feeds::in_category(updates, &cards, id), format!("New chapters in {}", category.name)),
+            None => return denied(),
+        },
+        None => (updates, "New chapters".to_string()),
+    };
+    let site = site(&app, &headers);
+    let (body, newest) = crate::feeds::atom(&title, &updates, &site, &format!("{site}/feed/{key}/cover"), query.group);
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    body.hash(&mut hasher);
+    let etag = format!("\"{:x}\"", hasher.finish());
+    // Feed readers ask often; when nothing changed the answer is empty.
+    if headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) == Some(etag.as_str()) {
+        return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
+    }
+    let modified = jiff::Timestamp::from_second(newest).unwrap_or_default().strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
+    let headers = [(header::CONTENT_TYPE, "application/atom+xml; charset=utf-8".to_string()), (header::ETAG, etag), (header::LAST_MODIFIED, modified)];
+    (headers, body).into_response()
+}
+
+/// Numbers for dashboards. The fields only change with a new version (see the README).
+#[derive(Serialize, Default)]
+pub struct Status {
+    version: u32,
+    suwayomi: bool,
+    titles: usize,
+    unread_chapters: i64,
+    titles_with_unread: usize,
+    new_today: usize,
+    downloads_waiting: usize,
+    downloads_failed: usize,
+    failing_titles: usize,
+    last_check: Option<String>,
+    categories: Vec<CategoryStatus>,
+    latest: Vec<Latest>,
+}
+
+#[derive(Serialize)]
+struct CategoryStatus {
+    id: i64,
+    name: String,
+    titles: usize,
+    unread_chapters: i64,
+    titles_with_unread: usize,
+}
+
+#[derive(Serialize)]
+struct Latest {
+    title: String,
+    chapter: String,
+    url: String,
+    at: String,
+}
+
+/// From what is kept in memory, so asking often costs nothing; still answers when Suwayomi is down.
+pub async fn status(State(app): Shared, Path(key): Path<String>, headers: HeaderMap) -> Response {
+    if !app.feed_key.opens(&key) {
+        return denied();
+    }
+    let check = tokio::time::timeout(std::time::Duration::from_secs(3), app.api.check()).await.ok().and_then(Result::ok);
+    let cards = match app.library.peek() {
+        Some(cards) => Some(cards),
+        None => app.cards().await.ok(),
+    };
+    let categories = app.categories.peek().unwrap_or_default();
+    let updates = app.updates.peek().map(|(u, _)| u).unwrap_or_default();
+    let (waiting, failed) = app.queue_counts.peek().unwrap_or_default();
+    let site = site(&app, &headers);
+    let today = jiff::Zoned::now().date();
+    let cards = cards.unwrap_or_default();
+    let count = |list: &[&crate::suwayomi::Card]| (list.iter().map(|c| c.unread_count).sum::<i64>(), list.iter().filter(|c| c.unread_count > 0).count());
+    let all: Vec<_> = cards.iter().collect();
+    let (unread, with_unread) = count(&all);
+    let status = Status {
+        version: 1,
+        suwayomi: check.is_some(),
+        titles: cards.len(),
+        unread_chapters: unread,
+        titles_with_unread: with_unread,
+        new_today: updates.iter().filter(|u| u.fetched_at.parse().ok().and_then(|s| jiff::Timestamp::from_second(s).ok())
+            .is_some_and(|t| t.to_zoned(jiff::tz::TimeZone::system()).date() == today)).count(),
+        downloads_waiting: waiting,
+        downloads_failed: failed,
+        failing_titles: check.as_ref().map_or(0, |c| c.failed.len()),
+        last_check: check.as_ref().and_then(|c| c.last).and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok()).map(|t| t.to_string()),
+        categories: categories
+            .iter()
+            .map(|c| {
+                let own: Vec<_> = cards.iter().filter(|card| card.is_in(c.id)).collect();
+                let (unread, with_unread) = count(&own);
+                CategoryStatus { id: c.id, name: c.name.clone(), titles: own.len(), unread_chapters: unread, titles_with_unread: with_unread }
+            })
+            .collect(),
+        latest: updates
+            .iter()
+            .take(5)
+            .map(|u| Latest {
+                title: u.manga.title.clone(),
+                chapter: u.name.clone(),
+                url: format!("{site}/r/{}", u.id),
+                at: jiff::Timestamp::from_second(u.fetched_at.parse().unwrap_or(0)).unwrap_or_default().to_string(),
+            })
+            .collect(),
+    };
+    ([(header::CACHE_CONTROL, "no-cache")], Json(status)).into_response()
+}
+
+pub async fn cover(State(app): Shared, Path((key, id)): Path<(String, i64)>) -> Response {
+    if !app.feed_key.opens(&key) {
+        return denied();
+    }
+    match app.covers.get(&app.api, id).await {
+        Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
+        Err(_) => denied(),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct KeyChange {
+    /// new: a new address (the old one stops working); remove: no address at all.
+    op: String,
+}
+
+pub async fn change_key(State(app): Shared, headers: HeaderMap, Json(change): Json<KeyChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match change.op.as_str() {
+        "new" => match app.feed_key.renew() {
+            Ok(_) => StatusCode::NO_CONTENT.into_response(),
+            Err(cause) => outcome(Err(cause)),
+        },
+        "remove" => {
+            app.feed_key.remove();
+            StatusCode::NO_CONTENT.into_response()
+        }
+        _ => StatusCode::BAD_REQUEST.into_response(),
+    }
+}

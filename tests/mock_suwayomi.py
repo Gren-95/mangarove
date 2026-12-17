@@ -39,6 +39,7 @@ AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak",
 
 # Titles with a role in the tests; tests/browser/fixtures.py names the same numbers.
 LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
+ODD_NAME = 12     # a title whose name needs escaping
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
 COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
@@ -53,6 +54,8 @@ def build():
         title = f"{FIRST[(mid * 7) % len(FIRST)]} {SECOND[(mid * 5) % len(SECOND)]}"
         if mid > 16:
             title += f" {['II', 'Returns', 'Stories', 'Zero', 'Remix'][mid % 5]}"
+        if mid == ODD_NAME:
+            title = 'Fish & Chips <Deluxe> "Edition"'  # for escaping
         count = {LONG_STRIP: 3, MIXED: 90, BIG: 1200, SPARE: 8, DUPLICATE_NUMBERS: 6}.get(mid, rng.randint(3, 40))
         genre = rng.sample(GENRES, rng.randint(2, 5))
         if mid == MANY_TAGS:
@@ -78,7 +81,8 @@ def build():
             if mid == DUPLICATE_NUMBERS and n in (3, 4):
                 number = 3.0  # two groups released chapter 3
             uploaded = added + n * DAY // 2
-            fetched = added + 60 if n < count - 2 or mid > 20 else NOW - (count - n) * 3600 - mid * 600
+            # The last three of each title came in one check, as Suwayomi stamps them.
+            fetched = added + 60 if n < count - 2 or mid > 20 else NOW - mid * 600
             chapters[cid] = {
                 "id": cid, "mangaId": mid, "name": f"Chapter {n if mid != DUPLICATE_NUMBERS else number:g}", "chapterNumber": number,
                 "sourceOrder": n, "isRead": n <= read_upto, "isDownloaded": mid == MIXED and n % 7 == 0,

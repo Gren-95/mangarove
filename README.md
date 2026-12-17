@@ -111,6 +111,52 @@ real library, and each file starts from the same data with a freshly started app
 on Linux. `bash tests/run.sh test_reader` runs one file; `SHOTS=1` also saves screenshots in
 `tests/shots`.
 
+## Feeds and dashboards
+
+Feed readers and dashboards cannot sign in, so Settings → Feeds makes an address with a long secret
+key, such as `https://manga.example.com/feed/<key>/updates.xml`. The key only opens these, only for
+reading; Make a new one ends the old address.
+
+- `updates.xml`: new chapters as an Atom feed. `?group=1` makes one entry of the chapters of a title
+  that came together; `?category=<id>` keeps one category. It sends `ETag` and `Last-Modified`.
+- `status.json`: numbers for dashboards. Fields (they only change with a new `version`):
+  `version`, `suwayomi` (answers), `titles`, `unread_chapters`, `titles_with_unread`, `new_today`,
+  `downloads_waiting`, `downloads_failed`, `failing_titles`, `last_check` (time or null),
+  `categories` (each with `id`, `name`, `titles`, `unread_chapters`, `titles_with_unread`) and
+  `latest` (the five newest chapters: `title`, `chapter`, `url`, `at`).
+
+Behind a proxy that asks for a login, let `/feed/` through without it. With Caddy:
+
+```caddy
+handle @mangarove {
+	@feed path /feed/*
+	handle @feed {
+		reverse_proxy mangarove:8080
+	}
+	handle {
+		# your login, then
+		reverse_proxy mangarove:8080
+	}
+}
+```
+
+For [Homepage](https://gethomepage.dev), a custom API widget:
+
+```yaml
+- Mangarove:
+    href: https://manga.example.com
+    widget:
+      type: customapi
+      url: https://manga.example.com/feed/<key>/status.json
+      mappings:
+        - field: titles_with_unread
+          label: To read
+        - field: new_today
+          label: New today
+        - field: downloads_waiting
+          label: Downloading
+```
+
 ## Health checks
 
 The image has a Docker `HEALTHCHECK`: `mangarove --health` asks the running server over the socket

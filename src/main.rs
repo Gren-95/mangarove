@@ -11,6 +11,7 @@ mod chapters;
 mod decode;
 mod extensions;
 mod failure;
+mod feeds;
 mod filters;
 mod health;
 mod images;
@@ -70,6 +71,7 @@ async fn main() {
         source_status: status::Statuses::default(),
         moves: moves::Moves::new(data.join("moves.json")),
         queue_counts: Cached::new(),
+        feed_key: feeds::Key::new(data.join("feed-key")),
         api,
     });
     // Ready before the first visit.
@@ -94,6 +96,7 @@ async fn main() {
         .merge(pages::downloads::routes())
         .merge(pages::system::routes())
         .merge(pages::settings::routes())
+        .merge(pages::feeds::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
