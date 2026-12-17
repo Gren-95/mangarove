@@ -22,6 +22,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/updates", get(updates_page))
         .route("/updates/status", get(update_status))
         .route("/api/check", post(check))
+        .route("/api/check-settings", post(change_check_settings))
         .route("/history", get(history))
         .route("/bookmarks", get(bookmarks))
 }
@@ -43,13 +44,16 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
             app.api.updates(query.from.min(1_000_000)).await
         }
     };
-    let ((mut updates, older), status) = tokio::try_join!(feed, app.api.check())?;
+    let ((mut updates, older), status, rules, categories, cards) =
+        tokio::try_join!(feed, app.api.check(), app.api.check_settings(), app.api.categories(), app.cards())?;
     if query.unread {
         updates.retain(|update| !update.is_read);
     }
     let now = jiff::Zoned::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
-    Ok(updates_view(&days, &status, older, query.unread, &app.frame(settings).await).into_response())
+    let skipped: Vec<(Titled, String)> = status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
+    let what = what_is_checked(&rules, &categories, status.last, &skipped);
+    Ok(updates_view(&days, &status, older, query.unread, what, &app.frame(settings).await).into_response())
 }
 
 pub async fn update_status(State(app): Shared) -> Result<Response, Failure> {
@@ -64,13 +68,125 @@ pub async fn update_status(State(app): Shared) -> Result<Response, Failure> {
 #[derive(Deserialize)]
 pub struct CheckBody {
     run: bool,
+    /// Only the titles of these categories.
+    #[serde(default)]
+    categories: Vec<i64>,
 }
 
 pub async fn check(State(app): Shared, headers: HeaderMap, Json(body): Json<CheckBody>) -> Response {
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    outcome(if body.run { app.api.start_check().await } else { app.api.stop_check().await })
+    outcome(match (body.run, body.categories.is_empty()) {
+        (true, true) => app.api.start_check().await,
+        (true, false) => app.api.start_check_of(&body.categories).await,
+        (false, _) => app.api.stop_check().await,
+    })
+}
+
+/// Changes Suwayomi's check and download settings; only the fields given.
+pub async fn change_check_settings(State(app): Shared, headers: HeaderMap, Json(changes): Json<serde_json::Value>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let current = match app.api.check_settings().await {
+        Ok(current) => current,
+        Err(cause) => return outcome(Err(cause)),
+    };
+    let mut merged = serde_json::to_value(&current).unwrap_or_default();
+    for (key, value) in changes.as_object().into_iter().flatten() {
+        if merged.get(key).is_some() {
+            merged[key] = value.clone();
+        }
+    }
+    let Ok(next) = serde_json::from_value::<CheckSettings>(merged) else { return StatusCode::BAD_REQUEST.into_response() };
+    if !INTERVALS.contains(&(next.global_update_interval as u32)) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    outcome(app.api.set_check_settings(&next).await)
+}
+
+/// Hours between checks on offer; 0 is never.
+const INTERVALS: [u32; 6] = [0, 6, 12, 24, 48, 168];
+
+/// Why the last check left a title out, as far as the rules tell.
+fn why_skipped(id: i64, cards: &[Card], categories: &[Category], rules: &CheckSettings) -> String {
+    let Some(card) = cards.iter().find(|c| c.id == id) else { return "Not in the library".into() };
+    let mut why = Vec::new();
+    for category in categories.iter().filter(|c| c.include_in_update == "EXCLUDE" && card.is_in(c.id)) {
+        why.push(format!("in {}, which is never checked", category.name));
+    }
+    if rules.exclude_completed && library::status(&card.status) == "Completed" {
+        why.push("completed".into());
+    }
+    if rules.exclude_not_started && card.last_read_chapter.is_none() {
+        why.push("not started".into());
+    }
+    if rules.exclude_entry_with_unread_chapters && card.unread_count > 0 {
+        why.push("has unread chapters".into());
+    }
+    if why.is_empty() { "Left out by Suwayomi".into() } else { capitalize(&why.join(", ")) }
+}
+
+fn capitalize(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| first.to_uppercase().collect::<String>() + chars.as_str())
+}
+
+/// How often Suwayomi checks, what it leaves out, and why titles were left out last time.
+fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<i64>, skipped: &[(Titled, String)]) -> Markup {
+    let hours = rules.global_update_interval as u32;
+    let next = last.filter(|_| hours > 0).and_then(|ms| jiff::Timestamp::from_millisecond(ms + i64::from(hours) * 3_600_000).ok());
+    let rule = |name: &str, label: &str, on: bool| html! {
+        label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+            input type="checkbox" class="size-5 accent-obi" data-rule=(name) checked[on] autocomplete="off"; (label)
+        }
+    };
+    html! {
+        details id="what-is-checked" class="mt-4 rounded-md bg-panel px-4 text-sm" {
+            summary class="cursor-pointer py-3 font-semibold" {
+                "What is checked, and how often"
+                span class="font-normal text-mute" {
+                    @if hours == 0 { " · never by itself" } @else { " · every " (hours) " hours" }
+                    @if let Some(next) = next { ", next about " (next.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M")) }
+                }
+            }
+            div class="pb-4" {
+                p class="text-mute" { "These are Suwayomi's settings, so they count there too." }
+                label class="mt-3 flex items-center gap-3" {
+                    span class="flex-1" { "Check by itself" }
+                    select class=(MENU) data-rule="globalUpdateInterval" autocomplete="off" {
+                        @for h in INTERVALS { option value=(h) selected[h == hours] { (match h { 0 => "Never".to_string(), 24 => "Daily".into(), 168 => "Weekly".into(), h => format!("Every {h} hours") }) } }
+                    }
+                }
+                h3 class="mt-4 font-semibold" { "Leave out titles that are" }
+                (rule("excludeCompleted", "Completed", rules.exclude_completed))
+                (rule("excludeNotStarted", "Not started", rules.exclude_not_started))
+                (rule("excludeEntryWithUnreadChapters", "Still with unread chapters", rules.exclude_entry_with_unread_chapters))
+                h3 class="mt-4 font-semibold" { "Categories" }
+                ul {
+                    @for category in categories {
+                        li class="flex min-h-11 items-center gap-2" {
+                            span class="flex-1" { (category.name) }
+                            (crate::pages::downloads::include_choice(category, "update"))
+                            button class=(BUTTON) data-check-category=(category.id) title={ "Check only " (category.name) " now" } { (icon!("arrow-repeat")) "Check" }
+                        }
+                    }
+                }
+                @if !skipped.is_empty() {
+                    h3 class="mt-4 font-semibold" { "Left out of the last check" }
+                    ul {
+                        @for (title, why) in skipped {
+                            li class="flex items-baseline gap-3 py-1" {
+                                a class="min-w-0 flex-1 truncate hover:text-obi" href={ "/m/" (title.id) } { (title.title) }
+                                span class="text-mute" { (why) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -93,11 +209,12 @@ pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Respons
     Ok(bookmarks_page(&days, &app.frame(settings).await).into_response())
 }
 
-pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, frame: &Frame) -> Markup {
+pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Markup, frame: &Frame) -> Markup {
     layout("Updates", Place::Updates, frame, &View::default(), &["updates.js"], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Updates" }
             div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
+            (what)
             div class="mt-3" { (unread_toggle("/updates", only_unread)) }
             @if days.is_empty() {
                 p class=(EMPTY) { @if only_unread { "No unread chapters here." } @else { "No new chapters yet. Use Check now to look for some." } }

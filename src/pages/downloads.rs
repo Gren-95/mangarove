@@ -21,12 +21,104 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/downloads", get(downloads))
         .route("/downloads/list", get(download_list))
         .route("/api/prune", post(prune_downloads))
+        .route("/api/downloads", post(control_downloads))
+        .route("/api/categories/include", post(category_include))
 }
 
 pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    let (queue, stored) = tokio::try_join!(app.api.downloads(), app.api.stored())?;
+    let (queue, stored, running, categories, rules) =
+        tokio::try_join!(app.api.downloads(), app.api.stored(), app.api.downloader_running(), app.api.categories(), app.api.check_settings())?;
     let shelf = prune::summary(&stored);
-    Ok(downloads_page(&queue, &shelf, &app.frame(settings).await).into_response())
+    let ahead = app.automation.config().await.ahead;
+    let mut frame = app.frame(settings).await;
+    // The queue is here already, so the menu counts it as it is now.
+    let failed = queue.iter().filter(|d| d.state == "ERROR").count();
+    frame.downloads = (queue.len() - failed, failed);
+    let page = downloads_page(&queue, running, &shelf, &categories, rules.auto_download_new_chapters, ahead, &frame);
+    Ok(page.into_response())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum QueueChange {
+    Start,
+    Stop,
+    Clear,
+    /// Every chapter of a title to the front, in reading order.
+    First { manga: i64 },
+    CancelTitle { manga: i64 },
+    Move { chapter: i64, to: usize },
+    /// Failed ones: out of the queue and in again, so they are tried anew.
+    Retry { chapters: Vec<i64> },
+}
+
+pub async fn control_downloads(State(app): Shared, headers: HeaderMap, Json(change): Json<QueueChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match change {
+        QueueChange::Start => app.api.downloader("start").await,
+        QueueChange::Stop => app.api.downloader("stop").await,
+        QueueChange::Clear => app.api.downloader("clear").await,
+        QueueChange::Move { chapter, to } => app.api.reorder_download(chapter, to).await,
+        QueueChange::First { manga } | QueueChange::CancelTitle { manga } => match app.api.downloads().await {
+            Ok(queue) => {
+                let own: Vec<i64> = queue.iter().filter(|d| d.manga.id == manga).map(|d| d.chapter.id).collect();
+                if matches!(change, QueueChange::CancelTitle { .. }) {
+                    app.api.cancel_download(&own).await
+                } else {
+                    let mut result = Ok(());
+                    for (place, chapter) in own.iter().enumerate() {
+                        result = result.and(app.api.reorder_download(*chapter, place).await);
+                    }
+                    result
+                }
+            }
+            Err(cause) => Err(cause),
+        },
+        QueueChange::Retry { chapters } => match app.api.cancel_download(&chapters).await {
+            Ok(()) => app.api.download(&chapters).await,
+            Err(cause) => Err(cause),
+        },
+    };
+    app.queue_counts.forget();
+    outcome(result)
+}
+
+#[derive(Deserialize)]
+pub struct Include {
+    id: i64,
+    /// update or download
+    what: String,
+    /// INCLUDE, EXCLUDE or UNSET
+    value: String,
+}
+
+/// Whether Suwayomi checks, or downloads new chapters of, the titles of a category.
+pub async fn category_include(State(app): Shared, headers: HeaderMap, Json(body): Json<Include>) -> Response {
+    let field = match body.what.as_str() {
+        "update" => "includeInUpdate",
+        "download" => "includeInDownload",
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    if !is_own_request(&headers) || !["INCLUDE", "EXCLUDE", "UNSET"].contains(&body.value.as_str()) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = app.api.set_category_include(body.id, field, &body.value).await;
+    app.forget();
+    outcome(result)
+}
+
+/// Always, never, or as Suwayomi decides, for one category.
+pub fn include_choice(category: &Category, what: &str) -> Markup {
+    let current = if what == "update" { &category.include_in_update } else { &category.include_in_download };
+    html! {
+        select class=(MENU) data-include=(what) data-category=(category.id) aria-label={ (category.name) } autocomplete="off" {
+            option value="UNSET" selected[current == "UNSET"] { "As usual" }
+            option value="INCLUDE" selected[current == "INCLUDE"] { "Always" }
+            option value="EXCLUDE" selected[current == "EXCLUDE"] { "Never" }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -54,17 +146,49 @@ pub async fn prune_downloads(State(app): Shared, headers: HeaderMap, Json(body):
 }
 
 pub async fn download_list(State(app): Shared) -> Result<Response, Failure> {
-    Ok(queue_list(&app.api.downloads().await?).into_response())
+    let (queue, running) = tokio::try_join!(app.api.downloads(), app.api.downloader_running())?;
+    Ok(queue_list(&queue, running).into_response())
 }
 
-pub fn downloads_page(queue: &[Download], stored: &[prune::Title], frame: &Frame) -> Markup {
+pub fn downloads_page(
+    queue: &[Download],
+    running: bool,
+    stored: &[prune::Title],
+    categories: &[Category],
+    auto_download: bool,
+    ahead: usize,
+    frame: &Frame,
+) -> Markup {
     let total: usize = stored.iter().map(|t| t.total).sum();
     let read: usize = stored.iter().map(|t| t.read).sum();
     let chapters = |n: usize| if n == 1 { "1 chapter".to_string() } else { format!("{n} chapters") };
     layout("Downloads", Place::Downloads, frame, &View::default(), &["downloads.js"], html! {
         main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
-            div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue)) }
+            div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
+            section class="mt-10" {
+                h2 class="border-b border-line pb-2 font-bold" { "New chapters" }
+                p class="mt-3 text-sm text-mute" {
+                    "Two things download chapters by themselves. "
+                    b class="text-paper" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
+                    b class="text-paper" { "Mangarove" } " keeps the next "
+                    @if ahead == 0 { "chapters" } @else { (ahead) }
+                    " chapters downloaded while you read, under " a class="underline" href="/automation" { "Automation" } @if ahead == 0 { " (now off)" } "."
+                }
+                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                    input type="checkbox" id="auto-download" class="size-5 accent-obi" checked[auto_download] autocomplete="off";
+                    "Suwayomi downloads new chapters"
+                }
+                @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
+                ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
+                    @for category in &own {
+                        li class="flex min-h-11 items-center gap-3 text-sm" {
+                            span class="flex-1" { (category.name) }
+                            (include_choice(category, "download"))
+                        }
+                    }
+                }
+            }
             section id="stored" class="mt-10" {
                 h2 class="border-b border-line pb-2 font-bold" { "On the server" }
                 @if stored.is_empty() {
@@ -104,20 +228,62 @@ pub fn downloads_page(queue: &[Download], stored: &[prune::Title], frame: &Frame
     })
 }
 
-pub fn queue_list(queue: &[Download]) -> Markup {
+/// The queue by title, in its order, with the controls for it.
+pub fn queue_list(queue: &[Download], running: bool) -> Markup {
+    let failed: Vec<&Download> = queue.iter().filter(|d| d.state == "ERROR").collect();
+    let mut titles: Vec<(i64, &str, Vec<(usize, &Download)>)> = Vec::new();
+    for (place, item) in queue.iter().enumerate() {
+        match titles.iter_mut().find(|(id, ..)| *id == item.manga.id) {
+            Some((_, _, items)) => items.push((place, item)),
+            None => titles.push((item.manga.id, &item.manga.title, vec![(place, item)])),
+        }
+    }
     html! {
-        @if queue.is_empty() { p class=(EMPTY) { "Nothing is downloading. Open a title to save chapters to the server." } }
-        ul {
-            @for item in queue {
-                li class="flex items-center gap-3 border-b border-line py-3" data-id=(item.chapter.id) {
-                    div class="min-w-0 flex-1" {
-                        a class="block truncate font-semibold hover:text-obi" href={ "/m/" (item.manga.id) } { (item.manga.title) }
-                        p class="truncate text-sm text-mute" {
-                            @if item.state == "ERROR" { "Failed: " } (item.chapter.name)
-                        }
-                        progress class="mt-2 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
+        div class="flex flex-wrap items-center gap-2 text-sm" data-running[running] {
+            p class="min-w-0 flex-1 text-mute" {
+                @if queue.is_empty() { "Nothing is waiting." }
+                @else {
+                    (queue.len() - failed.len()) " waiting"
+                    @if !failed.is_empty() { ", " span class="text-obi" { (failed.len()) " failed" } }
+                    @if !running { ". Paused." }
+                }
+            }
+            @if !queue.is_empty() {
+                @if running { button class=(BUTTON) data-queue="stop" { (icon!("pause-circle")) "Pause" } }
+                @else { button class={ (BUTTON) " border border-obi" } data-queue="start" { (icon!("play-fill")) "Go on" } }
+                @if !failed.is_empty() {
+                    button class=(BUTTON) data-queue="retry" data-chapters=(failed.iter().map(|d| d.chapter.id.to_string()).collect::<Vec<_>>().join(",")) {
+                        (icon!("arrow-repeat")) "Try all again"
                     }
-                    button class=(BUTTON) data-do="cancel" aria-label="Cancel download" { (icon!("x-lg")) }
+                }
+                button class=(BUTTON) data-queue="clear" data-confirm={ "Take all " (queue.len()) " chapters out of the queue?" } { (icon!("x-lg")) "Clear" }
+            }
+        }
+        @if queue.is_empty() { p class=(EMPTY) { "Open a title to save chapters to the server." } }
+        @for (manga, title, items) in &titles {
+            section class="mt-4" data-manga=(manga) {
+                div class="flex items-center gap-1 border-b border-line pb-1" {
+                    a class="min-w-0 flex-1 truncate font-semibold hover:text-obi" href={ "/m/" (manga) } { (title) }
+                    @if items[0].0 > 0 { button class=(BUTTON) data-queue="first" title="Download these first" { (icon!("arrow-up")) "First" } }
+                    button class=(BUTTON) data-queue="cancel_title" title="Cancel all of this title" aria-label={ "Cancel all of " (title) } { (icon!("x-lg")) }
+                }
+                ul {
+                    @for (place, item) in items {
+                        li class="queue-row flex items-center gap-2 py-2" draggable="true" data-id=(item.chapter.id) data-place=(place) {
+                            span class="drag cursor-grab px-1 text-mute" aria-hidden="true" { "⠿" }
+                            div class="min-w-0 flex-1" {
+                                p class="truncate text-sm" {
+                                    (item.chapter.name)
+                                    @if item.state == "ERROR" { span class="text-obi" { " · failed" @if item.tries > 0 { " after " (item.tries) @if item.tries == 1 { " try" } @else { " tries" } } } }
+                                }
+                                progress class="mt-1 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
+                            }
+                            @if item.state == "ERROR" { button class=(BUTTON) data-queue="retry" data-chapters=(item.chapter.id) { "Try again" } }
+                            button class=(BUTTON) data-queue="up" aria-label={ "Earlier: " (item.chapter.name) } disabled[*place == 0] { (icon!("arrow-up")) }
+                            button class=(BUTTON) data-queue="down" aria-label={ "Later: " (item.chapter.name) } disabled[*place + 1 == queue.len()] { (icon!("arrow-down")) }
+                            button class=(BUTTON) data-do="cancel" aria-label={ "Cancel " (item.chapter.name) } { (icon!("x-lg")) }
+                        }
+                    }
                 }
             }
         }

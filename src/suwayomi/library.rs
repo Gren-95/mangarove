@@ -38,9 +38,16 @@ pub struct Id {
 }
 
 #[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct Category {
     pub id: i64,
     pub name: String,
+    /// INCLUDE, EXCLUDE or UNSET: whether Suwayomi checks its titles for new chapters.
+    #[serde(default = "unset")]
+    pub include_in_update: String,
+    /// The same for downloading new chapters by itself.
+    #[serde(default = "unset")]
+    pub include_in_download: String,
     #[serde(default)]
     pub meta: Vec<Meta>,
 }
@@ -111,6 +118,10 @@ pub struct Nodes<T> {
 #[serde(rename_all = "camelCase")]
 pub struct LastRead {
     pub last_read_at: String,
+}
+
+fn unset() -> String {
+    "UNSET".into()
 }
 
 /// A chapter of one of several titles, for changing them all at once.
@@ -199,7 +210,7 @@ impl Suwayomi {
     }
 
     pub async fn categories(&self) -> Res<Vec<Category>> {
-        let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name meta{key value}}}}", json!({})).await?;
+        let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name includeInUpdate includeInDownload meta{key value}}}}", json!({})).await?;
         parse(&data["categories"]["nodes"])
     }
 
@@ -207,6 +218,17 @@ impl Suwayomi {
         self.gql(
             "mutation($n:String!){createCategory(input:{name:$n}){category{id}}}",
             json!({ "n": name }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// `field` is includeInUpdate or includeInDownload; `value` INCLUDE, EXCLUDE or UNSET.
+    pub async fn set_category_include(&self, id: i64, field: &str, value: &str) -> Res<()> {
+        let patch = json!({ field: value });
+        self.gql(
+            "mutation($id:Int!,$p:UpdateCategoryPatchInput!){updateCategory(input:{id:$id,patch:$p}){category{id}}}",
+            json!({ "id": id, "p": patch }),
         )
         .await
         .map(drop)

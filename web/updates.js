@@ -21,3 +21,22 @@ actions.check = async (button) => {
   await send("/api/check", { run: button.dataset.check === "run" });
   setTimeout(pollCheck, 500);
 };
+
+/* ---- what is checked: Suwayomi's own rules ---- */
+const rules = document.getElementById("what-is-checked");
+rules?.addEventListener("change", async ({ target }) => {
+  const name = target.dataset.rule;
+  if (!name) return;
+  target.disabled = true;
+  try {
+    await send("/api/check-settings", { [name]: target.type === "checkbox" ? target.checked : +target.value });
+  } catch {
+    if (target.type === "checkbox") target.checked = !target.checked;
+    alert("That did not work. Please try again.");
+  }
+  target.disabled = false;
+});
+actions.checkCategory = async (button) => {
+  await send("/api/check", { run: true, categories: [+button.dataset.checkCategory] });
+  setTimeout(pollCheck, 500);
+};

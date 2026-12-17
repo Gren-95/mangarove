@@ -40,3 +40,15 @@ addEventListener("pageshow", () => {
     menu.selectedIndex = Math.max(0, [...menu.options].findIndex((option) => option.defaultSelected));
   }
 });
+
+/* ---- always, never or as usual: what Suwayomi does with a category ---- */
+document.addEventListener("change", async ({ target }) => {
+  if (!target.matches("select[data-include]")) return;
+  target.disabled = true;
+  try {
+    await send("/api/categories/include", { id: +target.dataset.category, what: target.dataset.include, value: target.value });
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+  target.disabled = false;
+});

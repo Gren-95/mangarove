@@ -38,6 +38,8 @@ pub struct App {
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
     /// Extensions being updated, and when updates were last looked for.
     pub source_updates: extensions::Updates,
+    /// Waiting and failed downloads, for the menu.
+    pub queue_counts: Cached<(usize, usize)>,
     /// Moving many titles to other sources.
     pub moves: crate::moves::Moves,
     /// Whether each source answers.
@@ -70,7 +72,20 @@ impl App {
                 Err(_) => return Frame { settings, ..Frame::default() },
             },
         };
-        shelve(&cards, categories, settings)
+        let mut frame = shelve(&cards, categories, settings);
+        frame.downloads = self.queue_count().await;
+        frame
+    }
+
+    /// Waiting and failed downloads. A value known already is used at once (and refreshed in the
+    /// background when old); only the very first answer is waited for, and not long.
+    async fn queue_count(&self) -> (usize, usize) {
+        let fetch = self.queue_counts.get(&self.api, |api| async move {
+            let queue = api.downloads().await?;
+            let failed = queue.iter().filter(|d| d.state == "ERROR").count();
+            Ok((queue.len() - failed, failed))
+        });
+        tokio::time::timeout(std::time::Duration::from_millis(300), fetch).await.ok().and_then(Result::ok).unwrap_or_default()
     }
 
     pub fn forget(&self) {
@@ -119,7 +134,7 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Frame { total: cards.len(), tabs, settings }
+    Frame { total: cards.len(), tabs, settings, downloads: (0, 0) }
 }
 
 pub type Shared = State<Arc<App>>;

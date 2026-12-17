@@ -113,6 +113,8 @@ pub enum Place {
 #[derive(Default)]
 pub struct Frame {
     pub total: usize,
+    /// Downloads waiting and failed, shown next to Downloads in the menu.
+    pub downloads: (usize, usize),
     pub tabs: Vec<(usize, Category)>,
     pub settings: Settings,
 }
@@ -203,7 +205,14 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 }
                 div class="mt-4" {
                     @for (label, path, icon, target) in &shown {
-                        a class="side-link" href=(path) aria-current=[is_here(*target)] { (icon) (label) }
+                        a class="side-link" href=(path) aria-current=[is_here(*target)] {
+                            (icon) span class="flex-1" { (label) }
+                            @if *target == Place::Downloads && frame.downloads != (0, 0) {
+                                span class="tabular-nums" title={ (frame.downloads.0) " waiting, " (frame.downloads.1) " failed" } {
+                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-obi" { " · " (frame.downloads.1) " failed" } }
+                                }
+                            }
+                        }
                     }
                 }
             }

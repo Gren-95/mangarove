@@ -13,6 +13,9 @@ pub struct Stored {
 
 #[derive(Deserialize, Clone)]
 pub struct Download {
+    /// How often it was tried; a failed one says so.
+    #[serde(default)]
+    pub tries: i64,
     pub progress: f64,
     pub state: String,
     pub chapter: Named,
@@ -67,9 +70,36 @@ impl Suwayomi {
         parse(&data["chapters"]["nodes"])
     }
 
+    /// Whether the downloader is working (STARTED) or paused (STOPPED).
+    pub async fn downloader_running(&self) -> Res<bool> {
+        let data = self.gql("{downloadStatus{state}}", json!({})).await?;
+        Ok(data["downloadStatus"]["state"] == "STARTED")
+    }
+
+    /// startDownloader, stopDownloader or clearDownloader.
+    pub async fn downloader(&self, what: &str) -> Res<()> {
+        let mutation = match what {
+            "start" => "mutation{startDownloader(input:{}){downloadStatus{state}}}",
+            "stop" => "mutation{stopDownloader(input:{}){downloadStatus{state}}}",
+            "clear" => "mutation{clearDownloader(input:{}){downloadStatus{state}}}",
+            _ => return Err("Unknown downloader action".into()),
+        };
+        self.gql(mutation, json!({})).await.map(drop)
+    }
+
+    /// Moves a queued chapter to this place, counted from 0.
+    pub async fn reorder_download(&self, chapter: i64, to: usize) -> Res<()> {
+        self.gql(
+            "mutation($id:Int!,$to:Int!){reorderChapterDownload(input:{chapterId:$id,to:$to}){downloadStatus{state}}}",
+            json!({ "id": chapter, "to": to }),
+        )
+        .await
+        .map(drop)
+    }
+
     pub async fn downloads(&self) -> Res<Vec<Download>> {
         let data = self
-            .gql("{downloadStatus{queue{progress state chapter{id name} manga{id title}}}}", json!({}))
+            .gql("{downloadStatus{queue{progress state tries chapter{id name} manga{id title}}}}", json!({}))
             .await?;
         parse(&data["downloadStatus"]["queue"])
     }

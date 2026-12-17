@@ -163,6 +163,9 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     if result.is_ok() {
         app.saving.mark_changed();
     }
+    if matches!(body.action, Action::Download | Action::Cancel | Action::Delete) {
+        app.queue_counts.forget();
+    }
     app.forget();
     outcome(result)
 }

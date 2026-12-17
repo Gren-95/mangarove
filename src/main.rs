@@ -69,6 +69,7 @@ async fn main() {
         source_updates: extensions::Updates::default(),
         source_status: status::Statuses::default(),
         moves: moves::Moves::new(data.join("moves.json")),
+        queue_counts: Cached::new(),
         api,
     });
     // Ready before the first visit.

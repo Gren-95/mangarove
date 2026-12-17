@@ -14,6 +14,7 @@ Test hooks (not part of Suwayomi):
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
         "fail_refresh": [<title id>]  asking these titles' source for new details fails
+        "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
     POST /__extensions [..]  replace the installed extensions
@@ -45,8 +46,8 @@ COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, 
 
 def build():
     rng = random.Random(42)
-    categories = [{"id": 0, "name": "Default", "order": 0, "meta": []}, {"id": 1, "name": "Reading", "order": 1, "meta": []},
-                  {"id": 2, "name": "Finished", "order": 2, "meta": []}, {"id": 3, "name": "Later", "order": 3, "meta": []}]
+    categories = [{"id": i, "name": name, "order": i, "meta": [], "includeInUpdate": "UNSET", "includeInDownload": "UNSET"}
+                  for i, name in enumerate(["Default", "Reading", "Finished", "Later"])]
     mangas, chapters = {}, {}
     for mid in range(1, 56):
         title = f"{FIRST[(mid * 7) % len(FIRST)]} {SECOND[(mid * 5) % len(SECOND)]}"
@@ -101,7 +102,10 @@ def build():
     extensions = [{"pkgName": s["pkg"], "name": s["name"], "versionName": "1.4.2", "hasUpdate": False, "isObsolete": False,
                    "isInstalled": True, "lang": "en"} for s in SOURCES]
     return {"mangas": mangas, "chapters": chapters, "categories": categories, "extensions": extensions,
-            "downloads": [], "log": [], "faults": {}, "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600},
+            "downloads": [], "downloader": "STARTED", "log": [], "faults": {},
+            "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600, "updates": []},
+            "settings": {"globalUpdateInterval": 12.0, "excludeCompleted": True, "excludeNotStarted": True,
+                         "excludeEntryWithUnreadChapters": False, "autoDownloadNewChapters": False},
             "global_meta": {}}
 
 
@@ -173,7 +177,8 @@ def manga_obj(m, with_chapters):
 
 
 def category_obj(c):
-    return {"id": c["id"], "name": c["name"], "order": c["order"], "meta": c["meta"], "default": c["id"] == 0}
+    return {"id": c["id"], "name": c["name"], "order": c["order"], "meta": c["meta"], "default": c["id"] == 0,
+            "includeInUpdate": c["includeInUpdate"], "includeInDownload": c["includeInDownload"]}
 
 
 def filters():
@@ -247,11 +252,16 @@ def answer(query, v):
     if "lastUpdateTimestamp" in q:
         ch = s["check"]
         return {"lastUpdateTimestamp": {"timestamp": str(ch["last"] * 1000)},
-                "libraryUpdateStatus": {"jobsInfo": {"isRunning": ch["running"], "totalJobs": ch["total"], "finishedJobs": ch["finished"]}, "mangaUpdates": []}}, None
-    if "downloadStatus{queue" in q:
-        queue = [{"progress": d["progress"], "state": d["state"], "chapter": {"id": d["id"], "name": s["chapters"][d["id"]]["name"]},
-                  "manga": manga_brief(s["mangas"][s["chapters"][d["id"]]["mangaId"]])} for d in s["downloads"]]
-        return {"downloadStatus": {"queue": queue}}, None
+                "libraryUpdateStatus": {"jobsInfo": {"isRunning": ch["running"], "totalJobs": ch["total"], "finishedJobs": ch["finished"]},
+                                        "mangaUpdates": ch["updates"]}}, None
+    if "{settings{" in q and not is_change:
+        return {"settings": s["settings"]}, None
+    if "downloadStatus{queue" in q and not is_change:
+        queue = [{"progress": d["progress"], "state": d["state"], "tries": d.get("tries", 0), "position": i, "chapter": {"id": d["id"], "name": s["chapters"][d["id"]]["name"]},
+                  "manga": manga_brief(s["mangas"][s["chapters"][d["id"]]["mangaId"]])} for i, d in enumerate(s["downloads"])]
+        return {"downloadStatus": {"queue": queue, "state": s["downloader"]}}, None
+    if "downloadStatus{state}" in q and not is_change:
+        return {"downloadStatus": {"state": s["downloader"]}}, None
     if "extensions(condition" in q:
         return {"extensions": {"nodes": s["extensions"]}}, None
     if "mangaId:{in:" in q:
@@ -304,8 +314,28 @@ def answer(query, v):
             c["order"] = i
         return {"updateCategoryOrder": {"categories": [{"id": c["id"]} for c in own]}}, None
     if "updateCategory(" in q:
-        next(c for c in s["categories"] if c["id"] == v["id"])["name"] = v["n"]
+        category = next(c for c in s["categories"] if c["id"] == v["id"])
+        if "p" in v:
+            category.update({k: v["p"][k] for k in ("includeInUpdate", "includeInDownload", "name") if k in v["p"]})
+        else:
+            category["name"] = v["n"]
         return {"updateCategory": {"category": {"id": v["id"]}}}, None
+    if "setSettings" in q:
+        s["settings"].update({k: val for k, val in v["s"].items() if k in s["settings"]})
+        return {"setSettings": {"settings": s["settings"]}}, None
+    if "startDownloader" in q or "stopDownloader" in q:
+        s["downloader"] = "STARTED" if "startDownloader" in q else "STOPPED"
+        return {"ok": {"downloadStatus": {"state": s["downloader"]}}}, None
+    if "clearDownloader" in q:
+        s["downloads"] = []
+        return {"clearDownloader": {"downloadStatus": {"state": s["downloader"]}}}, None
+    if "reorderChapterDownload" in q:
+        queue = s["downloads"]
+        moving = next((d for d in queue if d["id"] == v["id"]), None)
+        if moving:
+            queue.remove(moving)
+            queue.insert(min(v["to"], len(queue)), moving)
+        return {"reorderChapterDownload": {"downloadStatus": {"state": s["downloader"]}}}, None
     if "deleteCategory(" in q:
         s["categories"] = [c for c in s["categories"] if c["id"] != v["id"]]
         for m in s["mangas"].values():
@@ -350,7 +380,7 @@ def answer(query, v):
             s["chapters"][cid]["isDownloaded"] = False
         return {"deleteDownloadedChapters": {"chapters": [{"id": i} for i in v["ids"]]}}, None
     if "updateLibrary" in q:
-        start_check()
+        start_check(v.get("c") or [])
         return {"updateLibrary": {"updateStatus": {"jobsInfo": {"isRunning": True}}}}, None
     if "updateStop" in q:
         s["check"]["running"] = False
@@ -382,10 +412,22 @@ def apply_chapter(ids, patch):
             c["isBookmarked"] = patch["isBookmarked"]
 
 
-def start_check():
-    """A check that takes two seconds and finds one new chapter."""
+def start_check(categories=()):
+    """A check that takes two seconds and finds one new chapter. Titles the rules leave out are
+    skipped, as Suwayomi does; with categories, only their titles are looked at."""
     check = STATE["check"]
-    check.update(running=True, finished=0, total=IN_LIBRARY)
+    rules, s = STATE["settings"], STATE
+    updates = []
+    for m in s["mangas"].values():
+        if not m["inLibrary"] or (categories and not any(c in m["categories"] for c in categories)):
+            continue
+        own = chapters_of(m["id"])
+        excluded = any(c["includeInUpdate"] == "EXCLUDE" and c["id"] in m["categories"] for c in s["categories"])
+        skip = excluded or (rules["excludeCompleted"] and m["status"] == "COMPLETED") \
+            or (rules["excludeNotStarted"] and not any(c["lastReadAt"] != "0" for c in own)) \
+            or (rules["excludeEntryWithUnreadChapters"] and any(not c["isRead"] for c in own))
+        updates.append({"status": "SKIPPED" if skip else "COMPLETE", "manga": {"id": m["id"], "title": m["title"]}})
+    check.update(running=True, finished=0, total=len(updates), updates=updates, categories=list(categories))
 
     def run():
         for i in range(4):
@@ -410,14 +452,17 @@ def downloader():
     while True:
         time.sleep(0.5)
         with LOCK:
-            queue = STATE["downloads"]
-            if queue:
+            queue = [d for d in STATE["downloads"] if d["state"] != "ERROR"]
+            if queue and STATE["downloader"] == "STARTED":
                 first = queue[0]
+                if first["id"] in STATE["faults"].get("fail_downloads", []):
+                    first.update(state="ERROR", tries=3, progress=0.0)
+                    continue
                 first["state"] = "DOWNLOADING"
                 first["progress"] = round(first["progress"] + 0.25, 2)
                 if first["progress"] >= 1:
                     STATE["chapters"][first["id"]]["isDownloaded"] = True
-                    queue.pop(0)
+                    STATE["downloads"].remove(first)
 
 
 # ---------------------------------------------------------------- HTTP

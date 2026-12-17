@@ -73,6 +73,7 @@ pub async fn change_titles(State(app): Shared, headers: HeaderMap, Json(batch): 
     };
     app.forget();
     app.updates.forget();
+    app.queue_counts.forget();
     Json(outcome).into_response()
 }
 
