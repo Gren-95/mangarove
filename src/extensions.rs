@@ -140,7 +140,7 @@ mod tests {
             in_library_at: "0".into(),
             categories: Nodes { nodes: vec![] },
             status: String::new(),
-            source: Some(Source { display_name: "S".into(), extension: pkg.map(|p| Pkg { pkg_name: p.into() }) }),
+            source: Some(Source { id: String::new(), display_name: "S".into(), extension: pkg.map(|p| Pkg { pkg_name: p.into() }) }),
             genre: vec![],
         }
     }

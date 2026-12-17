@@ -60,6 +60,8 @@ pub struct View {
     pub downloaded: bool,
     pub status: String,
     pub source: String,
+    /// Tags to keep or leave out: `action,-romance` (see tags.rs).
+    pub tag: String,
 }
 
 /// Present and "1" means on.
@@ -78,7 +80,8 @@ impl View {
                 address += &format!("&{name}=1");
             }
         }
-        for (name, text) in [("status", &self.status), ("source", &self.source), ("q", &self.search)] {
+        let tag = crate::tags::format(&crate::tags::parse(&self.tag));
+        for (name, text) in [("status", &self.status), ("source", &self.source), ("tag", &tag), ("q", &self.search)] {
             if !text.trim().is_empty() {
                 address += &format!("&{name}={}", encode(text.trim()));
             }
@@ -94,7 +97,7 @@ impl View {
     }
 
     pub fn is_filtered(&self) -> bool {
-        self.unread || self.unstarted || self.downloaded || !self.status.is_empty() || !self.source.is_empty()
+        self.unread || self.unstarted || self.downloaded || !self.status.is_empty() || !self.source.is_empty() || !self.tag.is_empty()
     }
 
     pub fn clear_filters(&mut self) {
@@ -109,6 +112,23 @@ impl View {
             && (!self.downloaded || card.download_count > 0)
             && (self.status.is_empty() || status(&card.status) == self.status)
             && (self.source.is_empty() || card.source_name() == self.source)
+            && crate::tags::parse(&self.tag).iter().all(|(tag, keep)| crate::tags::has(card, tag) == *keep)
+    }
+
+    /// Off, then only titles with this tag, then without it, then off again.
+    pub fn cycled_tag(&self, tag: &str) -> String {
+        let mut tags = crate::tags::parse(&self.tag);
+        let state = tags.iter().position(|(t, _)| t == tag).map(|i| tags.remove(i).1);
+        match state {
+            None => tags.push((tag.to_string(), true)),
+            Some(true) => tags.push((tag.to_string(), false)),
+            Some(false) => {}
+        }
+        self.with(|v| v.tag = crate::tags::format(&tags))
+    }
+
+    pub fn tag_state(&self, tag: &str) -> Option<bool> {
+        crate::tags::parse(&self.tag).into_iter().find(|(t, _)| t == tag).map(|(_, keep)| keep)
     }
 
     pub fn matches(&self, title: &str) -> bool {
@@ -226,6 +246,22 @@ mod tests {
         assert_eq!(view.address(), "/?sort=title&cat=3&unread=1&q=a%26b%20%C3%A9");
         assert_eq!(view.with(View::clear_filters), "/?sort=title&cat=3&q=a%26b%20%C3%A9");
         assert_eq!(view.with(|v| v.category = None), "/?sort=title&unread=1&q=a%26b%20%C3%A9");
+    }
+
+    #[test]
+    fn tags_are_kept_in_the_address_and_filter() {
+        let mut action = card("a", 1);
+        action.genre = vec!["Action".into(), "Romance".into()];
+        let mut calm = card("b", 1);
+        calm.genre = vec!["Slice of Life".into()];
+        let cards = [action, calm, card("none", 1)];
+        let shown = |tag: &str| cards.iter().filter(|c| View { tag: tag.into(), ..View::default() }.admits(c)).map(|c| c.title.as_str()).collect::<Vec<_>>();
+        assert_eq!(shown("action"), ["a"]);
+        assert_eq!(shown("-romance"), ["b", "none"]);
+        assert_eq!(shown("action,-romance"), [""; 0]);
+        let view = View { tag: "Sci-Fi".into(), ..View::default() };
+        assert_eq!(view.address(), "/?sort=recent&tag=sci%20fi");
+        assert_eq!(view.cycled_tag("sci fi"), "/?sort=recent&tag=%2Dsci%20fi");
     }
 
     #[test]

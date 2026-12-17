@@ -432,7 +432,12 @@ const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-m
 pub struct Menus<'a> {
     pub statuses: Vec<(&'a str, usize)>,
     pub sources: Vec<(&'a str, usize)>,
+    /// Tags that give results with the other filters.
+    pub tags: Vec<crate::tags::Choice>,
 }
+
+/// Tags shown on the title page before "Show all".
+const TAGS_AT_FIRST: usize = 8;
 
 fn toggle(label: &str, is_on: bool, address: String) -> Markup {
     html! {
@@ -482,6 +487,12 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
                     (toggle("Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
                     (menu("Status", &view.status, &menus.statuses, |value| view.with(|v| v.status = value.into())))
                     (menu("Source", &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
+                    @let chosen_tags = crate::tags::parse(&view.tag);
+                    @if !menus.tags.is_empty() || !chosen_tags.is_empty() {
+                        button class={ (TOGGLE) @if !chosen_tags.is_empty() { " border-obi! text-paper!" } } data-open="tags" {
+                            (icon!("tag")) "Tags" @if !chosen_tags.is_empty() { span class="tabular-nums" { (chosen_tags.len()) } }
+                        }
+                    }
                     @if view.is_filtered() {
                         a class=(CHIP) href=(view.with(View::clear_filters)) { (icon!("x-lg")) "Clear filters" }
                     }
@@ -508,6 +519,16 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
                     }
                 }
             }
+            (dialog("tags", "Tags", html! {
+                p class="text-sm text-mute" { "Tap once for titles with a tag, again for titles without it." }
+                div class="mt-3 flex flex-wrap gap-2" {
+                    // A chosen tag stays on offer even when other filters leave no title with it.
+                    @for (tag, _) in crate::tags::parse(&view.tag).iter().filter(|(t, _)| !menus.tags.iter().any(|c| c.key == *t)) {
+                        (tag_chip(tag, tag, None, view))
+                    }
+                    @for choice in &menus.tags { (tag_chip(&choice.key, &choice.label, Some(choice.count), view)) }
+                }
+            }))
             p id="none" hidden[has_match] class=(EMPTY) {
                 @if view.is_filtered() { "No titles match these filters." } @else { "No titles match. Try fewer words or another category." }
             }
@@ -515,11 +536,21 @@ pub fn library(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Mar
     })
 }
 
+fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Markup {
+    let state = view.tag_state(key);
+    html! {
+        a class={ (TOGGLE) " min-h-10" @if state == Some(false) { " line-through" } } href=(view.cycled_tag(key)) data-replace aria-current=[state.map(|_| "true")] {
+            @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
+            (label) @if let Some(count) = count { span class="text-xs tabular-nums opacity-70" { (count) } }
+        }
+    }
+}
+
 fn obi(unread: i64) -> Markup {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }
 
-pub fn manga(manga: &Manga, categories: &[Category], view: &ChapterView, frame: &Frame) -> Markup {
+pub fn manga(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
     let unread = chapters.iter().filter(|c| !c.is_read).count();
     let next = chapters.iter().find(|c| !c.is_read);
@@ -531,7 +562,6 @@ pub fn manga(manga: &Manga, categories: &[Category], view: &ChapterView, frame: 
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
     let about = |text: &str| html! {
         p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
-        @if !manga.genre.is_empty() { p class="mt-3 leading-relaxed text-mute" { (manga.genre.join(", ")) } }
     };
     layout(&manga.title, Place::Manga, frame, &View::default(), html! {
         main class="max-w-7xl px-3 pb-12 sm:px-6" {
@@ -553,6 +583,25 @@ pub fn manga(manga: &Manga, categories: &[Category], view: &ChapterView, frame: 
                             p class="mt-1 text-sm text-mute" {
                                 (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
                             }
+                        }
+                    }
+                    // Visible without opening anything; a tag opens the library with it.
+                    div id="tags" class="mt-3 flex flex-wrap gap-1.5 text-sm" {
+                        @if manga.genre.is_empty() {
+                            p class="text-mute" { "No tags yet." }
+                            @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
+                        }
+                        @for (i, tag) in manga.genre.iter().enumerate() {
+                            @let key = crate::tags::key(tag);
+                            span class="inline-flex items-center rounded-full bg-panel" hidden[i >= TAGS_AT_FIRST] {
+                                a class="inline-flex min-h-8 items-center px-3 hover:text-obi" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
+                                @if let Some(address) = source_tags.get(&key) {
+                                    a class="inline-flex min-h-8 items-center pr-2 text-mute hover:text-obi" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
+                                }
+                            }
+                        }
+                        @if manga.genre.len() > TAGS_AT_FIRST {
+                            button class="inline-flex min-h-8 items-center rounded-full px-3 text-mute hover:text-paper" data-all-tags { "Show all " (manga.genre.len()) }
                         }
                     }
                     @if let Some(chapter) = next.or(chapters.last()) {

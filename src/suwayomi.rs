@@ -225,6 +225,9 @@ pub struct Manga {
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
+    /// Empty in lists that do not ask for it.
+    #[serde(default)]
+    pub id: String,
     pub display_name: String,
     /// The extension the source comes from, to know when it has an update.
     #[serde(default)]
@@ -302,7 +305,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 thumbnailUrl inLibraryAt status source{displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+                 thumbnailUrl inLibraryAt status genre source{displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
                 json!({}),
             )
             .await?;
@@ -312,7 +315,7 @@ impl Suwayomi {
     pub async fn manga(&self, id: i64) -> Res<Manga> {
         let query = format!(
             "query($id:Int!){{manga(id:$id){{id title author description genre status realUrl inLibrary initialized meta{{key value}} \
-             source{{displayName extension{{pkgName}}}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
+             source{{id displayName extension{{pkgName}}}} categories{{nodes{{id}}}} chapters{{nodes{{{CHAPTER}}}}}}}}}"
         );
         let data = self.gql(&query, json!({ "id": id })).await?;
         let mut manga: Manga = parse(&data["manga"])?;

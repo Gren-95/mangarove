@@ -293,6 +293,12 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
   }
 });
 
+/* ---- tags of a title ---- */
+document.querySelector("[data-all-tags]")?.addEventListener("click", (e) => {
+  for (const tag of document.querySelectorAll("#tags [hidden]")) tag.hidden = false;
+  e.currentTarget.remove();
+});
+
 /* ---- chapter list: the device filter and jumps ---- */
 const chapterList = document.getElementById("chapters");
 if (chapterList) {

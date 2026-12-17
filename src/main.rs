@@ -16,6 +16,7 @@ mod quality;
 mod search;
 mod settings;
 mod suwayomi;
+mod tags;
 mod updates;
 mod views;
 mod views_browse;
@@ -293,6 +294,8 @@ async fn home(
     }
     let frame = shelve(&cards, categories, settings);
     let menus = views::Menus {
+        // Counted among what is shown now, so each number is what choosing that tag gives.
+        tags: tags::choices(cards.iter().filter(|card| view.admits(card))),
         statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
         sources: library::choices(&cards, &View { source: String::new(), ..view.clone() }, Card::source_name),
     };
@@ -342,7 +345,28 @@ async fn manga(
         }
         None => kept,
     };
-    Ok(views::manga(&manga, &categories, &view, &app.frame(settings).await).into_response())
+    let source_tags = source_tag_links(&app, &manga).await;
+    Ok(views::manga(&manga, &categories, &view, &source_tags, &app.frame(settings).await).into_response())
+}
+
+/// For each tag of a title, the address that looks for it in the same source, when the source
+/// has a matching filter. Best effort: a slow source never holds the page up.
+async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<String, String> {
+    let Some(source) = manga.source.as_ref().filter(|s| !s.id.is_empty() && !manga.genre.is_empty()) else { return HashMap::new() };
+    let known = app.filters.lock().unwrap().get(&source.id).cloned();
+    let filters = match known {
+        Some(list) => list,
+        None => match tokio::time::timeout(Duration::from_millis(1500), app.api.filters(&source.id)).await {
+            Ok(Ok(list)) => {
+                app.filters.lock().unwrap().insert(source.id.clone(), list.clone());
+                list
+            }
+            _ => return HashMap::new(),
+        },
+    };
+    manga.genre.iter()
+        .filter_map(|tag| tags::source_filter(&filters, tag).map(|param| (tags::key(tag), format!("/browse/{}?{param}", source.id))))
+        .collect()
 }
 
 async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
