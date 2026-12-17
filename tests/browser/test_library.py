@@ -52,6 +52,17 @@ def test(browser):
     ok("Settings is a page with its sections", all(g.locator(f"#{s}").count() == 1 for s in ("device", "reader", "menu", "automation", "about")))
     ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
     ok("About says when Suwayomi is a version that was not tested", "was tested with Suwayomi builds" in g.inner_text("#about-facts"))
+    visible = lambda: g.evaluate("[...document.querySelectorAll('.settings-section')].filter(s => !s.hidden).map(s => s.id)")
+    g.fill("#settings-search", "cover size")
+    ok("searching settings keeps only what matches", visible() == ["device"] and g.locator("fieldset:visible").count() == 1, visible())
+    g.fill("#settings-search", "telegram")
+    ok("a heading inside a section counts", visible() == ["automation"], visible())
+    g.fill("#settings-search", "menu")
+    ok("a section's own name shows it whole", "menu" in visible() and g.locator("#menu li:visible").count() >= 5)
+    g.fill("#settings-search", "zzzz")
+    ok("and says when nothing matches", visible() == [] and g.locator("#settings-none").is_visible())
+    g.fill("#settings-search", "")
+    shot(g, "settings")
     g.goto(APP + "/automation")
     ok("the old Automation address leads to its section", g.url.endswith("/settings#automation"), g.url)
 
@@ -90,8 +101,8 @@ def test(browser):
     # Category icons are kept in Suwayomi
     g.goto(APP + "/categories")
     g.locator(f"li[data-id='{READING}'] [data-pick-icon]").click()
-    g.click("#icon-choices [data-icon=heart]")
-    g.wait_for_load_state()
+    with g.expect_navigation():  # choosing reloads the page
+        g.click("#icon-choices [data-icon=heart]")
     g.goto(APP + "/?sort=title")
     ok("a category icon shows in the menu", g.locator("#shelves .side-link svg.bi-heart").count() == 1)
 

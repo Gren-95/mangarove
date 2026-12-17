@@ -33,9 +33,14 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
         }
     };
-    Ok(layout("Settings", Place::Settings, &frame, &Default::default(), &["automation.js"], html! {
+    Ok(layout("Settings", Place::Settings, &frame, &Default::default(), &["automation.js", "settings.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Settings" }
+            div class="relative mt-4" {
+                span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
+                input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" class={ (FIELD) " w-full pl-10" };
+            }
+            p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
                 (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("about", "About"))
             }
@@ -52,14 +57,18 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     "It only opens the feed, the status and covers, only for reading."
                 }
                 @if key.is_some() {
+                    div data-unit {
                     h3 class="mt-4 text-sm font-semibold" { "New chapters, as an Atom feed" }
                     (address("updates.xml"))
                     p class="mt-1 text-xs text-mute" { "Add " code { "?group=1" } " for one entry per title, or " code { "?category=<id>" } " for one category:" }
                     ul class="text-xs text-mute" {
                         @for (_, c) in frame.tabs.iter().filter(|(_, c)| c.id != crate::suwayomi::DEFAULT_CATEGORY) { li { (c.name) ": " code { "?category=" (c.id) } } }
                     }
+                    }
+                    div data-unit {
                     h3 class="mt-4 text-sm font-semibold" { "Status for dashboards, as JSON" }
                     (address("status.json"))
+                    }
                     div class="mt-4 flex flex-wrap gap-2" {
                         button class=(BUTTON) data-feed-key="new" data-confirm="Make a new address? The old one stops working." { (icon!("arrow-repeat")) "Make a new one" }
                         button class=(BUTTON) data-feed-key="remove" data-confirm="Remove the address? Feeds and dashboards stop working." { (icon!("x-lg")) "Remove" }

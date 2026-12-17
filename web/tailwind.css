@@ -137,8 +137,11 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .choices span:hover { color: var(--color-fg); }
   .choices input:checked + span { background: var(--color-raised); color: var(--color-fg); font-weight: 600; }
   .choices input:focus-visible + span { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  .settings-section { margin-top: 2.5rem; scroll-margin-top: 1rem; }
-  .settings-section > h2 { padding-bottom: .5rem; border-bottom: 1px solid var(--color-line); font-weight: 700; }
+  /* Each part of Settings on a card of its own. */
+  .settings-section { margin-top: 1.25rem; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--color-line); border-radius: 12px;
+    background: var(--color-surface); scroll-margin-top: 1rem; }
+  .settings-section > h2 { margin: 0 -1.25rem .75rem; padding: 0 1.25rem .6rem; border-bottom: 1px solid var(--color-line); font-size: 1.05rem; font-weight: 700; }
+  .settings-section .choices { background: var(--color-canvas); }
   .facts { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin-top: .75rem; font-size: .875rem; }
   .facts dt { color: var(--color-muted); }
   .facts dd { text-align: right; }
