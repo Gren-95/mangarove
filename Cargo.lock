@@ -731,6 +731,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "mangarove"
+version = "0.9.0"
+dependencies = [
+ "axum",
+ "fast_image_resize",
+ "image",
+ "imagesize",
+ "jiff",
+ "maud",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower-http",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1707,24 +1725,6 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
-]
-
-[[package]]
-name = "mangarove"
-version = "0.9.0"
-dependencies = [
- "axum",
- "fast_image_resize",
- "image",
- "imagesize",
- "jiff",
- "maud",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "tower-http",
- "unicode-normalization",
 ]
 
 [[package]]

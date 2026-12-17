@@ -1,19 +1,178 @@
-//! HTML for finding new titles.
-use crate::browse::{Listed, Request, Shown};
-use crate::library::encode;
-use crate::extensions::{titles_of, Extension, State};
-use crate::suwayomi::{Card, Found, Listing, SourceInfo};
-use std::collections::HashMap;
-use crate::views::{dialog, layout, Frame, Place, BUTTON, CHIP, EMPTY, FIELD, PRIMARY};
+//! Browsing and searching sources, their filters, and source updates.
+use crate::app::*;
+use crate::ui::*;
+use crate::{browse, extensions, filters, library};
+use crate::settings::Settings;
+use crate::suwayomi::*;
+use axum::{
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
 use maud::{html, Markup};
+use serde::Deserialize;
+use crate::browse::{Listed, Request, Shown};
+use crate::extensions::{titles_of, Extension};
+use crate::library::encode;
+use std::{collections::HashMap, sync::Arc};
 
-macro_rules! icon {
-    ($name:literal) => {
-        maud::PreEscaped(include_str!(concat!("../assets/icons/", $name, ".svg")))
-    };
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/browse", get(browse_home))
+        .route("/browse/extensions", get(extension_panel))
+        .route("/api/extensions", post(change_extensions))
+        .route("/browse/{source}", get(browse_source))
+        .route("/browse/{source}/part", get(browse_part))
+        .route("/browse/{source}/filters", get(browse_filters))
+        .route("/source-icon/{source}", get(source_icon))
 }
 
-fn search_box(action: &str, label: &str, value: &str) -> Markup {
+#[derive(Deserialize)]
+pub struct Search {
+    #[serde(default)]
+    pub q: String,
+    /// Show everything the source returned, not only exact matches.
+    #[serde(default, deserialize_with = "library::flag")]
+    pub loose: bool,
+}
+
+pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
+    let (sources, panel) = tokio::join!(app.source_list(), extension_panel_html(&app));
+    Ok(browse_page(&sources?, panel, search.q.trim(), search.loose, &app.frame(settings).await).into_response())
+}
+
+/// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
+pub async fn extension_panel_html(app: &App) -> Option<maud::Markup> {
+    let (installed, cards) = tokio::try_join!(app.api.extensions(), app.cards()).ok()?;
+    Some(extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()))
+}
+
+pub async fn extension_panel(State(app): Shared) -> Response {
+    extension_panel_html(&app).await.unwrap_or_default().into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum ExtensionChange {
+    /// Ask the stores for new versions.
+    Look,
+    /// Update these, or every one that has an update.
+    Update { ids: Option<Vec<String>> },
+}
+
+pub async fn change_extensions(State(app): Shared, headers: HeaderMap, Json(body): Json<ExtensionChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match body {
+        ExtensionChange::Look => outcome(app.source_updates.look(&app).await),
+        ExtensionChange::Update { ids } => {
+            let installed = match app.api.extensions().await {
+                Ok(installed) => installed,
+                Err(cause) => return outcome(Err(cause)),
+            };
+            // Only extensions that are installed and have an update; anything else is ignored.
+            let wanted: Vec<String> = installed
+                .into_iter()
+                .filter(|e| e.has_update && ids.as_ref().is_none_or(|ids| ids.contains(&e.pkg_name)))
+                .map(|e| e.pkg_name)
+                .collect();
+            if !wanted.is_empty() {
+                extensions::Updates::start(app.clone(), wanted);
+            }
+            StatusCode::NO_CONTENT.into_response()
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct BrowseQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    listed: browse::Listed,
+    page: Option<u32>,
+    #[serde(default, deserialize_with = "library::flag")]
+    loose: bool,
+}
+
+#[derive(Deserialize)]
+pub struct PartQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default, deserialize_with = "library::flag")]
+    loose: bool,
+    #[serde(rename = "move")]
+    moving: Option<i64>,
+}
+
+pub async fn browse_source(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<String>,
+    Query(query): Query<BrowseQuery>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response, Failure> {
+    let source = app.source(&id).await?;
+    let request = browse::Request {
+        source: id,
+        listed: query.listed,
+        search: query.q.trim().into(),
+        filters: filters::from_query(&parameters),
+        page: query.page.unwrap_or(1).max(1),
+    };
+    let listing = app.results.get(&app.api, request.clone()).await;
+    if let Err(cause) = &listing {
+        eprintln!("source {}: {cause}", source.display_name);
+    }
+    let cards = app.cards().await?;
+    let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
+    let found = listing.as_ref().ok().map(|l| (l, &shown));
+    Ok(source_page(&source, &request, found, query.loose, &app.frame(settings).await).into_response())
+}
+
+pub async fn browse_part(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(search): Query<PartQuery>,
+) -> Result<Response, Failure> {
+    let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
+    let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), filters: Default::default(), page: 1 };
+    let listing = app.results.get(&app.api, request).await?;
+    let cards = app.cards().await?;
+    let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
+    let html = search_part(&source, &text, search.loose, &shown, search.moving);
+    Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
+}
+
+pub async fn browse_filters(
+    State(app): Shared,
+    Path(id): Path<String>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response, Failure> {
+    let known = app.filters.lock().unwrap().get(&id).cloned();
+    let list = match known {
+        Some(list) => list,
+        None => {
+            let list = app.api.filters(&id).await?;
+            app.filters.lock().unwrap().insert(id, list.clone());
+            list
+        }
+    };
+    Ok(filters::form(&list, &filters::from_query(&parameters)).into_response())
+}
+
+pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {
+    match app.api.source_icon(&id).await {
+        Ok((mime, bytes)) => picture(&mime, PAGE_CACHE, bytes.into()),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+pub fn search_box(action: &str, label: &str, value: &str) -> Markup {
     html! {
         form action=(action) role="search" class="flex min-w-0 flex-1 basis-64 gap-2" {
             input name="q" type="search" required autocomplete="off" aria-label=(label) placeholder=(label) value=(value) class={ (FIELD) " flex-1" };
@@ -23,8 +182,8 @@ fn search_box(action: &str, label: &str, value: &str) -> Markup {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn home(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
-    layout("Browse", Place::Browse, frame, &Default::default(), html! {
+pub fn browse_page(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loose: bool, frame: &Frame) -> Markup {
+    layout("Browse", Place::Browse, frame, &Default::default(), &["browse.js", "sources.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Browse" }
             div class="mt-4 flex max-w-2xl" { (search_box("/browse", "Search all sources", search)) }
@@ -35,7 +194,7 @@ pub fn home(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loos
                     @for source in sources {
                         li {
                             a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-panel px-3 hover:bg-raised" {
-                                (source_icon(source)) span class="truncate font-medium" { (source.display_name) }
+                                (source_icon_img(source)) span class="truncate font-medium" { (source.display_name) }
                             }
                         }
                     }
@@ -55,10 +214,10 @@ pub fn home(sources: &[SourceInfo], panel: Option<Markup>, search: &str, is_loos
 }
 
 /// Source updates, how they go, and extensions that no longer get any, with the titles that use them.
-pub fn extensions(installed: &[Extension], cards: &[Card], states: &HashMap<String, State>, last_look: Option<i64>, is_busy: bool) -> Markup {
+pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<String, extensions::State>, last_look: Option<i64>, is_busy: bool) -> Markup {
     let updates: Vec<_> = installed.iter().filter(|e| e.has_update || states.contains_key(&e.pkg_name)).collect();
     let obsolete: Vec<_> = installed.iter().filter(|e| e.is_obsolete).collect();
-    let can_update = installed.iter().any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(State::Waiting | State::Updating)));
+    let can_update = installed.iter().any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(extensions::State::Waiting | extensions::State::Updating)));
     let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok())
         .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string());
     html! {
@@ -78,9 +237,9 @@ pub fn extensions(installed: &[Extension], cards: &[Card], states: &HashMap<Stri
                         li class="flex min-h-11 items-center gap-3 border-b border-line px-1" {
                             span class="min-w-0 flex-1 truncate" { (extension.name) span class="text-mute" { " " (extension.version_name) } }
                             @match states.get(&extension.pkg_name) {
-                                Some(State::Waiting) => span class="text-mute" { "Waiting" },
-                                Some(State::Updating) => span class="text-obi" { "Updating…" },
-                                Some(State::Failed(cause)) => {
+                                Some(extensions::State::Waiting) => span class="text-mute" { "Waiting" },
+                                Some(extensions::State::Updating) => span class="text-obi" { "Updating…" },
+                                Some(extensions::State::Failed(cause)) => {
                                     span class="truncate text-obi" title=(cause) { "Failed" }
                                     button class=(BUTTON) data-extensions="update" data-pkg=(extension.pkg_name) disabled[is_busy] { "Try again" }
                                 },
@@ -122,18 +281,18 @@ pub fn exactness(address: &str, is_loose: bool) -> Markup {
     }
 }
 
-fn source_icon(source: &SourceInfo) -> Markup {
+pub fn source_icon_img(source: &SourceInfo) -> Markup {
     html! { img src={ "/source-icon/" (source.id) } alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded"; }
 }
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn part(source: &SourceInfo, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
+pub fn search_part(source: &SourceInfo, search: &str, is_loose: bool, shown: &Shown, moving: Option<i64>) -> Markup {
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
                 a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-obi" {
-                    (source_icon(source)) span class="flex-1 truncate" { (source.display_name) } (icon!("arrow-right"))
+                    (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (icon!("arrow-right"))
                 }
             }
             ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, moving)) } }
@@ -141,7 +300,7 @@ pub fn part(source: &SourceInfo, search: &str, is_loose: bool, shown: &Shown, mo
     }
 }
 
-fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
+pub fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
     let address = moving.map_or_else(|| format!("/m/{}", title.id), |old| format!("/m/{old}/move/{}", title.id));
     html! {
         li class="card" {
@@ -155,14 +314,14 @@ fn found(title: &Found, is_owned: bool, moving: Option<i64>) -> Markup {
 }
 
 /// One source. `listing` is None when the source did not answer.
-pub fn source(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
+pub fn source_page(source: &SourceInfo, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, frame: &Frame) -> Markup {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
     let kept = if is_loose { "&loose=1" } else { "" };
     let tab = |label: &str, listed: Listed, address: String| {
         html! { a class=(CHIP) href=(address) aria-current=[(!is_search && request.listed == listed).then_some("true")] { (label) } }
     };
-    layout(&source.display_name, Place::Browse, frame, &Default::default(), html! {
+    layout(&source.display_name, Place::Browse, frame, &Default::default(), &["browse.js"], html! {
         main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) "Back" }
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {

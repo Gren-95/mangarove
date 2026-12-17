@@ -135,7 +135,6 @@ mod tests {
             title: format!("T{id}"),
             unread_count: 0,
             download_count: 0,
-            thumbnail_url: None,
             last_read_chapter: None,
             in_library_at: "0".into(),
             categories: Nodes { nodes: vec![] },

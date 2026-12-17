@@ -1,0 +1,163 @@
+//! What every page shares: the state of the server, and small answers.
+use crate::ui::*;
+use crate::{automation, browse, extensions, library, saving, suwayomi};
+use crate::settings::Settings;
+use crate::suwayomi::*;
+use axum::{
+    body::Body,
+    extract::State,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+};
+use crate::cached::Cached;
+use std::sync::{atomic::{AtomicI64, Ordering}, Mutex};
+use std::{collections::HashMap, sync::Arc, time::Duration};
+
+pub const FOREVER: &str = "private, max-age=31536000, immutable";
+
+pub const PAGE_CACHE: &str = "private, max-age=604800, immutable";
+
+pub const CSP: &str = "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data:; \
+                   connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+pub struct App {
+    pub api: Suwayomi,
+    pub pages: crate::images::Pages,
+    pub covers: library::Covers,
+    pub library: Cached<Vec<Card>>,
+    pub categories: Cached<Vec<Category>>,
+    pub updates: Cached<(Vec<Update>, Option<usize>)>,
+    pub sources: Cached<(Vec<SourceInfo>, Vec<String>)>,
+    pub results: browse::Results,
+    pub automation: automation::Automation,
+    /// The chapter that last reported progress.
+    pub reading: AtomicI64,
+    /// Progress on its way to Suwayomi.
+    pub saving: saving::Saving,
+    /// Filters of each source; they only change with its extension.
+    pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
+    /// Extensions being updated, and when updates were last looked for.
+    pub source_updates: extensions::Updates,
+    /// Address of this site, from `PUBLIC_URL`.
+    pub public_url: String,
+}
+
+impl App {
+    /// Lets progress that is being saved arrive first, so the page shows it.
+    pub async fn settle(&self) {
+        self.saving.settle(saving::LIMIT).await;
+    }
+
+    pub async fn cards(&self) -> Result<Vec<Card>, String> {
+        self.library.get(&self.api, |api| async move { api.library().await }).await
+    }
+
+    pub async fn category_list(&self) -> Result<Vec<Category>, String> {
+        self.categories.get(&self.api, |api| async move { api.categories().await }).await
+    }
+
+    /// Counts for the sidebar. They never hold a page up: known values are used as they are.
+    pub async fn frame(&self, settings: Settings) -> Frame {
+        let known = self.library.peek().zip(self.categories.peek());
+        let (cards, categories) = match known {
+            Some(known) => known,
+            None => match tokio::try_join!(self.cards(), self.category_list()) {
+                Ok(fetched) => fetched,
+                Err(_) => return Frame { settings, ..Frame::default() },
+            },
+        };
+        shelve(&cards, categories, settings)
+    }
+
+    pub fn forget(&self) {
+        self.library.forget();
+        self.categories.forget();
+    }
+
+    /// Fetches the library and the updates again, and waits for them.
+    pub async fn refresh_lists(&self) -> Result<(), String> {
+        self.library.forget();
+        self.updates.forget();
+        tokio::try_join!(self.cards(), self.latest_updates()).map(drop)
+    }
+
+    pub async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
+        self.updates.get(&self.api, |api| async move { api.updates(0).await }).await
+    }
+
+    pub async fn source_list(&self) -> Result<Vec<SourceInfo>, String> {
+        let fetched = self.sources.get(&self.api, |api| async move { api.sources().await });
+        let ((sources, languages), cards): ((Vec<SourceInfo>, Vec<String>), Vec<Card>) = tokio::try_join!(fetched, self.cards())?;
+        Ok(browse::usable(sources, &languages, &cards))
+    }
+
+    pub async fn source(&self, id: &str) -> Result<SourceInfo, String> {
+        self.source_list().await?.into_iter().find(|s| s.id == id).ok_or_else(|| "No such source".into())
+    }
+
+    /// True once per chapter: progress arrives for every page.
+    pub fn is_new_chapter(&self, id: i64) -> bool {
+        self.reading.swap(id, Ordering::Relaxed) != id
+    }
+
+    pub fn mark_updates(&self, ids: &[i64], is_read: bool) {
+        self.updates.edit(|(updates, _)| {
+            for update in updates.iter_mut().filter(|u| ids.contains(&u.id)) {
+                update.is_read = is_read;
+            }
+        });
+    }
+}
+
+pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> Frame {
+    let tabs = categories
+        .into_iter()
+        .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
+        .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
+        .collect();
+    Frame { total: cards.len(), tabs, settings }
+}
+
+pub type Shared = State<Arc<App>>;
+
+/// An error page for people; the cause goes to the log only.
+pub struct Failure(pub String);
+
+impl From<String> for Failure {
+    fn from(cause: String) -> Self {
+        Self(cause)
+    }
+}
+
+impl IntoResponse for Failure {
+    fn into_response(self) -> Response {
+        eprintln!("error: {}", self.0);
+        // Tells the service worker that Mangarove answered, so this is not taken for "Mangarove is down".
+        (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], failure()).into_response()
+    }
+}
+
+pub fn picture(mime: &str, cache: &'static str, body: Body) -> Response {
+    // Sources are untrusted: never serve anything but an image from this origin.
+    let mime = if mime.starts_with("image/") && !mime.contains("svg") { mime } else { "application/octet-stream" };
+    ([(header::CONTENT_TYPE, mime.to_string()), (header::CACHE_CONTROL, cache.to_string())], body).into_response()
+}
+
+/// Other sites cannot send this header, so it stops cross-site requests. Chapters kept on a
+/// device before the rename still have scripts that send the old name.
+pub fn is_own_request(headers: &HeaderMap) -> bool {
+    headers.contains_key("x-mangarove") || headers.contains_key("x-yomu")
+}
+
+pub fn outcome(result: Result<(), String>) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(cause) => {
+            eprintln!("action: {cause}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
+}
+
+/// Pause between preloaded pages, to stay polite to the sources.
+pub const WARM_PAUSE: Duration = Duration::from_millis(60);

@@ -19,7 +19,7 @@ pub enum Flag {
     Bookmarked,
     /// Downloaded to the server.
     Downloaded,
-    /// Kept on this device: only the browser knows, so web/app.js applies it.
+    /// Kept on this device: only the browser knows, so web/title.js applies it.
     Device,
 }
 

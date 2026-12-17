@@ -1,0 +1,249 @@
+//! Chapters: reading, bookmarks, the feeds of new and read chapters, and pages.
+use super::*;
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Chapter {
+    pub id: i64,
+    pub name: String,
+    pub chapter_number: f64,
+    pub source_order: i64,
+    pub is_read: bool,
+    pub is_downloaded: bool,
+    pub is_bookmarked: bool,
+    pub last_page_read: i64,
+    pub scanlator: Option<String>,
+    /// When the source published it, in ms; "0" when unknown.
+    #[serde(default)]
+    pub upload_date: String,
+}
+
+pub const CHAPTER: &str =
+    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate";
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Update {
+    pub id: i64,
+    pub name: String,
+    pub fetched_at: String,
+    pub is_read: bool,
+    #[serde(default)]
+    pub last_page_read: i64,
+    pub manga: UpdateManga,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateManga {
+    pub id: i64,
+    pub title: String,
+    pub in_library_at: String,
+}
+
+const READ_CHAPTERS: usize = 150;
+
+const UPDATE_BATCH: usize = 300;
+
+const MAX_UPDATE_BATCHES: usize = 5;
+
+const ENOUGH_UPDATES: usize = 60;
+
+impl Update {
+    fn is_new(&self) -> bool {
+        let number = |text: &str| text.parse::<i64>().unwrap_or(0);
+        number(&self.fetched_at) > number(&self.manga.in_library_at) + ADDING_SECONDS
+    }
+}
+
+/// The first chapter list arrives shortly after a title is added.
+const ADDING_SECONDS: i64 = 300;
+
+/// The chapter after `index`, skipping other scanlators' copies of the same number.
+pub fn next_index(chapters: &[Chapter], index: usize) -> Option<usize> {
+    let current = chapters.get(index)?;
+    (index + 1..chapters.len()).find(|i| is_other_number(current, &chapters[*i]))
+}
+
+pub fn previous_index(chapters: &[Chapter], index: usize) -> Option<usize> {
+    let current = chapters.get(index)?;
+    (0..index).rev().find(|i| is_other_number(current, &chapters[*i]))
+}
+
+fn is_other_number(a: &Chapter, b: &Chapter) -> bool {
+    // Suwayomi reports unrecognised numbers as negative; those are never duplicates.
+    a.chapter_number < 0.0 || a.chapter_number != b.chapter_number
+}
+
+impl Suwayomi {
+    /// New chapters, newest first, without the ones that came along when a title was added.
+    /// The second value is where the older ones start, if there are any.
+    pub async fn updates(&self, mut offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
+        let mut updates = Vec::new();
+        // One added title can bring hundreds of chapters, so a single batch may hold few updates.
+        for _ in 0..MAX_UPDATE_BATCHES {
+            let batch = self.update_batch(offset).await?;
+            let is_last = batch.len() < UPDATE_BATCH;
+            offset += batch.len();
+            updates.extend(batch.into_iter().filter(Update::is_new));
+            if is_last {
+                return Ok((updates, None));
+            }
+            if updates.len() >= ENOUGH_UPDATES {
+                break;
+            }
+        }
+        Ok((updates, Some(offset)))
+    }
+
+    async fn update_batch(&self, offset: usize) -> Res<Vec<Update>> {
+        let data = self
+            .gql(
+                "query($o:Int!,$n:Int!){chapters(filter:{inLibrary:{equalTo:true}},\
+                 order:[{by:FETCHED_AT,byType:DESC},{by:SOURCE_ORDER,byType:DESC}],offset:$o,first:$n)\
+                 {nodes{id name fetchedAt isRead manga{id title inLibraryAt}}}}",
+                json!({ "o": offset, "n": UPDATE_BATCH }),
+            )
+            .await?;
+        parse(&data["chapters"]["nodes"])
+    }
+
+    pub async fn manga_id_of(&self, chapter: i64) -> Res<i64> {
+        let data = self
+            .gql("query($id:Int!){chapter(id:$id){mangaId}}", json!({ "id": chapter }))
+            .await
+            // Suwayomi's way of saying it has no such chapter.
+            .map_err(|e| if e.contains("null value") { "No such chapter".to_string() } else { e })?;
+        data["chapter"]["mangaId"].as_i64().ok_or_else(|| "No such chapter".into())
+    }
+
+    /// Asks the source for the page list and returns the number of pages.
+    pub async fn page_count(&self, chapter: i64) -> Res<usize> {
+        let data = self
+            .gql(
+                "mutation($id:Int!){fetchChapterPages(input:{chapterId:$id}){pages}}",
+                json!({ "id": chapter }),
+            )
+            .await?;
+        data["fetchChapterPages"]["pages"]
+            .as_array()
+            .map(Vec::len)
+            .filter(|n| *n > 0)
+            .ok_or_else(|| "The source returned no pages".into())
+    }
+
+    pub async fn page(&self, manga: i64, order: i64, page: usize) -> Res<(String, axum::body::Bytes)> {
+        self.bytes(&format!("/api/v1/manga/{manga}/chapter/{order}/page/{page}")).await
+    }
+
+    pub async fn save_progress(&self, chapter: i64, page: i64, read: bool) -> Res<()> {
+        let mut patch = json!({ "lastPageRead": page });
+        if read {
+            patch["isRead"] = json!(true);
+        }
+        self.gql(
+            "mutation($id:Int!,$p:UpdateChapterPatchInput!){updateChapter(input:{id:$id,patch:$p}){chapter{id}}}",
+            json!({ "id": chapter, "p": patch }),
+        )
+        .await
+        .map(drop)
+    }
+
+    pub async fn set_read(&self, ids: &[i64], read: bool) -> Res<()> {
+        let patch = if read { json!({ "isRead": true }) } else { json!({ "isRead": false, "lastPageRead": 0 }) };
+        self.gql(
+            "mutation($ids:[Int!]!,$p:UpdateChapterPatchInput!){updateChapters(input:{ids:$ids,patch:$p}){chapters{id}}}",
+            json!({ "ids": ids, "p": patch }),
+        )
+        .await
+        .map(drop)
+    }
+
+    pub async fn set_bookmarked(&self, ids: &[i64], is_on: bool) -> Res<()> {
+        self.gql(
+            "mutation($ids:[Int!]!,$on:Boolean!){updateChapters(input:{ids:$ids,patch:{isBookmarked:$on}}){chapters{id}}}",
+            json!({ "ids": ids, "on": is_on }),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Chapters by when they were last read. The time is in `fetched_at`, so days group the same way.
+    pub async fn history(&self, offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
+        self.read_chapters("filter:{lastReadAt:{greaterThan:\"0\"}}", offset).await
+    }
+
+    pub async fn bookmarks(&self) -> Res<Vec<Update>> {
+        Ok(self.read_chapters("condition:{isBookmarked:true}", 0).await?.0)
+    }
+
+    async fn read_chapters(&self, which: &str, offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
+        let query = format!(
+            "query($o:Int!,$n:Int!){{chapters({which},order:[{{by:LAST_READ_AT,byType:DESC}}],offset:$o,first:$n)\
+             {{nodes{{id name fetchedAt:lastReadAt isRead lastPageRead manga{{id title inLibraryAt}}}}}}}}"
+        );
+        let data = self.gql(&query, json!({ "o": offset, "n": READ_CHAPTERS })).await?;
+        let chapters: Vec<Update> = parse(&data["chapters"]["nodes"])?;
+        let older = (chapters.len() == READ_CHAPTERS).then_some(offset + READ_CHAPTERS);
+        Ok((chapters, older))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chapters(numbers: &[f64]) -> Vec<Chapter> {
+        numbers
+            .iter()
+            .enumerate()
+            .map(|(i, n)| Chapter {
+                id: i as i64,
+                name: String::new(),
+                chapter_number: *n,
+                source_order: i as i64,
+                is_read: false,
+                is_downloaded: false,
+                is_bookmarked: false,
+                last_page_read: 0,
+                scanlator: None,
+                upload_date: String::new(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn next_chapter_skips_copies_of_the_same_number() {
+        let list = chapters(&[1.0, 1.0, 2.0]);
+        assert_eq!(next_index(&list, 0), Some(2));
+        assert_eq!(previous_index(&list, 2), Some(1));
+    }
+
+    #[test]
+    fn chapters_that_came_with_a_new_title_are_not_updates() {
+        let update = |fetched: &str| Update {
+            id: 1,
+            name: String::new(),
+            fetched_at: fetched.into(),
+            is_read: false,
+            last_page_read: 0,
+            manga: UpdateManga { id: 1, title: String::new(), in_library_at: "1000".into() },
+        };
+        assert!(!update("900").is_new());
+        assert!(!update("1060").is_new());
+        assert!(update("9000").is_new());
+    }
+
+    #[test]
+    fn unnumbered_chapters_are_not_treated_as_copies() {
+        assert_eq!(next_index(&chapters(&[-1.0, -1.0]), 0), Some(1));
+    }
+
+    #[test]
+    fn there_is_nothing_past_either_end() {
+        let list = chapters(&[1.0, 2.0]);
+        assert_eq!(next_index(&list, 1), None);
+        assert_eq!(previous_index(&list, 0), None);
+        assert_eq!(next_index(&list, 9), None);
+    }
+}

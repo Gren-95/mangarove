@@ -5,7 +5,7 @@ use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 /// From here on characters are mostly Chinese, Japanese and Korean, which do not put spaces between words.
 const FIRST_UNSPACED: char = '\u{2E80}';
 
-/// Lower case, without accents and punctuation, one space between words. Keep in step with web/app.js.
+/// Lower case, without accents and punctuation, one space between words. Keep in step with web/library.js.
 pub fn key(text: &str) -> String {
     let plain: String = text
         .nfkd()

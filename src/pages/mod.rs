@@ -1,0 +1,12 @@
+//! One module per part of the site: its routes, its handlers and its HTML.
+pub mod automation;
+pub mod browse;
+pub mod categories;
+pub mod downloads;
+pub mod library;
+pub mod lists;
+pub mod moving;
+pub mod offline;
+pub mod reader;
+pub mod system;
+pub mod title;

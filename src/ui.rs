@@ -1,0 +1,405 @@
+//! The frame around every page, its dialogs, and the parts pages share. Tailwind reads the class names here.
+use crate::settings;
+use crate::library::View;
+use crate::settings::{Settings, Start};
+use crate::suwayomi::*;
+use maud::{html, Markup, PreEscaped, DOCTYPE};
+use std::{collections::hash_map::DefaultHasher, hash::{Hash, Hasher}, sync::LazyLock};
+
+/// Icons a category can have. Each needs its file in assets/icons.
+macro_rules! icon_set {
+    ($($name:literal),* $(,)?) => {
+        pub const CATEGORY_ICONS: &[&str] = &[$($name),*];
+        pub fn named_icon(name: &str) -> Option<PreEscaped<&'static str>> {
+            match name { $($name => Some(icon!($name)),)* _ => None }
+        }
+    };
+}
+
+icon_set!(
+    "book", "journal-bookmark", "bookmark", "heart", "star", "stars", "fire", "lightning", "hourglass-split", "check2-circle",
+    "pause-circle", "archive", "emoji-smile", "emoji-laughing", "trophy", "flag", "tag", "palette", "rocket", "cup-hot",
+    "droplet", "tree", "flower1", "gem", "moon-stars", "music-note-beamed", "controller", "globe2", "eye",
+);
+
+pub const CSS: &str = include_str!("../web/app.css");
+
+pub const SW_JS: &str = include_str!("../web/sw.js");
+
+pub const ICON_180: &[u8] = include_bytes!("../assets/icon-180.png");
+
+pub const ICON_192: &[u8] = include_bytes!("../assets/icon-192.png");
+
+pub const ICON_512: &[u8] = include_bytes!("../assets/icon-512.png");
+
+/// Every script, by the name it is served under. Each page loads nav.js and offline.js, the
+/// reader reader.js, and the other pages app.js and their own.
+pub const SCRIPTS: [(&str, &str); 13] = [
+    ("app.js", include_str!("../web/app.js")),
+    ("nav.js", include_str!("../web/nav.js")),
+    ("offline.js", include_str!("../web/offline.js")),
+    ("reader.js", include_str!("../web/reader.js")),
+    ("library.js", include_str!("../web/library.js")),
+    ("title.js", include_str!("../web/title.js")),
+    ("moving.js", include_str!("../web/moving.js")),
+    ("downloads.js", include_str!("../web/downloads.js")),
+    ("updates.js", include_str!("../web/updates.js")),
+    ("categories.js", include_str!("../web/categories.js")),
+    ("browse.js", include_str!("../web/browse.js")),
+    ("sources.js", include_str!("../web/sources.js")),
+    ("automation.js", include_str!("../web/automation.js")),
+];
+
+pub const MANIFEST: &str = include_str!("../web/manifest.json");
+
+pub const FONT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin.woff2");
+
+pub const ICON: &str = include_str!("../assets/icons/book-half.svg");
+
+/// Changes with the assets, so browsers can cache them forever.
+pub static VERSION: LazyLock<String> = LazyLock::new(|| {
+    let mut hasher = DefaultHasher::new();
+    (CSS, SCRIPTS, SW_JS, env!("CARGO_PKG_VERSION")).hash(&mut hasher);
+    format!("{:x}", hasher.finish())
+});
+
+/// Different for every page sent, so web/nav.js can tell a copy the browser kept from a new page.
+pub fn made() -> String {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    format!("{}-{}", crate::saving::now_ms(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+}
+
+/// With the version inside, browsers notice a new release.
+pub fn service_worker_js() -> String {
+    format!("const VERSION = \"{}\";\n{SW_JS}", *VERSION)
+}
+
+/// The icon of a category, if it has one Mangarove knows.
+pub fn shelf_icon(category: &Category) -> Option<PreEscaped<&'static str>> {
+    category.icon().and_then(named_icon)
+}
+
+/// Icon and text of an action button. With "Icon only" chosen, the text is left to screen
+/// readers and the tooltip, so give the button `title` too.
+pub fn act(icon: PreEscaped<&'static str>, label: &str) -> Markup {
+    html! { (icon) span class="label" { (label) } }
+}
+
+pub const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
+                      text-paper hover:bg-raised disabled:opacity-40";
+
+pub const PRIMARY: &str = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-obi px-5 text-sm font-bold \
+                       text-ink hover:brightness-110";
+
+pub const FIELD: &str = "min-h-11 min-w-0 rounded-md border border-line bg-panel px-3 text-base text-paper placeholder:text-mute";
+
+pub const EMPTY: &str = "py-10 text-mute";
+
+#[derive(PartialEq, Clone, Copy)]
+pub enum Place {
+    Library,
+    Browse,
+    Updates,
+    History,
+    Bookmarks,
+    Automation,
+    Device,
+    Downloads,
+    Categories,
+    Manga,
+}
+
+/// What every page needs around its content: titles per category and this device's settings.
+#[derive(Default)]
+pub struct Frame {
+    pub total: usize,
+    pub tabs: Vec<(usize, Category)>,
+    pub settings: Settings,
+}
+
+pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Markup) -> Markup {
+    let settings = &frame.settings;
+    html! {
+        (DOCTYPE)
+        html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
+            data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
+            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
+            data-autostop=(settings.get("autostop")) data-made=(made()) {
+            head {
+                meta charset="utf-8";
+                meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
+                meta name="theme-color" content="#171a27";
+                title { (title) }
+                link rel="preload" href="/static/m-plus-2.woff2" as="font" type="font/woff2" crossorigin;
+                link rel="stylesheet" href={ "/static/app.css?v=" (*VERSION) };
+                link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials";
+                link rel="icon" href="/static/icon.svg";
+                link rel="apple-touch-icon" href="/static/icon-180.png";
+                script defer src={ "/static/nav.js?v=" (*VERSION) } {}
+                script defer src={ "/static/offline.js?v=" (*VERSION) } {}
+                @for script in scripts { script defer src={ "/static/" (script) "?v=" (*VERSION) } {} }
+            }
+            body class={ "min-h-dvh bg-ink text-paper antialiased " (body_class) } {
+                (body)
+                (settings_dialog(frame))
+                (sidebar_dialog(settings))
+                (about_dialog())
+                p id="toast" role="status" hidden {}
+            }
+        }
+    }
+}
+
+/// Address, icon and place of each entry in `settings::PLACES`.
+pub fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static str>, Place) {
+    let (_, label, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
+    let (icon, place) = match key {
+        "browse" => (icon!("compass"), Place::Browse),
+        "updates" => (icon!("bell"), Place::Updates),
+        "history" => (icon!("clock-history"), Place::History),
+        "bookmarks" => (icon!("bookmark"), Place::Bookmarks),
+        "downloads" => (icon!("download"), Place::Downloads),
+        "device" => (icon!("phone"), Place::Device),
+        "automation" => (icon!("magic"), Place::Automation),
+        _ => (icon!("pencil"), Place::Categories),
+    };
+    (label, path, icon, place)
+}
+
+/// Places in the phone's bottom bar after Library; the others are under More.
+pub const TABS_ON_PHONES: usize = 3;
+
+/// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
+pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[&str], body: Markup) -> Markup {
+    let is_here = |target: Place| (place == target).then_some("page");
+    let in_library = place == Place::Library;
+    // Elsewhere the links lead to the library as it was last looked at.
+    let view = if in_library { view } else { &frame.settings.library };
+    let shown: Vec<_> = frame.settings.shown_places().map(place_link).collect();
+    let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
+    document(title, &[&["app.js"], scripts].concat(), "pb-20 md:pb-0 md:pl-60", frame, html! {
+        aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-panel p-3 md:flex" {
+            a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
+                span class="text-obi" { (icon!("book-half")) } "Mangarove"
+            }
+            nav aria-label="Main" class="text-sm" {
+                div class="flex items-center" {
+                    a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
+                        (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
+                    }
+                    @if !frame.tabs.is_empty() {
+                        button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
+                            aria-label="Show categories" title="Show or hide the categories" { (icon!("chevron-down")) }
+                    }
+                }
+                div id="shelves" class="tree" hidden[!tree_open] {
+                    @for (count, shelf) in &frame.tabs {
+                        a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
+                            aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
+                            @if let Some(icon) = shelf_icon(shelf) { span class="text-mute" { (icon) } }
+                            span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                        }
+                    }
+                }
+                div class="mt-4" {
+                    @for (label, path, icon, target) in &shown {
+                        a class="side-link" href=(path) aria-current=[is_here(*target)] { (icon) (label) }
+                    }
+                }
+            }
+            div class="mt-auto pt-6 text-sm" {
+                button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
+                button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
+            }
+        }
+        (body)
+        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+            (tab(&view.address(), "Library", icon!("collection"), is_here(Place::Library)))
+            @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
+                (tab(path, label, *icon, is_here(*target)))
+            }
+            @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
+            button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } "More" }
+        }
+        // The places that do not fit in the bottom bar.
+        (dialog("more", "More", html! {
+            nav aria-label="More" class="-mx-2" {
+                @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
+                    a class="side-link" href=(path) { (icon) (label) }
+                }
+                button class="side-link w-full" data-open="settings" { (icon!("gear")) "Settings" }
+                button class="side-link w-full" data-open="about" { (icon!("info-circle")) "About" }
+            }
+        }))
+    })
+}
+
+pub const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-mute aria-[current]:font-semibold aria-[current]:text-obi";
+
+pub fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Option<&str>) -> Markup {
+    html! {
+        a href=(href) aria-current=[current] class=(TAB) {
+            span class="text-base" { (icon) } (label)
+        }
+    }
+}
+
+pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
+    html! {
+        dialog id=(id) aria-labelledby={ (id) "-title" } {
+            div class="flex items-center justify-between pl-5 pr-2 pt-2" {
+                h2 id={ (id) "-title" } class="text-lg font-bold" { (title) }
+                button class=(BUTTON) data-close aria-label="Close" { (icon!("x-lg")) }
+            }
+            div class="px-5 pb-5" { (body) }
+        }
+    }
+}
+
+pub fn settings_dialog(frame: &Frame) -> Markup {
+    let chosen = &frame.settings;
+    let start = chosen.start.value();
+    dialog("settings", "Settings", html! {
+        p class="text-sm text-mute" { "Saved on this device." }
+        form id="settings-form" {
+            fieldset class="mt-5" {
+                legend class="mb-2 text-sm font-semibold" { "Open the app on" }
+                select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
+                    option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
+                    @for (_, shelf) in &frame.tabs {
+                        option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }
+                    }
+                    // A category that is not known here, such as in the reader.
+                    @if let Start::Category(id) = chosen.start {
+                        @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { "A category" } }
+                    }
+                    @for key in settings::START_PLACES {
+                        option value=(key) selected[start == key] { (place_link(key).0) }
+                    }
+                }
+            }
+            @for setting in &settings::ALL {
+                fieldset class="mt-5" {
+                    legend class="mb-2 text-sm font-semibold" { (setting.label) }
+                    div class="choices" {
+                        @for (value, label) in setting.options {
+                            label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
+                        }
+                    }
+                }
+            }
+        }
+        button class={ (BUTTON) " -ml-3 mt-4" } data-open="sidebar-editor" { (icon!("layout-sidebar")) "Change the menu" }
+        div class="mt-4 flex items-center justify-between" {
+            button class={ (BUTTON) " -ml-3" } data-open="about" { (icon!("info-circle")) "About" }
+            button class=(PRIMARY) data-close { "Done" }
+        }
+    })
+}
+
+/// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
+pub fn sidebar_dialog(settings: &Settings) -> Markup {
+    dialog("sidebar-editor", "Menu", html! {
+        p class="text-sm text-mute" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
+        ol id="sidebar-order" class="mt-4" {
+            @for (key, is_shown) in &settings.sidebar {
+                @let (label, _, icon, _) = place_link(key);
+                li class="flex items-center gap-1 border-b border-line" data-key=(key) {
+                    label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                        input type="checkbox" class="size-5 accent-obi" autocomplete="off" checked[*is_shown];
+                        span class="text-mute" { (icon) } (label)
+                    }
+                    button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (label) " up" } { (icon!("arrow-up")) }
+                    button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (label) " down" } { (icon!("arrow-down")) }
+                }
+            }
+        }
+        div class="mt-6 flex items-center justify-between" {
+            button type="button" class={ (BUTTON) " -ml-3" } id="sidebar-reset" { "Reset" }
+            button type="button" class=(PRIMARY) id="sidebar-save" { "Save" }
+        }
+    })
+}
+
+pub const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
+
+pub const DONATE: &str = "https://paypal.me/gren9559";
+
+pub const SHORTCUTS: [(&str, &str); 6] = [
+    ("/", "Search the library"),
+    ("n or →", "Next chapter"),
+    ("p or ←", "Previous chapter"),
+    ("s", "Scroll by itself, or stop"),
+    ("- and +", "Slower and faster while it scrolls"),
+    ("Esc", "Leave the reader"),
+];
+
+pub fn about_dialog() -> Markup {
+    let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-obi" href=(href) target="_blank" rel="noopener" { (label) } };
+    dialog("about", "About Mangarove", html! {
+        p class="text-sm text-mute" { "A fast web reader for your Suwayomi library." }
+        // Filled in when the dialog opens, so pages do not wait for it.
+        dl id="about-facts" class="facts" data-source="/about" { dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) } }
+        h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
+        dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
+        p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
+            (link(REPOSITORY.into(), "Source code"))
+            (link(format!("{REPOSITORY}/issues"), "Report a problem"))
+            (link(DONATE.into(), "Support Mangarove"))
+        }
+        p class="mt-2 text-xs text-mute" { "Free software under the GPL-3.0 license." }
+    })
+}
+
+pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
+    html! {
+        dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) }
+        dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
+        dt { "Library" } dd { (frame.total) @if frame.total == 1 { " title" } @else { " titles" } }
+    }
+}
+
+pub fn failure() -> Markup {
+    document("This page did not load", &["app.js"], "", &Frame::default(), html! {
+        main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+            h1 class="text-2xl font-bold" { "This page did not load" }
+            p class="text-mute" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            div class="flex gap-2" {
+                button class=(PRIMARY) data-reload { "Try again" }
+                a class=(BUTTON) href=(View::default().address()) { "Go to library" }
+            }
+        }
+    })
+}
+
+pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-mute hover:text-paper \
+                    aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-paper";
+
+pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-panel px-2 text-sm text-mute";
+
+pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-mute hover:text-paper \
+                      aria-[current]:border-obi aria-[current]:bg-obi aria-[current]:font-semibold aria-[current]:text-ink";
+
+pub fn toggle(label: &str, is_on: bool, address: String) -> Markup {
+    html! {
+        a class=(TOGGLE) href=(address) data-replace aria-current=[is_on.then_some("true")] {
+            @if is_on { (icon!("check2")) } (label)
+        }
+    }
+}
+
+/// A filter menu. Each option holds the address to open.
+pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Markup {
+    html! {
+        select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-obi! text-paper!" } } data-go aria-label=(label) autocomplete="off" {
+            option value=(address("")) { (label) ": any" }
+            // Another filter can rule the chosen value out; still show what is chosen.
+            @if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) { option value=(address(chosen)) selected { (chosen) } }
+            @for (value, count) in values { option value=(address(value)) selected[*value == chosen] { (value) " (" (count) ")" } }
+        }
+    }
+}
+
+pub fn obi(unread: i64) -> Markup {
+    html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
+}

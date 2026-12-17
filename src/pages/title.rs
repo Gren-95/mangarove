@@ -1,0 +1,386 @@
+//! The page of a title: details, tags, the chapter list, and changes to them.
+use crate::app::*;
+use crate::ui::*;
+use crate::{chapters, library, suwayomi, tags};
+use crate::library::View;
+use crate::settings::Settings;
+use crate::suwayomi::*;
+use axum::{
+    extract::{Path, RawQuery, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Redirect, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use maud::{html, Markup};
+use serde::Deserialize;
+use crate::chapters::ChapterView;
+use std::{collections::HashMap, sync::Arc, time::Duration};
+
+pub fn routes() -> Router<Arc<App>> {
+    Router::new()
+        .route("/m/{id}", get(manga))
+        .route("/m/{id}/continue", get(continue_reading))
+        .route("/api/manga", post(change_manga))
+        .route("/api/chapters", post(chapters))
+}
+
+/// Where the chapter view of a title is remembered, in Suwayomi, so every device shares it.
+pub const CHAPTER_VIEW_META: &str = "mangarove_chapters";
+
+pub async fn manga(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<i64>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, Failure> {
+    app.settle().await;
+    let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
+    // A title fresh from the results only has a name so far.
+    if !manga.in_library && (!manga.initialized || manga.chapters.nodes.is_empty()) {
+        match app.api.refresh(id).await {
+            Ok(()) => manga = app.api.manga(id).await?,
+            Err(cause) => eprintln!("details of {id}: {cause}"),
+        }
+    }
+    let general = chapters::ChapterView::new(settings.get("chapters") != "old");
+    let remembered = manga.meta.iter().find(|m| m.key == CHAPTER_VIEW_META).map(|m| m.value.clone());
+    let kept = remembered.as_deref().map_or(general.clone(), |text| chapters::ChapterView::parse(text, &general));
+    let view = match query.as_deref().filter(|q| !q.is_empty()) {
+        Some(query) => {
+            let view = chapters::ChapterView::parse(query, &kept);
+            // A choice made here is kept for this title; writing it never holds the page up.
+            if remembered.as_deref() != Some(view.query().as_str()) && view != kept && manga.in_library {
+                let (api, value) = (app.api.clone(), view.query());
+                tokio::spawn(async move {
+                    if let Err(cause) = api.set_manga_meta(id, CHAPTER_VIEW_META, &value).await {
+                        eprintln!("chapter view of {id}: {cause}");
+                    }
+                });
+            }
+            view
+        }
+        None => kept,
+    };
+    let source_tags = source_tag_links(&app, &manga).await;
+    Ok(title_page(&manga, &categories, &view, &source_tags, &app.frame(settings).await).into_response())
+}
+
+/// For each tag of a title, the address that looks for it in the same source, when the source
+/// has a matching filter. Best effort: a slow source never holds the page up.
+pub async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<String, String> {
+    let Some(source) = manga.source.as_ref().filter(|s| !s.id.is_empty() && !manga.genre.is_empty()) else { return HashMap::new() };
+    let known = app.filters.lock().unwrap().get(&source.id).cloned();
+    let filters = match known {
+        Some(list) => list,
+        None => match tokio::time::timeout(Duration::from_millis(1500), app.api.filters(&source.id)).await {
+            Ok(Ok(list)) => {
+                app.filters.lock().unwrap().insert(source.id.clone(), list.clone());
+                list
+            }
+            _ => return HashMap::new(),
+        },
+    };
+    manga.genre.iter()
+        .filter_map(|tag| tags::source_filter(&filters, tag).map(|param| (tags::key(tag), format!("/browse/{}?{param}", source.id))))
+        .collect()
+}
+
+pub async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
+    app.settle().await;
+    let manga = app.api.manga(id).await?;
+    let list = &manga.chapters.nodes;
+    let target = list.iter().find(|c| !c.is_read).or(list.last());
+    Ok(match target {
+        Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
+        None => Redirect::to(&format!("/m/{id}")),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MangaAction {
+    Add,
+    Remove,
+    Refresh,
+}
+
+#[derive(Deserialize)]
+pub struct MangaChange {
+    id: i64,
+    action: MangaAction,
+}
+
+pub async fn change_manga(State(app): Shared, headers: HeaderMap, Json(body): Json<MangaChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body.action {
+        MangaAction::Add => app.api.set_in_library(body.id, true).await,
+        MangaAction::Remove => app.api.set_in_library(body.id, false).await,
+        MangaAction::Refresh => app.api.refresh(body.id).await,
+    };
+    app.forget();
+    app.updates.forget();
+    outcome(result)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    Read,
+    Unread,
+    Bookmark,
+    Unbookmark,
+    Download,
+    Cancel,
+    Delete,
+}
+
+#[derive(Deserialize)]
+pub struct Change {
+    ids: Vec<i64>,
+    action: Action,
+}
+
+pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Change>) -> Response {
+    if !is_own_request(&headers) || body.ids.is_empty() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let ids = &body.ids;
+    let result = match body.action {
+        Action::Read => app.api.set_read(ids, true).await,
+        Action::Unread => app.api.set_read(ids, false).await,
+        Action::Bookmark => app.api.set_bookmarked(ids, true).await,
+        Action::Unbookmark => app.api.set_bookmarked(ids, false).await,
+        Action::Download => app.api.download(ids).await,
+        Action::Cancel => app.api.cancel_download(ids).await,
+        Action::Delete => app.api.delete_downloads(ids).await,
+    };
+    if result.is_ok() && matches!(body.action, Action::Read | Action::Unread) {
+        app.mark_updates(ids, matches!(body.action, Action::Read));
+    }
+    if result.is_ok() {
+        app.saving.mark_changed();
+    }
+    app.forget();
+    outcome(result)
+}
+
+/// Tags shown on the title page before "Show all".
+pub const TAGS_AT_FIRST: usize = 8;
+
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, frame: &Frame) -> Markup {
+    let chapters = &manga.chapters.nodes;
+    let unread = chapters.iter().filter(|c| !c.is_read).count();
+    let next = chapters.iter().find(|c| !c.is_read);
+    let started = chapters.iter().any(|c| c.is_read || c.last_page_read > 0);
+    // One group for every chapter says nothing; only name groups when they differ.
+    let has_groups = chapters.iter().any(|c| c.scanlator != chapters[0].scanlator);
+    // Only links to a web site, never anything a source made up.
+    let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
+    let description = manga.description.as_deref().filter(|d| !d.is_empty());
+    let about = |text: &str| html! {
+        p class="whitespace-pre-line leading-relaxed text-mute" { (text) }
+    };
+    layout(&manga.title, Place::Manga, frame, &View::default(), &["title.js"], html! {
+        main class="max-w-7xl px-3 pb-12 sm:px-6" {
+            div class="sticky top-0 z-5 -mx-3 flex items-center bg-ink px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
+                a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title="Back" { (act(icon!("arrow-left"), "Back")) }
+            }
+            div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
+                // On large screens this column scrolls by itself, so a long description is
+                // always in reach and never waits for the end of the chapter list.
+                section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
+                    div class="flex gap-4 lg:block" {
+                        div class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:w-56" {
+                            img src={ "/cover/" (manga.id) } alt="" width="320" height="480";
+                            (obi(unread as i64))
+                        }
+                        div class="min-w-0 flex-1 lg:mt-5" {
+                            h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
+                            @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
+                            p class="mt-1 text-sm text-mute" {
+                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) }
+                            }
+                        }
+                    }
+                    // Visible without opening anything; a tag opens the library with it.
+                    div id="tags" class="mt-3 flex flex-wrap gap-1.5 text-sm" {
+                        @if manga.genre.is_empty() {
+                            p class="text-mute" { "No tags yet." }
+                            @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
+                        }
+                        @for (i, tag) in manga.genre.iter().enumerate() {
+                            @let key = crate::tags::key(tag);
+                            span class="inline-flex items-center rounded-full bg-panel" hidden[i >= TAGS_AT_FIRST] {
+                                a class="inline-flex min-h-8 items-center px-3 hover:text-obi" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
+                                @if let Some(address) = source_tags.get(&key) {
+                                    a class="inline-flex min-h-8 items-center pr-2 text-mute hover:text-obi" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
+                                }
+                            }
+                        }
+                        @if manga.genre.len() > TAGS_AT_FIRST {
+                            button class="inline-flex min-h-8 items-center rounded-full px-3 text-mute hover:text-paper" data-all-tags { "Show all " (manga.genre.len()) }
+                        }
+                    }
+                    @if let Some(chapter) = next.or(chapters.last()) {
+                        a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
+                            (icon!("play-fill"))
+                            span class="truncate" { (if next.is_none() { "Reread " } else if started { "Continue " } else { "Start " }) (chapter.name) }
+                        }
+                    }
+                    div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
+                        @if manga.in_library {
+                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
+                        } @else {
+                            button class={ (BUTTON) " w-full border border-obi" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
+                        }
+                        @if manga.source.is_some() {
+                            button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
+                        }
+                        @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } title="Move to another source" { (act(icon!("shuffle"), "Move")) } }
+                        @if let Some(url) = at_source {
+                            a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" title="Open on the source's site" { (act(icon!("box-arrow-up-right"), "Source")) }
+                        }
+                    }
+                    @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                        fieldset id="categories" data-manga=(manga.id) class="mt-5" {
+                            legend class="text-sm font-semibold" { "Categories" }
+                            div class="flex flex-wrap gap-x-5" {
+                                @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
+                                    label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mute has-checked:text-paper" {
+                                        input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-obi"
+                                            checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                                        @if let Some(icon) = shelf_icon(category) { (icon) }
+                                        (category.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    @if manga.source.is_none() {
+                        p class="mt-3 text-sm text-obi" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
+                    }
+                    @if let Some(text) = description {
+                        // Folded on small screens, where it would push the chapters down; open beside them.
+                        details class="mt-2 text-sm lg:hidden" {
+                            summary class="cursor-pointer py-3 font-semibold" { "About" }
+                            (about(text))
+                        }
+                        div class="mt-5 hidden text-sm lg:block" {
+                            h2 class="pb-2 font-semibold" { "About" }
+                            (about(text))
+                        }
+                    }
+                }
+                section class="mt-6 lg:mt-0" {
+                    @let shown = chapters.iter().filter(|c| view.admits(c)).count();
+                    div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
+                        h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" {
+                            (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" }
+                            @if shown < chapters.len() { span id="chapters-shown" class="text-sm font-normal text-mute" { ", " (shown) " shown" } }
+                        }
+                        button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
+                        button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
+                    }
+                    (chapter_controls(manga.id, view, next.is_some() || started))
+                    @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
+                    // Every chapter is in the list, in reading order in data-order, so "Next 5" and
+                    // the chapter menu mean the same whatever is shown.
+                    ul id="chapters" class="pt-2" data-device-filter=[view.state(chapters::Flag::Device).map(|keep| if keep { "only" } else { "out" })] {
+                        @for index in view.order(chapters) {
+                            @let chapter = &chapters[index];
+                            (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id)))
+                        }
+                    }
+                    p id="chapters-none" class=(EMPTY) hidden[shown > 0 || chapters.is_empty()] {
+                        @if view.state(chapters::Flag::Unread) == Some(true) && unread == 0 { "You have read every chapter." } @else { "No chapters match these filters." }
+                    }
+                }
+            }
+        }
+        (chapter_menu())
+    })
+}
+
+/// Order, filters and jumps for the chapter list of a title.
+pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Markup {
+    let address = |query: String| format!("/m/{manga}{query}");
+    html! {
+        div class="flex flex-wrap items-center gap-2 py-2" {
+            select class=(MENU) data-go aria-label="Order" autocomplete="off" {
+                option value=(address(view.with(|v| v.newest_first = true))) selected[view.newest_first] { "Newest first" }
+                option value=(address(view.with(|v| v.newest_first = false))) selected[!view.newest_first] { "Oldest first" }
+            }
+            select class=(MENU) data-go aria-label="Order by" autocomplete="off" {
+                @for (by, _, label) in chapters::BY { option value=(address(view.with(|v| v.by = by))) selected[view.by == by] { "By " (label.to_lowercase()) } }
+            }
+            nav class="flex flex-wrap gap-2" aria-label="Filter chapters" {
+                @for (flag, _, label) in chapters::FLAGS {
+                    @let state = view.state(flag);
+                    a class={ (TOGGLE) @if state == Some(false) { " line-through" } } href=(address(view.cycled(flag))) data-replace
+                        aria-current=[state.map(|_| "true")] title=(match state { None => "Show only these", Some(true) => "Leave these out", Some(false) => "Show all" }) {
+                        @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
+                        (label)
+                    }
+                }
+            }
+            div class="flex flex-wrap items-center gap-2 md:ml-auto" {
+                @if has_place { button class=(BUTTON) data-jump="stopped" title="Scroll to the chapter to read next" { (act(icon!("play-fill"), "Where I stopped")) } }
+                form class="flex items-center gap-1" data-jump="number" {
+                    input name="n" type="number" step="any" min="0" placeholder="Ch." aria-label="Go to chapter number" autocomplete="off" class={ (FIELD) " w-20" };
+                    button class=(BUTTON) aria-label="Go to chapter" title="Go to chapter" { (icon!("arrow-right")) }
+                }
+            }
+        }
+    }
+}
+
+pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool) -> Markup {
+    let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter)).ok().filter(|_| chapters::upload(chapter) > 0)
+        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b %Y").to_string());
+    html! {
+        li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
+            data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] hidden[is_hidden] {
+            a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
+                span class="name block truncate font-medium" { (chapter.name) }
+                span class="block truncate text-xs text-mute" {
+                    @if !chapter.is_read && chapter.last_page_read > 0 {
+                        span class="text-obi" { "Stopped at page " (chapter.last_page_read + 1) }
+                    } @else if let Some(group) = chapter.scanlator.as_deref().filter(|g| has_groups && !g.is_empty()) {
+                        (group)
+                    }
+                    @if let Some(date) = &uploaded {
+                        @if (!chapter.is_read && chapter.last_page_read > 0) || chapter.scanlator.as_deref().is_some_and(|g| has_groups && !g.is_empty()) { " · " }
+                        (date)
+                    }
+                }
+            }
+            span class="flex items-center gap-2 px-2 text-mute" {
+                span class="if-marked text-obi" title="Bookmarked" { (icon!("bookmark-fill")) }
+                span class="if-device" title="On this device" { (icon!("phone-fill")) }
+                span class="if-saved" title="On the server" { (icon!("hdd")) }
+            }
+            button class=(BUTTON) data-toggle="read" aria-label="Toggle read" title="Toggle read" { (icon!("check2")) }
+            button class=(BUTTON) data-menu aria-label={ "More for " (chapter.name) } title="More" { (icon!("three-dots")) }
+        }
+    }
+}
+
+/// One menu for all rows; web/app.js points it at the row that opened it.
+pub fn chapter_menu() -> Markup {
+    let item = "side-link w-full";
+    dialog("chapter-menu", "Chapter", html! {
+        div id="chapter-actions" class="-mx-2" {
+            button class={ (item) " unless-marked" } data-act="bookmark" { (icon!("bookmark")) "Bookmark" }
+            button class={ (item) " if-marked" } data-act="unbookmark" { (icon!("bookmark-fill")) "Remove bookmark" }
+            button class={ (item) " unless-device" } data-act="keep" { (icon!("phone")) "Keep on this device" }
+            button class={ (item) " unless-device" } data-act="keep-5" { (icon!("phone")) "Keep this and the next 4 on this device" }
+            button class={ (item) " if-device" } data-act="drop" { (icon!("phone-fill")) "Remove from this device" }
+            button class={ (item) " unless-saved" } data-act="download" { (icon!("cloud-download")) "Download to the server" }
+            button class={ (item) " if-saved" } data-act="delete" { (icon!("trash3")) "Delete from the server" }
+            button class=(item) data-act="read-before" { (icon!("check2")) "Mark all earlier chapters as read" }
+        }
+    })
+}

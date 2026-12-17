@@ -223,7 +223,6 @@ mod tests {
             title: title.into(),
             unread_count: unread,
             download_count: 0,
-            thumbnail_url: None,
             last_read_chapter: None,
             in_library_at: "0".into(),
             categories: Nodes { nodes: vec![] },

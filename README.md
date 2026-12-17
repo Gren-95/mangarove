@@ -78,15 +78,19 @@ The image is built for x86-64. Building runs the tests.
 
 | File | What it does |
 |---|---|
-| `src/suwayomi.rs` | Every call to the Suwayomi API |
-| `src/main.rs` | Routes |
-| `src/views.rs`, `src/views_browse.rs` | All HTML |
+| `src/main.rs` | Starts the server |
+| `src/pages/` | One module per part of the site: its routes, handlers and HTML |
+| `src/app.rs`, `src/ui.rs` | What the pages share: the server's state, and the frame of every page |
+| `src/suwayomi/` | Every call to the Suwayomi API, by subject |
 | `src/settings.rs` | Settings of a device, kept in cookies |
 | `src/automation.rs` | Downloading ahead, cleaning up, messages |
+| `src/extensions.rs` | Updating sources |
 | `src/migrate.rs` | Moving a title to another source |
-| `src/pages.rs` | Page images and preloading |
-| `web/reader.js` | Loading pages, progress, joining chapters |
+| `src/images.rs` | Page images and preloading |
+| `web/reader.js` | Loading pages, progress, joining chapters, scrolling by itself |
 | `web/offline.js`, `web/sw.js` | Chapters on the device, reading without a connection |
+| `web/app.js` and the other scripts | What every page shares, and one script per page |
+| `tests/` | Browser tests and the Suwayomi stand-in they use |
 
 ## Support
 

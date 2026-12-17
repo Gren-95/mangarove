@@ -1,0 +1,55 @@
+"use strict";
+// Editing categories: adding, ordering, renaming, deleting, and their icons.
+document.getElementById("new-category")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await category({ op: "create", name: e.target.elements.name.value });
+    location.reload();
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+});
+
+actions.move = async (button, row) => {
+  await category({ op: "move", id: +row.dataset.id, position: +button.dataset.move });
+  location.reload();
+  return "keep";
+};
+actions.rename = async (button, row) => {
+  const name = prompt("New name", row.dataset.name)?.trim();
+  if (!name || name === row.dataset.name) return;
+  await category({ op: "rename", id: +row.dataset.id, name });
+  location.reload();
+  return "keep";
+};
+actions.remove = async (button, row) => {
+  if (!confirm(`Delete "${row.dataset.name}"? Its titles stay in your library.`)) return;
+  await category({ op: "delete", id: +row.dataset.id });
+  location.reload();
+  return "keep";
+};
+
+/* ---- icons of categories ---- */
+const iconPicker = document.getElementById("icon-picker");
+let iconRow = null;
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-pick-icon]");
+  if (!opener) return;
+  iconRow = opener.closest("[data-id]");
+  document.getElementById("icon-picker-title").textContent = `Icon for ${iconRow.dataset.name}`;
+  for (const choice of iconPicker.querySelectorAll("[data-icon]")) {
+    choice.setAttribute("aria-pressed", choice.dataset.icon !== "" && choice.dataset.icon === iconRow.dataset.icon);
+  }
+  iconPicker.showModal();
+});
+iconPicker?.addEventListener("click", async (e) => {
+  const choice = e.target.closest("[data-icon]");
+  if (!choice) return;
+  iconPicker.close();
+  try {
+    await category({ op: "icon", id: +iconRow.dataset.id, icon: choice.dataset.icon });
+    location.reload();
+  } catch {
+    alert("That did not work. Please try again.");
+  }
+});

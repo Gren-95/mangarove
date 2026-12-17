@@ -72,7 +72,7 @@ impl Pages {
                         eprintln!("preload chapter {id} page {page}: {cause}");
                         break;
                     }
-                    tokio::time::sleep(crate::WARM_PAUSE).await;
+                    tokio::time::sleep(crate::app::WARM_PAUSE).await;
                 }
             }
         });
