@@ -172,8 +172,42 @@ PUSHES = []  # what was pushed to /push/<device>, as a browser's push service ge
 TELEGRAM = {"updates": [], "sent": [], "next": 1, "blocked": False}
 BOT_TOKENS = ("123:good", "123:hooked", "123:busy", "123:blocked")
 # A stand-in for AniList at /anilist: the title of LONG_STRIP has one clear match, that of MIXED
-# three loose ones, "Correct Name" one, anything else none. GET /__anilist lists the searches.
-ANILIST = {"searches": [], "down": False}
+# three loose ones, "Correct Name" one, anything else none. GET /__anilist lists the searches,
+# and in "info" the titles whose names and details were asked for.
+ANILIST = {"searches": [], "info": [], "down": False}
+
+
+def anilist_info(mid):
+    """Names, details and related titles of an AniList title, as its Media query answers them.
+    5001 and 5002 are the matches of LONG_STRIP, 5102 one of MIXED (also called like title 10, by
+    the same author), 5300 is called like a title only in the first source; others are plain."""
+    titles = {m["id"]: m["title"] for m in STATE["mangas"].values()}
+    base = titles[LONG_STRIP]
+    def node(nid, romaji, year, kind="MANGA", english=None):
+        return {"id": nid, "type": kind, "title": {"romaji": romaji, "english": english, "native": None}, "synonyms": [], "startDate": {"year": year}, "format": "MANGA", "chapters": None}
+    plain = {"romaji": f"Plain Title {mid}", "english": None, "native": None, "synonyms": [], "story": [], "art": [], "related": [], "similar": [],
+             "description": f"Made up for testing ({mid}).", "tags": [], "status": "RELEASING", "country": "JP"}
+    known = {
+        5001: {"english": "Lighthouse Bread", "romaji": base, "native": "灯台のパン屋", "synonyms": ["Bakery at the Cape"],
+               "story": ["Mira Okada"], "art": ["Mira Okada"], "status": "FINISHED",
+               "description": "A baker keeps the lighthouse lit.<br><br>~!The baker was a ghost all along.!~ Made up for testing &amp; more (5001).",
+               "tags": [("Seaside", 90, False), ("Ghost reveal", 85, True)],
+               "related": [("SEQUEL", node(5002, base + " Side Stories", 2017)), ("ADAPTATION", node(9001, base + " The Animation", 2019, "ANIME"))],
+               "similar": [node(5003, titles[7], 2012)]},
+        5002: {"english": "Lighthouse Bread: Side Stories", "romaji": base + " Side Stories", "story": ["Mira Okada"], "art": ["Rin Sato"],
+               "related": [("PARENT", node(5001, base, 2015, english="Lighthouse Bread"))]},
+        5102: {"english": "Its English Name", "romaji": "The " + titles[MIXED], "synonyms": [titles[10]], "story": ["Ana Sousa"], "country": "KR"},
+        5300: {"english": "Winter River Returns", "romaji": "Fish and Chips Deluxe"},
+    }
+    m = plain | known.get(mid, {})
+    return {"data": {"Media": {
+        "id": mid, "siteUrl": f"https://anilist.co/manga/{mid}", "title": {"romaji": m["romaji"], "english": m["english"], "native": m["native"]},
+        "synonyms": m["synonyms"], "description": m["description"], "genres": ["Drama"],
+        "tags": [{"name": n, "rank": r, "isMediaSpoiler": spoiler, "isGeneralSpoiler": False} for n, r, spoiler in m["tags"]],
+        "startDate": {"year": 2015}, "status": m["status"], "format": "MANGA", "countryOfOrigin": m["country"],
+        "staff": {"edges": [{"role": "Story", "node": {"name": {"full": n}}} for n in m["story"]] + [{"role": "Art", "node": {"name": {"full": n}}} for n in m["art"]]},
+        "relations": {"edges": [{"relationType": kind, "node": n} for kind, n in m["related"]]},
+        "recommendations": {"nodes": [{"rating": 4, "mediaRecommendation": n} for n in m["similar"]]}}}}
 
 
 def anilist(query, variables):
@@ -192,6 +226,9 @@ def anilist(query, variables):
         else:
             found = []
         return {"data": {"Page": {"media": found}}}
+    if "relations" in query:
+        ANILIST["info"].append(variables["id"])
+        return anilist_info(variables["id"])
     if "Media(id" in query:
         mid = variables["id"]
         return {"data": {
@@ -652,7 +689,7 @@ class Handler(BaseHTTPRequestHandler):
             HOOKS.clear()
             PUSHES.clear()
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
-            ANILIST.update({"searches": [], "down": False})
+            ANILIST.update({"searches": [], "info": [], "down": False})
             self.body()
             with LOCK:
                 STATE = build()

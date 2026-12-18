@@ -99,23 +99,23 @@ document.querySelector("[role=tablist]")?.addEventListener("keydown", (e) => {
 }
 
 /* ---- tags and the description: two lines at first, the rest on request ---- */
-const unfolders = [...document.querySelectorAll("[data-unfold]")];
 const offerMore = () => {
-  for (const button of unfolders) {
+  for (const button of document.querySelectorAll("[data-unfold]")) {
     const block = document.getElementById(button.dataset.unfold);
     const isOpen = button.getAttribute("aria-expanded") === "true";
     // Only when something is cut off; an open one keeps its button to fold again.
     button.hidden = !isOpen && block.scrollHeight <= block.clientHeight + 1;
   }
 };
-for (const button of unfolders) {
-  button.addEventListener("click", () => {
-    const isOpen = button.getAttribute("aria-expanded") !== "true";
-    document.getElementById(button.dataset.unfold).classList.toggle("folded", !isOpen);
-    button.setAttribute("aria-expanded", String(isOpen));
-    button.textContent = isOpen ? button.dataset.less : button.dataset.more;
-  });
-}
+// On the document, as the part from AniList can be replaced.
+document.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-unfold]");
+  if (!button) return;
+  const isOpen = button.getAttribute("aria-expanded") !== "true";
+  document.getElementById(button.dataset.unfold).classList.toggle("folded", !isOpen);
+  button.setAttribute("aria-expanded", String(isOpen));
+  button.textContent = isOpen ? button.dataset.less : button.dataset.more;
+});
 offerMore();
 addEventListener("resize", offerMore);
 addEventListener("tab", offerMore);
@@ -315,6 +315,17 @@ if (groupOrder) {
 }
 
 /* ---- discussion from AniList ---- */
+const fromAniList = document.getElementById("from-anilist");
+/** After the link to AniList changed, the About tab shows the names and details of the new one. */
+async function refreshAbout(linked) {
+  if (!fromAniList || !linked || fromAniList.dataset.linked === linked) return;
+  fromAniList.dataset.linked = linked;
+  try {
+    const reply = await fetch(fromAniList.dataset.src);
+    if (reply.ok) fromAniList.innerHTML = await reply.text();
+    offerMore();
+  } catch { /* shown on the next visit */ }
+}
 const discussion = document.getElementById("discussion");
 if (discussion) {
   const load = async (query = "") => {
@@ -322,6 +333,7 @@ if (discussion) {
       const reply = await fetch(discussion.dataset.src + query);
       if (!reply.ok) throw new Error(reply.status);
       discussion.innerHTML = await reply.text();
+      refreshAbout(discussion.querySelector("[data-linked]")?.dataset.linked ?? "");
     } catch {
       discussion.querySelector("p")?.replaceChildren("The discussion did not load.");
     }

@@ -16,7 +16,7 @@ people, run one Suwayomi and one Mangarove for each.
 ## Features
 
 - **Duplicates.** Titles that are probably in the library twice, usually from two sources, are
-  found by name (telling apart works by different authors) and compared side by side: chapters,
+  found by name (telling apart works by different authors, and by AniList's names when that is on) and compared side by side: chapters,
   gaps, progress, and the same chapter opened from each. Keep one and what was read comes along;
   nothing read becomes unread. Adding a title that is there already says so.
 - **Paged reading.** One page or two side by side, right to left or left to right, chosen in the
@@ -42,10 +42,18 @@ people, run one Suwayomi and one Mangarove for each.
   with the group read last, and the reader offers the other copies. Order and hide groups per title;
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
-- **Discussion from AniList.** The score, reviews by readers and the latest forum threads on the
-  page of a title, linked to AniList. Off until switched on under Automation, as it sends names of
+- **More from AniList.** The score, reviews by readers and the latest forum threads on the page
+  of a title, linked to AniList. Off until switched on under Automation, as it sends names of
   titles to AniList; even then a title is only looked up when you ask on its page. A clear match
-  is used at once; otherwise you choose, and a wrong match can be corrected.
+  is used at once; otherwise you choose, and a wrong match can be corrected. Once a title is
+  linked, the About tab also shows its other names (native, romanised, English and more), a line
+  of facts (year, state, story and art) and, on request, AniList's description and tags and the
+  related and similar titles, each a search in your own sources. What the source says stays; each
+  part says it comes from AniList. Other names also help elsewhere: exact search in Browse finds a
+  title a source lists under another name, moving a title looks for its other names where its own
+  finds nothing, and Duplicates finds a title that another one is called on AniList. Names and
+  details are kept for weeks and fetched again in the background, one title every few seconds,
+  sending only AniList numbers. Without AniList everything else works as before.
 - **Statistics.** Chapters read by day, week and month, the titles and sources read most, and how
   many titles were finished. Suwayomi keeps only the last time each chapter was read, so rereads
   are not counted; the page says so.
