@@ -4,7 +4,8 @@ from common import *
 
 PAGES = ["/", f"/m/{MIXED}", f"/r/{MIXED * 10000 + 3}", "/browse", "/updates", "/history", "/bookmarks", "/downloads",
          "/settings", "/calendar?", "/stats", "/stats?by=month", "/offline", "/duplicates", "/duplicates/compare?ids=26,38",
-         "/duplicates/keep?keep=26&ids=26,38", "/m/60"]
+         "/duplicates/keep?keep=26&ids=26,38", "/m/60",
+         "/sources", "/sources/add", "/sources/repos", "/sources/s/1001"]
 WATCH = "window.violations = []; document.addEventListener('securitypolicyviolation', e => window.violations.push(e.violatedDirective + ' ' + (e.sample || e.blockedURI)));"
 
 

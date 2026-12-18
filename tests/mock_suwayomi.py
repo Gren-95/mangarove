@@ -16,6 +16,8 @@ Test hooks (not part of Suwayomi):
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
+        "install_fails": ["<pkg>"]    installing these fails too (org.example.broken always does)
+        "many_extensions": true       the repository offers 1500 more extensions
         "new_filters": true           sources have other filters, as after an update
         "empty_library": true         nothing is in the library, as on a first start
         "no_sources": true            no source is installed
@@ -27,7 +29,7 @@ Test hooks (not part of Suwayomi):
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
-    POST /__extensions [..]  replace the installed extensions
+    POST /__extensions [..]  replace the installed extensions (what the repository offers stays)
     GET  /__log              the changes made since the last reset, oldest first
 """
 import json, random, re, struct, sys, threading, time, zlib
@@ -39,6 +41,43 @@ SOURCES = [
     {"id": "1001", "displayName": "Harbor Comics", "name": "Harbor Comics", "lang": "en", "supportsLatest": True, "pkg": "org.example.harbor"},
     {"id": "1002", "displayName": "Lantern Scans", "name": "Lantern Scans", "lang": "en", "supportsLatest": False, "pkg": "org.example.lantern"},
 ]
+REPO = "https://example.org/repo/index.min.json"
+# What the repository offers besides the installed ones: (pkg, name, lang, content warning, its sources' languages)
+OFFERED = [
+    ("org.example.kettle", "Kettle Comics", "en", "SAFE", ["en"]),
+    ("org.example.atlas", "Atlas Reader", "all", "MIXED", ["en", "es", "fr", "de"]),
+    ("org.example.nightshelf", "Night Shelf", "en", "NSFW", ["en"]),
+    ("org.example.fjord", "Fjord Scans", "es", "SAFE", ["es"]),
+    ("org.example.broken", "Broken Bridge", "en", "SAFE", ["en"]),  # never installs
+]
+
+
+def harbor_preferences():
+    """Settings of the first source, one of each kind Suwayomi has."""
+    common = {"summary": None, "visible": True, "enabled": True}
+    return [
+        common | {"__typename": "SwitchPreference", "key": "hide_empty", "title": "Hide titles without chapters", "currentValue": False, "default": False},
+        common | {"__typename": "ListPreference", "key": "server", "title": "Image server", "summary": "Where pages are loaded from",
+                  "currentValue": "main", "default": "main", "entries": ["Main", "Backup"], "entryValues": ["main", "backup"]},
+        common | {"__typename": "EditTextPreference", "key": "hidden", "title": "Never shown", "visible": False, "currentValue": "", "default": "",
+                  "dialogTitle": None, "dialogMessage": None, "text": ""},
+        common | {"__typename": "EditTextPreference", "key": "address", "title": "Site address", "currentValue": "https://example.com",
+                  "default": "https://example.com", "dialogTitle": None, "dialogMessage": None, "text": ""},
+        common | {"__typename": "MultiSelectListPreference", "key": "genres", "title": "Hidden genres", "currentValue": [], "default": [],
+                  "entries": ["Horror", "Sports"], "entryValues": ["horror", "sports"], "dialogTitle": None, "dialogMessage": None},
+    ]
+
+
+def offered_extension(pkg, name, lang, warning, installed=False, store=REPO):
+    return {"pkgName": pkg, "name": name, "versionName": "1.4.2", "hasUpdate": False, "isObsolete": False, "isInstalled": installed,
+            "lang": lang, "contentWarning": warning, "storeIndexUrl": store}
+
+
+def sources_of(pkg, name, langs):
+    """The sources an extension holds, one per language."""
+    number = sum(ord(c) for c in pkg) * 10
+    return [{"id": str(number + i), "displayName": name if len(langs) == 1 else f"{name} ({lang})", "name": name, "lang": lang,
+             "supportsLatest": True, "pkg": pkg, "meta": [], "isConfigurable": False, "preferences": []} for i, lang in enumerate(langs)]
 GENRES = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
           "Horror", "Historical", "School Life", "Supernatural", "Cooking", "Music"]
 FIRST = ["The Quiet", "Paper Moon", "Last Train to", "Copper", "Seven Lanterns of", "Midnight", "Glass", "The Lighthouse",
@@ -130,9 +169,11 @@ def build():
             chapters[cid] = {"id": cid, "mangaId": copy, "name": f"Chapter {n}", "chapterNumber": float(n), "sourceOrder": n, "isRead": False,
                              "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
                              "uploadDate": str((NOW - DAY) * 1000), "fetchedAt": str(NOW - DAY), "lastReadAt": "0", "pages": 5}
-    extensions = [{"pkgName": s["pkg"], "name": s["name"], "versionName": "1.4.2", "hasUpdate": False, "isObsolete": False,
-                   "isInstalled": True, "lang": "en"} for s in SOURCES]
-    return {"mangas": mangas, "chapters": chapters, "categories": categories, "extensions": extensions,
+    extensions = [offered_extension(s["pkg"], s["name"], "en", "SAFE", installed=True) for s in SOURCES]
+    extensions += [offered_extension(pkg, name, lang, warning) for pkg, name, lang, warning, _ in OFFERED]
+    sources = [dict(x, meta=[], isConfigurable=x["id"] == "1001", preferences=harbor_preferences() if x["id"] == "1001" else []) for x in SOURCES]
+    return {"mangas": mangas, "chapters": chapters, "categories": categories, "extensions": extensions, "sources": sources,
+            "stores": [{"name": "Example Repository", "indexUrl": REPO}],
             "downloads": [], "downloader": "STARTED", "log": [], "faults": {},
             "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600, "updates": []},
             "settings": {"globalUpdateInterval": 12.0, "excludeCompleted": True, "excludeNotStarted": True,
@@ -238,7 +279,27 @@ def color_of(n):
 # ---------------------------------------------------------------- objects
 def source_of(manga):
     s = next(s for s in SOURCES if s["id"] == manga["sourceId"])
+    s = next((x for x in STATE["sources"] if x["id"] == s["id"]), s)
     return {"id": s["id"], "displayName": s["displayName"], "name": s["name"], "extension": {"pkgName": s["pkg"]}}
+
+
+def source_obj(x):
+    return {k: x[k] for k in ("id", "displayName", "lang", "supportsLatest", "meta", "isConfigurable")} | {"extension": {"pkgName": x["pkg"]}}
+
+
+def aliased(preference):
+    """The current value under the name the query gives it for this kind (see src/suwayomi/extensions.rs)."""
+    name = {"SwitchPreference": "on", "CheckBoxPreference": "on", "MultiSelectListPreference": "chosen"}.get(preference["__typename"], "value")
+    return {name: preference.get("currentValue"), name + "Default": preference.get("default")}
+
+
+def all_extensions():
+    """Installed and offered, with the 1500 more of the fault many_extensions."""
+    extensions = [dict(e, isInstalled=e.get("isInstalled", True)) for e in STATE["extensions"]]
+    if STATE["faults"].get("many_extensions"):
+        langs = ["en", "es", "fr", "de", "ja", "ko", "it", "pt"]
+        extensions += [offered_extension(f"org.example.many{n:04d}", f"Example Source {n:04d}", langs[n % len(langs)], "SAFE") for n in range(1500)]
+    return extensions
 
 
 def chapter_obj(c):
@@ -339,8 +400,29 @@ def answer(query, v):
     if "{sources{" in q:
         if faults.get("no_sources"):
             return {"sources": {"nodes": []}, "metas": {"nodes": []}}, None
-        nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
-        return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None
+        return {"sources": {"nodes": [source_obj(x) for x in s["sources"]]}, "metas": {"nodes": []}}, None
+    if "source(id:" in q and "preferences" in q:
+        x = next((x for x in s["sources"] if x["id"] == v["id"]), None)
+        if x is None:
+            return None, "Source not found"
+        prefs = [{k: val for k, val in p.items() if k not in ("currentValue", "default")} | aliased(p) for p in x["preferences"]]
+        return {"source": source_obj(x) | {"preferences": prefs}}, None
+    if "updateSourcePreference" in q:
+        i = v["i"]
+        x = next(x for x in s["sources"] if x["id"] == i["source"])
+        change = i["change"]
+        pref = x["preferences"][change["position"]]
+        field = {"SwitchPreference": "switchState", "CheckBoxPreference": "checkBoxState", "EditTextPreference": "editTextState",
+                 "ListPreference": "listState", "MultiSelectListPreference": "multiSelectState"}[pref["__typename"]]
+        if field not in change:
+            return None, f"Expected {field} for the preference at {change['position']}"
+        pref["currentValue"] = change[field]
+        return {"updateSourcePreference": {"source": {"id": x["id"]}}}, None
+    if "setSourceMeta" in q:
+        meta = v["i"]["meta"]
+        x = next(x for x in s["sources"] if x["id"] == meta["sourceId"])
+        x["meta"] = [m for m in x["meta"] if m["key"] != meta["key"]] + [{"key": meta["key"], "value": meta["value"]}]
+        return {"setSourceMeta": {"meta": {"key": meta["key"]}}}, None
     if "fetchSourceManga" in q:
         i = v["i"]
         found = [m for m in s["mangas"].values() if m["sourceId"] == i["source"]]
@@ -354,7 +436,7 @@ def answer(query, v):
     if "source(id:" in q and "filters" in q:
         return {"source": {"filters": filters()}}, None
     if "source(id:" in q and "iconUrl" in q:
-        pkg = next((x["pkg"] for x in SOURCES if x["id"] == v["id"]), "unknown")
+        pkg = next((x["pkg"] for x in s["sources"] if x["id"] == v["id"]), "unknown")
         return {"source": {"iconUrl": f"/api/v1/extension/icon/{pkg}.png"}}, None
     if "aboutServer" in q:
         return {"aboutServer": {"version": "v2.1.1867", "name": "Suwayomi-Server (stand-in)"}}, None
@@ -373,8 +455,47 @@ def answer(query, v):
         return {"downloadStatus": {"queue": queue, "state": s["downloader"]}}, None
     if "downloadStatus{state}" in q and not is_change:
         return {"downloadStatus": {"state": s["downloader"]}}, None
+    if "extensions(condition:{pkgName" in q:
+        found = [e for e in all_extensions() if e["pkgName"] == v["p"]]
+        return {"extensions": {"nodes": [{"iconUrl": f"/api/v1/extension/icon/{e['pkgName']}.png"} for e in found]}}, None
     if "extensions(condition" in q:
-        return {"extensions": {"nodes": s["extensions"]}}, None
+        return {"extensions": {"nodes": [e for e in s["extensions"] if e.get("isInstalled", True)]}}, None
+    if "{extensions{" in q and not is_change:
+        return {"extensions": {"nodes": all_extensions()}}, None
+    if "extensionStores{" in q and not is_change:
+        return {"extensionStores": {"nodes": s["stores"]}}, None
+    if "addExtensionStore" in q:
+        address = v["i"]["indexUrl"]
+        # As Suwayomi: it reads the repository first. Here only example.org answers, and not its missing.json.
+        if not re.match(r"^https://example\.org/.+\.json$", address) or "missing" in address:
+            return None, f"Failed to fetch extension store '{address}': HTTP error 404"
+        store = {"name": "Example Repository" if address == REPO else "Second Repository", "indexUrl": address}
+        s["stores"].append(store)
+        if address != REPO:
+            s["extensions"].append(offered_extension("org.example.second", "Second Shelf", "en", "SAFE", store=address))
+        return {"addExtensionStore": {"extensionStore": store}}, None
+    if "removeExtensionStore" in q:
+        address = v["i"]["indexUrl"]
+        gone = next((x for x in s["stores"] if x["indexUrl"] == address), None)
+        s["stores"] = [x for x in s["stores"] if x["indexUrl"] != address]
+        # What it offered goes with it; installed extensions stay.
+        s["extensions"] = [e for e in s["extensions"] if e.get("isInstalled", True) or e.get("storeIndexUrl") != address]
+        return {"removeExtensionStore": {"extensionStore": gone}}, None
+    if "updateExtension(" in q:
+        i = v["i"]
+        e = next((e for e in s["extensions"] if e["pkgName"] == i["id"]), None)
+        if e is None:
+            return {"updateExtension": {"extension": None}}, None
+        if i["patch"].get("install"):
+            if i["id"] == "org.example.broken" or i["id"] in faults.get("install_fails", []):
+                return None, "Failed to download the extension: HTTP error 404"
+            e["isInstalled"] = True
+            name, langs = next(((o[1], o[4]) for o in OFFERED if o[0] == i["id"]), (e["name"], [e.get("lang", "en")]))
+            s["sources"] += [x for x in sources_of(i["id"], name, langs) if x["id"] not in {y["id"] for y in s["sources"]}]
+        if i["patch"].get("uninstall"):
+            e["isInstalled"] = False
+            s["sources"] = [x for x in s["sources"] if x["pkg"] != i["id"]]
+        return {"updateExtension": {"extension": {"pkgName": e["pkgName"], "isInstalled": e["isInstalled"]}}}, None
     if "mangaId:{in:" in q:
         wanted = set(v["ids"])
         return {"chapters": {"nodes": [{k: c[k] for k in ("id", "mangaId", "sourceOrder", "isRead", "isDownloaded", "chapterNumber")} for c in s["chapters"].values() if c["mangaId"] in wanted]}}, None
@@ -684,7 +805,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__extensions":
             installed = self.body()
             with LOCK:
-                STATE["extensions"] = installed
+                pkgs = {e["pkgName"] for e in installed}
+                offered = [e for e in STATE["extensions"] if not e.get("isInstalled", True) and e["pkgName"] not in pkgs]
+                STATE["extensions"] = [dict(e, isInstalled=True) for e in installed] + offered
             return self.send(200, {"ok": True})
         if STATE["faults"].get("down"):
             self.close_connection = True

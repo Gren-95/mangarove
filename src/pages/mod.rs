@@ -14,6 +14,7 @@ pub mod privacy;
 pub mod push;
 pub mod reader;
 pub mod settings;
+pub mod sources;
 pub mod stats;
 pub mod system;
 pub mod title;
