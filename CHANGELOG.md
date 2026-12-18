@@ -1,5 +1,12 @@
 # Changes
 
+## 0.15.1
+
+- **Calendar, refined:** this week leads, with the date large and a cover for each title. A solid
+  frame means a title keeps to its day, a dashed one that it comes around then, a tick that it is
+  out. Later weeks follow as a list with how far off each day is; late titles say how late; earlier
+  weeks are folded away. On phones the week starts today.
+
 ## 0.15.0
 
 - **Calendar:** what came out lately, and when the next chapter of each title is likely to come,
