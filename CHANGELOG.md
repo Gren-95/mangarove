@@ -1,5 +1,10 @@
 # Changes
 
+## 0.23.1
+
+- Reader settings: each group is a box of its own, and all start folded. A folded box says what is
+  chosen in it, such as "Long strip, Normal width, No gap".
+
 ## 0.23.0
 
 - **Simpler reader settings:** grouped into Pages and Light, which stay in sight, and Image quality
