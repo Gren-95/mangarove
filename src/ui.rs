@@ -3,14 +3,14 @@ use crate::settings;
 use crate::library::View;
 use crate::settings::{Settings, Start};
 use crate::suwayomi::*;
-use maud::{html, Markup, PreEscaped, DOCTYPE};
+use maud::{html, Html, DOCTYPE};
 use std::{collections::hash_map::DefaultHasher, hash::{Hash, Hasher}, sync::LazyLock};
 
 /// Icons a category can have. Each needs its file in assets/icons.
 macro_rules! icon_set {
     ($($name:literal),* $(,)?) => {
         pub const CATEGORY_ICONS: &[&str] = &[$($name),*];
-        pub fn named_icon(name: &str) -> Option<PreEscaped<&'static str>> {
+        pub fn named_icon(name: &str) -> Option<Html> {
             match name { $($name => Some(icon!($name)),)* _ => None }
         }
     };
@@ -76,13 +76,13 @@ pub fn service_worker_js() -> String {
 }
 
 /// The icon of a category, if it has one Mangarove knows.
-pub fn shelf_icon(category: &Category) -> Option<PreEscaped<&'static str>> {
+pub fn shelf_icon(category: &Category) -> Option<Html> {
     category.icon().and_then(named_icon)
 }
 
 /// Icon and text of an action button. With "Icon only" chosen, the text is left to screen
 /// readers and the tooltip, so give the button `title` too.
-pub fn act(icon: PreEscaped<&'static str>, label: &str) -> Markup {
+pub fn act(icon: Html, label: &str) -> Html {
     html! { (icon) span class="label" { (label) } }
 }
 
@@ -121,7 +121,7 @@ pub struct Frame {
     pub privacy: crate::privacy::Privacy,
 }
 
-pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Markup) -> Markup {
+pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Html) -> Html {
     let settings = &frame.settings;
     html! {
         (DOCTYPE)
@@ -164,7 +164,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
 }
 
 /// Address, icon and place of each entry in `settings::PLACES`.
-pub fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static str>, Place) {
+pub fn place_link(key: &str) -> (&'static str, &'static str, Html, Place) {
     let (_, label, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
     let (icon, place) = match key {
         "browse" => (icon!("compass"), Place::Browse),
@@ -182,7 +182,7 @@ pub fn place_link(key: &str) -> (&'static str, &'static str, PreEscaped<&'static
 pub const TABS_ON_PHONES: usize = 3;
 
 /// Every page except the reader: a sidebar on wide screens, a bottom bar on phones.
-pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[&str], body: Markup) -> Markup {
+pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[&str], body: Html) -> Html {
     let is_here = |target: Place| (place == target).then_some("page");
     let in_library = place == Place::Library;
     // Elsewhere the links lead to the library as it was last looked at.
@@ -236,7 +236,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
         nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
             (tab(&view.address(), "Library", icon!("collection"), is_here(Place::Library)))
             @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
-                (tab(path, label, *icon, is_here(*target)))
+                (tab(path, label, icon.clone(), is_here(*target)))
             }
             @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
             button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } "More" }
@@ -257,7 +257,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
 }
 
 /// Quick switches for a shared screen: private categories, and blurred covers.
-fn privacy_switches(frame: &Frame) -> Markup {
+fn privacy_switches(frame: &Frame) -> Html {
     let item = "side-link w-full";
     html! {
         @if frame.privacy.exists() {
@@ -274,7 +274,7 @@ fn privacy_switches(frame: &Frame) -> Markup {
 }
 
 /// Shows private categories again, with the PIN when one is set.
-fn show_private_dialog(frame: &Frame) -> Markup {
+fn show_private_dialog(frame: &Frame) -> Html {
     dialog("show-private", "Show private", html! {
         form id="show-private-form" {
             @if frame.privacy.has_pin {
@@ -302,7 +302,7 @@ fn show_private_dialog(frame: &Frame) -> Markup {
 
 pub const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-muted aria-[current]:font-semibold aria-[current]:text-highlight";
 
-pub fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Option<&str>) -> Markup {
+pub fn tab(href: &str, label: &str, icon: Html, current: Option<&str>) -> Html {
     html! {
         a href=(href) aria-current=[current] class=(TAB) {
             span class="text-base" { (icon) } (label)
@@ -310,7 +310,7 @@ pub fn tab(href: &str, label: &str, icon: PreEscaped<&'static str>, current: Opt
     }
 }
 
-pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
+pub fn dialog(id: &str, title: &str, body: Html) -> Html {
     html! {
         dialog id=(id) aria-labelledby={ (id) "-title" } {
             div class="flex items-center justify-between pl-5 pr-2 pt-2" {
@@ -323,7 +323,7 @@ pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
 }
 
 /// A title from a private category, while those are out of sight. Says nothing about the title.
-pub fn out_of_sight(frame: &Frame) -> Markup {
+pub fn out_of_sight(frame: &Frame) -> Html {
     layout("Out of sight", Place::Manga, frame, &crate::library::View::default(), &[], html! {
         main class="max-w-xl px-3 pt-6 sm:px-6" {
             h1 class="text-xl font-bold" { "Out of sight" }
@@ -337,7 +337,7 @@ pub fn out_of_sight(frame: &Frame) -> Markup {
 }
 
 /// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
-pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
+pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
     let start = chosen.start.value();
     let choices = |reader: bool| html! {
@@ -393,7 +393,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
 }
 
 /// The reader's short settings, so changing one does not leave the chapter.
-pub fn reader_settings_dialog(frame: &Frame) -> Markup {
+pub fn reader_settings_dialog(frame: &Frame) -> Html {
     dialog("settings", "Reader settings", html! {
         p class="text-sm text-muted" { "Saved on this device." }
         (device_settings(frame, true))
@@ -408,7 +408,7 @@ pub fn reader_settings_dialog(frame: &Frame) -> Markup {
 }
 
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
-pub fn menu_editor(settings: &Settings) -> Markup {
+pub fn menu_editor(settings: &Settings) -> Html {
     html! {
         p class="text-sm text-muted" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
         ol id="sidebar-order" class="mt-4" {
@@ -444,7 +444,7 @@ pub const SHORTCUTS: [(&str, &str); 6] = [
     ("Esc", "Leave the reader"),
 ];
 
-pub fn about(facts: Markup) -> Markup {
+pub fn about(facts: Html) -> Html {
     let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-highlight" href=(href) target="_blank" rel="noopener" { (label) } };
     html! {
         p class="text-sm text-muted" { "A fast web reader for your Suwayomi library." }
@@ -460,7 +460,7 @@ pub fn about(facts: Markup) -> Markup {
     }
 }
 
-pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
+pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
     html! {
         dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) }
         dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
@@ -478,7 +478,7 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Markup {
     }
 }
 
-pub fn failure() -> Markup {
+pub fn failure() -> Html {
     document("This page did not load", &["app.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "This page did not load" }
@@ -499,7 +499,7 @@ pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surfa
 pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand";
 
-pub fn toggle(label: &str, is_on: bool, address: String) -> Markup {
+pub fn toggle(label: &str, is_on: bool, address: String) -> Html {
     html! {
         a class=(TOGGLE) href=(address) data-replace aria-current=[is_on.then_some("true")] {
             @if is_on { (icon!("check2")) } (label)
@@ -508,7 +508,7 @@ pub fn toggle(label: &str, is_on: bool, address: String) -> Markup {
 }
 
 /// A filter menu. Each option holds the address to open.
-pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Markup {
+pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Html {
     html! {
         select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-brand! text-fg!" } } data-go aria-label=(label) autocomplete="off" {
             option value=(address("")) { (label) ": any" }
@@ -520,7 +520,7 @@ pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl F
 }
 
 /// A dot for how a source answered when it was last asked, with the details as its tooltip.
-pub fn source_dot(status: &crate::status::Status) -> Markup {
+pub fn source_dot(status: &crate::status::Status) -> Html {
     use crate::status::Health;
     let (class, word) = match status.health {
         Health::Unknown => ("dot-unknown", "Not checked yet"),
@@ -537,11 +537,11 @@ pub fn source_dot(status: &crate::status::Status) -> Markup {
         details += &format!(": {}", error.chars().take(160).collect::<String>());
     }
     if let Some(at) = status.checked.and_then(|s| jiff::Timestamp::from_second(s).ok()) {
-        details += &format!(". Checked {}", at.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M"));
+        details += &format!(". Checked {}", at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M"));
     }
     html! { span class={ "dot " (class) } role="img" aria-label=(details) title=(details) {} }
 }
 
-pub fn obi(unread: i64) -> Markup {
+pub fn obi(unread: i64) -> Html {
     html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
 }

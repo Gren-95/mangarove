@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -77,7 +77,7 @@ pub async fn category(State(app): Shared, settings: crate::settings::Settings, h
 }
 
 /// Adding, ordering, renaming, deleting categories, and their icons: a section of Settings.
-pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Privacy) -> Markup {
+pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Privacy) -> Html {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
         section id="categories" class="settings-section" {

@@ -11,7 +11,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use crate::browse::{Listed, Request, Shown};
 use crate::extensions::{titles_of, Extension};
@@ -115,7 +115,7 @@ pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): 
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
-pub async fn extension_panel_html(app: &App) -> Option<maud::Markup> {
+pub async fn extension_panel_html(app: &App) -> Option<maud::Html> {
     let (installed, cards) = tokio::try_join!(app.api.extensions(), app.cards()).ok()?;
     Some(extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()))
 }
@@ -262,7 +262,7 @@ pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response
     }
 }
 
-pub fn search_box(action: &str, label: &str, value: &str) -> Markup {
+pub fn search_box(action: &str, label: &str, value: &str) -> Html {
     html! {
         form action=(action) role="search" class="flex min-w-0 flex-1 basis-64 gap-2" {
             input name="q" type="search" required autocomplete="off" aria-label=(label) placeholder=(label) value=(value) class={ (FIELD) " flex-1" } data-recent="browse";
@@ -272,7 +272,7 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Markup {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Markup>, search: &str, is_loose: bool, saved: &[Saved], frame: &Frame) -> Markup {
+pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Html>, search: &str, is_loose: bool, saved: &[Saved], frame: &Frame) -> Html {
     use crate::status::Health;
     let failing = sources.iter().filter(|s| status.of(&s.id).health == Health::Failing).count();
     let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
@@ -325,12 +325,12 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
 }
 
 /// Source updates, how they go, and extensions that no longer get any, with the titles that use them.
-pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<String, extensions::State>, last_look: Option<i64>, is_busy: bool) -> Markup {
+pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<String, extensions::State>, last_look: Option<i64>, is_busy: bool) -> Html {
     let updates: Vec<_> = installed.iter().filter(|e| e.has_update || states.contains_key(&e.pkg_name)).collect();
     let obsolete: Vec<_> = installed.iter().filter(|e| e.is_obsolete).collect();
     let can_update = installed.iter().any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(extensions::State::Waiting | extensions::State::Updating)));
     let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok())
-        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string());
+        .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string());
     html! {
         div data-busy[is_busy] {
             div class="flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
@@ -388,7 +388,7 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
 }
 
 /// Switches between exact and all results of the same search.
-pub fn exactness(address: &str, is_loose: bool) -> Markup {
+pub fn exactness(address: &str, is_loose: bool) -> Html {
     html! {
         nav class="-ml-1 mt-3 flex gap-1" aria-label="Matches" {
             a class=(CHIP) href=(address) data-replace aria-current=[(!is_loose).then_some("true")] { "Exact matches" }
@@ -397,13 +397,13 @@ pub fn exactness(address: &str, is_loose: bool) -> Markup {
     }
 }
 
-pub fn source_icon_img(source: &SourceInfo) -> Markup {
+pub fn source_icon_img(source: &SourceInfo) -> Html {
     html! { img src={ "/source-icon/" (source.id) } alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded"; }
 }
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<(i64, bool)>) -> Markup {
+pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<(i64, bool)>) -> Html {
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
@@ -417,7 +417,7 @@ pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: 
 }
 
 /// `moving`: the title looking for a new source, and whether the choice is for the move list.
-pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Markup {
+pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Html {
     let address = moving.map_or_else(
         || format!("/m/{}", title.id),
         |(old, list)| format!("/m/{old}/move/{}{}", title.id, if list { "?list=1" } else { "" }),
@@ -435,7 +435,7 @@ pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Mark
 
 /// One source. `listing` is None when the source did not answer.
 /// Saved searches, each opened with one tap and removed with its cross.
-pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a str>) -> Markup {
+pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a str>) -> Html {
     html! {
         ul id="saved-searches" class="mt-2 flex flex-wrap gap-2" {
             @for search in saved {
@@ -452,7 +452,7 @@ pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a 
     }
 }
 
-pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, saved: &[Saved], lost: Option<&str>, frame: &Frame) -> Markup {
+pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, saved: &[Saved], lost: Option<&str>, frame: &Frame) -> Html {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
     let kept = if is_loose { "&loose=1" } else { "" };

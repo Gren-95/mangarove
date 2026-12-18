@@ -10,7 +10,7 @@ use axum::{
     routing::post,
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -73,7 +73,7 @@ pub async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, 
 }
 
 /// Private categories and the PIN, in Settings.
-pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Markup {
+pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
     let may_change = !privacy.exists() || privacy.is_shown;
     html! {
         section id="privacy" class="settings-section" {

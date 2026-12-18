@@ -12,7 +12,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -114,7 +114,7 @@ pub async fn category_include(State(app): Shared, headers: HeaderMap, Json(body)
 }
 
 /// Always, never, or as Suwayomi decides, for one category.
-pub fn include_choice(category: &Category, what: &str) -> Markup {
+pub fn include_choice(category: &Category, what: &str) -> Html {
     let current = if what == "update" { &category.include_in_update } else { &category.include_in_download };
     html! {
         select class=(MENU) data-include=(what) data-category=(category.id) aria-label={ (category.name) } autocomplete="off" {
@@ -167,7 +167,7 @@ pub fn downloads_page(
     auto_download: bool,
     ahead: usize,
     frame: &Frame,
-) -> Markup {
+) -> Html {
     let total: usize = stored.iter().map(|t| t.total).sum();
     let read: usize = stored.iter().map(|t| t.read).sum();
     let chapters = |n: usize| if n == 1 { "1 chapter".to_string() } else { format!("{n} chapters") };
@@ -238,7 +238,7 @@ pub fn downloads_page(
 }
 
 /// The queue by title, in its order, with the controls for it.
-pub fn queue_list(queue: &[Download], running: bool) -> Markup {
+pub fn queue_list(queue: &[Download], running: bool) -> Html {
     let failed: Vec<&Download> = queue.iter().filter(|d| d.state == "ERROR").collect();
     let mut titles: Vec<(i64, &str, Vec<(usize, &Download)>)> = Vec::new();
     for (place, item) in queue.iter().enumerate() {

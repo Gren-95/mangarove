@@ -12,7 +12,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use crate::updates::Day;
 use std::sync::Arc;
@@ -53,7 +53,7 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
     if query.unread {
         updates.retain(|update| !update.is_read);
     }
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
     let skipped: Vec<(Titled, String)> = status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
     let what = what_is_checked(&rules, &categories, status.last, &skipped);
@@ -145,7 +145,7 @@ fn capitalize(text: &str) -> String {
 }
 
 /// How often Suwayomi checks, what it leaves out, and why titles were left out last time.
-fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<i64>, skipped: &[(Titled, String)]) -> Markup {
+fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<i64>, skipped: &[(Titled, String)]) -> Html {
     let hours = rules.global_update_interval as u32;
     let next = last.filter(|_| hours > 0).and_then(|ms| jiff::Timestamp::from_millisecond(ms + i64::from(hours) * 3_600_000).ok());
     let rule = |name: &str, label: &str, on: bool| html! {
@@ -159,7 +159,7 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
                 "What is checked, and how often"
                 span class="font-normal text-muted" {
                     @if hours == 0 { " · never by itself" } @else { " · every " (hours) " hours" }
-                    @if let Some(next) = next { ", next about " (next.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M")) }
+                    @if let Some(next) = next { ", next about " (next.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M")) }
                 }
             }
             div class="pb-4" {
@@ -212,7 +212,7 @@ pub async fn history(State(app): Shared, settings: Settings, Query(query): Query
     let privacy = app.privacy(&settings).await;
     chapters.retain(|chapter| !privacy.hides(chapter.manga.id));
     app.places.note(chapters.iter().map(|u| (u.id, u.manga.id, u.chapter_number)));
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
     Ok(history_page(&days, older, &app.frame(settings).await).into_response())
 }
@@ -226,7 +226,7 @@ pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Respons
     Ok(bookmarks_page(&days, &app.frame(settings).await).into_response())
 }
 
-pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Markup, frame: &Frame) -> Markup {
+pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Html, frame: &Frame) -> Html {
     layout("Updates", Place::Updates, frame, &View::default(), &["updates.js"], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Updates" }
@@ -253,7 +253,7 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
 
 pub const CHAPTERS_PER_UPDATE: usize = 3;
 
-pub fn update_row(group: &[crate::suwayomi::Update]) -> Markup {
+pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
     let manga = &group[0].manga;
     // Newest first in the feed; reading order is oldest first.
     let shown = group.iter().rev().take(CHAPTERS_PER_UPDATE);
@@ -280,7 +280,7 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Markup {
     }
 }
 
-pub fn check_status(status: &Check) -> Markup {
+pub fn check_status(status: &Check) -> Html {
     let last = status.last.and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok());
     html! {
         div class="flex items-center gap-3" data-running[status.is_running] {
@@ -289,7 +289,7 @@ pub fn check_status(status: &Check) -> Markup {
                     p { "Checking " (status.finished) " of " (status.total) }
                     progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
                 } @else if let Some(last) = last {
-                    p { "Last checked " (last.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string()) }
+                    p { "Last checked " (last.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string()) }
                 } @else { p { "Not checked yet" } }
             }
             @if status.is_running {
@@ -315,11 +315,11 @@ pub fn check_status(status: &Check) -> Markup {
     }
 }
 
-pub fn unread_toggle(path: &str, is_on: bool) -> Markup {
+pub fn unread_toggle(path: &str, is_on: bool) -> Html {
     toggle("Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
-pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Markup {
+pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
     layout("History", Place::History, frame, &Default::default(), &[], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "History" }
@@ -330,7 +330,7 @@ pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Markup
     })
 }
 
-pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Markup {
+pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Html {
     layout("Bookmarks", Place::Bookmarks, frame, &Default::default(), &[], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Bookmarks" }
@@ -340,7 +340,7 @@ pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Markup {
     })
 }
 
-pub fn day_list(days: &[Day]) -> Markup {
+pub fn day_list(days: &[Day]) -> Html {
     html! {
         @for day in days {
             section class="mt-8" {
@@ -353,7 +353,7 @@ pub fn day_list(days: &[Day]) -> Markup {
 
 pub const CHAPTERS_PER_TITLE: usize = 3;
 
-pub fn title_row(group: &[Update]) -> Markup {
+pub fn title_row(group: &[Update]) -> Html {
     let manga = &group[0].manga;
     html! {
         li class="flex gap-4 py-3" {

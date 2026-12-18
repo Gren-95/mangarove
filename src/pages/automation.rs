@@ -10,7 +10,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use crate::automation::{Config, AHEAD_CHOICES};
 use std::sync::Arc;
 
@@ -41,7 +41,7 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool) -> Markup {
+pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool) -> Html {
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };

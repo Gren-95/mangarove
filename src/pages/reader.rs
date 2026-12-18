@@ -13,7 +13,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/stale", get(stale))
 }
 
-pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Markup), Failure> {
+pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Html), Failure> {
     let manga = app.api.manga(app.api.manga_id_of(id).await?).await?;
     let list = &manga.chapters.nodes;
     let index = list.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
@@ -213,7 +213,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     outcome(result)
 }
 
-pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
+pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
     document(&manga.title, &["reader.js"], "", frame, html! {
         // Sits in the empty margin of wide screens, so the pages do not move.
         aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
@@ -336,7 +336,7 @@ pub fn part_html(
     previous: Option<i64>,
     next: Option<i64>,
     around: &Around,
-) -> Markup {
+) -> Html {
     let start = if chapter.is_read { 0 } else { chapter.last_page_read.clamp(0, sizes.len() as i64 - 1) as usize };
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
@@ -371,7 +371,7 @@ pub fn part_html(
 }
 
 /// A chapter that did not open: why, what the source said, and what helps.
-pub fn chapter_failure(explained: &Explained) -> Markup {
+pub fn chapter_failure(explained: &Explained) -> Html {
     use crate::failure::Why;
     let why = explained.why;
     let title = explained.manga.as_ref();
@@ -415,7 +415,7 @@ pub fn chapter_failure(explained: &Explained) -> Markup {
 }
 
 /// In the reader, where the next chapter should come: the same reasons, short.
-pub fn part_failure(explained: &Explained) -> Markup {
+pub fn part_failure(explained: &Explained) -> Html {
     use crate::failure::Why;
     html! {
         p class="mb-1 font-semibold" { (explained.why.title()) }

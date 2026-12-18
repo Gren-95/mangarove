@@ -11,7 +11,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use crate::migrate::Plan;
 use crate::pages::browse::{exactness, Search};
@@ -99,7 +99,7 @@ pub async fn move_manga(State(app): Shared, headers: HeaderMap, Json(body): Json
 }
 
 /// Choosing the new source for a title.
-pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], frame: &Frame) -> Markup {
+pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], frame: &Frame) -> Html {
     let path = format!("/m/{}/move", manga.id);
     layout("Move to another source", Place::Manga, frame, &Default::default(), &["browse.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
@@ -120,7 +120,7 @@ pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool,
 }
 
 /// The last look before a title is moved.
-pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, frame: &Frame) -> Markup {
+pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, frame: &Frame) -> Html {
     let side = |manga: &Manga, label: &str| html! {
         div class="min-w-0 flex-1" {
             div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
@@ -190,7 +190,7 @@ pub async fn move_many(State(app): Shared, settings: Settings, Query(which): Que
     Ok(move_many_page(&chosen, &sources, &app.frame(settings).await).into_response())
 }
 
-pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -> Markup {
+pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -> Html {
     layout("Move titles", Place::Manga, frame, &Default::default(), &["moving.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Move " (titles.len()) @if titles.len() == 1 { " title" } @else { " titles" } " to other sources" }
@@ -259,7 +259,7 @@ pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
     .into_response()
 }
 
-pub async fn moves_list(State(app): Shared, settings: Settings) -> Markup {
+pub async fn moves_list(State(app): Shared, settings: Settings) -> Html {
     moves_html(visible_job(&app, &settings).await.as_ref())
 }
 
@@ -271,7 +271,7 @@ async fn visible_job(app: &App, settings: &Settings) -> Option<crate::moves::Job
     Some(job)
 }
 
-fn moves_html(job: Option<&crate::moves::Job>) -> Markup {
+fn moves_html(job: Option<&crate::moves::Job>) -> Html {
     use crate::moves::State as S;
     let Some(job) = job else { return html! { p class=(EMPTY) { "Nothing is being moved. Choose titles in the library and pick Move." } } };
     let count = |f: &dyn Fn(&S) -> bool| job.items.iter().filter(|i| f(&i.state)).count();

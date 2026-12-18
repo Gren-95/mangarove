@@ -11,7 +11,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post}, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -68,7 +68,7 @@ pub struct Menus<'a> {
     pub tags: Vec<crate::tags::Choice>,
 }
 
-pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Markup {
+pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Html {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(card));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
@@ -183,7 +183,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
     })
 }
 
-pub fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Markup {
+pub fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Html {
     let state = view.tag_state(key);
     html! {
         a class={ (TOGGLE) " min-h-10" @if state == Some(false) { " line-through" } } href=(view.cycled_tag(key)) data-replace aria-current=[state.map(|_| "true")] {

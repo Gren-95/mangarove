@@ -93,7 +93,7 @@ fn in_window(from: i64, to: i64, now: i64) -> bool {
 }
 
 fn local_minutes() -> i64 {
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
     i64::from(now.hour()) * 60 + i64::from(now.minute())
 }
 

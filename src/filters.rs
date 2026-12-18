@@ -1,7 +1,7 @@
 //! The filters of a source. Each one travels in the address as `<kind><position>[.<position in group>]`,
 //! for example `t4.2=1`, so a filtered list can be reloaded, shared and gone back to.
 use crate::suwayomi::{Filter, FilterKind};
-use maud::{html, Markup, PreEscaped};
+use maud::{html, Html};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -105,12 +105,12 @@ pub fn find_again(filters: &[Filter], saved: &[Named]) -> (Chosen, Vec<String>) 
 
 macro_rules! icon {
     ($name:literal) => {
-        PreEscaped(include_str!(concat!("../assets/icons/", $name, ".svg")))
+        Html::from_already_escaped_const(include_str!(concat!("../assets/icons/", $name, ".svg")))
     };
 }
 
 /// The form inside the filter dialog.
-pub fn form(filters: &[Filter], chosen: &Chosen) -> Markup {
+pub fn form(filters: &[Filter], chosen: &Chosen) -> Html {
     html! {
         @for (i, filter) in filters.iter().enumerate() {
             @match &filter.kind {
@@ -141,7 +141,7 @@ fn name(filter: &Filter, outer: usize, inner: Option<usize>) -> String {
 }
 
 /// `data-default` lets the browser leave unchanged filters out of the address.
-fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Markup {
+fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Html {
     let value = |default: String| (chosen.get(name).cloned().unwrap_or_else(|| default.clone()), default);
     let pick = |options: Vec<(String, String)>, (value, default): (String, String)| {
         html! {

@@ -12,7 +12,7 @@ pub fn by_day(updates: Vec<Update>, zone: &TimeZone, today: Date) -> Vec<Day> {
     let mut days: Vec<(Date, Day)> = Vec::new();
     for update in updates {
         let seconds = update.fetched_at.parse().unwrap_or(0);
-        let date = Timestamp::from_second(seconds).unwrap_or_default().to_zoned(zone.clone()).date();
+        let date = Timestamp::from_second(seconds).unwrap_or_default().to_zoned_datetime(zone.clone()).date();
         if days.last().is_none_or(|(last, _)| *last != date) {
             days.push((date, Day { label: label(date, today), groups: Vec::new() }));
         }

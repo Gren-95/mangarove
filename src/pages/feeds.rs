@@ -129,7 +129,7 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
     });
     let (waiting, failed) = app.queue_counts.peek().unwrap_or_default();
     let site = site(&app, &headers);
-    let today = jiff::Zoned::now().date();
+    let today = jiff::ZonedDateTime::now().date();
     let cards = privacy.cards(cards.unwrap_or_default());
     let count = |list: &[&crate::suwayomi::Card]| (list.iter().map(|c| c.unread_count).sum::<i64>(), list.iter().filter(|c| c.unread_count > 0).count());
     let all: Vec<_> = cards.iter().collect();
@@ -141,7 +141,7 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
         unread_chapters: unread,
         titles_with_unread: with_unread,
         new_today: updates.iter().filter(|u| u.fetched_at.parse().ok().and_then(|s| jiff::Timestamp::from_second(s).ok())
-            .is_some_and(|t| t.to_zoned(jiff::tz::TimeZone::system()).date() == today)).count(),
+            .is_some_and(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).date() == today)).count(),
         downloads_waiting: waiting,
         downloads_failed: failed,
         failing_titles: check.as_ref().map_or(0, |c| c.failed.len()),

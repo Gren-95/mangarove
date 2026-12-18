@@ -7,7 +7,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -34,7 +34,7 @@ pub async fn offline(State(app): Shared, settings: Settings) -> Response {
 }
 
 /// The old address of the site: web/offline.js sends what it still holds, then goes on.
-pub fn moved_page(target: &str) -> Markup {
+pub fn moved_page(target: &str) -> Html {
     document("Mangarove has moved", &[], "", &Frame::default(), html! {
         main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "Mangarove has a new address" }
@@ -45,7 +45,7 @@ pub fn moved_page(target: &str) -> Markup {
 }
 
 /// Filled in by web/offline.js. This page is also what the app shows without a connection.
-pub fn device_page(frame: &Frame) -> Markup {
+pub fn device_page(frame: &Frame) -> Html {
     layout("On this device", Place::Device, frame, &Default::default(), &[], html! {
         // Kept by this browser, so it leaves out titles of private categories itself.
         @let hidden: Vec<String> = if frame.privacy.is_shown { vec![] } else { frame.privacy.titles.iter().map(i64::to_string).collect() };

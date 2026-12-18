@@ -61,7 +61,7 @@ pub fn read<T: DeserializeOwned + Default>(file: &Path, format: &Format) -> T {
     match parsed {
         Ok(value) => value,
         Err(cause) => {
-            let stamp = jiff::Zoned::now().strftime("%Y%m%d-%H%M%S").to_string();
+            let stamp = jiff::ZonedDateTime::now().strftime("%Y%m%d-%H%M%S").to_string();
             let copy = beside(file, &format!(".damaged-{stamp}"));
             let kept = std::fs::rename(file, &copy).is_ok();
             notice(format!(

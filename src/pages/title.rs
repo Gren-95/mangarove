@@ -13,7 +13,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use maud::{html, Markup};
+use maud::{html, Html};
 use serde::Deserialize;
 use crate::chapters::ChapterView;
 use std::{collections::HashMap, sync::Arc, time::Duration};
@@ -282,7 +282,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 /// Tags shown on the title page before "Show all".
 pub const TAGS_AT_FIRST: usize = 8;
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, frame: &Frame) -> Markup {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::of(&manga.meta);
     let all_groups = groups::all(chapters);
@@ -481,7 +481,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
 }
 
 /// Order, filters and jumps for the chapter list of a title.
-pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Markup {
+pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html {
     let address = |query: String| format!("/m/{manga}{query}");
     html! {
         div class="flex flex-wrap items-center gap-2 py-2" {
@@ -514,9 +514,9 @@ pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Mark
     }
 }
 
-pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool) -> Markup {
+pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool) -> Html {
     let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter)).ok().filter(|_| chapters::upload(chapter) > 0)
-        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b %Y").to_string());
+        .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b %Y").to_string());
     html! {
         li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
             data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] hidden[is_hidden] {
@@ -546,7 +546,7 @@ pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden:
 }
 
 /// Where chapters are missing between two in the list.
-fn gap_row(manga: &Manga, gap: &groups::Gap) -> Markup {
+fn gap_row(manga: &Manga, gap: &groups::Gap) -> Html {
     html! {
         li class="gap-row flex flex-wrap items-center gap-x-3 px-2 py-2 text-sm text-muted" role="note" {
             span class="flex items-center gap-2" { (icon!("exclamation-triangle")) (gap.text()) }
@@ -556,7 +556,7 @@ fn gap_row(manga: &Manga, gap: &groups::Gap) -> Markup {
 }
 
 /// Order the groups of a title, and hide some. Kept in Suwayomi, for every device.
-fn groups_dialog(manga: i64, all: &[&str], choice: &Groups) -> Markup {
+fn groups_dialog(manga: i64, all: &[&str], choice: &Groups) -> Html {
     // The chosen order first, then the others as the source lists them.
     let mut ordered: Vec<&str> = choice.order.iter().map(String::as_str).filter(|g| all.contains(g)).collect();
     let others: Vec<&str> = all.iter().copied().filter(|g| !ordered.contains(g)).collect();
@@ -584,7 +584,7 @@ fn groups_dialog(manga: i64, all: &[&str], choice: &Groups) -> Markup {
 }
 
 /// One menu for all rows; web/app.js points it at the row that opened it.
-pub fn chapter_menu() -> Markup {
+pub fn chapter_menu() -> Html {
     let item = "side-link w-full";
     dialog("chapter-menu", "Chapter", html! {
         div id="chapter-actions" class="-mx-2" {
