@@ -40,12 +40,27 @@ pub async fn dismissed(app: &App) -> HashSet<String> {
 pub async fn found(app: &App, settings: &Settings) -> Result<(Vec<Card>, Vec<Group>), String> {
     let cards = app.privacy(settings).await.cards(app.cards().await?);
     let dismissed = dismissed(app).await;
-    let groups = duplicates::groups(&items(&cards), &dismissed);
+    let anilist = anilist_names(app, &cards).await;
+    let groups = duplicates::groups(&items(&cards, &anilist), &dismissed);
     Ok((cards, groups))
 }
 
-pub fn items(cards: &[Card]) -> Vec<Item<'_>> {
-    cards.iter().map(|c| Item { id: c.id, title: &c.title, author: c.author.as_deref() }).collect()
+/// What is kept from AniList about titles linked there, while it is switched on; nothing is fetched.
+pub async fn anilist_names(app: &App, cards: &[Card]) -> Linked {
+    if app.automation.config().await.anilist { app.anilist.linked_names(cards) } else { Linked::new() }
+}
+
+/// Title: its AniList title and the names kept for it.
+pub type Linked = std::collections::HashMap<i64, (i64, Vec<String>)>;
+
+pub fn items<'a>(cards: &'a [Card], anilist: &'a Linked) -> Vec<Item<'a>> {
+    cards
+        .iter()
+        .map(|c| {
+            let linked = anilist.get(&c.id);
+            Item { id: c.id, title: &c.title, author: c.author.as_deref(), anilist: linked.map(|l| l.0), names: linked.map_or(&[], |l| l.1.as_slice()) }
+        })
+        .collect()
 }
 
 fn ids_text(ids: &[i64]) -> String {
@@ -78,7 +93,7 @@ pub async fn duplicates_page(State(app): Shared, settings: Settings) -> Result<R
             ul id="duplicates" class="mt-6 space-y-4" {
                 @for group in &groups {
                     li class="rounded-lg bg-surface p-3" data-group=(group.mark()) {
-                        p class="text-sm text-muted" { (if group.is_sure { "Same name" } else { "Similar names, less certain" }) }
+                        p class="text-sm text-muted" { (if group.is_sure { "Same name" } else if group.by_anilist { "Other names match, says AniList" } else { "Similar names, less certain" }) }
                         ul class="mt-2 flex flex-wrap gap-4" {
                             @for card in group.ids.iter().filter_map(|id| card(*id)) {
                                 li class="flex w-64 min-w-0 gap-3" {

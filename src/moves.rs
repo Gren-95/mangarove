@@ -183,20 +183,33 @@ async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
     let names: std::collections::HashMap<String, String> =
         app.source_list().await.map(|list| list.into_iter().map(|s| (s.id, s.display_name)).collect()).unwrap_or_default();
     let mut errors = Vec::new();
-    for source in sources.iter().filter(|s| manga.source.as_ref().is_none_or(|own| own.id != **s)) {
-        let request = Request { source: source.clone(), listed: Listed::Popular, search: manga.title.clone(), filters: Default::default(), page: 1 };
-        let found = match tokio::time::timeout(std::time::Duration::from_secs(60), app.api.browse(&request)).await {
-            Ok(Ok(listing)) => listing.mangas,
-            Ok(Err(cause)) => {
-                errors.push(format!("{}: {}", names.get(source).unwrap_or(source), crate::failure::short(&cause)));
-                continue;
+    // Its own name first, then its other names on AniList, for a source that lists it under one of those.
+    let anilist = if app.automation.config().await.anilist { app.anilist.names_of(&manga.meta) } else { Vec::new() };
+    let mut seen = std::collections::HashSet::new();
+    let titles: Vec<String> = [manga.title.clone()].into_iter().chain(anilist)
+        .filter(|name| seen.insert(crate::search::key(name)))
+        .take(1 + crate::pages::browse::MOVE_NAMES)
+        .collect();
+    'sources: for source in sources.iter().filter(|s| manga.source.as_ref().is_none_or(|own| own.id != **s)) {
+        let mut same = Vec::new();
+        for title in &titles {
+            let request = Request { source: source.clone(), listed: Listed::Popular, search: title.clone(), filters: Default::default(), page: 1 };
+            let found = match tokio::time::timeout(std::time::Duration::from_secs(60), app.api.browse(&request)).await {
+                Ok(Ok(listing)) => listing.mangas,
+                Ok(Err(cause)) => {
+                    errors.push(format!("{}: {}", names.get(source).unwrap_or(source), crate::failure::short(&cause)));
+                    continue 'sources;
+                }
+                Err(_) => {
+                    errors.push(format!("{}: no answer", names.get(source).unwrap_or(source)));
+                    continue 'sources;
+                }
+            };
+            same = found.into_iter().filter(|f| crate::search::key(&f.title) == crate::search::key(title)).take(CANDIDATES).collect();
+            if !same.is_empty() {
+                break;
             }
-            Err(_) => {
-                errors.push(format!("{}: no answer", names.get(source).unwrap_or(source)));
-                continue;
-            }
-        };
-        let same: Vec<_> = found.iter().filter(|f| crate::search::key(&f.title) == crate::search::key(&manga.title)).take(CANDIDATES).collect();
+        }
         if same.is_empty() {
             continue;
         }

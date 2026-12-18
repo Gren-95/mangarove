@@ -179,11 +179,12 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Other sites" }
                 fieldset class="mt-4" {
-                    legend class=(heading) { "Discussion from AniList on the page of a title" }
+                    legend class=(heading) { "More about titles from AniList" }
                     div class="choices" { (choice("anilist", "", "Off", !config.anilist)) (choice("anilist", "1", "On", config.anilist)) }
                     p class="mt-2 text-sm text-muted" {
-                        "Shows the score, reviews and forum threads from AniList. When you look a title up there, its name is sent to AniList, another company; "
-                        "after that only its AniList number. No account is needed."
+                        "Shows the score, reviews and forum threads from AniList, and for a title linked there its other names, details and related titles. "
+                        "Other names also help to find a title in other sources and in your library twice. "
+                        "When you look a title up there, its name is sent to AniList, another company; after that only its AniList number. No account is needed."
                     }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }

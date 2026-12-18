@@ -28,6 +28,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/note", post(set_note))
         .route("/api/groups", post(set_groups))
         .route("/m/{id}/anilist", get(discussion))
+        .route("/m/{id}/anilist/about", get(about_anilist))
         .route("/api/anilist", post(set_anilist))
         .route("/r/{id}/source", get(chapter_at_source))
         .route("/cover/{id}/full", get(full_cover))
@@ -104,6 +105,7 @@ pub async fn discussion(State(app): Shared, settings: Settings, Path(id): Path<i
                 Ok(found) => match crate::anilist::clear_match(&name, &found).filter(|_| look.q.trim().is_empty() && !look.choose) {
                     Some(anilist) => {
                         app.api.set_manga_meta(id, crate::anilist::META, &anilist.to_string()).await?;
+                        app.library.forget(); // its other names count in Browse and Duplicates
                         match app.anilist.details(anilist).await {
                             Ok(details) => discussion_html(&Discussion::Found(details)),
                             Err(cause) => down(&cause),
@@ -134,7 +136,31 @@ pub async fn set_anilist(State(app): Shared, headers: HeaderMap, Json(body): Jso
         Some(id) => app.api.set_manga_meta(body.manga, crate::anilist::META, &id.to_string()).await,
         None => app.api.delete_manga_meta(body.manga, crate::anilist::META).await,
     };
+    app.library.forget(); // its other names count in Browse and Duplicates
+    // Its names and details soon, in the background.
+    if let (Ok(()), Some(id)) = (&result, body.anilist) {
+        if app.automation.config().await.anilist {
+            app.anilist.want(id);
+        }
+    }
     outcome(result)
+}
+
+/// What the About tab shows from AniList, fetched again by web/title.js after the link changed.
+pub async fn about_anilist(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+    if app.privacy(&settings).await.hides(id) || !app.automation.config().await.anilist {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let manga = app.api.manga(id).await?;
+    let info = match crate::anilist::linked_id(&manga.meta) {
+        // Just linked, so asked for now; when AniList does not answer, the background tries later.
+        Some(anilist) => match app.anilist.kept_info(anilist) {
+            Some(info) => Some(info),
+            None => app.anilist.fetch_info(anilist).await.inspect_err(|cause| eprintln!("anilist: {cause}")).ok(),
+        },
+        None => None,
+    };
+    Ok(anilist_about(&manga, info.as_ref()).into_response())
 }
 
 enum Discussion {
@@ -193,6 +219,8 @@ fn discussion_html(state: &Discussion) -> Html {
                 button class={ (BUTTON) " -ml-3" } data-anilist="0" { "It is not on AniList" }
             }
             Discussion::Found(details) => {
+                // web/title.js refreshes what the About tab shows from AniList when this changes.
+                span hidden data-linked=(details.id) {}
                 p class="mt-1 text-sm" {
                     @if let Some(score) = details.score { b class="text-base" { (score) "%" } " average score" }
                     @if let Some(popularity) = details.popularity { span class="text-muted" { @if details.score.is_some() { ", " } (popularity) " readers" } }
@@ -229,12 +257,100 @@ fn discussion_html(state: &Discussion) -> Html {
                 }
             }
             Discussion::NotThere => {
+                span hidden data-linked="0" {}
                 p class="mt-1 text-sm text-muted" { "Marked as not on AniList." }
                 button class={ (BUTTON) " -ml-3" } data-anilist-find { (icon!("search")) "Look again" }
             }
             Discussion::Down => {
                 p class="mt-1 text-sm text-muted" { "AniList did not answer. The rest of Mangarove works as usual; try again later." }
                 button class={ (BUTTON) " -ml-3" } data-anilist-retry { (icon!("arrow-counterclockwise")) "Try again" }
+            }
+        }
+    }
+}
+
+/// One line of facts from AniList, such as "Manhwa from 2018, still coming out. Story by A, art by B."
+fn anilist_facts(info: &crate::anilist::Info) -> String {
+    let mut first = info.kind.as_deref().map(|kind| { let mut k = kind.to_string(); k[..1].make_ascii_uppercase(); k }).unwrap_or_default();
+    if let Some(year) = info.year {
+        first = if first.is_empty() { format!("From {year}") } else { format!("{first} from {year}") };
+    }
+    if let Some(status) = &info.status {
+        first = if first.is_empty() { let mut s = status.clone(); s[..1].make_ascii_uppercase(); s } else { format!("{first}, {status}") };
+    }
+    let names = |list: &[String]| list.join(", ");
+    let people = match (info.story.is_empty(), info.art.is_empty()) {
+        (false, false) if info.story == info.art => format!("Story and art by {}", names(&info.story)),
+        (false, false) => format!("Story by {}, art by {}", names(&info.story), names(&info.art)),
+        (false, true) => format!("Story by {}", names(&info.story)),
+        (true, false) => format!("Art by {}", names(&info.art)),
+        (true, true) => String::new(),
+    };
+    [first, people].into_iter().filter(|part| !part.is_empty()).map(|part| part + ".").collect::<Vec<_>>().join(" ")
+}
+
+/// Related or similar titles from AniList, each a search in one's own sources.
+fn anilist_titles(id: &str, heading: &str, titles: &[crate::anilist::Related]) -> Html {
+    html! {
+        @if !titles.is_empty() {
+            h3 class="mt-3 text-xs font-semibold text-muted" { (heading) }
+            ul id=(id) {
+                @for related in titles {
+                    li {
+                        a class="flex min-h-11 flex-col justify-center py-1 text-sm hover:text-highlight" href={ "/browse?q=" (crate::library::encode(related.title.name())) } title="Search your sources" {
+                            span class="flex items-center gap-2" { span class="truncate" { (related.title.name()) } span class="shrink-0 text-muted" { (icon!("search")) } }
+                            span class="text-xs text-muted" {
+                                (related.relation)
+                                @if let Some(year) = related.title.year { @if !related.relation.is_empty() { ", " } (year) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What the About tab shows from AniList: other names and a line of facts at a glance; its
+/// description, tags and related titles on request. Each part says where it comes from.
+fn anilist_about(manga: &Manga, info: Option<&crate::anilist::Info>) -> Html {
+    let Some(info) = info else { return html! {} };
+    let title = crate::search::key(&manga.title);
+    let others: Vec<&str> = info.names.iter().map(String::as_str).filter(|n| crate::search::key(n) != title).collect();
+    let facts = anilist_facts(info);
+    let source_about = manga.description.as_deref().unwrap_or("").trim();
+    // The same text as the source's says nothing new.
+    let is_same_about = |a: &str, b: &str| crate::search::key(&a.chars().take(120).collect::<String>()) == crate::search::key(&b.chars().take(120).collect::<String>());
+    let about = Some(info.description.as_str()).filter(|d| !d.is_empty() && !is_same_about(d, source_about));
+    let has_more = (about.is_some() && !source_about.is_empty()) || !info.tags.is_empty() || !info.related.is_empty() || !info.similar.is_empty();
+    html! {
+        p class="mt-4 text-xs text-muted" {
+            "From "
+            @if info.url.is_empty() { "AniList" } @else { a class="underline hover:text-fg" href=(info.url) target="_blank" rel="noopener noreferrer" { "AniList" } }
+        }
+        @if !others.is_empty() {
+            p id="names" class="folded mt-1 text-sm" data-fold { span class="text-muted" { "Also called " } (others.join(", ")) }
+            button class={ (BUTTON) " -ml-3" } data-unfold="names" aria-controls="names" aria-expanded="false" data-more="All names" data-less="Fewer names" hidden { "All names" }
+        }
+        @if !facts.is_empty() { p id="anilist-facts" class="mt-1 text-sm text-muted" { (facts) } }
+        @if let Some(about) = about.filter(|_| source_about.is_empty()) {
+            p id="anilist-about" class="folded mt-2 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (about) }
+            button class={ (BUTTON) " -ml-3" } data-unfold="anilist-about" aria-controls="anilist-about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
+        }
+        @if has_more {
+            details id="anilist-more" class="mt-1" {
+                summary class="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium" { "More from AniList" (icon!("chevron-down")) }
+                @if let Some(about) = about.filter(|_| !source_about.is_empty()) {
+                    h3 class="mt-1 text-xs font-semibold text-muted" { "Description" }
+                    p class="whitespace-pre-line text-sm leading-relaxed text-muted" { (about) }
+                }
+                @if !info.tags.is_empty() {
+                    h3 class="mt-3 text-xs font-semibold text-muted" { "Tags" }
+                    p id="anilist-tags" class="mt-1 flex flex-wrap gap-1.5 text-sm" { @for tag in &info.tags { span class="rounded-full bg-surface px-3 py-1" { (tag) } } }
+                }
+                (anilist_titles("anilist-related", "Related titles", &info.related))
+                (anilist_titles("anilist-similar", "Similar titles", &info.similar))
+                @if !info.related.is_empty() || !info.similar.is_empty() { p class="mt-1 text-xs text-muted" { "A name opens a search in your sources." } }
             }
         }
     }
@@ -320,7 +436,8 @@ pub async fn manga(
     // Before a title is added: whether it seems to be in the library already.
     let same: Vec<(i64, String, String)> = if manga.in_library { Vec::new() } else {
         let cards = app.privacy(&settings).await.cards(app.cards().await.unwrap_or_default());
-        crate::duplicates::likely(&crate::pages::duplicates::items(&cards), id, &manga.title, manga.author.as_deref())
+        let anilist = crate::pages::duplicates::anilist_names(&app, &cards).await;
+        crate::duplicates::likely(&crate::pages::duplicates::items(&cards, &anilist), id, &manga.title, manga.author.as_deref())
             .into_iter()
             .filter_map(|(other, _)| cards.iter().find(|c| c.id == other))
             .map(|c| (c.id, c.title.clone(), if c.source.is_some() { c.source_name().to_string() } else { "source not installed".into() }))
@@ -328,7 +445,14 @@ pub async fn manga(
     };
     let plan = app.calendar.lock().unwrap().clone();
     let next = plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
-    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), app.automation.config().await.anilist, &same, &app.frame(settings).await).into_response())
+    let has_anilist = app.automation.config().await.anilist;
+    // Only what is kept: AniList never holds the page up. Missing or old names are fetched in the background.
+    let from_anilist = crate::anilist::linked_id(&manga.meta).filter(|_| has_anilist).and_then(|anilist| {
+        app.anilist.want(anilist);
+        app.anilist.kept_info(anilist)
+    });
+    let status = manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default();
+    Ok(title_page(&manga, &categories, &view, &source_tags, &status, next.as_deref(), has_anilist, from_anilist.as_ref(), &same, &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -462,7 +586,8 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 }
 
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, same: &[(i64, String, String)], frame: &Frame) -> Html {
+#[allow(clippy::too_many_arguments)]
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, from_anilist: Option<&crate::anilist::Info>, same: &[(i64, String, String)], frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::of(&manga.meta);
     let all_groups = groups::all(chapters);
@@ -566,8 +691,14 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             @if let Some(text) = description {
                                 p id="about" class="folded mt-3 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
                                 button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
-                            } @else {
+                            } @else if from_anilist.is_none_or(|info| info.description.is_empty()) {
                                 p class="mt-3 text-sm text-muted" { "The source gives no description." }
+                            }
+                            // Names and details from AniList beside the source's, when the title is linked there.
+                            @if has_discussion {
+                                section id="from-anilist" data-src={ "/m/" (manga.id) "/anilist/about" } data-linked=[from_anilist.map(|info| info.id)] {
+                                    (anilist_about(manga, from_anilist))
+                                }
                             }
                         }
                         div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="tab-panel" hidden {

@@ -50,7 +50,7 @@ pub async fn home(
         tags: tags::choices(cards.iter().filter(|card| view.admits(card))),
         statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
         sources: library::choices(&cards, &View { source: String::new(), ..view.clone() }, Card::source_name),
-        duplicates: crate::duplicates::groups(&crate::pages::duplicates::items(&cards), &crate::pages::duplicates::dismissed(&app).await).len(),
+        duplicates: crate::duplicates::groups(&crate::pages::duplicates::items(&cards, &crate::pages::duplicates::anilist_names(&app, &cards).await), &crate::pages::duplicates::dismissed(&app).await).len(),
     };
     let mut shown: Vec<_> = cards.iter().filter(|card| view.admits(card)).cloned().collect();
     view.sort.apply(&mut shown);

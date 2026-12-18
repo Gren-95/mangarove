@@ -312,8 +312,10 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--color-brand); color: var(--color-fg); }
   .tab-panel { padding-top: .75rem; }
   /* Two lines of a title's description, two rows of its tags (chips are 2rem, .375rem apart). */
-  #about.folded { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  :is(#about, #names, #anilist-about).folded { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   #tags.folded { max-height: 4.375rem; overflow: hidden; }
+  #anilist-more > summary { list-style: none; }
+  #anilist-more[open] > summary svg { transform: rotate(180deg); }
   .gap-note { display: grid; justify-items: center; gap: .75rem; padding: 2.5rem 1rem; text-align: center; color: var(--color-muted); }
   .end { display: grid; place-content: center; justify-items: center; gap: 1.25rem; min-height: 50svh; padding: 2rem 1rem;
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); text-align: center; }

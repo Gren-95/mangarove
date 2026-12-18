@@ -95,14 +95,23 @@ pub struct Shown<'a> {
     pub titles: Vec<(&'a Found, bool)>,
     /// Results left out because they do not match exactly.
     pub hidden: usize,
+    /// Results kept because they have another name of the title looked for.
+    pub other_name: HashSet<i64>,
 }
 
-/// `exact` is the text that titles have to contain, if any.
-pub fn show<'a>(found: &'a [Found], exact: Option<&str>, library: &[Card]) -> Shown<'a> {
+/// `exact` is the text that titles have to contain, if any. A title whose whole name is one of
+/// `also`, other names of the same title, matches too.
+pub fn show<'a>(found: &'a [Found], exact: Option<&str>, also: &[String], library: &[Card]) -> Shown<'a> {
     let owned: HashSet<i64> = library.iter().map(|card| card.id).collect();
-    let matching = found.iter().filter(|title| exact.is_none_or(|text| search::is_match(&title.title, text, false)));
+    let also: HashSet<String> = also.iter().map(|name| search::key(name)).filter(|k| !k.is_empty()).collect();
+    let mut other_name = HashSet::new();
+    let matching = found.iter().filter(|title| match exact {
+        None => true,
+        Some(text) if search::is_match(&title.title, text, false) => true,
+        Some(_) => also.contains(&search::key(&title.title)) && other_name.insert(title.id),
+    });
     let titles: Vec<_> = matching.map(|title| (title, owned.contains(&title.id))).collect();
-    Shown { hidden: found.len() - titles.len(), titles }
+    Shown { hidden: found.len() - titles.len(), titles, other_name }
 }
 
 #[cfg(test)]
@@ -119,9 +128,19 @@ mod tests {
     fn exact_results_are_kept_and_the_rest_counted() {
         let found = |id, title: &str| Found { id, title: title.into() };
         let all = [found(1, "Solo Leveling"), found(2, "Leveling Up"), found(3, "Solo")];
-        let shown = show(&all, Some("solo leveling"), &[]);
+        let shown = show(&all, Some("solo leveling"), &[], &[]);
         assert_eq!((shown.titles.len(), shown.hidden), (1, 2));
-        assert_eq!(show(&all, None, &[]).titles.len(), 3);
+        assert_eq!(show(&all, None, &[], &[]).titles.len(), 3);
+    }
+
+    #[test]
+    fn another_name_of_the_title_matches_whole() {
+        let found = |id, title: &str| Found { id, title: title.into() };
+        let all = [found(1, "Na Honjaman Level Up"), found(2, "Solo Leveling"), found(3, "Na Honjaman Level Up Ragnarok")];
+        let also = ["Solo Leveling".to_string(), "Na Honjaman Level Up".to_string()];
+        let shown = show(&all, Some("solo leveling"), &also, &[]);
+        assert_eq!(shown.titles.iter().map(|(t, _)| t.id).collect::<Vec<_>>(), [1, 2]);
+        assert!(shown.other_name.contains(&1) && !shown.other_name.contains(&2));
     }
 
     #[test]

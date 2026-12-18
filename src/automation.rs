@@ -57,7 +57,7 @@ pub struct Config {
     pub limit: usize,
     #[serde(default)]
     pub at_limit: space::AtLimit,
-    /// Discussion from AniList on the page of a title. It sends names of titles to AniList.
+    /// Discussion, other names and details from AniList on the page of a title. It sends names of titles to AniList.
     #[serde(default)]
     pub anilist: bool,
 }

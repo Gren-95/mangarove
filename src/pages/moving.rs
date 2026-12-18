@@ -45,7 +45,9 @@ pub async fn move_search(
         sources.retain(|source| source.display_name != current.display_name);
     }
     let text = if search.q.trim().is_empty() { manga.title.clone() } else { search.q.trim().into() };
-    Ok(move_search_page(&manga, &text, search.loose, search.list, &sources, &app.frame(settings).await).into_response())
+    let cards = app.privacy(&settings).await.cards(app.cards().await.unwrap_or_default());
+    let others = if search.loose { Vec::new() } else { crate::pages::browse::names_to_move(&app, &cards, id, &text).await };
+    Ok(move_search_page(&manga, &text, search.loose, search.list, &sources, &others, &app.frame(settings).await).into_response())
 }
 
 /// Both titles, with the chapters of the new one loaded.
@@ -105,8 +107,9 @@ pub async fn move_manga(State(app): Shared, settings: Settings, headers: HeaderM
     outcome(result)
 }
 
-/// Choosing the new source for a title.
-pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], frame: &Frame) -> Html {
+/// Choosing the new source for a title. `others`: its other names, looked for in a source where
+/// this one finds nothing.
+pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], others: &[String], frame: &Frame) -> Html {
     let path = format!("/m/{}/move", manga.id);
     layout("Move to another source", Place::Manga, frame, &Default::default(), &["browse.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
@@ -118,6 +121,9 @@ pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool,
                 button class=(PRIMARY) aria-label="Search" { (icon!("search")) }
             }
             (exactness(&format!("{path}?q={}", encode(search)), is_loose))
+            @if !others.is_empty() {
+                p id="other-names" class="mt-1 text-sm text-muted" { "Where this name finds nothing, also looks for " (others.join(", ")) "." }
+            }
             p id="search-state" role="status" class="mt-2 text-sm text-muted" { "Searching " (sources.len()) " sources" }
             div id="search-results" {
                 @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }

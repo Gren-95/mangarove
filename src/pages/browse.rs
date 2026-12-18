@@ -206,10 +206,38 @@ pub async fn browse_source(
     // Titles out of sight are not marked as in the library either.
     let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
-    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
+    let also = other_names(&app, &cards, exact.unwrap_or("")).await;
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards)).unwrap_or_default();
     let found = listing.as_ref().ok().map(|l| (l, &shown));
     Ok(source_page(&source, &app.source_status.of(&source.id), &request, found, query.loose, &saved, query.lost.as_deref(), &app.frame(settings).await).into_response())
 }
+
+/// Other names of the title looked for, from AniList, when a title of the library is linked
+/// there; only titles one may see, and only while AniList is switched on.
+async fn other_names(app: &App, cards: &[Card], search: &str) -> Vec<String> {
+    if search.is_empty() || !app.automation.config().await.anilist {
+        return Vec::new();
+    }
+    app.anilist.other_names(cards, search)
+}
+
+/// Other names to look for when moving a title of `cards`: its own and its names on AniList, at
+/// most a few, and none that was looked for already. None when `text` is something else that
+/// was typed.
+pub async fn names_to_move(app: &App, cards: &[Card], old: i64, text: &str) -> Vec<String> {
+    let Some(card) = cards.iter().find(|c| c.id == old) else { return Vec::new() };
+    let anilist = if app.automation.config().await.anilist { app.anilist.names_of(&card.meta) } else { Vec::new() };
+    let names: Vec<String> = [card.title.clone()].into_iter().chain(anilist).collect();
+    let typed = crate::search::key(text);
+    if !names.iter().any(|name| crate::search::key(name) == typed) {
+        return Vec::new();
+    }
+    let mut seen = std::collections::HashSet::from([typed]);
+    names.into_iter().filter(|name| seen.insert(crate::search::key(name))).take(MOVE_NAMES).collect()
+}
+
+/// Other names a move looks for in each source, after its own found nothing.
+pub const MOVE_NAMES: usize = 3;
 
 pub async fn browse_part(
     State(app): Shared,
@@ -217,11 +245,26 @@ pub async fn browse_part(
     Path(id): Path<String>,
     Query(search): Query<PartQuery>,
 ) -> Result<Response, Failure> {
-    let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
-    let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), filters: Default::default(), page: 1 };
-    let listing = app.results.get(&app.api, request).await?;
+    let (source, mut text) = (app.source(&id).await?, search.q.trim().to_string());
+    let request = |text: &str| browse::Request { source: id.clone(), listed: browse::Listed::Popular, search: text.to_string(), filters: Default::default(), page: 1 };
+    let mut listing = app.results.get(&app.api, request(&text)).await?;
     let cards = app.privacy(&settings).await.cards(app.cards().await?);
-    let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
+    let exact = (!search.loose).then_some(text.as_str());
+    let also = other_names(&app, &cards, exact.unwrap_or("")).await;
+    let none_exact = browse::show(&listing.mangas, exact, &also, &cards).titles.is_empty();
+    // A title being moved may be listed under another of its names: each is asked in turn, until one is found.
+    if let (Some(old), true, false) = (search.moving, none_exact, search.loose) {
+        for name in names_to_move(&app, &cards, old, &text).await {
+            let Ok(found) = app.results.get(&app.api, request(&name)).await else { continue };
+            if !browse::show(&found.mangas, Some(&name), &[], &cards).titles.is_empty() {
+                (text, listing) = (name, found);
+                break;
+            }
+        }
+    }
+    let exact = (!search.loose).then_some(text.as_str());
+    let also = if exact == Some(search.q.trim()) { also } else { Vec::new() };
+    let shown = browse::show(&listing.mangas, exact, &also, &cards);
     let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
@@ -421,13 +464,14 @@ pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: 
                     (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("arrow-right"))
                 }
             }
-            ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, moving)) } }
+            ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), moving)) } }
         }
     }
 }
 
 /// `moving`: the title looking for a new source, and whether the choice is for the move list.
-pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Html {
+/// `is_other_name`: found under another name of the title looked for, which AniList knows.
+pub fn found(title: &Found, is_owned: bool, is_other_name: bool, moving: Option<(i64, bool)>) -> Html {
     let address = moving.map_or_else(
         || format!("/m/{}", title.id),
         |(old, list)| format!("/m/{old}/move/{}{}", title.id, if list { "?list=1" } else { "" }),
@@ -438,6 +482,7 @@ pub fn found(title: &Found, is_owned: bool, moving: Option<(i64, bool)>) -> Html
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
                 @if is_owned { p class="text-xs text-muted" { "In your library" } }
+                @if is_other_name { p class="text-xs text-muted" data-other-name { "Another name, says AniList" } }
             }
         }
     }
@@ -506,7 +551,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                         div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
                     }
                     @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { "No exact match on this page. " (shown.hidden) " looser results are under All results." } @else if is_search { "Nothing found. Try fewer words." } @else { "This source has nothing to show here." } } }
-                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, None)) } }
+                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
                     @if request.page > 1 || listing.has_next_page {
                         nav aria-label="Pages" class="flex items-center justify-center gap-2 pt-8" {
                             @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) "Previous" } }

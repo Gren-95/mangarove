@@ -132,6 +132,7 @@ async fn main() {
     });
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
+    tokio::spawn(anilist::AniList::watch(app.clone()));
     // The calendar's estimates, worked out again every hour.
     tokio::spawn({
         let app = app.clone();
