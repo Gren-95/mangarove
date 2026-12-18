@@ -1,5 +1,20 @@
 # Changes
 
+## 0.14.0
+
+- **Webhooks:** Mangarove calls addresses about new chapters, downloads, checks, failing titles or
+  sources, and titles read to their end. JSON, Discord or ntfy, signed, tried again, and switched off
+  after failing for three days. See the README.
+- **New chapters downloaded first:** a choice under Automation. The message waits up to half an hour
+  for the downloads and says which chapters are not saved; at most a few per title each check.
+- **Room for downloads:** a limit for what Mangarove downloads by itself, which stops or removes its
+  oldest read chapters. With `DOWNLOADS_DIR` it also stops on a nearly full disk, and Downloads shows
+  the space per title and what is left. The device gets a limit too, and can remove chapters once
+  read. Chapters downloaded by hand or bookmarked are never removed.
+- **Suwayomi with a login:** `SUWAYOMI_AUTH`, `SUWAYOMI_USER` and `SUWAYOMI_PASSWORD` (or
+  `SUWAYOMI_PASSWORD_FILE`) for its basic, simple and user logins. Sessions are renewed by
+  themselves; a refused login says so.
+
 ## 0.13.0
 
 - **Reader:** zoom with a double tap, Ctrl and the wheel, or `+` `-` `0`, keeping the place;
