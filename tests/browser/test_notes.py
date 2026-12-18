@@ -43,7 +43,7 @@ def test(browser):
     ok("an empty note removes it", g.locator("#note-text").is_hidden() and changes("deleteMangaMeta")[-1]["variables"]["k"] == "mangarove_note")
 
     # Links to the source's site: only web addresses, in a new tab, without saying where they came from.
-    source = g.locator("a[title=\"Open on the source's site\"]")
+    source = g.locator("#other-actions a[target=_blank]")
     ok("the title links to its page at the source", source.get_attribute("href").startswith("https://")
        and source.get_attribute("target") == "_blank" and {"noopener", "noreferrer"} <= set(source.get_attribute("rel").split()))
     g.locator(".chapter [data-menu]").first.click()
@@ -58,7 +58,7 @@ def test(browser):
     reply = g.request.get(APP + f"/r/{BIG * 10000 + 1}/source", max_redirects=0)
     ok("a chapter without a page leads to the title's", reply.headers.get("location") == f"https://example.com/title/{BIG}", reply.headers.get("location"))
     g.goto(APP + f"/m/{NO_TAGS}")
-    ok("a title whose source gives no web address has no link", g.locator("a[title=\"Open on the source's site\"]").count() == 0)
+    ok("a title whose source gives no web address has no link", g.locator("#other-actions a[target=_blank]").count() == 0)
     reply = g.request.get(APP + f"/r/{NO_TAGS * 10000 + 1}/source", max_redirects=0)
     ok("nor its chapters: a page says so instead", reply.status == 200 and "No web page" in reply.text())
 

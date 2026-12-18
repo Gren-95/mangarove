@@ -11,7 +11,9 @@ def test(browser):
     g.goto(APP + f"/m/{MIXED}")
     column = g.evaluate("(() => { const s = getComputedStyle(document.querySelector('.side-column')); return [s.overflowY, s.position] })()")
     ok("on large screens the details scroll by themselves", column == ["auto", "sticky"], column)
-    link = g.locator("a[title=\"Open on the source's site\"]")
+    link = g.locator("#other-actions a[target=_blank]")
+    ok("Move and the source's page are under Other", g.locator("#panel-other #other-actions a[href$='/move']").count() == 1
+       and g.locator("main .flex a[href$='/move']:not(#other-actions a)").count() == 0)
     ok("a link to the title at its source", link.get_attribute("href") == f"https://example.com/title/{MIXED}" and link.get_attribute("rel") == "noopener noreferrer")
     rows = g.evaluate(ROWS)
     ok("every chapter, newest first", len(rows) == 90 and rows[0]["o"] == 89, len(rows))

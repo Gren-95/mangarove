@@ -505,10 +505,6 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         @if manga.source.is_some() {
                             button class=(BUTTON) data-manga-do="refresh" title="Ask the source for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
                         }
-                        @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } title="Move to another source" { (act(icon!("shuffle"), "Move")) } }
-                        @if let Some(url) = at_source {
-                            a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" title="Open on the source's site" { (act(icon!("box-arrow-up-right"), "Source")) }
-                        }
                         button class=(BUTTON) data-share=(manga.title) title="Share or copy the link" { (act(icon!("share"), "Share")) }
                     }
                     @if manga.source.is_none() {
@@ -567,6 +563,14 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             }
                         }
                         div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
+                            @if manga.in_library || at_source.is_some() {
+                                div id="other-actions" class="-ml-3 mb-3 flex flex-wrap gap-x-2" {
+                                    @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move to another source" } }
+                                    @if let Some(url) = at_source {
+                                        a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on the source's site" }
+                                    }
+                                }
+                            }
                             @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
                                 fieldset id="categories" data-manga=(manga.id) class="mb-4" {
                                     legend class="text-sm font-semibold" { "Categories" }
