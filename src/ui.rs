@@ -126,7 +126,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
         html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
-            data-autostop=(settings.get("autostop")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -286,6 +287,14 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Markup {
                     }
                 }
             }
+            // In the reader, width and gap can be kept for the title being read.
+            @if let Some((title, own)) = chosen.title.filter(|_| reader_only && Some(&setting.key) == settings::PER_TITLE.last()) {
+                label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                    input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
+                        data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
+                    span { "Width and gap only for this title" }
+                }
+            }
         }
     };
     html! {
@@ -327,6 +336,7 @@ pub fn reader_settings_dialog(frame: &Frame) -> Markup {
         (device_settings(frame, true))
         // web/reader.js points it at the chapter being read.
         a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open this chapter on the source's site" }
+        button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) "Keyboard shortcuts" }
         div class="mt-6 flex items-center justify-between" {
             a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
             button class=(PRIMARY) data-close { "Done" }

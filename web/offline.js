@@ -64,7 +64,8 @@ async function keepChapter(id) {
     let bytes = 0, done = 0;
     const work = async () => {
       for (let src; (src = waiting.shift());) {
-        const image = await (await get(quality === "original" ? src : `${src}&q=${quality}`)).blob();
+        const trim = document.documentElement.dataset.trim === "on" ? "&t=1" : "";
+        const image = await (await get(`${src}${quality === "original" ? "" : `&q=${quality}`}${trim}`)).blob();
         await cache.put(src, new Response(image, { headers: { "content-type": image.type } }));
         bytes += image.size;
         tell(`Saving ${part.dataset.name}: ${++done} of ${pages.length}`, false);

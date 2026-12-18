@@ -12,7 +12,7 @@ BROWSER = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("BROWSER", "chrom
 SHOTS = os.environ.get("SHOTS", "")                        # a folder: also save screenshots there
 
 # Titles of tests/mock_suwayomi.py with a role, and their chapters (title * 10000 + number).
-LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
+LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS, BORDERED = 1, 2, 3, 4, 5, 6, 7, 8
 NOT_IN_LIBRARY = 41
 LIBRARY_SIZE = 40
 READING, FINISHED, LATER = 1, 2, 3

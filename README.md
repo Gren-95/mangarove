@@ -11,11 +11,14 @@ you can use it next to any other Suwayomi client.
 ## Features
 
 - **Long strip reader.** The browser scrolls the original images itself, so very tall pages stay
-  smooth. It resumes where you stopped and runs into the next chapter.
+  smooth. It resumes where you stopped and runs into the next chapter. Zoom with two fingers, a
+  double tap, Ctrl and the wheel, or the keys, without losing the place; go to a page; save or share
+  one; full screen; and the screen stays on while you read.
 - **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
   the one that comes next.
-- **Settings per device.** Image quality (original, up to 1080 px wide, or up to 540 px wide), page
-  width, gaps, cover size, buttons with or without text, a progress bar in the reader, and the page
+- **Settings per device.** Image quality (original, up to 1080 px wide, or up to 540 px wide), empty
+  borders cut off on the server, brightness and a warm filter, page width and gaps (also per title),
+  cover size, buttons with or without text, a progress bar in the reader, and the page
   the app opens on: the library, one category, Updates or another place.
 - **Sidebar.** Categories fold under the library and can have an icon; the other places can be
   reordered and hidden. In the reader it lists the chapters. Phones get a bottom bar instead.
@@ -72,6 +75,12 @@ The image is built for x86-64. Building runs the tests.
 | `/` | Search the library |
 | `n` or right arrow | Next chapter |
 | `p` or left arrow | Previous chapter |
+| `+`, `-`, `0` | Zoom in, out, back (faster and slower while scrolling by itself) |
+| `s` | Scroll by itself, or stop |
+| `g` | Go to a page |
+| `f` | Full screen |
+| `b` | Bookmark the chapter |
+| `?` | All keys of the reader |
 | `Esc` | Leave the reader |
 
 ## Code

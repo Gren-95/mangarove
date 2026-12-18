@@ -14,7 +14,7 @@ pub struct Setting {
     pub reader: bool,
 }
 
-pub const ALL: [Setting; 13] = [
+pub const ALL: [Setting; 17] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
@@ -60,7 +60,28 @@ pub const ALL: [Setting; 13] = [
     },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
     Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
+    Setting {
+        key: "brightness", default: "100",
+        label: "Brightness of the pages",
+        options: &[("100", "Full"), ("80", "80%"), ("60", "60%"), ("40", "40%")], reader: true
+    },
+    Setting { key: "warm", default: "off", label: "Warm filter", options: &[("off", "Off"), ("low", "Light"), ("high", "Strong")], reader: true },
+    Setting {
+        key: "trim", default: "off",
+        label: "Cut off empty borders of pages",
+        options: &[("off", "Off"), ("on", "On")], reader: true
+    },
+    Setting {
+        key: "awake", default: "on",
+        label: "Keep the screen on while reading",
+        options: &[("on", "On"), ("off", "Off")], reader: true
+    },
 ];
+
+/// Settings that can also be chosen for one title, kept in `LAYOUT_COOKIE`.
+pub const PER_TITLE: [&str; 2] = ["width", "gap"];
+/// Holds width and gap of titles that have their own: `12-wide-small.40-full-none`, newest first.
+const LAYOUT_COOKIE: &str = "mangarove_layout";
 
 /// Places in the sidebar after the library, in their first order: key, label and address.
 pub const PLACES: [(&str, &str, &str); 6] = [
@@ -130,6 +151,10 @@ pub struct Settings {
     /// The categories under Library are shown.
     pub tree_open: bool,
     pub start: Start,
+    /// Titles with their own width and gap: title, then a value for each of `PER_TITLE`.
+    layouts: Vec<(i64, [&'static str; PER_TITLE.len()])>,
+    /// In the reader: the title being read, and whether it has its own width and gap.
+    pub title: Option<(i64, bool)>,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -152,8 +177,29 @@ impl Default for Settings {
             sidebar: PLACES.iter().map(|(key, ..)| (*key, true)).collect(),
             tree_open: true,
             start: Start::default(),
+            layouts: Vec::new(),
+            title: None,
         }
     }
+}
+
+/// The value of a known option of a setting, as the static string.
+fn option(key: &str, value: &str) -> Option<&'static str> {
+    let setting = ALL.iter().find(|setting| setting.key == key)?;
+    setting.options.iter().find(|(known, _)| *known == value).map(|(known, _)| *known)
+}
+
+fn layouts(value: &str) -> Vec<(i64, [&'static str; PER_TITLE.len()])> {
+    value
+        .split('.')
+        .filter_map(|entry| {
+            let mut parts = entry.split('-');
+            let id = parts.next()?.parse().ok()?;
+            let width = option(PER_TITLE[0], parts.next()?)?;
+            let gap = option(PER_TITLE[1], parts.next()?)?;
+            Some((id, [width, gap]))
+        })
+        .collect()
 }
 
 /// Known keys in the order given, each once; the ones left out follow, shown.
@@ -189,6 +235,7 @@ impl Settings {
                 SIDEBAR_COOKIE => settings.sidebar = sidebar(value),
                 TREE_COOKIE => settings.tree_open = value != "closed",
                 START_COOKIE => settings.start = Start::parse(value),
+                LAYOUT_COOKIE => settings.layouts = layouts(value),
                 _ => {}
             }
             if name == LIBRARY_COOKIE {
@@ -203,6 +250,20 @@ impl Settings {
             }
         }
         settings
+    }
+
+    /// For the reader of a title: its own width and gap, when it has them.
+    pub fn for_title(mut self, id: i64) -> Self {
+        let own = self.layouts.iter().find(|(title, _)| *title == id).map(|(_, values)| *values);
+        if let Some(values) = own {
+            for (key, value) in PER_TITLE.iter().zip(values) {
+                if let Some(index) = ALL.iter().position(|setting| setting.key == *key) {
+                    self.chosen[index] = value;
+                }
+            }
+        }
+        self.title = Some((id, own.is_some()));
+        self
     }
 
     pub fn get(&self, key: &str) -> &'static str {
@@ -266,6 +327,19 @@ mod tests {
         let settings = Settings::from_cookies("yomu_gap=large; yomu_quality=low; mangarove_quality=medium; yomu_library=sort=title&cat=4");
         assert_eq!((settings.get("gap"), settings.get("quality")), ("large", "medium"));
         assert_eq!(settings.library.category, Some(4));
+    }
+
+    #[test]
+    fn a_title_can_have_its_own_width_and_gap() {
+        let cookies = "mangarove_width=narrow; mangarove_layout=12-wide-small.x-full-none.40-huge-none.7-full-large";
+        let general = Settings::from_cookies(cookies);
+        assert_eq!((general.get("width"), general.get("gap")), ("narrow", "none"));
+        let own = general.clone().for_title(12);
+        assert_eq!((own.get("width"), own.get("gap"), own.title), ("wide", "small", Some((12, true))));
+        assert_eq!(general.clone().for_title(7).get("gap"), "large");
+        // A broken entry counts as none.
+        let other = general.for_title(40);
+        assert_eq!((other.get("width"), other.title), ("narrow", Some((40, false))));
     }
 
     #[test]

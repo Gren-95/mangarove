@@ -42,12 +42,12 @@ impl Pages {
         fetch(&self.api, &self.known, chapter, manga, order, page).await
     }
 
-    pub async fn shrink(&self, page: Bytes, quality: Quality) -> Option<Vec<u8>> {
-        if quality == Quality::Original {
+    pub async fn shrink(&self, page: Bytes, quality: Quality, trim: bool) -> Option<Vec<u8>> {
+        if quality == Quality::Original && !trim {
             return None;
         }
         let _turn = crate::decode::turn().await.ok()?;
-        tokio::task::spawn_blocking(move || quality::shrink(&page, quality)).await.ok()?
+        tokio::task::spawn_blocking(move || quality::prepare(&page, quality, trim)).await.ok()?
     }
 
     /// Pulls the next chapters into Suwayomi's cache, one page at a time. Opening another

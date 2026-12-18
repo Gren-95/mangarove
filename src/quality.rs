@@ -1,4 +1,4 @@
-//! Smaller versions of pages for slow connections.
+//! Smaller versions of pages for slow connections, and pages without their empty borders.
 use axum::body::Bytes;
 use image::codecs::jpeg::JpegEncoder;
 use serde::Deserialize;
@@ -25,12 +25,34 @@ impl Quality {
 
 /// A smaller JPEG of the page, or None when the original should be sent.
 pub fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
-    let (max_width, jpeg_quality) = quality.limits()?;
+    prepare(original, quality, false)
+}
+
+/// The page as it should be sent: smaller for the quality, and without its empty borders when
+/// `trim` is set. None when the original is as good.
+pub fn prepare(original: &Bytes, quality: Quality, trim: bool) -> Option<Vec<u8>> {
+    let limits = quality.limits();
+    if limits.is_none() && !trim {
+        return None;
+    }
     // Animated pages would lose their animation.
     if image::guess_format(original).ok()? == image::ImageFormat::Gif {
         return None;
     }
-    let page = crate::decode::open(original).ok()?;
+    let mut page = crate::decode::open(original).ok()?;
+    let mut trimmed = false;
+    if trim {
+        if let Some((x, y, width, height)) = borders(&page) {
+            page = image::imageops::crop_imm(&page, x, y, width, height).to_image();
+            trimmed = true;
+        }
+    }
+    // Trimmed at the original quality: a JPEG that looks the same.
+    let (max_width, jpeg_quality) = match limits {
+        Some(limits) => limits,
+        None if trimmed => (u32::MAX, 90),
+        None => return None,
+    };
     let (width, height) = page.dimensions();
     let page = if width > max_width {
         let scaled = (u64::from(height) * u64::from(max_width)).div_ceil(u64::from(width)) as u32;
@@ -40,7 +62,43 @@ pub fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
     };
     let mut out = Vec::new();
     JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&page).ok()?;
-    (out.len() < original.len()).then_some(out)
+    (trimmed || out.len() < original.len()).then_some(out)
+}
+
+/// How far a colour may be from the border's and still count as empty, per channel.
+const PLAIN: u8 = 28;
+/// Share of pixels in an empty row or column that may differ: specks and JPEG noise.
+const SPECKS: usize = 200;
+/// Kept around the content, in pixels.
+const MARGIN: u32 = 6;
+
+/// The part of the page inside its empty borders: x, y, width and height. Borders are rows and
+/// columns of one plain colour, the colour of the corner. Tall pages of long strips only lose
+/// their sides: space above and below belongs to the story there. None when there is nothing
+/// worth cutting, or nothing but border.
+pub fn borders(page: &image::RgbImage) -> Option<(u32, u32, u32, u32)> {
+    let (width, height) = page.dimensions();
+    if width < 32 || height < 32 {
+        return None;
+    }
+    let border = *page.get_pixel(0, 0);
+    let is_plain = |p: &image::Rgb<u8>| p.0.iter().zip(border.0).all(|(a, b)| a.abs_diff(b) <= PLAIN);
+    let column = |x: u32| (0..height).filter(|&y| !is_plain(page.get_pixel(x, y))).count() <= height as usize / SPECKS;
+    let row = |y: u32| (0..width).filter(|&x| !is_plain(page.get_pixel(x, y))).count() <= width as usize / SPECKS;
+    let left = (0..width).find(|&x| !column(x))?;
+    let right = (left..width).rev().find(|&x| !column(x))?;
+    let (top, bottom) = if height > 2 * width {
+        (0, height - 1)
+    } else {
+        let top = (0..height).find(|&y| !row(y))?;
+        (top, (top..height).rev().find(|&y| !row(y))?)
+    };
+    let x = left.saturating_sub(MARGIN);
+    let y = top.saturating_sub(MARGIN);
+    let (cut_width, cut_height) = ((right + MARGIN + 1).min(width) - x, (bottom + MARGIN + 1).min(height) - y);
+    // Less than 3% off both ways is not worth a new picture.
+    let worth = |cut: u32, whole: u32| (whole - cut) * 100 >= whole * 3;
+    (worth(cut_width, width) || worth(cut_height, height)).then_some((x, y, cut_width, cut_height))
 }
 
 #[cfg(test)]
@@ -75,5 +133,46 @@ mod tests {
         DynamicImage::new_rgb8(500, 500).write_to(&mut flat, ImageFormat::Png).unwrap();
         assert!(shrink(&flat.into_inner().into(), Quality::Medium).is_none());
         assert!(shrink(&Bytes::from_static(b"junk"), Quality::Low).is_none());
+    }
+
+    /// A white page with a dark box drawn from `from` to `to`, and a speck of noise in the border.
+    fn framed(width: u32, height: u32, from: (u32, u32), to: (u32, u32)) -> RgbImage {
+        let mut page = RgbImage::from_pixel(width, height, image::Rgb([250, 250, 250]));
+        for y in from.1..to.1 {
+            for x in from.0..to.0 {
+                page.put_pixel(x, y, image::Rgb([20, 20, 20]));
+            }
+        }
+        page.put_pixel(3, height / 2, image::Rgb([0, 0, 0]));
+        page
+    }
+
+    #[test]
+    fn empty_borders_are_cut_with_a_small_margin() {
+        assert_eq!(borders(&framed(800, 1200, (100, 50), (700, 1150))), Some((94, 44, 612, 1112)));
+        // A long strip keeps the space above and below.
+        assert_eq!(borders(&framed(700, 5000, (60, 1000), (640, 2000))), Some((54, 0, 592, 5000)));
+    }
+
+    #[test]
+    fn pages_without_borders_or_with_nothing_else_are_left_alone() {
+        assert_eq!(borders(&framed(800, 1200, (4, 4), (796, 1196))), None);
+        assert_eq!(borders(&RgbImage::from_pixel(800, 1200, image::Rgb([0, 0, 0]))), None);
+        assert_eq!(borders(&noisy_image(400, 600)), None);
+    }
+
+    fn noisy_image(width: u32, height: u32) -> RgbImage {
+        RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 7 ^ y * 13) as u8, (x * y) as u8, (x + y * 3) as u8]))
+    }
+
+    #[test]
+    fn a_trimmed_page_is_sent_even_at_the_original_quality() {
+        let mut out = std::io::Cursor::new(Vec::new());
+        DynamicImage::from(framed(800, 1200, (100, 50), (700, 1150))).write_to(&mut out, ImageFormat::Png).unwrap();
+        let page: Bytes = out.into_inner().into();
+        let trimmed = prepare(&page, Quality::Original, true).unwrap();
+        let size = imagesize::blob_size(&trimmed).unwrap();
+        assert_eq!((size.width, size.height), (612, 1112));
+        assert!(prepare(&page, Quality::Original, false).is_none());
     }
 }

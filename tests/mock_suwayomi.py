@@ -42,7 +42,7 @@ SECOND = ["Courier", "Garden", "Harbor", "Orchard", "Archive", "Bakery", "Detect
 AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak", "Tomas Lind", "Yuna Park", "Sam Ortiz"]
 
 # Titles with a role in the tests; tests/browser/fixtures.py names the same numbers.
-LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS = 1, 2, 3, 4, 5, 6, 7
+LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS, BORDERED = 1, 2, 3, 4, 5, 6, 7, 8
 ODD_NAME = 12     # a title whose name needs escaping
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
@@ -127,12 +127,17 @@ BUSY_LOCK = threading.Lock()
 
 
 # ---------------------------------------------------------------- pictures
-def png(width, height, color, stripe):
-    """A plain picture with a band every 600 px, so scrolling can be seen."""
+def png(width, height, color, stripe, border=0):
+    """A plain picture with a band every 600 px, so scrolling can be seen, and an empty white
+    border of that many pixels."""
     def rows():
         dark = bytes(max(0, c - 40) for c in color)
-        plain, band = b"\x00" + bytes(color) * width, b"\x00" + dark * width
-        return b"".join(band if (y // 60) % 10 == stripe else plain for y in range(height))
+        white = b"\xff\xff\xff"
+        side = white * border
+        inner = width - 2 * border
+        plain, band = b"\x00" + side + bytes(color) * inner + side, b"\x00" + side + dark * inner + side
+        empty = b"\x00" + white * width
+        return b"".join(empty if y < border or y >= height - border else band if (y // 60) % 10 == stripe else plain for y in range(height))
     body = zlib.compress(rows(), 6)
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
@@ -141,9 +146,9 @@ def png(width, height, color, stripe):
 PICTURES = {}
 
 
-def picture(key, width, height, color, stripe=0):
+def picture(key, width, height, color, stripe=0, border=0):
     if key not in PICTURES:
-        PICTURES[key] = png(width, height, color, stripe)
+        PICTURES[key] = png(width, height, color, stripe, border)
     return PICTURES[key]
 
 
@@ -591,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
             if mid == LONG_STRIP:  # long strip pages, 9000 to 15000 px tall
                 height = 9000 + (order * 1237 + number * 2911) % 6000
                 return self.send(200, picture(("tall", order, number), 720, height, color_of(order * 10 + number), number), "image/png")
+            if mid == BORDERED:  # pages in a white frame, to cut off
+                return self.send(200, picture(("framed", number), 720, 1100, color_of(number), 99, 80), "image/png")
             group = (mid % 6, number % 5)
             return self.send(200, picture(("page",) + group, 720, 1100, color_of(group[0] * 10 + group[1]), number), "image/png")
         cover = re.match(r"/api/v1/manga/(\d+)/thumbnail", self.path)

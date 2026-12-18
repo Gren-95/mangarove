@@ -125,6 +125,19 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   @media (width >= 80rem) { :is([data-width="wide"], [data-width="full"]) body:has(#strip) { padding-left: 15rem; } }
   [data-gap="small"] .page + .page { margin-top: .5rem; }
   [data-gap="large"] .page + .page { margin-top: 2rem; }
+  /* A double tap zooms here (web/reader.js), not in the browser; two fingers still zoom the screen. */
+  #strip { touch-action: manipulation; }
+  /* Zoomed: wider than the screen, moved sideways like any wide page. */
+  #strip.zoomed { max-width: none; }
+  /* Brightness and warmth in one: multiplying by grey dims, by orange warms. */
+  #shade { display: none; position: fixed; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: multiply; --dim: 1; --g: 1; --b: 1;
+    background: rgb(calc(255 * var(--dim)) calc(255 * var(--dim) * var(--g)) calc(255 * var(--dim) * var(--b))); }
+  :is([data-brightness="80"], [data-brightness="60"], [data-brightness="40"], [data-warm="low"], [data-warm="high"]) #shade { display: block; }
+  [data-brightness="80"] #shade { --dim: .8; }
+  [data-brightness="60"] #shade { --dim: .6; }
+  [data-brightness="40"] #shade { --dim: .4; }
+  [data-warm="low"] #shade { --g: .9; --b: .75; }
+  [data-warm="high"] #shade { --g: .8; --b: .55; }
 
   dialog { width: min(28rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 3rem); margin: auto; overflow-y: auto; overscroll-behavior: contain;
     border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); color: var(--color-fg); }
@@ -145,6 +158,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .facts { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin-top: .75rem; font-size: .875rem; }
   .facts dt { color: var(--color-muted); }
   .facts dd { text-align: right; }
+  .facts kbd { display: inline-block; min-width: 1.75rem; padding: 0 .4rem; border: 1px solid var(--color-line); border-radius: 4px; text-align: center; }
   .cycle { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--color-line);
     border-radius: 6px; font-size: .875rem; color: var(--color-muted); }
   .cycle .on, .cycle .off { display: none; }
@@ -184,4 +198,5 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 .chapter[data-read] [data-toggle] { color: var(--color-brand); }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }
+.if-full:not([aria-pressed="true"] *), [aria-pressed="true"] .unless-full { display: none; }
 .if-saved:not([data-saved] *), [data-saved] .unless-saved { display: none; }

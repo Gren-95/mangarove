@@ -46,7 +46,7 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Mar
 
 pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Response {
     match part(&app, id).await {
-        Ok((manga, html)) => reader_page(&manga, html, &app.frame(settings).await).into_response(),
+        Ok((manga, html)) => reader_page(&manga, html, &app.frame(settings.for_title(manga.id)).await).into_response(),
         Err(Failure(cause)) => {
             // An old link to a chapter the source renumbered: the same number in the list now.
             if let Some(current) = same_number_now(&app, id).await {
@@ -132,6 +132,8 @@ pub struct ImageQuery {
     c: i64,
     #[serde(default)]
     q: quality::Quality,
+    /// 1: without empty borders.
+    t: Option<u8>,
 }
 
 pub async fn image(
@@ -140,7 +142,7 @@ pub async fn image(
     Query(query): Query<ImageQuery>,
 ) -> Response {
     match app.pages.fetch(query.c, manga, order, page).await {
-        Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q).await {
+        Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q, query.t == Some(1)).await {
             Some(small) => picture("image/jpeg", PAGE_CACHE, small.into()),
             None => picture(&mime, PAGE_CACHE, bytes.into()),
         },
@@ -217,6 +219,8 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
             button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } }
             button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } }
+            // Shown by web/reader.js where the browser can do it.
+            button id="full" hidden class=(BUTTON) aria-label="Full screen" title="Full screen (f)" aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } }
             button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
         }
         main id="strip" { (first) }
@@ -243,7 +247,9 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
         }
         footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
             a id="prev" class=(BUTTON) aria-label="Previous chapter" { (icon!("arrow-left")) }
-            p id="count" class="flex-1 text-center text-sm tabular-nums" {}
+            div class="flex flex-1 justify-center" {
+                button id="count" class={ (BUTTON) " tabular-nums" } data-open="page" aria-label="Page: go to, save or share" title="Go to page (g)" {}
+            }
             a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
         }
         // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
@@ -255,8 +261,47 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
         }
         // How far into the chapter, when chosen in the settings. Stays while the bars hide.
         div id="progress" aria-hidden="true" { div {} }
+        // Dims and warms the pages, as chosen in the settings; the bars stay as they are.
+        div id="shade" aria-hidden="true" {}
+        (dialog("page", "Page", html! {
+            form id="jump" class="flex items-end gap-2" novalidate {
+                label class="grid flex-1 gap-1 text-sm" {
+                    span id="jump-label" { "Go to page" }
+                    input id="jump-to" type="number" min="1" inputmode="numeric" required autocomplete="off" class={ (FIELD) " w-full" };
+                }
+                button class=(PRIMARY) { "Go" }
+            }
+            div class="mt-5 flex flex-wrap gap-2" {
+                button id="page-save" type="button" class={ (BUTTON) " border border-line" } { (icon!("download")) "Save this page" }
+                button id="page-share" type="button" hidden class={ (BUTTON) " border border-line" } { (icon!("share")) "Share this page" }
+            }
+            p id="page-error" role="alert" hidden class="mt-3 text-sm text-muted" { "The page could not be fetched. Please try again." }
+        }))
+        (dialog("keys", "Keyboard shortcuts", html! {
+            dl class="facts" {
+                @for (keys, what) in KEYS {
+                    dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (key) } } }
+                }
+            }
+            p class="mt-4 text-sm text-muted" { "Zoom also with two fingers, a double tap, or Ctrl and the mouse wheel." }
+        }))
     })
 }
+
+/// The reader's keys, for the list opened with `?`. Keep in step with web/reader.js.
+const KEYS: [(&[&str], &str); 11] = [
+    (&["n", "→"], "Next chapter"),
+    (&["p", "←"], "Previous chapter"),
+    (&["Space", "↓"], "Scroll down"),
+    (&["+", "−", "0"], "Zoom in, out, back"),
+    (&["s"], "Scroll by itself, or stop"),
+    (&["+", "−"], "While scrolling by itself: faster, slower"),
+    (&["g"], "Go to a page"),
+    (&["f"], "Full screen"),
+    (&["b"], "Bookmark the chapter"),
+    (&["Esc"], "Back to the title"),
+    (&["?"], "This list"),
+];
 
 pub fn part_html(
     manga: &Manga,

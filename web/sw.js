@@ -8,7 +8,7 @@ const PROBE_LIMIT = 2000; // ms that question may take
 /** Pages are stored without their quality, so they are found whatever is chosen later. */
 const keyOf = (url) => {
   const key = new URL(url);
-  if (key.pathname.startsWith("/img/")) { key.searchParams.delete("q"); key.searchParams.delete("retry"); }
+  if (key.pathname.startsWith("/img/")) { key.searchParams.delete("q"); key.searchParams.delete("t"); key.searchParams.delete("retry"); }
   return key.href;
 };
 

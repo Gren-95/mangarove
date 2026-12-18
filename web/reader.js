@@ -21,7 +21,8 @@ const send = (url, body, keepalive = false) =>
 /* ---- settings: the server puts them on the root element ---- */
 const setting = (name) => root.dataset[name];
 addEventListener("setting", ({ detail }) => {
-  if (detail !== "quality") return locate();
+  if (detail === "width" || detail === "gap") setZoom(1);
+  if (detail !== "quality" && detail !== "trim") return locate();
   // Pages that are already loaded have the old quality, so start again from this page.
   remember();
   flush(true);
@@ -30,7 +31,7 @@ addEventListener("setting", ({ detail }) => {
 });
 
 /* ---- loading pages: one after another, so the page being read always comes first ---- */
-const withQuality = (src) => (setting("quality") === "original" ? src : `${src}&q=${setting("quality")}`);
+const withQuality = (src) => `${src}${setting("quality") === "original" ? "" : `&q=${setting("quality")}`}${setting("trim") === "on" ? "&t=1" : ""}`;
 let loading = false;
 function pump() {
   if (loading) return;
@@ -301,11 +302,18 @@ $("keep").onclick = async () => {
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   if (e.key === "s") return autoRunning ? stopAuto() : startAuto();
-  if (autoRunning && (e.key === "-" || e.key === "+" || e.key === "=")) return changeSpeed(e.key === "-" ? -1 : 1);
+  const isPlus = e.key === "+" || e.key === "=";
+  if (autoRunning && (e.key === "-" || isPlus)) return changeSpeed(e.key === "-" ? -1 : 1);
   if (autoRunning && e.key !== "Shift") stopAuto(); // any other key takes over
   if (e.key === "n" || e.key === "ArrowRight") $("next").click();
   if (e.key === "p" || e.key === "ArrowLeft") $("prev").click();
   if (e.key === "Escape") document.querySelector("#top a").click();
+  if (isPlus || e.key === "-") zoomStep(isPlus ? 1 : -1);
+  if (e.key === "0") setZoom(1);
+  if (e.key === "f" && !$("full").hidden) toggleFull();
+  if (e.key === "g") $("count").click();
+  if (e.key === "b") $("mark").click();
+  if (e.key === "?") $("keys").showModal();
 });
 // Replace instead of adding history entries, so one step back always leaves the reader.
 for (const holder of ["bottom", "toc"]) $(holder).addEventListener("click", (e) => {
@@ -324,19 +332,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { rem
 // A steady speed in screens a minute, whatever the refresh rate: each frame moves by the time
 // that passed. Touching, scrolling, a key or a dialog hands control back.
 const SPEEDS = [2, 4, 6, 10, 16]; // keep in step with the "speed" setting in src/settings.rs
-let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null, wakeLock = null;
+let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null;
 const speed = () => +setting("speed") || 4;
 const showSpeed = () => { $("auto-speed").textContent = `${speed()}/min`; };
-async function keepAwake(on) {
-  try {
-    if (on && !wakeLock && navigator.wakeLock) {
-      wakeLock = await navigator.wakeLock.request("screen");
-      wakeLock.addEventListener("release", () => { wakeLock = null; });
-    } else if (!on && wakeLock) {
-      await wakeLock.release();
-    }
-  } catch { /* not allowed here; reading goes on without it */ }
-}
 function startAuto() {
   if (autoRunning) return;
   autoRunning = true;
@@ -347,7 +345,7 @@ function startAuto() {
   $("autoscroll").hidden = false;
   $("auto").setAttribute("aria-pressed", "true");
   showSpeed();
-  keepAwake(true);
+  keepAwake();
   autoFrame = requestAnimationFrame(stepAuto);
 }
 function stopAuto() {
@@ -356,7 +354,7 @@ function stopAuto() {
   cancelAnimationFrame(autoFrame);
   $("autoscroll").hidden = true;
   $("auto").setAttribute("aria-pressed", "false");
-  keepAwake(false);
+  keepAwake();
 }
 function stepAuto(now) {
   if (!autoRunning) return;
@@ -387,8 +385,189 @@ $("auto-slower").onclick = () => changeSpeed(-1);
 $("auto-faster").onclick = () => changeSpeed(1);
 for (const type of ["wheel", "touchstart"]) addEventListener(type, stopAuto, { passive: true });
 addEventListener("pointerdown", (e) => { if (!e.target.closest("#autoscroll, #auto")) stopAuto(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && autoRunning) keepAwake(true); });
 addEventListener("setting", ({ detail }) => { if (detail === "speed") showSpeed(); });
+
+/* ---- keeping the screen on ---- */
+// While scrolling by itself, and while reading when chosen: until nothing happened for a while.
+const AWAKE_IDLE = 3 * 60000;
+let wakeLock = null, isAsking = false, lastActive = Date.now();
+async function keepAwake() {
+  const wanted = !document.hidden && (autoRunning || (setting("awake") === "on" && Date.now() - lastActive < AWAKE_IDLE));
+  try {
+    if (wanted && !wakeLock && !isAsking && navigator.wakeLock) {
+      isAsking = true;
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!wanted && wakeLock) {
+      await wakeLock.release();
+    }
+  } catch { /* not allowed here; reading goes on without it */ }
+  isAsking = false;
+}
+for (const type of ["scroll", "keydown", "pointerdown"]) addEventListener(type, () => { lastActive = Date.now(); if (!wakeLock) keepAwake(); }, { passive: true });
+setInterval(keepAwake, 30000);
+document.addEventListener("visibilitychange", keepAwake);
+addEventListener("setting", ({ detail }) => { if (detail === "awake") keepAwake(); });
+
+/* ---- zoom: wider pages, with the point looked at kept in its place ---- */
+// Two fingers zoom the whole screen as the browser does; this is for a double tap, the mouse
+// wheel with Ctrl, and the keys.
+const ZOOMS = [1, 1.5, 2, 3];
+let zoom = 1, baseWidth = 0, wheelSum = 0;
+function pageAt(y) {
+  for (const candidate of strip.querySelectorAll(".page")) {
+    const box = candidate.getBoundingClientRect();
+    if (box.top <= y && box.bottom > y) return candidate;
+  }
+  return null;
+}
+function setZoom(next, x = innerWidth / 2, y = innerHeight / 2) {
+  next = Math.min(ZOOMS[ZOOMS.length - 1], Math.max(1, next));
+  if (next === zoom) return;
+  const target = pageAt(y);
+  const before = target?.getBoundingClientRect();
+  if (zoom === 1) baseWidth = strip.getBoundingClientRect().width;
+  zoom = next;
+  strip.classList.toggle("zoomed", zoom > 1);
+  strip.style.width = zoom > 1 ? `${baseWidth * zoom}px` : "";
+  if (before) {
+    const after = target.getBoundingClientRect();
+    scrollTo(scrollX + after.left + ((x - before.left) / before.width) * after.width - x,
+      scrollY + after.top + ((y - before.top) / before.height) * after.height - y);
+  }
+  lastY = scrollY; // zooming is not scrolling down: the bars stay
+  locate();
+}
+function zoomStep(step, x, y) {
+  const next = step > 0 ? ZOOMS.find((level) => level > zoom) : ZOOMS.filter((level) => level < zoom).pop();
+  if (next !== undefined) setZoom(next, x, y);
+}
+strip.addEventListener("dblclick", (e) => {
+  if (e.target.closest(".page-failed")) return;
+  setZoom(zoom > 1 ? 1 : 2, e.clientX, e.clientY);
+});
+addEventListener("wheel", (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); // not the browser's zoom, which loses the place
+  wheelSum += e.deltaY;
+  if (Math.abs(wheelSum) < 40) return;
+  zoomStep(wheelSum < 0 ? 1 : -1, e.clientX, e.clientY);
+  wheelSum = 0;
+}, { passive: false });
+
+/* ---- full screen ---- */
+$("full").hidden = !document.fullscreenEnabled;
+const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {});
+$("full").onclick = toggleFull;
+document.addEventListener("fullscreenchange", () => $("full").setAttribute("aria-pressed", String(!!document.fullscreenElement)));
+
+/* ---- one page: go to it, save it, share it ---- */
+let jumpHold = null; // the page gone to, kept in place while pages above it load
+const shownPages = () => part.querySelectorAll(".page");
+function pageSource(number) {
+  const shown = shownPages()[number];
+  const src = failed.get(shown)?.src || shown.dataset.src || shown.getAttribute("src");
+  // The original: no smaller copy, nothing cut off.
+  const url = new URL(src, location.href);
+  for (const name of ["q", "t", "retry"]) url.searchParams.delete(name);
+  return url.href;
+}
+let pageFile = null;
+function fileOfPage() {
+  const number = page;
+  const title = document.querySelector("#top p").textContent;
+  return fetch(pageSource(number)).then(async (reply) => {
+    if (!reply.ok) throw new Error(reply.status);
+    const blob = await reply.blob();
+    const kind = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const name = `${title} - ${part.dataset.name} - ${number + 1}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+    return new File([blob], `${name}.${kind}`, { type: blob.type });
+  });
+}
+const canShareFiles = !!navigator.canShare && navigator.canShare({ files: [new File([""], "page.jpg", { type: "image/jpeg" })] });
+$("count").addEventListener("click", () => {
+  const field = $("jump-to");
+  field.max = shownPages().length;
+  field.value = page + 1;
+  $("jump-label").textContent = `Go to page (1 to ${shownPages().length})`;
+  $("page-share").hidden = !canShareFiles;
+  $("page-error").hidden = true;
+  // Fetched now, as sharing has to follow the tap closely.
+  pageFile = null;
+  if (canShareFiles) { pageFile = fileOfPage(); pageFile.catch(() => {}); }
+  setTimeout(() => field.select());
+});
+$("jump").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const wanted = Math.round(+$("jump-to").value);
+  if (!wanted) return;
+  const number = Math.min(shownPages().length, Math.max(1, wanted)) - 1;
+  $("page").close();
+  moved = true;
+  jumpHold = shownPages()[number];
+  jumpHold.classList.add("urgent");
+  pump();
+  scrollTo(scrollX, scrollY + jumpHold.getBoundingClientRect().top);
+});
+new ResizeObserver(() => { if (jumpHold) scrollTo(scrollX, scrollY + jumpHold.getBoundingClientRect().top); }).observe(strip);
+for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, () => { jumpHold = null; }, { passive: true, capture: true });
+async function pageAction(use) {
+  $("page-error").hidden = true;
+  try {
+    pageFile ||= fileOfPage();
+    await use(await pageFile);
+  } catch (error) {
+    pageFile = null;
+    if (error?.name !== "AbortError") $("page-error").hidden = false;
+  }
+}
+$("page-save").onclick = () => pageAction((file) => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+$("page-share").onclick = () => pageAction((file) => navigator.share({ files: [file], title: file.name }));
+
+/* ---- width and gap of this title ---- */
+// Kept in a cookie of their own, so the server sends the reader with them already in place.
+const LAYOUTS_KEPT = 60;
+const ownLayout = $("own-layout");
+const cookieValue = (name) => document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.split(/=(.*)/s)[1];
+function saveLayout() {
+  const title = ownLayout.dataset.title;
+  const kept = (cookieValue("mangarove_layout") || "").split(".").filter((entry) => entry && entry.split("-")[0] !== title);
+  if (ownLayout.checked) kept.unshift(`${title}-${root.dataset.width}-${root.dataset.gap}`);
+  const value = kept.slice(0, LAYOUTS_KEPT).join(".");
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = `mangarove_layout=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
+  markChanged();
+}
+// Before web/nav.js, which would keep the choice for every title.
+document.addEventListener("change", (e) => {
+  const field = e.target;
+  if (!ownLayout || !field.closest("#settings-form")) return;
+  if (field === ownLayout) {
+    e.stopPropagation();
+    if (!ownLayout.checked) {
+      // Back to the general choice.
+      const defaults = ownLayout.dataset.defaults.split("-");
+      ["width", "gap"].forEach((name, i) => {
+        root.dataset[name] = cookieValue(`mangarove_${name}`) || defaults[i];
+        const choice = field.form.querySelector(`[name="${name}"][value="${root.dataset[name]}"]`);
+        if (choice) choice.checked = true;
+      });
+    }
+    saveLayout();
+    dispatchEvent(new CustomEvent("setting", { detail: "width" }));
+  } else if (ownLayout.checked && (field.name === "width" || field.name === "gap")) {
+    e.stopPropagation();
+    root.dataset[field.name] = field.value;
+    saveLayout();
+    dispatchEvent(new CustomEvent("setting", { detail: field.name }));
+  }
+}, true);
 
 /* ---- start ---- */
 history.scrollRestoration = "manual";
