@@ -1,5 +1,22 @@
 # Changes
 
+## 0.20.0
+
+- **Notifications without Telegram:** new chapters as a notification on a phone or computer, also
+  when Mangarove is closed (Chrome, Edge, Firefox, and Safari on an iPhone once Mangarove is on the
+  home screen). Switched on per device under Settings > Automation > New chapters; permission is
+  asked only after tapping the switch. The same categories, do not disturb and "only once the
+  chapter really opens" as Telegram, one notification per check: it opens the title, or Updates
+  when there are several, and puts the number of new chapters on the app's icon. Private titles
+  are only counted. Devices are listed with a button to remove them, and a device its push
+  service no longer knows is forgotten.
+- **Nothing to read in transit:** pushes go through the push service of the browser's maker but
+  carry no message at all. When one arrives, the app asks Mangarove what is new over its own
+  connection. The server signs pushes with a key it makes and keeps in `DATA_DIR`, using the
+  crypto library already built in for HTTPS; it only sends to the browsers' push services.
+- "Message me about new chapters" is now "Tell me about new chapters", for every way of telling.
+- A first start no longer treats chapters that came in before it as new.
+
 ## 0.19.1
 
 - Duplicates: two different parts of a series ("Name - Part A" and "Name - Part B") are no longer
