@@ -147,7 +147,8 @@ def test(browser):
     kettle = g.locator("#installed li[data-pkg='org.example.kettle']")
     kettle.locator("summary").click()
     with g.expect_navigation():
-        kettle.locator("button[data-ext-remove]").click()  # unused: only the browser's question
+        kettle.locator("button[data-ext-remove]").click()  # unused: only the site's question
+        agree(g)
     ok("one nobody uses is removed after a question", g.locator("#installed li[data-pkg='org.example.kettle']").count() == 0)
 
     # Repositories

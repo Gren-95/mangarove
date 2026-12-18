@@ -19,7 +19,6 @@ def test(browser):
     g.goto(APP + "/settings#feeds")
     ok("no address until one is made", get(APP + "/feed/" + "0" * 64 + "/updates.xml")[0] == 404)
     g.click("[data-feed-key=new]")
-    agree(g)
     g.wait_for_selector("[data-copy]")
     feed_url = g.locator("[data-copy]").first.get_attribute("data-copy")
     key = feed_url.split("/feed/")[1].split("/")[0]

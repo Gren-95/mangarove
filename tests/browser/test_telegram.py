@@ -63,6 +63,7 @@ def test(browser):
 
     with g.expect_navigation():
         g.click("#telegram-disconnect")
+        agree(g)
     ok("disconnecting forgets the bot", g.get_attribute("#telegram-setup", "data-state") == "none")
 
     # A bot that hands its messages to a webhook: type the chat in
@@ -79,6 +80,7 @@ def test(browser):
     ok("a typed chat connects", "sends messages to -100123" in g.inner_text("#telegram-connected") and sent()[-1]["chat_id"] == "-100123")
     with g.expect_navigation():
         g.click("#telegram-disconnect")
+        agree(g)
 
     # A bot that another program reads
     with g.expect_navigation():

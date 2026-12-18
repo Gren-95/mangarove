@@ -49,6 +49,20 @@ Docker on Linux.
 The stand-in can also be made to fail on purpose (Suwayomi down, slow writes, a broken source and
 more); its docstring lists the hooks.
 
+### Accessibility
+
+`test_accessibility` checks the main pages against WCAG 2.2 AA as far as a browser can tell by
+itself, without extra packages: every control has a name in the accessibility tree, form fields
+have labels, ids are unique, images have alt text, text contrast holds in every theme (4.5:1, 3:1
+for large text and icons), every focus stop has a visible ring and is not covered, nothing needs
+sideways scrolling at 320px or with text at 200%, nothing moves when reduced motion is asked for,
+dialogs give the focus back, and no script calls `alert()`, `confirm()` or `prompt()`. Ask with
+`sure()`, `typed()` or `notice()` from `web/nav.js` instead; tests answer with `agree()` from
+`tests/browser/common.py`.
+
+A screen reader still needs a person: what this test sees is what one would be given, not how it
+sounds.
+
 ### The speed budget
 
 `test_speed` keeps Mangarove fast: limits for the size of scripts and styles, the time to build

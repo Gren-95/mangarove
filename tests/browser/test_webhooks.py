@@ -85,6 +85,7 @@ def test(browser):
     count = g.locator("#webhooks li").count()
     with g.expect_navigation():
         g.locator("#webhooks li").first.locator("[data-webhook='remove']").click()
+        agree(g)
     ok("a webhook can be removed", g.locator("#webhooks li").count() == count - 1)
 
 
