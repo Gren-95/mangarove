@@ -14,7 +14,7 @@ pub struct Setting {
     pub reader: bool,
 }
 
-pub const ALL: [Setting; 18] = [
+pub const ALL: [Setting; 19] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
@@ -58,6 +58,11 @@ pub const ALL: [Setting; 18] = [
         label: "When scrolling by itself reaches the end of a chapter",
         options: &[("never", "Go on"), ("chapter", "Stop")], reader: true
     },
+    Setting {
+        key: "check", default: "off",
+        label: "Check the connection",
+        options: &[("off", "Off"), ("30", "Every 30 seconds"), ("60", "Every minute"), ("300", "Every 5 minutes")], reader: false
+    },
     Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On")], reader: false },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
     Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
@@ -85,7 +90,7 @@ pub const PER_TITLE: [&str; 2] = ["width", "gap"];
 const LAYOUT_COOKIE: &str = "mangarove_layout";
 
 /// Places in the sidebar after the library, in their first order: key, label and address.
-pub const PLACES: [(&str, &str, &str); 7] = [
+pub const PLACES: [(&str, &str, &str); 8] = [
     ("browse", "Browse", "/browse"),
     ("updates", "Updates", "/updates"),
     ("history", "History", "/history"),
@@ -93,6 +98,7 @@ pub const PLACES: [(&str, &str, &str); 7] = [
     ("downloads", "Downloads", "/downloads"),
     ("device", "On this device", "/offline"),
     ("calendar", "Calendar", "/calendar"),
+    ("stats", "Statistics", "/stats"),
 ];
 
 pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -159,6 +165,10 @@ pub struct Settings {
     pub title: Option<(i64, bool)>,
     /// The cookie that shows private categories, still to be checked (see `privacy`).
     pub shown: Option<String>,
+    /// The request came straight from the browser, not through a proxy.
+    pub direct: bool,
+    /// The warning about a missing login was put away on this device.
+    pub open_ok: bool,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -184,6 +194,8 @@ impl Default for Settings {
             layouts: Vec::new(),
             title: None,
             shown: None,
+            direct: false,
+            open_ok: false,
         }
     }
 }
@@ -242,6 +254,7 @@ impl Settings {
                 START_COOKIE => settings.start = Start::parse(value),
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
+                "mangarove_open_ok" => settings.open_ok = value == "1",
                 _ => {}
             }
             if name == LIBRARY_COOKIE {
@@ -287,7 +300,10 @@ impl<S: Sync> FromRequestParts<S> for Settings {
 
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Infallible> {
         let cookies: Vec<_> = parts.headers.get_all("cookie").iter().filter_map(|c| c.to_str().ok()).collect();
-        Ok(Self::from_cookies(&cookies.join(";")))
+        let mut settings = Self::from_cookies(&cookies.join(";"));
+        // Proxies say they are there; a browser that comes straight in sends none of these.
+        settings.direct = !["x-forwarded-for", "forwarded", "x-real-ip", "remote-user", "x-forwarded-user"].iter().any(|h| parts.headers.contains_key(*h));
+        Ok(settings)
     }
 }
 

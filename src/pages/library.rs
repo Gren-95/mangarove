@@ -183,8 +183,20 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     button class={ (PRIMARY) " mt-4 w-full" } { (icon!("cloud-download")) "Download" }
                 }
             }))
-            p id="none" hidden[has_match] class=(EMPTY) {
-                @if view.is_filtered() { "No titles match these filters." } @else { "No titles match. Try fewer words or another category." }
+            @if frame.total == 0 {
+                // A first start: where titles come from.
+                section id="welcome" class="mx-auto max-w-md py-10" {
+                    h2 class="text-xl font-bold" { "Your library is empty" }
+                    p class="mt-2 text-muted" { "Find titles in your sources and add them, or bring back a library you had." }
+                    div class="mt-4 flex flex-wrap gap-2" {
+                        a class=(PRIMARY) href="/browse" { (icon!("compass")) "Find titles in Browse" }
+                    }
+                    p class="mt-4 text-sm text-muted" { "Had a library before? Restore a Suwayomi backup in Suwayomi's own page, under Settings, Backup." }
+                }
+            } @else {
+                p id="none" hidden[has_match] class=(EMPTY) {
+                    @if view.is_filtered() { "No titles match these filters." } @else { "No titles match. Try fewer words or another category." }
+                }
             }
         }
     })

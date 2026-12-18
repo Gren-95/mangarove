@@ -4,7 +4,8 @@
 
 Modes: ok, hang (no answer until the mode changes), drop (closes at once), down (502 like a proxy
 whose app is not running), slow (pages take 6 s, other requests do not), slowsave (changes
-answer after 0.6 s and never reach the app; logged to <mode file>.log)."""
+answer after 0.6 s and never reach the app; logged to <mode file>.log), signin (redirects to a
+login page, as a proxy that asks for a login does)."""
 import sys, time, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 PORT, MODE, TARGET = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -25,6 +26,8 @@ class Handler(BaseHTTPRequestHandler):
             # Progress and other changes answer late and never reach the real server.
             time.sleep(0.6); self.send_response(204); self.send_header("Content-Length", "0"); self.end_headers()
             open(MODE + ".log", "a").write(f"{time.time()} {self.path}\n"); return
+        if mode == "signin":
+            self.send_response(302); self.send_header("Location", "/login?rd=" + self.path); self.send_header("Content-Length", "0"); self.end_headers(); return
         if mode == "down":
             data = b"<h1>502 Bad Gateway</h1>"
             self.send_response(502); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return

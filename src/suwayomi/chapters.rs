@@ -184,6 +184,18 @@ impl Suwayomi {
         self.read_chapters("filter:{lastReadAt:{greaterThan:\"0\"}}", offset).await
     }
 
+    /// When each read chapter was last read: title and seconds. For the statistics.
+    pub async fn read_dates(&self) -> Res<Vec<(i64, i64)>> {
+        let data = self.gql("{chapters(filter:{lastReadAt:{greaterThan:\"0\"}}){nodes{mangaId lastReadAt}}}", json!({})).await?;
+        Ok(data["chapters"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| Some((n["mangaId"].as_i64()?, n["lastReadAt"].as_str().and_then(|s| s.parse().ok()).or(n["lastReadAt"].as_i64())?)))
+            .filter(|(_, at)| *at > 0)
+            .collect())
+    }
+
     pub async fn bookmarks(&self) -> Res<Vec<Update>> {
         Ok(self.read_chapters("condition:{isBookmarked:true}", 0).await?.0)
     }

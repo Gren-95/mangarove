@@ -58,6 +58,8 @@ pub struct App {
     pub calendar: Mutex<Option<Arc<crate::calendar::Plan>>>,
     /// Discussion of titles, when switched on.
     pub anilist: crate::anilist::AniList,
+    /// When each read chapter was last read, for the statistics.
+    pub read_dates: Cached<Vec<(i64, i64)>>,
 }
 
 impl App {
@@ -226,6 +228,25 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
 }
 
 pub type Shared = State<Arc<App>>;
+
+/// The address Mangarove asks Suwayomi at, for the page that says it does not answer.
+pub static SUWAYOMI_ADDRESS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// Mangarove listens on an address other machines can reach (not a socket, not this machine).
+pub static LISTENS_OPENLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether `listen` (LISTEN) can be reached from other machines.
+pub fn is_open_address(listen: &str) -> bool {
+    !listen.starts_with("unix:") && !listen.starts_with("127.") && !listen.starts_with("localhost") && !listen.starts_with("[::1]")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_addresses_other_machines_reach_are_open() {
+        assert!(super::is_open_address("0.0.0.0:8080") && super::is_open_address("192.168.1.5:80") && super::is_open_address("[::]:8080"));
+        assert!(!super::is_open_address("unix:/run/mangarove.sock") && !super::is_open_address("127.0.0.1:8080") && !super::is_open_address("localhost:8080"));
+    }
+}
 
 impl App {
     /// In place of a page of a title from a private category while those are out of sight.

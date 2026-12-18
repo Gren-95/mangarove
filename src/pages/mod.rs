@@ -12,5 +12,6 @@ pub mod offline;
 pub mod privacy;
 pub mod reader;
 pub mod settings;
+pub mod stats;
 pub mod system;
 pub mod title;

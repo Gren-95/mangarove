@@ -108,6 +108,7 @@ pub enum Place {
     Downloads,
     Manga,
     Calendar,
+    Stats,
 }
 
 /// What every page needs around its content: titles per category and this device's settings.
@@ -130,7 +131,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-check=(settings.get("check")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -159,6 +160,15 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 // Elsewhere Settings is a page; the reader keeps a short dialog so reading goes on.
                 @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
                 p id="toast" role="status" hidden {}
+                // Only when Mangarove can tell: an open address, and a request that came without a proxy.
+                @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
+                    div id="open-warning" role="alert" {
+                        p { b { "Anyone who can reach this address can use Mangarove." } " It has no login of its own: put a proxy that asks for one in front of it. The README says how." }
+                        button type="button" class=(BUTTON) data-open-ok { "I know" }
+                    }
+                }
+                // The optional connection check (web/offline.js): says once what is missing, and what still works.
+                p id="connection" role="status" hidden {}
             }
         }
     }
@@ -175,6 +185,7 @@ pub fn place_link(key: &str) -> (&'static str, &'static str, Html, Place) {
         "downloads" => (icon!("download"), Place::Downloads),
         "device" => (icon!("phone"), Place::Device),
         "calendar" => (icon!("calendar3"), Place::Calendar),
+        "stats" => (icon!("bar-chart"), Place::Stats),
         _ => (icon!("compass"), Place::Browse),
     };
     (label, path, icon, place)
@@ -483,14 +494,27 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
 }
 
 pub fn failure(cause: &str) -> Html {
-    let why = crate::failure::Why::of(cause);
-    let is_login = why == crate::failure::Why::SuwayomiLogin;
-    let title = if is_login { why.title() } else { "This page did not load" };
+    use crate::failure::Why;
+    let why = Why::of(cause);
+    let title = match why { Why::SuwayomiLogin => why.title(), Why::SuwayomiDown => "Mangarove cannot reach Suwayomi", _ => "This page did not load" };
     document(title, &["app.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { (title) }
-            p class="text-muted" {
-                @if is_login { (why.advice()) } @else { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            @match why {
+                Why::SuwayomiLogin => { p class="text-muted" { (why.advice()) } }
+                Why::SuwayomiDown => {
+                    p class="text-muted" {
+                        "Mangarove reads everything through Suwayomi, and asked it at "
+                        code class="break-all text-fg" { (crate::app::SUWAYOMI_ADDRESS.get().map_or("", String::as_str)) }
+                        " without an answer. Usually:"
+                    }
+                    ul class="list-disc space-y-1 pl-5 text-sm text-muted" {
+                        li { "Suwayomi is not running, or still starting: that can take a minute." }
+                        li { "SUWAYOMI_URL points somewhere else. Inside a container, localhost is the container itself: use the name or address of Suwayomi's." }
+                        li { "Suwayomi asks for a login: set SUWAYOMI_AUTH, SUWAYOMI_USER and SUWAYOMI_PASSWORD." }
+                    }
+                }
+                _ => { p class="text-muted" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." } }
             }
             div class="flex gap-2" {
                 button class=(PRIMARY) data-reload { "Try again" }

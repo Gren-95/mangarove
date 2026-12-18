@@ -407,6 +407,15 @@ const placeActions = () => {
 placeActions();
 narrow.addEventListener("change", placeActions);
 
+/* ---- the first time: what is where ---- */
+if (!localStorage.getItem("reader-hints")) {
+  $("reader-hints").hidden = false;
+  $("hints-done").onclick = () => {
+    localStorage.setItem("reader-hints", "seen");
+    $("reader-hints").hidden = true;
+  };
+}
+
 /* ---- keeping the screen on ---- */
 // While scrolling by itself, and while reading when chosen: until nothing happened for a while.
 const AWAKE_IDLE = 3 * 60000;

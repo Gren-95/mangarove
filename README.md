@@ -39,6 +39,15 @@ people, run one Suwayomi and one Mangarove for each.
   page of a title, linked to AniList. Off until switched on under Automation, as it sends names of
   titles to AniList; even then a title is only looked up when you ask on its page. A clear match
   is used at once; otherwise you choose, and a wrong match can be corrected.
+- **Statistics.** Chapters read by day, week and month, the titles and sources read most, and how
+  many titles were finished. Suwayomi keeps only the last time each chapter was read, so rereads
+  are not counted; the page says so.
+- **Connection check.** Optional, per device: a small line says when Mangarove, Suwayomi or the
+  network is away (or the sign in ended), and what still works; waiting progress is sent once it
+  is back.
+- **First start.** Hints when Suwayomi cannot be reached (with the address asked), when there are no
+  sources or no titles yet, the first time the reader opens, and a warning when Mangarove can tell
+  that no login is in front of it.
 - **Updates.** New chapters by day, and a button to check for more.
 - **Calendar.** What came out lately, and when the next chapter of each title is likely to come:
   estimated from earlier releases, as "every Friday" when it is regular, "around 20 December"

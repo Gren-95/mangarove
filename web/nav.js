@@ -188,3 +188,9 @@ document.getElementById("show-private-form")?.addEventListener("submit", async (
   error.textContent = reply?.status === 403 ? "That PIN is not right." : reply?.status === 429 ? "Too many wrong tries. Please wait a few minutes." : "That did not work. Please try again.";
   error.hidden = false;
 });
+
+/* ---- the warning about a missing login, put away on this device ---- */
+document.querySelector("[data-open-ok]")?.addEventListener("click", () => {
+  keep("open_ok", "1");
+  document.getElementById("open-warning").remove();
+});

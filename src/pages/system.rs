@@ -17,6 +17,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/cover/{id}", get(cover))
         .route("/static/{name}", get(asset))
         .route("/healthz", get(healthz))
+        .route("/status", get(status))
 }
 
 #[derive(Deserialize)]
@@ -38,6 +39,24 @@ pub async fn healthz(State(app): Shared, Query(query): Query<Deep>) -> Response 
     }
 }
 
+
+/// Whether Suwayomi answers, for the optional connection check of open pages. Remembered for a
+/// few seconds, so many open tabs do not mean many requests to Suwayomi.
+static SUWAYOMI: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
+const STATUS_FRESH: Duration = Duration::from_secs(10);
+
+pub async fn status(State(app): Shared) -> Response {
+    let known = *SUWAYOMI.lock().unwrap();
+    let answers = match known {
+        Some((at, answers)) if at.elapsed() < STATUS_FRESH => answers,
+        _ => {
+            let answers = matches!(tokio::time::timeout(Duration::from_secs(3), app.api.version()).await, Ok(Ok(_)));
+            *SUWAYOMI.lock().unwrap() = Some((std::time::Instant::now(), answers));
+            answers
+        }
+    };
+    ([(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "mangarove": true, "suwayomi": answers }))).into_response()
+}
 
 pub async fn asset(Path(name): Path<String>) -> Response {
     let binary = match name.as_str() {

@@ -17,6 +17,8 @@ Test hooks (not part of Suwayomi):
         "slow_writes": 0.6            changes answer after this many seconds
         "update_fails": ["<pkg>"]     updating these extensions fails
         "new_filters": true           sources have other filters, as after an update
+        "empty_library": true         nothing is in the library, as on a first start
+        "no_sources": true            no source is installed
         "replace": [<chapter id>]     the same, but the old chapter is forgotten entirely
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
@@ -306,6 +308,8 @@ def answer(query, v):
         m = s["mangas"][c["mangaId"]]
         return {"fetchChapterPages": {"pages": [f"/api/v1/manga/{m['id']}/chapter/{c['sourceOrder']}/page/{p}" for p in range(c["pages"])]}}, None
     if "mangas(condition:{inLibrary:true})" in q:
+        if faults.get("empty_library"):
+            return {"mangas": {"nodes": []}}, None
         return {"mangas": {"nodes": [manga_obj(m, False) for m in s["mangas"].values() if m["inLibrary"]]}}, None
     if re.search(r"\bmanga\(id:", q) and not is_change:
         m = s["mangas"].get(v["id"])
@@ -326,6 +330,8 @@ def answer(query, v):
         s["global_meta"][v["k"]] = v["v"]
         return {"setGlobalMeta": {"meta": {"key": v["k"]}}}, None
     if "{sources{" in q:
+        if faults.get("no_sources"):
+            return {"sources": {"nodes": []}, "metas": {"nodes": []}}, None
         nodes = [{k: x[k] for k in ("id", "displayName", "lang", "supportsLatest")} | {"meta": []} for x in SOURCES]
         return {"sources": {"nodes": nodes}, "metas": {"nodes": []}}, None
     if "fetchSourceManga" in q:

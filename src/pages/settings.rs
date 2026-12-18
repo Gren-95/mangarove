@@ -109,6 +109,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             section id="about" class="settings-section" {
                 h2 { "About Mangarove" }
                 (about(about_facts(version.as_deref(), &frame)))
+                p id="connection-state" class="mt-2 text-sm text-muted" hidden {}
             }
         }
     })

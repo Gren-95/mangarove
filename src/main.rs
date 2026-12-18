@@ -31,6 +31,7 @@ mod search;
 mod searches;
 mod settings;
 mod space;
+mod stats;
 mod status;
 mod store;
 mod suwayomi;
@@ -81,6 +82,7 @@ async fn main() {
     if std::env::args().nth(1).as_deref() == Some("--health") {
         std::process::exit(health::check(&setting("LISTEN", "127.0.0.1:8080")).await);
     }
+    let _ = app::SUWAYOMI_ADDRESS.set(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"), suwayomi_login());
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
     let app = Arc::new(App {
@@ -114,6 +116,7 @@ async fn main() {
         keeper: privacy::Keeper::new(data.join("privacy-key")),
         webhooks: Arc::new(webhooks::Webhooks::new(data.join("webhooks.json"))),
         calendar: Mutex::default(),
+        read_dates: Cached::new(),
         anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
         places: places::Places::new(data.join("chapters.json")),
         api,
@@ -184,6 +187,7 @@ async fn main() {
         .merge(pages::feeds::routes())
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())
+        .merge(pages::stats::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
@@ -196,6 +200,7 @@ async fn main() {
         tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
     };
     let listen = setting("LISTEN", "127.0.0.1:8080");
+    app::LISTENS_OPENLY.store(app::is_open_address(&listen), std::sync::atomic::Ordering::Relaxed);
     if let Some(path) = listen.strip_prefix("unix:") {
         let _ = std::fs::remove_file(path);
         let socket = tokio::net::UnixListener::bind(path).expect("bind socket");

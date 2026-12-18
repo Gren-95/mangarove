@@ -281,6 +281,16 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         }
         // How far into the chapter, when chosen in the settings. Stays while the bars hide.
         div id="progress" aria-hidden="true" { div {} }
+        // The first time the reader opens: what is where. web/reader.js shows it once per device.
+        div id="reader-hints" class="hints" role="note" aria-labelledby="hints-title" hidden {
+            p id="hints-title" class="font-bold" { "Reading here" }
+            ul class="mt-1 list-disc space-y-1 pl-5 text-sm" {
+                li { "Tap the page to show or hide the bars." }
+                li { "Tap the page count for the chapters." }
+                li { "The gear has the settings, and keeping chapters on this device." }
+            }
+            button type="button" class={ (PRIMARY) " mt-3" } id="hints-done" { "Got it" }
+        }
         // The chapters, from the page count: newest at the top, opened at the one being read.
         dialog id="chapters-drawer" class="drawer" aria-labelledby="drawer-title" {
             div class="drawer-head" {

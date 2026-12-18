@@ -288,7 +288,17 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                     }
                 }
                 @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
-                @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
+                @if sources.is_empty() {
+                    section id="no-sources" class="mt-6 max-w-md" {
+                        h2 class="text-lg font-bold" { "No sources yet" }
+                        p class="mt-2 text-muted" { "Sources are the sites titles come from. Each comes in an extension, which you install in Suwayomi's own page:" }
+                        ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted" {
+                            li { "Under Settings, Browse, add an extension repository, if Suwayomi has none." }
+                            li { "Under Extensions, install the ones you want." }
+                            li { "Come back here: their sources show up by themselves." }
+                        }
+                    }
+                }
                 @if !sources.is_empty() {
                     div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
                         p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
