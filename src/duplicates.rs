@@ -36,9 +36,9 @@ pub fn mark(ids: &[i64]) -> String {
 /// Words at the end that say how a title is published rather than what it is.
 const EXTRAS: &[&str] = &["official", "colored", "coloured", "color", "colour", "full", "remastered", "uncensored", "digital", "manhwa", "manhua", "webtoon"];
 
-/// The name without a subtitle, anything in brackets and words such as "Official" at the end.
-/// None when too little is left to tell titles apart.
-fn core(title: &str) -> Option<String> {
+/// The name without anything in brackets and words such as "Official" at the end, then also
+/// without a subtitle: (base, core). None when too little is left to tell titles apart.
+fn names(title: &str) -> Option<(String, String)> {
     let mut plain = String::new();
     let mut depth = 0;
     for c in title.chars() {
@@ -52,14 +52,26 @@ fn core(title: &str) -> Option<String> {
     // A subtitle after a colon or a dash, unless that would leave almost nothing ("Re:Zero").
     let cut = [":", " - ", " – ", " — ", " | "].iter().filter_map(|sep| plain.find(sep)).min();
     let head = cut.map(|at| &plain[..at]).filter(|head| key(head).chars().count() >= 4).unwrap_or(&plain);
-    let mut words: Vec<String> = key(head).split(' ').map(String::from).collect();
-    while words.len() > 1 && words.last().is_some_and(|w| EXTRAS.contains(&w.as_str())) {
-        words.pop();
-    }
-    let core = words.join(" ");
+    let trim = |text: &str| {
+        let mut words: Vec<String> = key(text).split(' ').map(String::from).collect();
+        while words.len() > 1 && words.last().is_some_and(|w| EXTRAS.contains(&w.as_str())) {
+            words.pop();
+        }
+        words.join(" ")
+    };
+    let (base, core) = (trim(&plain), trim(head));
     let is_unspaced = core.chars().any(|c| c >= '\u{2E80}');
-    (core.chars().count() >= if is_unspaced { 2 } else { 4 }).then_some(core)
+    (core.chars().count() >= if is_unspaced { 2 } else { 4 }).then_some((base, core))
 }
+
+/// Two titles with the same core are alike when they differ only in brackets and such words, or
+/// one of them has no subtitle. Two different subtitles are two parts of a series.
+fn alike(a: &(String, String), b: &(String, String)) -> bool {
+    a.1 == b.1 && (a.0 == b.0 || a.0 == a.1 || b.0 == b.1)
+}
+
+/// Words in names of authors that many share.
+const COMMON: &[&str] = &["comics", "comic", "studio", "studios", "team", "scans", "the", "and", "art", "works"];
 
 /// Authors tell apart different works with the same name. Unknown authors, or names written in
 /// different scripts, say nothing.
@@ -69,8 +81,9 @@ fn may_be_same_work(a: Option<&str>, b: Option<&str>) -> bool {
     if is_latin(&a) != is_latin(&b) {
         return true;
     }
-    let words: HashSet<&str> = a.split(' ').filter(|w| w.chars().count() > 1).collect();
-    b.split(' ').any(|w| words.contains(w))
+    let telling = |w: &&str| w.chars().count() > 1 && !COMMON.contains(w);
+    let words: HashSet<&str> = a.split(' ').filter(telling).collect();
+    b.split(' ').filter(telling).any(|w| words.contains(w))
 }
 
 fn root(parent: &mut [usize], mut i: usize) -> usize {
@@ -88,18 +101,22 @@ pub fn groups(items: &[Item], dismissed: &HashSet<String>) -> Vec<Group> {
     let mut parent: Vec<usize> = (0..items.len()).collect();
     let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut by_core: HashMap<String, Vec<usize>> = HashMap::new();
-    for (i, item) in items.iter().enumerate() {
+    let near: Vec<Option<(String, String)>> = items.iter().map(|i| names(i.title)).collect();
+    for (i, names) in near.iter().enumerate() {
         if !keys[i].is_empty() {
             by_name.entry(&keys[i]).or_default().push(i);
         }
-        if let Some(core) = core(item.title) {
-            by_core.entry(core).or_default().push(i);
+        if let Some((_, core)) = names {
+            by_core.entry(core.clone()).or_default().push(i);
         }
     }
-    for bucket in by_name.values().chain(by_core.values()).filter(|b| b.len() > 1) {
+    let by_name = by_name.into_values().map(|b| (b, true));
+    let by_core = by_core.into_values().map(|b| (b, false));
+    for (bucket, is_same_name) in by_name.chain(by_core).filter(|(b, _)| b.len() > 1) {
         for (n, &a) in bucket.iter().enumerate() {
             for &b in &bucket[n + 1..] {
-                if may_be_same_work(items[a].author, items[b].author) {
+                let is_alike = is_same_name || matches!((&near[a], &near[b]), (Some(x), Some(y)) if alike(x, y));
+                if is_alike && may_be_same_work(items[a].author, items[b].author) {
                     let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
                     parent[ra.max(rb)] = ra.min(rb);
                 }
@@ -128,13 +145,14 @@ pub fn groups(items: &[Item], dismissed: &HashSet<String>) -> Vec<Group> {
 /// Titles of the library that are probably `title`, for a title about to be added: their ids,
 /// and whether the name is the same.
 pub fn likely(items: &[Item], id: i64, title: &str, author: Option<&str>) -> Vec<(i64, bool)> {
-    let (name, near) = (key(title), core(title));
+    let (name, near) = (key(title), names(title));
     items
         .iter()
         .filter(|item| item.id != id && may_be_same_work(item.author, author))
         .filter_map(|item| {
             let is_sure = !name.is_empty() && key(item.title) == name;
-            (is_sure || (near.is_some() && core(item.title) == near)).then_some((item.id, is_sure))
+            let is_alike = matches!((&near, names(item.title)), (Some(x), Some(y)) if alike(x, &y));
+            (is_sure || is_alike).then_some((item.id, is_sure))
         })
         .collect()
 }
@@ -170,6 +188,26 @@ mod tests {
         ];
         let found = groups(&items, &HashSet::new());
         assert_eq!(found, [Group { ids: vec![1, 2], is_sure: false }, Group { ids: vec![3, 4], is_sure: false }]);
+    }
+
+    #[test]
+    fn two_parts_of_a_series_are_not_the_same() {
+        let items = [
+            item(1, "Questionably Possible - In Sync", None),
+            item(2, "Questionably Possible - Bonding", None),
+            item(3, "Mahou: Nine Schools", None),
+            item(4, "Mahou: Memories", None),
+        ];
+        assert!(groups(&items, &HashSet::new()).is_empty());
+        let with_whole = [item(1, "Questionably Possible - In Sync", None), item(2, "Questionably Possible - Bonding", None), item(5, "Questionably Possible", None)];
+        // The whole series may be either part: each is offered with it, less certain.
+        assert_eq!(groups(&with_whole, &HashSet::new()), [Group { ids: vec![1, 2, 5], is_sure: false }]);
+    }
+
+    #[test]
+    fn words_many_authors_share_say_nothing() {
+        let items = [item(1, "Kim", Some("Harbor Comics")), item(2, "Kim", Some("Lantern Comics")), item(3, "Kim", Some("Lantern Studio Comics"))];
+        assert_eq!(groups(&items, &HashSet::new()), [Group { ids: vec![2, 3], is_sure: true }]);
     }
 
     #[test]
