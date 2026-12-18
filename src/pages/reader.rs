@@ -1,6 +1,7 @@
 //! The reader: chapters, page images, progress, and why a chapter does not open.
 use crate::app::*;
 use crate::ui::*;
+use crate::groups::{self, Groups};
 use crate::{extensions, failure, quality, suwayomi};
 use crate::library::View;
 use crate::settings::Settings;
@@ -31,16 +32,14 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Mar
     let index = list.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
     let count = app.pages.count(id).await?;
     let sizes = app.pages.sizes(id, count);
-    app.pages.warm_from(manga.id, list, index);
+    let groups = Groups::of(&manga.meta);
+    app.pages.warm_from(manga.id, list, index, &groups);
     app.places.note(list.iter().map(|c| (c.id, manga.id, c.chapter_number)));
-    let link = |i: Option<usize>| i.map(|i| list[i].id);
-    let html = part_html(
-        &manga,
-        &list[index],
-        &sizes,
-        link(previous_index(list, index)),
-        link(next_index(list, index)),
-    );
+    let (previous, next) = (groups.previous(list, index), groups.next(list, index));
+    let copies: Vec<(i64, &str)> = groups.copies(list, index).into_iter().filter(|i| *i != index).map(|i| (list[i].id, groups::group(&list[i]))).collect();
+    let gap = next.and_then(|n| groups::between(list[index].chapter_number, list[n].chapter_number))
+        .map(|(first, last)| groups::Gap { after: index, first, last }.text());
+    let html = part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap });
     Ok((manga, html))
 }
 
@@ -114,7 +113,7 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
     let next = manga.as_ref().and_then(|manga| {
         let list = &manga.chapters.nodes;
         let index = list.iter().position(|c| c.id == chapter)?;
-        next_index(list, index).map(|i| list[i].id)
+        Groups::of(&manga.meta).next(list, index).map(|i| list[i].id)
     });
     let pkg = manga.as_ref().and_then(|m| m.source.as_ref()?.extension.as_ref().map(|e| e.pkg_name.clone()));
     let update = match (pkg, why) {
@@ -178,7 +177,14 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     }
     let result = {
         let _turn = app.saving.start();
-        let result = app.api.save_progress(body.id, body.page, body.read).await;
+        let mut result = app.api.save_progress(body.id, body.page, body.read).await;
+        // Copies of a finished chapter from other groups are read too.
+        if body.read && result.is_ok() {
+            let copies: Vec<i64> = app.api.with_copies(&[body.id]).await.unwrap_or_default().into_iter().filter(|id| *id != body.id).collect();
+            if !copies.is_empty() {
+                result = app.api.set_read(&copies, true).await;
+            }
+        }
         app.forget();
         if result.is_ok() {
             app.saving.mark_changed();
@@ -205,7 +211,8 @@ pub fn reader_page(manga: &Manga, first: Markup, frame: &Frame) -> Markup {
             a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
             nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" {
                 // Newest first, as on the page of the title.
-                @for chapter in manga.chapters.nodes.iter().rev() {
+                @let choice = Groups::of(&manga.meta);
+                @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
                     a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
                 }
             }
@@ -303,22 +310,52 @@ const KEYS: [(&[&str], &str); 11] = [
     (&["?"], "This list"),
 ];
 
+/// What is around a chapter: copies from other groups, and chapters missing after it.
+pub struct Around<'a> {
+    pub copies: &'a [(i64, &'a str)],
+    pub gap: Option<String>,
+}
+
+fn group_name(group: &str) -> &str {
+    if group.is_empty() { "No group named" } else { group }
+}
+
 pub fn part_html(
     manga: &Manga,
     chapter: &Chapter,
     sizes: &[Option<(usize, usize)>],
     previous: Option<i64>,
     next: Option<i64>,
+    around: &Around,
 ) -> Markup {
     let start = if chapter.is_read { 0 } else { chapter.last_page_read.clamp(0, sizes.len() as i64 - 1) as usize };
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
             data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
-            h2 class="pb-6 pt-20 text-center text-sm text-muted" { (chapter.name) }
+            h2 class={ "pt-20 text-center text-sm text-muted" @if around.copies.is_empty() { " pb-6" } } {
+                (chapter.name)
+                @if !around.copies.is_empty() { " · " (group_name(groups::group(chapter))) }
+            }
+            // Another group's copy, to change group while reading.
+            @if !around.copies.is_empty() {
+                p class="copies flex flex-wrap items-center justify-center gap-x-1 pb-4 text-xs text-muted" {
+                    "Also from"
+                    @for (id, group) in around.copies {
+                        a class="inline-flex min-h-11 items-center px-1 underline hover:text-highlight" href={ "/r/" (id) } data-copy { (group_name(group)) }
+                    }
+                }
+            }
             @for (page, size) in sizes.iter().enumerate() {
                 img class={ "page" @if size.is_none() { " unsized" } } alt={ "Page " (page + 1) } decoding="async"
                     width=[size.map(|s| s.0)] height=[size.map(|s| s.1)]
                     data-src={ "/img/" (manga.id) "/" (chapter.source_order) "/" (page) "?c=" (chapter.id) };
+            }
+            // Said before going on, so a jump in the story does not come as a surprise.
+            @if let Some(gap) = &around.gap {
+                div class="gap-note" role="note" {
+                    p { (gap) " at this source." }
+                    a class={ (BUTTON) " border border-line" } href={ "/m/" (manga.id) "/move" } { (icon!("search")) "Look in other sources" }
+                }
             }
         }
     }

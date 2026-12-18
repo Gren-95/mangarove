@@ -277,6 +277,15 @@ addEventListener("scroll", () => {
 for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => { moved = true; }, { passive: true });
 
 strip.addEventListener("click", (e) => {
+  // Another group's copy, or other sources: one step back still leaves the reader.
+  const link = e.target.closest("a[href]");
+  if (link) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    remember();
+    flush(true);
+    return location.replace(link.href);
+  }
   const button = e.target.closest("button");
   const box = e.target.closest(".page-failed");
   if (button && box) return "retryAll" in button.dataset ? retryAll() : retry(box);

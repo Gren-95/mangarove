@@ -46,6 +46,7 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
     };
     let ((mut updates, older), status, rules, categories, cards) =
         tokio::try_join!(feed, app.api.check(), app.api.check_settings(), app.api.categories(), app.cards())?;
+    updates = crate::groups::once(updates, &cards);
     if query.unread {
         updates.retain(|update| !update.is_read);
     }

@@ -1,6 +1,7 @@
 //! The page of a title: details, tags, the chapter list, and changes to them.
 use crate::app::*;
 use crate::ui::*;
+use crate::groups::{self, Groups};
 use crate::{chapters, library, suwayomi, tags};
 use crate::library::View;
 use crate::settings::Settings;
@@ -25,6 +26,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/manga", post(change_manga))
         .route("/api/chapters", post(chapters))
         .route("/api/note", post(set_note))
+        .route("/api/groups", post(set_groups))
         .route("/r/{id}/source", get(chapter_at_source))
         .route("/cover/{id}/full", get(full_cover))
 }
@@ -43,6 +45,28 @@ pub async fn set_note(State(app): Shared, headers: HeaderMap, Json(body): Json<N
     }
     let result = if note.is_empty() { app.api.delete_manga_meta(body.id, NOTE_META).await } else { app.api.set_manga_meta(body.id, NOTE_META, note).await };
     app.library.forget(); // the library searches notes too
+    outcome(result)
+}
+
+#[derive(Deserialize)]
+pub struct GroupChoice {
+    id: i64,
+    #[serde(flatten)]
+    groups: Groups,
+}
+
+/// Groups of a title: which are preferred, and which are hidden.
+pub async fn set_groups(State(app): Shared, headers: HeaderMap, Json(body): Json<GroupChoice>) -> Response {
+    let names = body.groups.order.iter().chain(&body.groups.hidden);
+    if !is_own_request(&headers) || body.groups.order.len() + body.groups.hidden.len() > 200 || names.clone().any(|n| n.chars().count() > 200) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = if body.groups.is_empty() {
+        app.api.delete_manga_meta(body.id, groups::META).await
+    } else {
+        app.api.set_manga_meta(body.id, groups::META, &serde_json::to_string(&body.groups).unwrap_or_default()).await
+    };
+    app.forget(); // unread counts leave hidden groups out
     outcome(result)
 }
 
@@ -151,7 +175,7 @@ pub async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result
     app.settle().await;
     let manga = app.api.manga(id).await?;
     let list = &manga.chapters.nodes;
-    let target = list.iter().find(|c| !c.is_read).or(list.last());
+    let target = Groups::of(&manga.meta).first_unread(list).map(|i| &list[i]).or(list.last());
     Ok(match target {
         Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
         None => Redirect::to(&format!("/m/{id}")),
@@ -208,7 +232,12 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     if !is_own_request(&headers) || body.ids.is_empty() {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let ids = &body.ids;
+    // A chapter is read or unread whichever group made it, so its copies change with it.
+    let expanded = match body.action {
+        Action::Read | Action::Unread => app.api.with_copies(&body.ids).await.unwrap_or_else(|_| body.ids.clone()),
+        _ => body.ids.clone(),
+    };
+    let ids = &expanded;
     let result = match body.action {
         Action::Read => app.api.set_read(ids, true).await,
         Action::Unread => app.api.set_read(ids, false).await,
@@ -236,11 +265,18 @@ pub const TAGS_AT_FIRST: usize = 8;
 
 pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, frame: &Frame) -> Markup {
     let chapters = &manga.chapters.nodes;
-    let unread = chapters.iter().filter(|c| !c.is_read).count();
-    let next = chapters.iter().find(|c| !c.is_read);
+    let choice = Groups::of(&manga.meta);
+    let all_groups = groups::all(chapters);
+    // Each chapter counts once, whichever groups made it.
+    let unread = choice.unread(chapters);
+    let next = choice.first_unread(chapters).map(|i| &chapters[i]);
     let started = chapters.iter().any(|c| c.is_read || c.last_page_read > 0);
     // One group for every chapter says nothing; only name groups when they differ.
-    let has_groups = chapters.iter().any(|c| c.scanlator != chapters[0].scanlator);
+    let has_groups = all_groups.len() > 1;
+    let hidden_count = chapters.iter().filter(|c| !choice.is_shown(c)).count();
+    // Gaps only make sense in the whole list, in an order of chapters.
+    let gaps = if view.filters.is_empty() && view.by != chapters::By::Date { groups::gaps(chapters, &choice) } else { Vec::new() };
+    let gap_after = |index: usize| gaps.iter().find(|g| g.after == index);
     // Only links to a web site, never anything a source made up.
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
@@ -351,11 +387,15 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     }
                 }
                 section class="mt-6 lg:mt-0" {
-                    @let shown = chapters.iter().filter(|c| view.admits(c)).count();
+                    @let listed = chapters.len() - hidden_count;
+                    @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
                         h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" {
-                            (chapters.len()) @if chapters.len() == 1 { " chapter" } @else { " chapters" }
-                            @if shown < chapters.len() { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (shown) " shown" } }
+                            (listed) @if listed == 1 { " chapter" } @else { " chapters" }
+                            @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (shown) " shown" } }
+                        }
+                        @if has_groups {
+                            button class=(BUTTON) data-open="groups-edit" title="Choose and order the groups that translate this title" { (act(icon!("people"), "Groups")) }
                         }
                         button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
                         button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
@@ -364,10 +404,18 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
                     // Every chapter is in the list, in reading order in data-order, so "Next 5" and
                     // the chapter menu mean the same whatever is shown.
+                    @if hidden_count > 0 {
+                        p class="pt-2 text-sm text-muted" {
+                            (hidden_count) @if hidden_count == 1 { " chapter" } @else { " chapters" } " of hidden groups not listed. "
+                            button class="underline hover:text-fg" data-open="groups-edit" { "Groups" }
+                        }
+                    }
                     ul id="chapters" class="pt-2" data-device-filter=[view.state(chapters::Flag::Device).map(|keep| if keep { "only" } else { "out" })] {
-                        @for index in view.order(chapters) {
+                        @for index in view.order(chapters).into_iter().filter(|i| choice.is_shown(&chapters[*i])) {
                             @let chapter = &chapters[index];
+                            @if view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
                             (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id)))
+                            @if !view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
                         }
                     }
                     p id="chapters-none" class=(EMPTY) hidden[shown > 0 || chapters.is_empty()] {
@@ -377,6 +425,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
             }
         }
         (chapter_menu())
+        @if has_groups { (groups_dialog(manga.id, &all_groups, &choice)) }
         (dialog("note-edit", "Note", html! {
             form id="note-form" data-manga=(manga.id) {
                 label class="sr-only" for="note-field" { "Note" }
@@ -475,6 +524,44 @@ pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden:
             button class=(BUTTON) data-menu aria-label={ "More for " (chapter.name) } title="More" { (icon!("three-dots")) }
         }
     }
+}
+
+/// Where chapters are missing between two in the list.
+fn gap_row(manga: &Manga, gap: &groups::Gap) -> Markup {
+    html! {
+        li class="gap-row flex flex-wrap items-center gap-x-3 px-2 py-2 text-sm text-muted" role="note" {
+            span class="flex items-center gap-2" { (icon!("exclamation-triangle")) (gap.text()) }
+            @if manga.in_library { a class="underline hover:text-fg" href={ "/m/" (manga.id) "/move" } { "Look in other sources" } }
+        }
+    }
+}
+
+/// Order the groups of a title, and hide some. Kept in Suwayomi, for every device.
+fn groups_dialog(manga: i64, all: &[&str], choice: &Groups) -> Markup {
+    // The chosen order first, then the others as the source lists them.
+    let mut ordered: Vec<&str> = choice.order.iter().map(String::as_str).filter(|g| all.contains(g)).collect();
+    let others: Vec<&str> = all.iter().copied().filter(|g| !ordered.contains(g)).collect();
+    ordered.extend(others);
+    dialog("groups-edit", "Groups", html! {
+        p class="text-sm text-muted" { "When a chapter comes from several groups, reading goes on with the group read last. If it has no copy, the first group in this list is chosen. Hidden groups are left out of the list, reading and counts." }
+        ol id="group-order" class="mt-4" data-manga=(manga) {
+            @for name in &ordered {
+                @let label = if name.is_empty() { "No group named" } else { name };
+                li class="flex items-center gap-1 border-b border-line" data-group=(name) {
+                    label class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                        input type="checkbox" class="size-5 accent-brand" autocomplete="off" checked[!choice.hidden.iter().any(|h| h == name)];
+                        span class="truncate" { (label) }
+                    }
+                    button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (label) " up" } { (icon!("arrow-up")) }
+                    button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (label) " down" } { (icon!("arrow-down")) }
+                }
+            }
+        }
+        div class="mt-6 flex items-center justify-between" {
+            button type="button" class={ (BUTTON) " -ml-3" } id="groups-reset" { "Reset" }
+            button type="button" class=(PRIMARY) id="groups-save" { "Save" }
+        }
+    })
 }
 
 /// One menu for all rows; web/app.js points it at the row that opened it.

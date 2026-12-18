@@ -116,7 +116,7 @@ mod tests {
     use super::*;
 
     fn chapter(id: i64, title: i64, order: i64, is_read: bool, is_downloaded: bool) -> OfTitle {
-        OfTitle { id, manga_id: title, source_order: order, is_read, is_downloaded }
+        OfTitle { id, manga_id: title, source_order: order, is_read, is_downloaded, chapter_number: 0.0 }
     }
 
     #[test]

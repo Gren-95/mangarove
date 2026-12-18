@@ -241,3 +241,30 @@ document.querySelector("[data-open=cover-view]")?.addEventListener("click", () =
   const full = document.getElementById("cover-full");
   if (!full.src) full.src = full.dataset.src; // only fetched when asked for
 });
+
+/* ---- groups of this title: order them, hide some ---- */
+const groupOrder = document.getElementById("group-order");
+if (groupOrder) {
+  groupOrder.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-step]");
+    if (!button) return;
+    const item = button.closest("li");
+    const other = +button.dataset.step < 0 ? item.previousElementSibling : item.nextElementSibling;
+    if (!other) return;
+    if (+button.dataset.step < 0) other.before(item); else other.after(item);
+    button.focus();
+  });
+  const saveGroups = async (order, hidden) => {
+    try {
+      await send("/api/groups", { id: +groupOrder.dataset.manga, order, hidden });
+      location.reload();
+    } catch {
+      alert("That did not work. Please try again.");
+    }
+  };
+  document.getElementById("groups-save").addEventListener("click", () => {
+    const items = [...groupOrder.children];
+    saveGroups(items.map((item) => item.dataset.group), items.filter((item) => !item.querySelector("input").checked).map((item) => item.dataset.group));
+  });
+  document.getElementById("groups-reset").addEventListener("click", () => saveGroups([], []));
+}

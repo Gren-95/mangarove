@@ -176,6 +176,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     /* Its text moves when the buttons hide; the browser must not scroll to follow it. */
     overflow-anchor: none; }
   /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */
+  .gap-note { display: grid; justify-items: center; gap: .75rem; padding: 2.5rem 1rem; text-align: center; color: var(--color-muted); }
   .end { display: grid; place-content: center; justify-items: center; gap: 1.25rem; min-height: 50svh; padding: 2rem 1rem;
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); text-align: center; }
   .bar { position: fixed; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: .5rem;

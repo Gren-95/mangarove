@@ -26,6 +26,10 @@ you can use it next to any other Suwayomi client.
   status and source. All of it is kept in the address, and remembered on the device.
 - **Browse.** Popular, latest and filtered titles of every source, or one search through all of them.
   Search is exact unless you ask for all results. Add a title to the library, or read it first.
+- **Groups and missing chapters.** When a source has a chapter from several groups, reading stays
+  with the group read last, and the reader offers the other copies. Order and hide groups per title;
+  a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
+  in the reader, with a way to look in other sources.
 - **Updates.** New chapters by day, and a button to check for more.
 - **History and bookmarks.** Everything read recently, and chapters you marked.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.

@@ -295,7 +295,12 @@ def answer(query, v):
         return {"extensions": {"nodes": s["extensions"]}}, None
     if "mangaId:{in:" in q:
         wanted = set(v["ids"])
-        return {"chapters": {"nodes": [{k: c[k] for k in ("id", "mangaId", "sourceOrder", "isRead", "isDownloaded")} for c in s["chapters"].values() if c["mangaId"] in wanted]}}, None
+        return {"chapters": {"nodes": [{k: c[k] for k in ("id", "mangaId", "sourceOrder", "isRead", "isDownloaded", "chapterNumber")} for c in s["chapters"].values() if c["mangaId"] in wanted]}}, None
+    if "id:{in:" in q and "chapters(" in q:
+        return {"chapters": {"nodes": [{"mangaId": s["chapters"][i]["mangaId"]} for i in v["ids"] if i in s["chapters"]]}}, None
+    if "isRead:{equalTo:false}" in q and "inLibrary:{equalTo:true}" in q:
+        return {"chapters": {"nodes": [{k: c[k] for k in ("mangaId", "chapterNumber", "sourceOrder", "scanlator")} for c in s["chapters"].values()
+                                       if not c["isRead"] and not c.get("gone") and s["mangas"][c["mangaId"]]["inLibrary"]]}}, None
     if "chapters(" in q and not is_change:
         everything = list(s["chapters"].values())
         if "isDownloaded:true" in q:

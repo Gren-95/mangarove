@@ -1,6 +1,7 @@
 //! Page images: sizes for a stable layout, and preloading of the next chapters.
 use crate::quality::{self, Quality};
-use crate::suwayomi::{next_index, Chapter, Res, Suwayomi};
+use crate::groups::Groups;
+use crate::suwayomi::{Chapter, Res, Suwayomi};
 use axum::body::Bytes;
 use std::{
     collections::HashMap,
@@ -52,8 +53,8 @@ impl Pages {
 
     /// Pulls the next chapters into Suwayomi's cache, one page at a time. Opening another
     /// chapter replaces the running job.
-    pub fn warm_from(&self, manga: i64, list: &[Chapter], index: usize) {
-        let upcoming = upcoming(list, index);
+    pub fn warm_from(&self, manga: i64, list: &[Chapter], index: usize, groups: &Groups) {
+        let upcoming = upcoming(list, index, groups);
         let (api, known) = (self.api.clone(), self.known.clone());
         let job = tokio::spawn(async move {
             for (id, order) in upcoming {
@@ -82,8 +83,8 @@ impl Pages {
     }
 }
 
-fn upcoming(list: &[Chapter], index: usize) -> Vec<(i64, i64)> {
-    std::iter::successors(next_index(list, index), |i| next_index(list, *i))
+fn upcoming(list: &[Chapter], index: usize, groups: &Groups) -> Vec<(i64, i64)> {
+    std::iter::successors(groups.next(list, index), |i| groups.next(list, *i))
         .take(PRELOAD_CHAPTERS)
         .map(|i| (list[i].id, list[i].source_order))
         .collect()

@@ -20,6 +20,15 @@ pub struct Card {
     pub meta: Vec<Meta>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UnreadChapter {
+    manga_id: i64,
+    chapter_number: f64,
+    source_order: i64,
+    scanlator: Option<String>,
+}
+
 /// Where a note of one's own on a title is kept, in Suwayomi, so every device shares it.
 pub const NOTE_META: &str = "mangarove_note";
 
@@ -150,9 +159,41 @@ pub struct OfTitle {
     pub source_order: i64,
     pub is_read: bool,
     pub is_downloaded: bool,
+    #[serde(default)]
+    pub chapter_number: f64,
 }
 
+/// Copies of chapters are only looked for in this many titles at once.
+const COPIES_TITLES: usize = 10;
+
 impl Suwayomi {
+    /// These chapters and their copies from other groups: chapters of the same number next to
+    /// them in their title (see `groups`). Changes to many titles at once keep to the chapters given.
+    pub async fn with_copies(&self, ids: &[i64]) -> Res<Vec<i64>> {
+        let data = self.gql("query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{mangaId}}}", json!({ "ids": ids })).await?;
+        let mut titles: Vec<i64> = data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["mangaId"].as_i64()).collect();
+        titles.sort_unstable();
+        titles.dedup();
+        if titles.is_empty() || titles.len() > COPIES_TITLES {
+            return Ok(ids.to_vec());
+        }
+        let mut all = self.chapters_of(&titles).await?;
+        all.sort_by_key(|c| (c.manga_id, c.source_order));
+        let mut found = ids.to_vec();
+        for (i, chapter) in all.iter().enumerate() {
+            if !ids.contains(&chapter.id) || chapter.chapter_number < 0.0 {
+                continue;
+            }
+            let same = |other: &&OfTitle| other.manga_id == chapter.manga_id && other.chapter_number == chapter.chapter_number;
+            let before = all[..i].iter().rev().take_while(same);
+            let after = all[i + 1..].iter().take_while(same);
+            found.extend(before.chain(after).map(|c| c.id));
+        }
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    }
+
     /// Adds many titles to the library or removes them, in one call.
     pub async fn set_in_library_many(&self, ids: &[i64], is_in: bool) -> Res<()> {
         self.gql(
@@ -178,22 +219,42 @@ impl Suwayomi {
     pub async fn chapters_of(&self, titles: &[i64]) -> Res<Vec<OfTitle>> {
         let data = self
             .gql(
-                "query($ids:[Int!]!){chapters(filter:{mangaId:{in:$ids}}){nodes{id mangaId sourceOrder isRead isDownloaded}}}",
+                "query($ids:[Int!]!){chapters(filter:{mangaId:{in:$ids}}){nodes{id mangaId sourceOrder isRead isDownloaded chapterNumber}}}",
                 json!({ "ids": titles }),
             )
             .await?;
         parse(&data["chapters"]["nodes"])
     }
 
+    /// The titles of the library. Their unread chapters are counted once, whichever groups made
+    /// them, and without hidden groups (see `groups`).
     pub async fn library(&self) -> Res<Vec<Card>> {
-        let data = self
-            .gql(
-                "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
-                 inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
-                json!({}),
-            )
-            .await?;
-        parse(&data["mangas"]["nodes"])
+        let titles = self.gql(
+            "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
+             inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+            json!({}),
+        );
+        let unread = self.gql(
+            "{chapters(filter:{inLibrary:{equalTo:true},isRead:{equalTo:false}}){nodes{mangaId chapterNumber sourceOrder scanlator}}}",
+            json!({}),
+        );
+        let (titles, unread) = tokio::join!(titles, unread);
+        let mut cards: Vec<Card> = parse(&titles?["mangas"]["nodes"])?;
+        // Without the chapters, Suwayomi's own counts are better than none.
+        let unread: Vec<UnreadChapter> = match unread.and_then(|data| parse(&data["chapters"]["nodes"])) {
+            Ok(unread) => unread,
+            Err(cause) => {
+                eprintln!("unread chapters: {cause}");
+                return Ok(cards);
+            }
+        };
+        let choices = cards.iter().map(|c| (c.id, crate::groups::Groups::of(&c.meta))).filter(|(_, g)| !g.is_empty()).collect();
+        let rows = unread.into_iter().map(|c| (c.manga_id, c.chapter_number, c.source_order, c.scanlator.unwrap_or_default())).collect();
+        let counts = crate::groups::unread_counts(rows, &choices);
+        for card in &mut cards {
+            card.unread_count = counts.get(&card.id).copied().unwrap_or(0);
+        }
+        Ok(cards)
     }
 
     pub async fn manga(&self, id: i64) -> Res<Manga> {

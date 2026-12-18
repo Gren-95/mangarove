@@ -101,7 +101,7 @@ mod tests {
 
     fn update(id: i64, manga: i64, title: &str, at: i64) -> Update {
         Update { id, name: format!("Chapter {id}"), fetched_at: at.to_string(), is_read: false, last_page_read: 0,
-                 manga: UpdateManga { id: manga, title: title.into(), in_library_at: "0".into() }, chapter_number: 1.0 }
+                 manga: UpdateManga { id: manga, title: title.into(), in_library_at: "0".into() }, chapter_number: 1.0, scanlator: None }
     }
 
     #[test]

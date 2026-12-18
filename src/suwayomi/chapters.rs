@@ -33,6 +33,9 @@ pub struct Update {
     pub manga: UpdateManga,
     #[serde(default = "unknown_number")]
     pub chapter_number: f64,
+    /// The group that made it.
+    #[serde(default)]
+    pub scanlator: Option<String>,
 }
 
 fn unknown_number() -> f64 {
@@ -65,22 +68,6 @@ impl Update {
 /// The first chapter list arrives shortly after a title is added.
 const ADDING_SECONDS: i64 = 300;
 
-/// The chapter after `index`, skipping other scanlators' copies of the same number.
-pub fn next_index(chapters: &[Chapter], index: usize) -> Option<usize> {
-    let current = chapters.get(index)?;
-    (index + 1..chapters.len()).find(|i| is_other_number(current, &chapters[*i]))
-}
-
-pub fn previous_index(chapters: &[Chapter], index: usize) -> Option<usize> {
-    let current = chapters.get(index)?;
-    (0..index).rev().find(|i| is_other_number(current, &chapters[*i]))
-}
-
-fn is_other_number(a: &Chapter, b: &Chapter) -> bool {
-    // Suwayomi reports unrecognised numbers as negative; those are never duplicates.
-    a.chapter_number < 0.0 || a.chapter_number != b.chapter_number
-}
-
 impl Suwayomi {
     /// New chapters, newest first, without the ones that came along when a title was added.
     /// The second value is where the older ones start, if there are any.
@@ -107,7 +94,7 @@ impl Suwayomi {
             .gql(
                 "query($o:Int!,$n:Int!){chapters(filter:{inLibrary:{equalTo:true}},\
                  order:[{by:FETCHED_AT,byType:DESC},{by:SOURCE_ORDER,byType:DESC}],offset:$o,first:$n)\
-                 {nodes{id name chapterNumber fetchedAt isRead manga{id title inLibraryAt}}}}",
+                 {nodes{id name chapterNumber scanlator fetchedAt isRead manga{id title inLibraryAt}}}}",
                 json!({ "o": offset, "n": UPDATE_BATCH }),
             )
             .await?;
@@ -217,6 +204,14 @@ impl Suwayomi {
 mod tests {
     use super::*;
 
+    fn next_index(list: &[Chapter], index: usize) -> Option<usize> {
+        crate::groups::Groups::default().next(list, index)
+    }
+
+    fn previous_index(list: &[Chapter], index: usize) -> Option<usize> {
+        crate::groups::Groups::default().previous(list, index)
+    }
+
     fn chapters(numbers: &[f64]) -> Vec<Chapter> {
         numbers
             .iter()
@@ -253,6 +248,7 @@ mod tests {
             last_page_read: 0,
             manga: UpdateManga { id: 1, title: String::new(), in_library_at: "1000".into() },
             chapter_number: 1.0,
+            scanlator: None,
         };
         assert!(!update("900").is_new());
         assert!(!update("1060").is_new());

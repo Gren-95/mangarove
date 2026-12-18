@@ -13,6 +13,7 @@ mod extensions;
 mod failure;
 mod feeds;
 mod filters;
+mod groups;
 mod health;
 mod images;
 mod library;

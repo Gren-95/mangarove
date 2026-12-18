@@ -1,6 +1,7 @@
 //! Work the server does by itself: downloading ahead, cleaning up, and telling about new chapters.
 use crate::library::View;
-use crate::suwayomi::{next_index, Card, Chapter, Res, Update};
+use crate::groups::Groups;
+use crate::suwayomi::{Card, Chapter, Res, Update};
 use crate::App;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Duration};
@@ -166,7 +167,7 @@ impl Automation {
         if !manga.in_library {
             return Ok(());
         }
-        let wanted = to_download(&manga.chapters.nodes, chapter, ahead);
+        let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::of(&manga.meta));
         if !wanted.is_empty() {
             app.api.download(&wanted).await?;
             saved.downloaded.extend(&wanted);
@@ -205,7 +206,7 @@ impl Automation {
         }
         let cards = app.api.library().await?;
         if has_news {
-            let fresh = wanted(&updates, &cards, &saved.config.categories, saved.told);
+            let fresh = crate::groups::once(wanted(&updates, &cards, &saved.config.categories, saved.told), &cards);
             saved.waiting.extend(fresh);
             saved.told = newest;
             self.write(&saved)?;
@@ -251,9 +252,9 @@ fn time_of(update: &Update) -> i64 {
     update.fetched_at.parse().unwrap_or(0)
 }
 
-fn to_download(chapters: &[Chapter], current: i64, ahead: usize) -> Vec<i64> {
+fn to_download(chapters: &[Chapter], current: i64, ahead: usize, groups: &Groups) -> Vec<i64> {
     let Some(index) = chapters.iter().position(|c| c.id == current) else { return Vec::new() };
-    std::iter::successors(next_index(chapters, index), |i| next_index(chapters, *i))
+    std::iter::successors(groups.next(chapters, index), |i| groups.next(chapters, *i))
         .map(|i| &chapters[i])
         .filter(|c| !c.is_read)
         .take(ahead)
@@ -411,16 +412,16 @@ mod tests {
 
     fn update(manga: i64, name: &str, at: i64, is_read: bool) -> Update {
         let title = format!("Title {manga}");
-        Update { id: at, name: name.into(), fetched_at: at.to_string(), is_read, last_page_read: 0, manga: UpdateManga { id: manga, title, in_library_at: "0".into() }, chapter_number: 1.0 }
+        Update { id: at, name: name.into(), fetched_at: at.to_string(), is_read, last_page_read: 0, manga: UpdateManga { id: manga, title, in_library_at: "0".into() }, chapter_number: 1.0, scanlator: None }
     }
 
     #[test]
     fn keeps_the_next_unread_chapters_downloaded() {
         let list = [chapter(1, true, false), chapter(2, true, false), chapter(3, false, true), chapter(4, false, false), chapter(5, false, false)];
-        assert_eq!(to_download(&list, 1, 2), [4]);
-        assert_eq!(to_download(&list, 1, 3), [4, 5]);
-        assert!(to_download(&list, 5, 3).is_empty());
-        assert!(to_download(&list, 99, 3).is_empty());
+        assert_eq!(to_download(&list, 1, 2, &Groups::default()), [4]);
+        assert_eq!(to_download(&list, 1, 3, &Groups::default()), [4, 5]);
+        assert!(to_download(&list, 5, 3, &Groups::default()).is_empty());
+        assert!(to_download(&list, 99, 3, &Groups::default()).is_empty());
     }
 
     #[test]

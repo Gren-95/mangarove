@@ -46,7 +46,7 @@ pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(que
         return denied();
     }
     let (updates, cards, categories) = match tokio::try_join!(app.latest_updates(), app.cards(), app.category_list()) {
-        Ok(((updates, _), cards, categories)) => (updates, cards, categories),
+        Ok(((updates, _), cards, categories)) => (crate::groups::once(updates, &cards), cards, categories),
         Err(cause) => return Failure(cause).into_response(),
     };
     let (updates, title) = match query.category {

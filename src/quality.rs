@@ -23,11 +23,6 @@ impl Quality {
     }
 }
 
-/// A smaller JPEG of the page, or None when the original should be sent.
-pub fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
-    prepare(original, quality, false)
-}
-
 /// The page as it should be sent: smaller for the quality, and without its empty borders when
 /// `trim` is set. None when the original is as good.
 pub fn prepare(original: &Bytes, quality: Quality, trim: bool) -> Option<Vec<u8>> {
@@ -105,6 +100,10 @@ pub fn borders(page: &image::RgbImage) -> Option<(u32, u32, u32, u32)> {
 mod tests {
     use super::*;
     use image::{DynamicImage, ImageFormat, RgbImage};
+
+    fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
+        prepare(original, quality, false)
+    }
 
     fn noisy(width: u32, height: u32, format: ImageFormat) -> Bytes {
         let pixels = RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 7 ^ y * 13) as u8, (x * y) as u8, (x + y * 3) as u8]));
