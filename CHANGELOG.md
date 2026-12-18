@@ -1,5 +1,12 @@
 # Changes
 
+## 0.18.0
+
+- **Paged reading:** one page or two side by side, from right to left or left to right, under the
+  reader's settings, also kept per title. Tap a side, swipe or use the arrow keys to turn pages;
+  the counter shows both pages of a pair. Progress, the next chapter and offline reading work as in
+  the long strip.
+
 ## 0.17.2
 
 - **Statistics:** the bars show again. Their lengths were set in a way the page's security rules
