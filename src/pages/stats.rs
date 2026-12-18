@@ -87,7 +87,7 @@ fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(u
                     @for (i, (_, words, n)) in bars.iter().enumerate() {
                         div class="stat-slot" tabindex="0" data-tip=(words) aria-label=(words) {
                             @if Some(i) == peak { span class="stat-peak" { (n) } }
-                            span class="stat-bar" style={ "height:" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) "%" } {}
+                            span class={ "stat-bar ph-" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) } {}
                         }
                     }
                 }
@@ -125,7 +125,7 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                 @for (name, href, n) in rows {
                     li {
                         @if href.is_empty() { span class="ranked-name" { (name) } } @else { a class="ranked-name hover:text-highlight" href=(href) { (name) } }
-                        span class="ranked-bar" { span style={ "width:" (n * 100 / top) "%" } {} }
+                        span class="ranked-bar" { span class={ "pw-" (n * 100 / top) } {} }
                         span class="ranked-count" { (n) }
                     }
                 }

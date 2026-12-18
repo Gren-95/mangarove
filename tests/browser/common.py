@@ -49,9 +49,10 @@ class Browser:
         self.browser = getattr(playwright, BROWSER).launch(**options)
         self.errors = []
 
-    def page(self, width=1280, height=900, workers="block", hints=False):
+    def page(self, width=1280, height=900, workers="block", hints=False, csp=False):
         # bypass_csp lets wait_for_function evaluate its text; the pages themselves never need it.
-        context = self.browser.new_context(viewport={"width": width, "height": height}, service_workers=workers, bypass_csp=True)
+        # With csp=True the page's own rules apply, as in a real browser (test_csp checks them).
+        context = self.browser.new_context(viewport={"width": width, "height": height}, service_workers=workers, bypass_csp=not csp)
         page = context.new_page()
         if not hints:  # the reader's first-time hints would cover what tests tap
             page.add_init_script("try { localStorage.setItem('reader-hints', 'seen') } catch {}")
