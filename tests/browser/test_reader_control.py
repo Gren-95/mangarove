@@ -92,6 +92,8 @@ def test(browser):
     within = "(() => { const list = document.getElementById('drawer-toc').getBoundingClientRect(); const a = document.querySelector('#drawer-toc a[aria-current]').getBoundingClientRect(); return a.top >= list.top && a.bottom <= list.bottom })()"
     phone.wait_for_function(within, timeout=3000)
     box = phone.evaluate(within)
+    colours = phone.evaluate("['#drawer-toc a:not([data-read])', '#drawer-toc a[data-read]'].map(s => getComputedStyle(document.querySelector(s)).color)")
+    ok("unread chapters in the full text colour, read ones muted", colours[0] == phone.evaluate("getComputedStyle(document.body).color") and colours[0] != colours[1], colours)
     ok("opened at the chapter being read, marked", current.get_attribute("href") == f"/r/{CHAPTER}" and box)
     phone.click("#chapters-drawer [data-open=page]")
     ok("and a page can be gone to from there", opened(phone) == "page" and phone.input_value("#jump-to") == "1")

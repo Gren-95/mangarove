@@ -270,6 +270,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 
 /* Outside the layers on purpose: these states must win over the utility classes in the HTML. */
 .chapter[data-read] .name, .chapter-link[data-read] { color: var(--color-muted); font-weight: 400; }
+/* In the reader's chapter lists, unread chapters stand out and read ones step back. */
+#drawer-toc .chapter-link:not([data-read]), #toc .chapter-link:not([data-read]) { color: var(--color-fg); }
 #drawer-toc .chapter-link[aria-current] { color: var(--color-fg); font-weight: 700; }
 .chapter[data-read] [data-toggle] { color: var(--color-brand); }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
