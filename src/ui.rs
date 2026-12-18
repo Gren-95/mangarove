@@ -374,13 +374,26 @@ pub fn out_of_sight(frame: &Frame) -> Html {
 }
 
 /// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
+/// The symbol of each setting of `settings::ALL`, so the list reads at a glance.
+pub fn setting_icon(key: &str) -> Html {
+    match key {
+        "theme" => icon!("circle-half"), "eink" => icon!("tablet"), "readerbg" => icon!("palette"), "quality" => icon!("image"),
+        "mode" => icon!("files"), "direction" => icon!("arrow-left-right"), "width" => icon!("arrows"), "gap" => icon!("distribute-vertical"),
+        "ahead" => icon!("skip-forward"), "bars" => icon!("window"), "covers" => icon!("grid"), "chapters" => icon!("sort-down"),
+        "speed" => icon!("speedometer2"), "autostop" => icon!("stopwatch"), "check" => icon!("wifi"), "blur" => icon!("eye-slash"),
+        "labels" => icon!("type"), "progress" => icon!("align-bottom"), "brightness" => icon!("brightness-high"), "warm" => icon!("thermometer-sun"),
+        "trim" => icon!("crop"), "awake" => icon!("display"),
+        _ => icon!("sliders"),
+    }
+}
+
 pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
     let start = chosen.start.value();
     let choices = |reader: bool| html! {
         @for setting in settings::ALL.iter().filter(|s| s.reader == reader) {
             fieldset class="mt-5" {
-                legend class="mb-2 text-sm font-semibold" { (setting.label) }
+                legend class="setting-legend" { (setting_icon(setting.key)) (setting.label) }
                 div class="choices" {
                     @for (value, label) in setting.options {
                         label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
@@ -404,7 +417,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                     h2 { "This device" }
                     p class="text-sm text-muted" { "Kept on this device only, in its cookies." }
                     fieldset class="mt-5" {
-                        legend class="mb-2 text-sm font-semibold" { "Open the app on" }
+                        legend class="setting-legend" { (icon!("house")) "Open the app on" }
                         select name="start" class={ (FIELD) " w-full" } autocomplete="off" aria-label="Open the app on" {
                             option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
                             @for (_, shelf) in &frame.tabs {

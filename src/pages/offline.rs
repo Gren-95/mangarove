@@ -78,7 +78,7 @@ pub fn device_page(frame: &Frame) -> Html {
                     }
                 }
                 fieldset class="mt-4" {
-                    legend class="mb-2 text-sm font-semibold" { "When that is reached" }
+                    legend class="setting-legend" { (icon!("exclamation-octagon")) "When that is reached" }
                     div class="choices" {
                         label { input type="radio" name="device-full" value="stop" autocomplete="off" checked; span { "Stop and say so" } }
                         label { input type="radio" name="device-full" value="oldest" autocomplete="off"; span { "Remove the oldest read ones" } }

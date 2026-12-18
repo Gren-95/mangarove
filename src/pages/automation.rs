@@ -118,7 +118,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };
-    let heading = "mb-2 text-sm font-semibold";
+    let heading = "setting-legend";
     html! {
         section id="automation" class="settings-section" {
             h2 { "Automation" }
@@ -126,7 +126,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
             form id="automation-form" {
                 h2 class="mt-8 border-b border-line pb-2 font-bold" { "Downloads" }
                 fieldset class="mt-4" {
-                    legend class=(heading) { "While reading, keep the next chapters downloaded" }
+                    legend class=(heading) { (icon!("cloud-download")) "While reading, keep the next chapters downloaded" }
                     div class="choices" {
                         @for count in AHEAD_CHOICES {
                             (choice("ahead", &count.to_string(), &if count == 0 { "Off".into() } else { count.to_string() }, config.ahead == count))
@@ -135,20 +135,20 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                     p class="mt-2 text-sm text-muted" { "Works for titles in your library." }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { "Delete those chapters after reading" }
+                    legend class=(heading) { (icon!("trash3")) "Delete those chapters after reading" }
                     div class="choices" { (choice("clean", "", "Keep", !config.clean)) (choice("clean", "1", "Delete", config.clean)) }
                     p class="mt-2 text-sm text-muted" { "Chapters you downloaded yourself or bookmarked are never deleted." }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { "Download new chapters before telling about them" }
+                    legend class=(heading) { (icon!("download")) "Download new chapters before telling about them" }
                     div class="choices" { (choice("download_new", "", "Off", !config.download_new)) (choice("download_new", "1", "On", config.download_new)) }
-                    p class="mt-2 text-sm text-muted" {
+                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
                         "New chapters in the categories chosen under New chapters, or in the whole library. A message waits up to half an hour for them, "
                         "then says which are not saved. Cleaning up after reading includes them."
-                    }
+                    } }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { "New chapters of one title, at most, each check" }
+                    legend class=(heading) { (icon!("stack")) "New chapters of one title, at most, each check" }
                     div class="choices" {
                         @for most in crate::automation::NEW_MOST_CHOICES {
                             (choice("download_new_most", &most.to_string(), &most.to_string(), config.download_new_most == most))
@@ -157,7 +157,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                     p class="mt-2 text-sm text-muted" { "So a title that was just moved does not download hundreds of chapters." }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { "Chapters Mangarove keeps downloaded by itself, at most" }
+                    legend class=(heading) { (icon!("hdd")) "Chapters Mangarove keeps downloaded by itself, at most" }
                     div class="choices" {
                         @for limit in crate::space::LIMIT_CHOICES {
                             (choice("limit", &limit.to_string(), &if limit == 0 { "No limit".into() } else { limit.to_string() }, config.limit == limit))
@@ -165,30 +165,30 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                     }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { "When that is reached" }
+                    legend class=(heading) { (icon!("exclamation-octagon")) "When that is reached" }
                     div class="choices" {
                         (choice("at_limit", "stop", "Stop and say so", config.at_limit == crate::space::AtLimit::Stop))
                         (choice("at_limit", "oldest", "Remove the oldest read ones", config.at_limit == crate::space::AtLimit::Oldest))
                     }
-                    p class="mt-2 text-sm text-muted" { "Only its own downloads count and are removed. When the disk is nearly full it stops in any case, if it can see the disk (DOWNLOADS_DIR)." }
+                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "Only its own downloads count and are removed. When the disk is nearly full it stops in any case, if it can see the disk (DOWNLOADS_DIR)." } }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Chapters" }
                 fieldset class="mt-4" {
-                    legend class=(heading) { "Leave out notes between chapters" }
+                    legend class=(heading) { (icon!("file-earmark-minus")) "Leave out notes between chapters" }
                     div class="choices" {
                         (choice("notes", "off", "Off", config.notes == crate::notes::Rule::Off))
                         (choice("notes", "notes", "Only notes", config.notes == crate::notes::Rule::Notes))
                         (choice("notes", "all", "All of them", config.notes == crate::notes::Rule::All))
                     }
-                    p class="mt-2 text-sm text-muted" {
+                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
                         "Chapters such as 45.5, and chapter 0, are often only a note: a break, a delay, a teaser. Once a later chapter is out, or the title is finished, "
                         "they stop counting as unread and are skipped when reading on. Only notes leaves out the short ones and those named as such, and keeps side stories. "
                         "Nothing is marked read, and each title can keep them."
-                    }
+                    } }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Sources" }
                 fieldset class="mt-4" {
-                    legend class=(heading) { "Ask each source whether it still answers" }
+                    legend class=(heading) { (icon!("broadcast")) "Ask each source whether it still answers" }
                     div class="choices" {
                         @for hours in crate::status::EVERY_CHOICES {
                             (choice("source_checks", &hours.to_string(), &match hours { 0 => "Off".to_string(), 1 => "Every hour".into(), 24 => "Daily".into(), h => format!("Every {h} hours") }, config.source_checks == hours))
@@ -198,22 +198,22 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Other sites" }
                 fieldset class="mt-4" {
-                    legend class=(heading) { "More about titles from AniList" }
+                    legend class=(heading) { (icon!("globe")) "More about titles from AniList" }
                     div class="choices" { (choice("anilist", "", "Off", !config.anilist)) (choice("anilist", "1", "On", config.anilist)) }
-                    p class="mt-2 text-sm text-muted" {
+                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
                         "Shows the score, reviews and forum threads from AniList, and for a title linked there its other names, details and related titles. "
                         "Other names also help to find a title in other sources and in your library twice. "
                         "When you look a title up there, its name is sent to AniList, another company; after that only its AniList number. No account is needed."
-                    }
+                    } }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
                     fieldset class="mt-4" {
-                        legend class=(heading) { "Tell me about new chapters" }
+                        legend class=(heading) { (icon!("bell")) "Tell me about new chapters" }
                         div class="choices" { (choice("notify", "", "Off", !config.notify)) (choice("notify", "1", "On", config.notify)) }
-                        p class="mt-2 text-sm text-muted" { "As notifications on the devices switched on below, and in Telegram when it is connected. One message per check, once the chapters really open." }
+                        details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "As notifications on the devices switched on below, and in Telegram when it is connected. One message per check, once the chapters really open." } }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { "Only for these categories" }
+                        legend class=(heading) { (icon!("collection")) "Only for these categories" }
                         div class="flex flex-wrap gap-x-6" {
                             @for category in categories {
                                 label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
@@ -228,17 +228,17 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         p class="text-sm text-muted" { "Tick none to hear about the whole library." }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { "Do not disturb" }
+                        legend class=(heading) { (icon!("moon")) "Do not disturb" }
                         div class="choices" { (choice("quiet", "", "Off", !config.quiet)) (choice("quiet", "1", "On", config.quiet)) }
                         @let (from, to) = config.quiet_hours();
                         div class="mt-3 flex flex-wrap items-center gap-3 text-sm" {
                             label class="flex items-center gap-2" { "From" input type="time" name="quiet_from" value=(from) required autocomplete="off" class=(FIELD); }
                             label class="flex items-center gap-2" { "to" input type="time" name="quiet_to" value=(to) required autocomplete="off" class=(FIELD); }
                         }
-                        p class="mt-2 text-sm text-muted" { "Messages wait until then, and the chapters that came in the meantime arrive in one message. Times are the server's." }
+                        details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "Messages wait until then, and the chapters that came in the meantime arrive in one message. Times are the server's." } }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { "Private categories" }
+                        legend class=(heading) { (icon!("lock")) "Private categories" }
                         div class="choices" { (choice("private_names", "", "Count only", !config.private_names)) (choice("private_names", "1", "Name the titles", config.private_names)) }
                         p class="mt-2 text-sm text-muted" { "Without names a message says \"1 new chapter in private categories\"." }
                     }

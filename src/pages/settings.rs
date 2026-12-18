@@ -65,7 +65,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                 }
                 @if key.is_some() {
                     div data-unit {
-                    h3 class="mt-4 text-sm font-semibold" { "New chapters, as an Atom feed" }
+                    h3 class="setting-legend mt-4" { (icon!("rss")) "New chapters, as an Atom feed" }
                     (address("updates.xml"))
                     p class="mt-1 text-xs text-muted" { "Add " code { "?group=1" } " for one entry per title, or " code { "?category=<id>" } " for one category:" }
                     ul class="text-xs text-muted" {
@@ -73,12 +73,12 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     }
                     }
                     div data-unit {
-                    h3 class="mt-4 text-sm font-semibold" { "Expected and released chapters, as a calendar" }
+                    h3 class="setting-legend mt-4" { (icon!("calendar3")) "Expected and released chapters, as a calendar" }
                     (address("calendar.ics"))
                     p class="mt-1 text-xs text-muted" { "Subscribe to it in Google Calendar, Apple Calendar or Thunderbird. " code { "?category=<id>" } " works here too." }
                     }
                     div data-unit {
-                    h3 class="mt-4 text-sm font-semibold" { "Status for dashboards, as JSON" }
+                    h3 class="setting-legend mt-4" { (icon!("bar-chart")) "Status for dashboards, as JSON" }
                     (address("status.json"))
                     }
                     div class="mt-4 flex flex-wrap gap-2" {
@@ -106,7 +106,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     }
                 }
                 div data-unit {
-                    h3 class="mt-5 text-sm font-semibold" { "Backups" }
+                    h3 class="setting-legend mt-5" { (icon!("database")) "Backups" }
                     p class="mt-1 text-sm text-muted" {
                         "Mangarove keeps its own data in its data folder: automation, which downloads it made itself, titles being moved, the feed key and small covers. "
                         "Copy that folder to back it up. Reading progress, categories, notes and the library itself are kept by Suwayomi, so back up Suwayomi too."

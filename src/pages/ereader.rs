@@ -182,7 +182,7 @@ fn kosync_unit(found: &Ereader) -> Html {
     let KoSync { is_logged_in, server_address, username } = &found.sync;
     let choice = |name: &str, label: &str, chosen: &str| html! {
         fieldset class="mt-4" {
-            legend class="mb-2 text-sm font-semibold" { (label) }
+            legend class="setting-legend" { (icon!("arrow-repeat")) (label) }
             div class="choices" {
                 @for (value, text) in STRATEGIES.iter().zip(STRATEGY_LABELS) {
                     // Suwayomi calls them by what is kept: "local" is its own progress, "remote" KOReader's.
@@ -205,7 +205,7 @@ fn kosync_unit(found: &Ereader) -> Html {
                 (choice("ko-forward", "When KOReader read it more recently", &found.koreader_sync_strategy_forward))
                 (choice("ko-backward", "When this side read it more recently", &found.koreader_sync_strategy_backward))
                 fieldset class="mt-4" {
-                    legend class="mb-2 text-sm font-semibold" { "Find the same chapter by" }
+                    legend class="setting-legend" { (icon!("fingerprint")) "Find the same chapter by" }
                     div class="choices" {
                         @for (value, text) in CHECKSUMS.iter().zip(["What is in the file", "The file name"]) {
                             label { input type="radio" name="ko-checksum" value=(value) autocomplete="off" checked[found.koreader_sync_checksum_method == *value]; span { (text) } }
