@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.4
+
+- **Title page:** Move to another source and Open on the source's site moved into the Other tab;
+  below the read button are In library, Refresh and Share.
+
 ## 0.16.3
 
 - **Title page:** the status, source and tags moved into the About tab, above the description, so
