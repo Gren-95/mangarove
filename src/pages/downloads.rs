@@ -211,29 +211,6 @@ pub fn downloads_page(
         main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
             div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
-            section class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { "New chapters" }
-                p class="mt-3 text-sm text-muted" {
-                    "Two things download chapters by themselves. "
-                    b class="text-fg" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
-                    b class="text-fg" { "Mangarove" } " keeps the next "
-                    @if ahead == 0 { "chapters" } @else { (ahead) }
-                    " chapters downloaded while you read, under " a class="underline" href="/automation" { "Automation" } @if ahead == 0 { " (now off)" } "."
-                }
-                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                    input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
-                    "Suwayomi downloads new chapters"
-                }
-                @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
-                ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
-                    @for category in &own {
-                        li class="flex min-h-11 items-center gap-3 text-sm" {
-                            span class="flex-1" { (category.name) }
-                            (include_choice(category, "download"))
-                        }
-                    }
-                }
-            }
             section id="stored" class="mt-10" {
                 h2 class="border-b border-line pb-2 font-bold" { "On the server" }
                 @if let Some(why) = &space.held {
@@ -283,6 +260,32 @@ pub fn downloads_page(
                                 button class=(BUTTON) data-prune="all" data-confirm={ "Delete every downloaded chapter of " (title.title) "?" }
                                     aria-label={ "Delete all downloads of " (title.title) } title="Delete all" { (act(icon!("trash3"), "All")) }
                             }
+                        }
+                    }
+                }
+            }
+            section class="mt-10" {
+                h2 class="border-b border-line pb-2 font-bold" { "New chapters" }
+                details class="mt-3 text-sm text-muted" {
+                    summary class="cursor-pointer py-2 text-fg" { "Who downloads new chapters by themselves" }
+                    p {
+                    "Two things download chapters by themselves. "
+                    b class="text-fg" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
+                    b class="text-fg" { "Mangarove" } " keeps the next "
+                    @if ahead == 0 { "chapters" } @else { (ahead) }
+                    " chapters downloaded while you read, under " a class="underline" href="/automation" { "Automation" } @if ahead == 0 { " (now off)" } "."
+                }
+                }
+                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                    input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
+                    "Suwayomi downloads new chapters"
+                }
+                @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
+                ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
+                    @for category in &own {
+                        li class="flex min-h-11 items-center gap-3 text-sm" {
+                            span class="flex-1" { (category.name) }
+                            (include_choice(category, "download"))
                         }
                     }
                 }

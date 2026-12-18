@@ -291,7 +291,7 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                 @if sources.is_empty() { p class=(EMPTY) { "No sources yet. Install or switch on sources in Suwayomi first." } }
                 @if !sources.is_empty() {
                     div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
-                        p class="min-w-0 flex-1" {
+                        p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
                             @if failing > 0 { b class="text-fg" { (failing) @if failing == 1 { " source does not answer" } @else { " sources do not answer" } } ". " }
                             "Each one is asked now and then whether it still answers."
                         }

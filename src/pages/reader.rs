@@ -233,10 +233,13 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                 p id="where" class="truncate text-xs text-muted" {}
             }
             button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
-            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } }
-            button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } }
+            // On phones web/reader.js moves these three into the reader settings, so the title has room.
+            span id="bar-actions" class="contents" {
+            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { "Bookmark this chapter" } }
+            button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { "Keep on this device" } }
             // Shown by web/reader.js where the browser can do it.
-            button id="full" hidden class=(BUTTON) aria-label="Full screen" title="Full screen (f)" aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } }
+            button id="full" hidden class=(BUTTON) aria-label="Full screen" title="Full screen (f)" aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { "Full screen" } }
+            }
             button class=(BUTTON) data-open="settings" aria-label="Settings" title="Settings" { (icon!("gear")) }
         }
         main id="strip" { (first) }

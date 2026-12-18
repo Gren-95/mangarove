@@ -73,13 +73,20 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
     let has_match = cards.iter().any(|card| view.matches(card));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
     layout(name, Place::Library, frame, view, &["library.js"], html! {
-        header class="z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
+        // On phones the filters open from one button, so the covers come first.
+        header id="library-tools" class="tools z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
                 h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
                 div class="relative flex-1 basis-56" {
                     span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
                     input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search titles"
                         autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
+                }
+                @let active = [view.unread, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
+                    + crate::tags::parse(&view.tag).len();
+                button type="button" class={ (TOGGLE) " md:hidden" @if active > 0 { " border-brand! text-fg!" } } data-phone-fold="library-tools"
+                    aria-controls="library-filters" aria-expanded="false" {
+                    (icon!("sliders")) "Filters" @if active > 0 { span class="tabular-nums" { (active) } }
                 }
                 nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
                     a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
@@ -90,7 +97,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     }
                     a href="/settings#categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
                 }
-                nav class="-mx-1 flex basis-full items-center gap-2 overflow-x-auto px-1 py-1" aria-label="Filters" {
+                nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label="Filters" {
                     button id="select-start" class=(TOGGLE) title="Choose several titles to change at once" { (icon!("check2-circle")) "Select" }
                     (toggle("Unread", view.unread, view.with(|v| v.unread = !v.unread)))
                     (toggle("Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))

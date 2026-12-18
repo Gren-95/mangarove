@@ -397,6 +397,8 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
 /// The reader's short settings, so changing one does not leave the chapter.
 pub fn reader_settings_dialog(frame: &Frame) -> Html {
     dialog("settings", "Reader settings", html! {
+        // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
+        div id="reader-actions" class="-ml-3 mb-4 grid justify-items-start" {}
         p class="text-sm text-muted" { "Saved on this device." }
         (device_settings(frame, true))
         // web/reader.js points it at the chapter being read.

@@ -396,6 +396,15 @@ for (const type of ["wheel", "touchstart"]) addEventListener(type, stopAuto, { p
 addEventListener("pointerdown", (e) => { if (!e.target.closest("#autoscroll, #auto")) stopAuto(); });
 addEventListener("setting", ({ detail }) => { if (detail === "speed") showSpeed(); });
 
+/* ---- on phones: bookmark, keep and full screen in the settings, so the title has room ---- */
+const narrow = matchMedia("(width < 40rem)");
+const placeActions = () => {
+  const home = narrow.matches ? $("reader-actions") : $("bar-actions");
+  for (const id of ["mark", "keep", "full"]) if ($(id).parentElement !== home) home.append($(id));
+};
+placeActions();
+narrow.addEventListener("change", placeActions);
+
 /* ---- keeping the screen on ---- */
 // While scrolling by itself, and while reading when chosen: until nothing happened for a while.
 const AWAKE_IDLE = 3 * 60000;

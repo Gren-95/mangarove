@@ -599,19 +599,26 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         }
                     }
                 }
-                section class="mt-6 lg:mt-0" {
+                // On phones the ordering, filters and downloads open from one button.
+                section id="chapter-tools" class="tools mt-6 lg:mt-0" {
                     @let listed = chapters.len() - hidden_count;
                     @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
                     div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                        h2 class="basis-full text-lg font-bold sm:flex-1 sm:basis-0" {
+                        h2 class="flex-1 text-lg font-bold" {
                             (listed) @if listed == 1 { " chapter" } @else { " chapters" }
                             @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (shown) " shown" } }
                         }
-                        @if has_groups {
-                            button class=(BUTTON) data-open="groups-edit" title="Choose and order the groups that translate this title" { (act(icon!("people"), "Groups")) }
+                        button type="button" class={ (BUTTON) " -mr-2 md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" {
+                            (icon!("sliders"))
+                            span { (if view.newest_first { "Newest first" } else { "Oldest first" }) @if !view.filters.is_empty() { span class="text-highlight" { ", " (view.filters.len()) " filter" @if view.filters.len() > 1 { "s" } } } }
                         }
-                        button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
-                        button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
+                        div id="chapter-options" class="phone-fold flex basis-full flex-wrap gap-1 md:basis-auto" {
+                            @if has_groups {
+                                button class=(BUTTON) data-open="groups-edit" title="Choose and order the groups that translate this title" { (act(icon!("people"), "Groups")) }
+                            }
+                            button class=(BUTTON) data-download-next="5" title="Download the next 5 unread chapters" { (act(icon!("cloud-download"), "Next 5")) }
+                            button class=(BUTTON) data-download-next="9999" title="Download all unread chapters" { (act(icon!("cloud-download"), "All unread")) }
+                        }
                     }
                     (chapter_controls(manga.id, view, next.is_some() || started))
                     @if chapters.is_empty() { p class=(EMPTY) { "The source returned no chapters. Use Refresh to ask again." } }
@@ -678,7 +685,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
 pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html {
     let address = |query: String| format!("/m/{manga}{query}");
     html! {
-        div class="flex flex-wrap items-center gap-2 py-2" {
+        div class="phone-fold flex flex-wrap items-center gap-2 py-2" {
             select class=(MENU) data-go aria-label="Order" autocomplete="off" {
                 option value=(address(view.with(|v| v.newest_first = true))) selected[view.newest_first] { "Newest first" }
                 option value=(address(view.with(|v| v.newest_first = false))) selected[!view.newest_first] { "Oldest first" }

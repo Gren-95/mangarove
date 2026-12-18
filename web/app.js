@@ -114,3 +114,11 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
   });
   if (field.form) field.form.addEventListener("submit", remember); else field.addEventListener("change", remember);
 }
+
+/* ---- on phones: a group of controls that opens from one button ---- */
+document.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-phone-fold]");
+  if (!button) return;
+  const isOpen = document.getElementById(button.dataset.phoneFold).classList.toggle("tools-open");
+  button.setAttribute("aria-expanded", String(isOpen));
+});
