@@ -1,5 +1,15 @@
 # Changes
 
+## 0.23.0
+
+- **Simpler reader settings:** grouped into Pages and Light, which stay in sight, and Image quality
+  and loading, Scrolling by itself, and Screen, which fold away. Only what applies shows: the
+  direction when turning pages, the gap and scrolling by itself in the long strip, the page width
+  on large screens. Shorter names throughout. Settings > Reader follows the same groups.
+- **Blur covers by hand:** Blur covers has a third choice, "Switch in the menu". Only then does the
+  menu show the Blur covers switch, which blurs covers on this device until it is turned off.
+  With Off or On the switch is gone.
+
 ## 0.22.2
 
 - Settings read at a glance: each setting starts with its own symbol, and longer explanations fold
