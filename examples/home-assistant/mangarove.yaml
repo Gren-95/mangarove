@@ -1,7 +1,7 @@
 # Mangarove for Home Assistant: sensors from the status address and automations from webhooks.
-# Copy this file to <config>/packages/mangarove.yaml, add the three lines to secrets.yaml that the
-# README names, and restart Home Assistant. Replace notify.mobile_app_my_phone and light.reading_lamp
-# with your own.
+# Copy this file to <config>/packages/mangarove.yaml, add the three lines to secrets.yaml that
+# docs/automation.md names, and restart Home Assistant. Replace notify.mobile_app_my_phone and
+# light.reading_lamp with your own.
 
 rest:
   # Read-only numbers, every five minutes. The address holds a secret key: keep it in secrets.yaml.

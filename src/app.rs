@@ -246,6 +246,20 @@ pub fn is_open_address(listen: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn links_take_only_a_plain_host_from_the_request() {
+        let asked = |host: &str, proto: &str| {
+            let mut headers = axum::http::HeaderMap::new();
+            headers.insert("host", host.parse().unwrap());
+            headers.insert("x-forwarded-proto", proto.parse().unwrap());
+            super::asked_site(&headers)
+        };
+        assert_eq!(asked("manga.example.com", "https"), "https://manga.example.com");
+        assert_eq!(asked("[::1]:8080", "http"), "http://[::1]:8080");
+        assert_eq!(asked("evil.example/x?", "https"), "https://localhost");
+        assert_eq!(asked("manga.example.com", "javascript"), "http://manga.example.com");
+    }
+
+    #[test]
     fn only_pictures_are_served_as_pictures() {
         let kind = |mime: &str| super::picture(mime, "no-store", axum::body::Body::empty()).headers()["content-type"].to_str().unwrap().to_string();
         assert_eq!(kind("image/PNG"), "image/png");
@@ -295,6 +309,23 @@ impl IntoResponse for Failure {
         // Tells the service worker that Mangarove answered, so this is not taken for "Mangarove is down".
         (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], failure(&self.0)).into_response()
     }
+}
+
+/// The address this site was asked on, for links when `PUBLIC_URL` is not set. Only a plain host
+/// and an http or https scheme are taken from the request; anything else gives localhost.
+pub fn asked_site(headers: &HeaderMap) -> String {
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
+    let is_host = !host.is_empty() && host.len() <= 255 && host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
+    let scheme = match headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()) {
+        Some("https") => "https",
+        _ => "http",
+    };
+    format!("{scheme}://{}", if is_host { host } else { "localhost" })
+}
+
+/// Whether the browser reached this site over HTTPS, as the proxy in front says.
+pub fn is_https(headers: &HeaderMap) -> bool {
+    headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()) == Some("https")
 }
 
 /// Suwayomi's address for pages, without a user and password that may be in it.
