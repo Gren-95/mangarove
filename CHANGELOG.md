@@ -1,5 +1,13 @@
 # Changes
 
+## 0.16.5
+
+- **Simpler on phones:** the library's filters open from one Filters button that counts the ones on;
+  a title's sorting, filters and downloads open from one button; the reader's bar has room for the
+  title, with bookmark, keep and full screen in its settings. Downloads shows the queue and the
+  server first. Large screens are unchanged.
+- Text on Browse no longer breaks into one word per line on phones.
+
 ## 0.16.4
 
 - **Title page:** Move to another source and Open on the source's site moved into the Other tab;
