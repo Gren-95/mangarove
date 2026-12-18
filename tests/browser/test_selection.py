@@ -61,6 +61,7 @@ def test(browser):
     card(g, 1).click()
     first, second = selected(g)
     g.click("[data-select=read]")
+    agree(g)
     g.wait_for_load_state()
     g.wait_for_function("!document.getElementById('selection') || document.getElementById('selection').hidden")
     marked = {c for e in changes("updateChapters") for c in e["variables"]["ids"]}

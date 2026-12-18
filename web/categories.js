@@ -6,7 +6,7 @@ document.getElementById("new-category")?.addEventListener("submit", async (e) =>
     await category({ op: "create", name: e.target.elements.name.value });
     location.reload();
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });
 
@@ -16,7 +16,7 @@ actions.move = async (button, row) => {
   return "keep";
 };
 actions.rename = async (button, row) => {
-  const name = prompt("New name", row.dataset.name)?.trim();
+  const name = (await typed(`New name for ${row.dataset.name}`, row.dataset.name, "Rename"))?.trim();
   if (!name || name === row.dataset.name) return;
   await category({ op: "rename", id: +row.dataset.id, name });
   location.reload();
@@ -29,7 +29,7 @@ actions.private = async (button, row) => {
   return "keep";
 };
 actions.remove = async (button, row) => {
-  if (!confirm(`Delete "${row.dataset.name}"? Its titles stay in your library.`)) return;
+  if (!(await sure(`Delete "${row.dataset.name}"? Its titles stay in your library.`, "Delete"))) return;
   await category({ op: "delete", id: +row.dataset.id });
   location.reload();
   return "keep";
@@ -56,6 +56,6 @@ iconPicker?.addEventListener("click", async (e) => {
     await category({ op: "icon", id: +iconRow.dataset.id, icon: choice.dataset.icon });
     location.reload();
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });

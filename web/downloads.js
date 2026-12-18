@@ -17,7 +17,7 @@ actions.queue = async (button) => {
   const what = button.dataset.queue;
   const row = button.closest("[data-place]");
   const title = button.closest("[data-manga]");
-  if (what === "clear" && !confirm(button.dataset.confirm)) return;
+  if (what === "clear" && !(await sure(button.dataset.confirm, button.dataset.yes))) return;
   if (what === "up" || what === "down") return queueChange({ op: "move", chapter: +row.dataset.id, to: +row.dataset.place + (what === "up" ? -1 : 1) });
   if (what === "first" || what === "cancel_title") return queueChange({ op: what, manga: +title.dataset.manga });
   if (what === "retry") return queueChange({ op: "retry", chapters: button.dataset.chapters.split(",").map(Number) });
@@ -42,7 +42,7 @@ queue?.addEventListener("drop", async (e) => {
   try {
     await queueChange({ op: "move", chapter: +moving.dataset.id, to: +target.dataset.place });
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });
 queue?.addEventListener("dragend", () => {
@@ -58,7 +58,7 @@ document.getElementById("auto-download")?.addEventListener("change", async ({ ta
     document.getElementById("auto-download-categories").hidden = !target.checked;
   } catch {
     target.checked = !target.checked;
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
   target.disabled = false;
 });
@@ -68,7 +68,7 @@ actions.do = async (button, row) => {
   if (button.dataset.do === "cancel") row.remove();
 };
 actions.prune = async (button, row) => {
-  if (!confirm(button.dataset.confirm)) return;
+  if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send("/api/prune", { manga: row ? +row.dataset.id : null, all: button.dataset.prune === "all" });
   location.reload();
   return "keep";

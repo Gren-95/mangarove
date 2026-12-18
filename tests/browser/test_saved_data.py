@@ -16,14 +16,20 @@ def import_file(g, content):
     g.set_input_files("#import", path)
 
 
+def answer(g):
+    """What the site's own dialog says, answered with its main button."""
+    g.wait_for_selector("#ask[open]")
+    text = g.inner_text("#ask-text")
+    g.click("#ask-yes")
+    return text
+
+
 def automation(g):
     return json.loads(g.locator("#export").get_attribute("data-automation"))
 
 
 def test(browser):
     g = browser.page()
-    said = []
-    g.on("dialog", lambda d: said.append(d.message))  # the shared handler accepts them
     g.goto(APP + "/settings")
     g.locator("label:has(input[name=theme][value=light])").click()
     g.locator("#automation-form label:has(input[name=ahead][value='5'])").click()
@@ -39,23 +45,23 @@ def test(browser):
     g.reload()
     with g.expect_navigation():
         import_file(g, saved)
+        agree(g)
     ok("importing brings both back", g.evaluate("document.documentElement.dataset.theme") == "light" and automation(g)["ahead"] == 5,
        (g.evaluate("document.documentElement.dataset.theme"), automation(g)))
 
-    said.clear()
     import_file(g, "{not json")
-    until(g, lambda: said)
-    ok("a file that is not ours is refused", said and "not a settings file" in said[-1], said)
-    said.clear()
+    said = answer(g)
+    ok("a file that is not ours is refused", "not a settings file" in said, said)
     import_file(g, dict(saved, format=99))
-    until(g, lambda: said)
-    ok("one from a newer Mangarove is refused", said and "newer" in said[-1], said)
-    said.clear()
+    said = answer(g)
+    ok("one from a newer Mangarove is refused", "newer" in said, said)
     import_file(g, dict(saved, automation=dict(saved["automation"], ahead=7), device={"mangarove_theme": "black"}))
-    until(g, lambda: len(said) >= 2)
-    ok("settings the server does not accept change nothing", "not accepted" in said[-1] and cookie(g, "theme") == "light", said)
+    asked = answer(g)
+    said = answer(g)
+    ok("settings the server does not accept change nothing", "Replace" in asked and "not accepted" in said and cookie(g, "theme") == "light", said)
     with g.expect_navigation():
         import_file(g, dict(saved, device={"mangarove_theme": "dark", "mangarove_gap": "x; domain=example.com", "other": "1"}))
+        agree(g)
     ok("only Mangarove's own settings with plain values are taken", cookie(g, "theme") == "dark" and cookie(g, "gap") == ""
        and "other=" not in g.evaluate("document.cookie"), g.evaluate("document.cookie"))
 

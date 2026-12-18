@@ -28,6 +28,8 @@ actions.toggle = async (button, row) => {
   const read = !("read" in row.dataset);
   await change([+row.dataset.id], read ? "read" : "unread");
   row.toggleAttribute("data-read", read);
+  button.setAttribute("aria-pressed", String(read));
+  tell(`${row.dataset.name}: ${read ? "marked as read" : "marked as unread"}`);
 };
 actions.downloadNext = async (button) => {
   const rows = readingOrder().filter((r) => !("read" in r.dataset) && !("saved" in r.dataset));
@@ -44,7 +46,7 @@ chosen?.addEventListener("change", async ({ target }) => {
     await category({ op: "assign", manga: +chosen.dataset.manga, id: +target.value, on: target.checked });
   } catch {
     target.checked = !target.checked;
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
   target.disabled = false;
 });
@@ -52,6 +54,8 @@ chosen?.addEventListener("change", async ({ target }) => {
 /* ---- chapter menu ---- */
 const chapterMenu = document.getElementById("chapter-menu");
 const FLAGS = { bookmark: ["data-marked", true], unbookmark: ["data-marked", false], delete: ["data-saved", false] };
+/** What a screen reader hears once it is done. */
+const DONE = { read: "marked as read", unread: "marked as unread", bookmark: "bookmarked", unbookmark: "bookmark removed", delete: "deleted from the server", download: "queued for download" };
 let chapterRow = null;
 document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-menu]");
@@ -82,12 +86,14 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
       if (!earlier.length) return;
       await change(earlier.map((r) => +r.dataset.id), "read");
       for (const r of earlier) r.setAttribute("data-read", "");
+      tell(earlier.length === 1 ? "1 chapter marked as read" : `${earlier.length} chapters marked as read`);
     } else {
       await change([+row.dataset.id], act);
       if (FLAGS[act]) row.toggleAttribute(...FLAGS[act]);
+      if (DONE[act]) tell(`${row.dataset.name}: ${DONE[act]}`);
     }
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });
 
@@ -161,7 +167,7 @@ if (chapterList) {
   applyDeviceFilter();
 
   const jumpTo = (row) => {
-    if (!row) return alert("There is no such chapter here.");
+    if (!row) return notice("There is no such chapter here.");
     row.hidden = false;
     row.scrollIntoView({ block: "center" });
     row.classList.remove("flash");
@@ -213,7 +219,10 @@ if (bar && chapterList) {
     if (!selecting) return;
     selecting = false;
     document.body.classList.remove("selecting");
+    // The bar hides with the focus in it: back to the button that started choosing.
+    const hadFocus = bar.contains(document.activeElement) || focusLost();
     bar.hidden = true;
+    if (hadFocus) document.getElementById("chapters-select").focus();
     for (const row of rows()) {
       row.classList.remove("selected");
       row.querySelector("a").removeAttribute("role");
@@ -251,8 +260,8 @@ if (bar && chapterList) {
     }
     const list = chosen();
     const count = list.length === 1 ? "1 chapter" : `${list.length} chapters`;
-    if (what === "delete" && !confirm(`Delete ${count} from the server?`)) return;
-    if (what === "download" && list.length > 10 && !confirm(`Download ${count} to the server?`)) return;
+    if (what === "delete" && !(await sure(`Delete ${count} from the server?`, "Delete"))) return;
+    if (what === "download" && list.length > 10 && !(await sure(`Download ${count} to the server?`, "Download"))) return;
     for (const button of bar.querySelectorAll("button")) button.disabled = true;
     try {
       if (what === "keep") {
@@ -262,9 +271,12 @@ if (bar && chapterList) {
         if (FLAG[what]) for (const row of list) row.toggleAttribute(...FLAG[what]);
       }
       if (what === "download") location.href = "/downloads";
-      else stop(false);
+      else {
+        stop(false);
+        if (DONE[what]) tell(`${count}: ${DONE[what]}`);
+      }
     } catch {
-      alert("That did not work. Please try again.");
+      notice("That did not work. Please try again.");
     }
     for (const button of bar.querySelectorAll("button")) button.disabled = false;
     show();
@@ -285,8 +297,9 @@ document.getElementById("note-form")?.addEventListener("submit", async (e) => {
     text.previousElementSibling.querySelector("h2").hidden = !note;
     document.getElementById("note-button").textContent = note ? "Edit" : "Add a note";
     form.closest("dialog").close();
+    tell(note ? "Note saved" : "Note removed");
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
   button.disabled = false;
 });
@@ -300,7 +313,7 @@ actions.share = async (button) => {
     await navigator.clipboard.writeText(url);
     tell("Link copied");
   } catch {
-    prompt("Copy the link:", url);
+    typed("Copy the link:", url, "Done");
   }
 };
 /* ---- a new cover: Mangarove keeps covers for good, so a changed one comes only when asked for ---- */
@@ -341,7 +354,7 @@ if (groupOrder) {
       await send("/api/groups", { id: +groupOrder.dataset.manga, order, hidden });
       location.reload();
     } catch {
-      alert("That did not work. Please try again.");
+      notice("That did not work. Please try again.");
     }
   };
   document.getElementById("groups-save").addEventListener("click", () => {
@@ -390,7 +403,7 @@ if (discussion) {
         load();
       } catch {
         button.disabled = false;
-        alert("That did not work. Please try again.");
+        notice("That did not work. Please try again.");
       }
     }
   });

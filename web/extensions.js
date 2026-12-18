@@ -67,7 +67,7 @@ document.addEventListener("change", async ({ target }) => {
     await ask("/api/sources/enable", { source: target.dataset.sourceEnable, on: target.checked });
   } catch (error) {
     target.checked = !target.checked;
-    alert(error.message);
+    notice(error.message);
   }
   target.disabled = false;
 });
@@ -88,14 +88,14 @@ document.addEventListener("click", async (e) => {
     warning.querySelector("a").focus();
     return;
   }
-  if (!force && !confirm(`Remove ${button.dataset.name}?`)) return;
+  if (!force && !(await sure(`Remove ${button.dataset.name}?`, "Remove"))) return;
   button.disabled = true;
   try {
     await ask("/api/sources/remove", { pkg: item.dataset.pkg, force });
     location.reload();
   } catch (error) {
     button.disabled = false;
-    alert(error.message);
+    notice(error.message);
   }
 });
 
@@ -149,13 +149,13 @@ document.addEventListener("click", async (e) => {
   const question = installed
     ? `Remove this repository? ${installed === 1 ? "The extension that came from it stays, but gets" : `The ${installed} extensions that came from it stay, but get`} no more updates.`
     : "Remove this repository?";
-  if (!confirm(question)) return;
+  if (!(await sure(question, "Remove"))) return;
   button.disabled = true;
   try {
     await ask("/api/sources/repos", { op: "remove", url: button.dataset.repoRemove });
     location.reload();
   } catch (error) {
     button.disabled = false;
-    alert(error.message);
+    notice(error.message);
   }
 });

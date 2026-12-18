@@ -59,6 +59,7 @@ def test(browser):
     ok("downloaded chapters are listed by title", g.locator("#stored li").count() == 1)
     with g.expect_navigation():  # it loads the page again when done
         g.click("#stored [data-prune=read] >> nth=0")
+        agree(g)
     deleted = [i for e in changes("deleteDownloadedChapters") for i in e["variables"]["ids"]]
     ok("Delete read deletes only read chapters", sorted(deleted) == [MIXED * 10000 + n for n in (7, 14, 21, 28)], deleted)
 

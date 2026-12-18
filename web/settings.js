@@ -50,13 +50,13 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
   if (!chosen) return;
   let file;
   try { file = JSON.parse(await chosen.text()); } catch { file = null; }
-  if (file?.mangarove !== "settings" || typeof file.automation !== "object") return alert("This is not a settings file of Mangarove.");
-  if (file.format > EXPORT_FORMAT) return alert("This file comes from a newer Mangarove. Update this one first.");
-  if (!confirm("Replace the settings of this device and of automation with the ones in this file?")) return;
+  if (file?.mangarove !== "settings" || typeof file.automation !== "object") return notice("This is not a settings file of Mangarove.");
+  if (file.format > EXPORT_FORMAT) return notice("This file comes from a newer Mangarove. Update this one first.");
+  if (!(await sure("Replace the settings of this device and of automation with the ones in this file?", "Replace"))) return;
   try {
     await send("/api/automation", file.automation);
   } catch {
-    return alert("The automation settings in this file were not accepted, so nothing was changed.");
+    return notice("The automation settings in this file were not accepted, so nothing was changed.");
   }
   // Only settings of Mangarove, with values that cannot break the cookie.
   const secure = location.protocol === "https:" ? "; secure" : "";
@@ -74,7 +74,7 @@ const savePin = async (pin) => {
     await send("/api/privacy", { op: "pin", pin });
     location.reload();
   } catch {
-    alert("That did not work. Show private categories first, then try again.");
+    notice("That did not work. Show private categories first, then try again.");
   }
 };
 document.getElementById("pin-form")?.addEventListener("submit", (e) => {
@@ -82,8 +82,8 @@ document.getElementById("pin-form")?.addEventListener("submit", (e) => {
   const pin = e.target.elements.pin.value.trim();
   if (pin) savePin(pin);
 });
-document.getElementById("pin-remove")?.addEventListener("click", () => {
-  if (confirm("Show private categories without a PIN from now on?")) savePin("");
+document.getElementById("pin-remove")?.addEventListener("click", async () => {
+  if (await sure("Show private categories without a PIN from now on?", "Remove PIN")) savePin("");
 });
 
 /* ---- e-ink: it changes the theme, the way pages follow each other and the quality, unless chosen ---- */

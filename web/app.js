@@ -12,7 +12,7 @@ const category = (body) => send("/api/category", body);
 const actions = {
   reload: () => location.reload(),
   mangaDo: async (button, row) => {
-    if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
+    if (button.dataset.confirm && !(await sure(button.dataset.confirm, button.dataset.yes))) return;
     await send("/api/manga", { id: +row.dataset.id, action: button.dataset.mangaDo });
     button.dataset.after ? location.assign(button.dataset.after) : location.reload();
     return "keep";
@@ -23,13 +23,16 @@ document.addEventListener("click", async (e) => {
   if (!button || button.closest("dialog, #automation, #device")) return;
   const name = Object.keys(actions).find((key) => key in button.dataset);
   if (!name) return;
+  // Disabled while it works, which drops the focus: it comes back after, for keyboard use.
+  const hadFocus = document.activeElement === button;
   button.disabled = true;
   try {
     if ((await actions[name](button, button.closest("[data-id]"))) === "keep") return;
   } catch {
-    alert("That did not work. Please try again.");
+    await notice("That did not work. Please try again.");
   }
   button.disabled = false;
+  if (hadFocus && focusLost()) button.focus();
 });
 
 /* ---- menus that open an address ---- */
@@ -48,7 +51,7 @@ document.addEventListener("change", async ({ target }) => {
   try {
     await send("/api/categories/include", { id: +target.dataset.category, what: target.dataset.include, value: target.value });
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
   target.disabled = false;
 });
@@ -93,8 +96,13 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
   };
   field.addEventListener("focus", show);
   field.addEventListener("input", show);
-  field.addEventListener("blur", () => { box.hidden = true; });
-  field.addEventListener("keydown", (e) => { if (e.key === "Escape") box.hidden = true; });
+  // Tab goes on into the list; it closes once the focus leaves both.
+  const leave = (e) => { if (e.relatedTarget !== field && !box.contains(e.relatedTarget)) box.hidden = true; };
+  field.addEventListener("blur", leave);
+  box.addEventListener("focusout", leave);
+  const escape = (e) => { if (e.key === "Escape" && !box.hidden) { box.hidden = true; field.focus(); } };
+  field.addEventListener("keydown", escape);
+  box.addEventListener("keydown", escape);
   box.addEventListener("mousedown", (e) => e.preventDefault()); // keeps the field focused
   box.addEventListener("click", (e) => {
     const button = e.target.closest("button");
@@ -102,8 +110,11 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
     if ("recentClear" in button.dataset) {
       write([]);
       box.hidden = true;
+      field.focus();
     } else if ("recentDrop" in button.dataset) {
       write(read().filter((t) => t !== button.dataset.recentDrop));
+      // The button is gone with the list redrawn: the focus goes back to the field.
+      if (document.activeElement === button) field.focus();
       show();
     } else {
       field.value = button.dataset.recentUse;

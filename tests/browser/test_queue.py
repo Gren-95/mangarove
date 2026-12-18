@@ -61,6 +61,7 @@ def test(browser):
     until(g, lambda: changes("dequeueChapterDownloads") and len(changes("dequeueChapterDownloads")[-1]["variables"]["ids"]) > 1, 5)
     ok("Cancel all takes a whole title out", True)
     g.click("[data-queue=clear]")
+    agree(g)
     g.wait_for_function("document.querySelector('#queue').innerText.includes('Nothing is waiting')", timeout=6000)
     ok("Clear empties the queue", changes("clearDownloader"))
 

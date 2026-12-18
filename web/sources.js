@@ -31,7 +31,7 @@ document.addEventListener("click", async (e) => {
     }
   } catch {
     button.disabled = false;
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });
 if (document.querySelector("#extensions [data-busy]")) pollExtensions(false);

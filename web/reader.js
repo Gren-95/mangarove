@@ -240,6 +240,7 @@ function locate() {
     showKept();
     showKoreader();
     $("mark").toggleAttribute("data-marked", "marked" in part.dataset);
+    $("mark").setAttribute("aria-pressed", String("marked" in part.dataset));
     for (const list of [$("toc"), $("drawer-toc")]) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
       const entry = list.querySelector(`[href="/r/${id}"]`);
@@ -259,6 +260,8 @@ function locate() {
     // Two pages side by side: both numbers.
     const pair = low > 0 && Math.round(pages[low - 1].getBoundingClientRect().top) === Math.round(pages[low].getBoundingClientRect().top);
     $("count").textContent = `${pair ? `${page}–${page + 1}` : page + 1} / ${pages.length}`;
+    // The name holds what it shows, for screen readers and for speaking to it.
+    $("count").setAttribute("aria-label", `${pair ? `Pages ${page} and ${page + 1}` : `Page ${page + 1}`} of ${pages.length}, chapters`);
     if (moved) note(part, page, false);
   }
   if (moved) rememberSoon();
@@ -312,10 +315,18 @@ $("mark").onclick = async () => {
   try {
     await send("/api/chapters", { ids: [+target.dataset.id], action: isOn ? "bookmark" : "unbookmark" });
     target.toggleAttribute("data-marked", isOn);
-    if (target === part) $("mark").toggleAttribute("data-marked", isOn);
-  } catch { alert("That did not work. Please try again."); }
+    if (target === part) {
+      $("mark").toggleAttribute("data-marked", isOn);
+      $("mark").setAttribute("aria-pressed", String(isOn));
+    }
+    tell(isOn ? "Bookmarked" : "Bookmark removed");
+  } catch { notice("That did not work. Please try again."); }
 };
-const showKept = () => { if (part) $("keep").toggleAttribute("data-device", "device" in part.dataset); };
+const showKept = () => {
+  if (!part) return;
+  $("keep").toggleAttribute("data-device", "device" in part.dataset);
+  $("keep").setAttribute("aria-pressed", String("device" in part.dataset));
+};
 addEventListener("device", showKept);
 $("keep").onclick = async () => {
   const id = part.dataset.id;
@@ -556,7 +567,7 @@ function pageSource(number) {
 let pageFile = null;
 function fileOfPage() {
   const number = page;
-  const title = document.querySelector("#top p").textContent;
+  const title = document.querySelector("#top h1").textContent;
   return fetch(pageSource(number)).then(async (reply) => {
     if (!reply.ok) throw new Error(reply.status);
     const blob = await reply.blob();

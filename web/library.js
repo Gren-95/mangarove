@@ -79,7 +79,10 @@ if (bar) {
     if (!selecting) return;
     selecting = false;
     document.body.classList.remove("selecting");
+    // The bar hides with the focus in it: back to the button that started choosing.
+    const hadFocus = bar.contains(document.activeElement) || focusLost();
     bar.hidden = true;
+    if (hadFocus) document.getElementById("select-start")?.focus();
     for (const card of cards()) {
       card.classList.remove("selected");
       const link = card.querySelector("a");
@@ -133,8 +136,6 @@ if (bar) {
     markChanged();
     return reply.json();
   };
-  const toast = document.getElementById("toast");
-  let toastTimer = 0;
   /** A message, with Undo when it can be undone. */
   function tell(text, undo) {
     toast.replaceChildren(text);
@@ -142,12 +143,10 @@ if (bar) {
       const button = document.createElement("button");
       button.className = "ml-3 font-semibold text-highlight underline";
       button.textContent = "Undo";
-      button.onclick = () => { toast.hidden = true; undo().catch(() => tell("Undo did not work.")); };
+      button.onclick = () => { toast.replaceChildren(); undo().catch(() => tell("Undo did not work.")); };
       toast.append(button);
     }
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, undo ? 10000 : 5000);
+    clearToast(undo ? 10000 : 5000);
   }
   /** Keeps only the titles where it did not work selected, and says why. */
   function failures(outcome, verb) {
@@ -179,12 +178,10 @@ if (bar) {
     if (what === "categories") return openCategories();
     if (what === "download") return document.getElementById("select-download").showModal();
     if (what === "read" || what === "unread") {
-      if (!confirm(`Mark every chapter of ${titles(list.length)} as ${what}?`)) return;
-      return busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); });
+      return sure(`Mark every chapter of ${titles(list.length)} as ${what}?`, `Mark as ${what}`).then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
     }
     if (what === "delete_downloads") {
-      if (!confirm(`Delete the downloaded chapters of ${titles(list.length)} from the server?`)) return;
-      return busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); });
+      return sure(`Delete the downloaded chapters of ${titles(list.length)} from the server?`, "Delete").then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
     }
     if (what === "refresh") return busy(() => refresh(list));
     if (what === "move") return location.assign(`/move?titles=${list.join(",")}`);

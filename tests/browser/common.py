@@ -98,3 +98,11 @@ def until(page, check, limit=10.0):
     while not check() and time.time() < end:
         page.wait_for_timeout(50)
     return check()
+
+
+def agree(page, text=None):
+    """Says yes in the site's own question (web/nav.js), typing `text` first when it asks for some."""
+    page.wait_for_selector("#ask[open]")
+    if text is not None:
+        page.fill("#ask-field", text)
+    page.click("#ask-yes")

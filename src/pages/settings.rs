@@ -75,8 +75,8 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     (address("status.json"))
                     }
                     div class="mt-4 flex flex-wrap gap-2" {
-                        button class=(BUTTON) data-feed-key="new" data-confirm="Make a new address? The old one stops working." { (icon!("arrow-repeat")) "Make a new one" }
-                        button class=(BUTTON) data-feed-key="remove" data-confirm="Remove the address? Feeds and dashboards stop working." { (icon!("x-lg")) "Remove" }
+                        button class=(BUTTON) data-feed-key="new" data-yes="Make a new one" data-confirm="Make a new address? The old one stops working." { (icon!("arrow-repeat")) "Make a new one" }
+                        button class=(BUTTON) data-feed-key="remove" data-yes="Remove" data-confirm="Remove the address? Feeds and dashboards stop working." { (icon!("x-lg")) "Remove" }
                     }
                 } @else {
                     button class={ (BUTTON) " mt-4 border border-line" } data-feed-key="new" { (icon!("plus-lg")) "Make an address" }

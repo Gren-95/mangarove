@@ -103,15 +103,74 @@ const saveSetting = (key, value) => {
 }
 
 document.addEventListener("click", (e) => {
-  const open = document.querySelector("dialog[open]");
   const opener = e.target.closest("[data-open]");
   if (opener) {
-    open?.close();
+    document.querySelector("dialog[open]")?.close();
     document.getElementById(opener.dataset.open).showModal();
-  } else if (open && (e.target === open || e.target.closest("[data-close]"))) {
+    return;
+  }
+  const open = e.target.closest("dialog[open]");
+  if (open && (e.target === open || e.target.closest("[data-close]"))) {
     open.close(); // the dialog itself is only hit when its backdrop is clicked
   }
 });
+
+// A closed dialog gives the focus back to what opened it, also when one dialog opened another.
+{
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    const from = document.activeElement;
+    this.focusBack = from?.closest?.("dialog")?.focusBack ?? from;
+    showModal.call(this);
+  };
+  document.addEventListener("close", ({ target }) => {
+    const to = target.focusBack;
+    // After the dialog's own work, which may enable its opener again.
+    setTimeout(() => { if (to?.isConnected && !document.querySelector("dialog[open]") && focusLost()) to.focus(); });
+  }, true);
+}
+/** Nothing useful has the focus: the page, a closed dialog, or a disabled button. */
+function focusLost() {
+  const now = document.activeElement;
+  return !now || now === document.body || !!now.closest("dialog:not([open])") || !!now.disabled;
+}
+
+/* ---- past the menu, for the keyboard ---- */
+document.querySelector("[data-skip]")?.addEventListener("click", (e) => {
+  const main = document.querySelector("main");
+  if (!main) return;
+  e.preventDefault();
+  main.tabIndex = -1;
+  main.focus();
+});
+
+/* ---- the site's own questions, in place of the browser's alert, confirm and prompt ---- */
+/** Asks in the dialog #ask. Resolves with true or false; with `field`, the text typed or null. */
+function askSite(text, { yes = "OK", no = "Cancel", field = null, safe = false } = {}) {
+  const box = document.getElementById("ask");
+  const input = document.getElementById("ask-field"), yesButton = document.getElementById("ask-yes"), noButton = document.getElementById("ask-no");
+  document.getElementById("ask-text").textContent = text;
+  yesButton.textContent = yes;
+  noButton.textContent = no ?? "";
+  noButton.hidden = no === null;
+  input.hidden = field === null;
+  input.value = field ?? "";
+  box.returnValue = "";
+  box.showModal();
+  // Something that cannot be undone starts on Cancel, so a stray Enter does no harm.
+  if (field !== null) input.select();
+  else (safe && no !== null ? noButton : yesButton).focus();
+  return new Promise((resolve) => box.addEventListener("close", () => {
+    const agreed = box.returnValue === "yes";
+    resolve(field === null ? agreed : agreed ? input.value : null);
+  }, { once: true }));
+}
+/** In place of the browser's confirm. `yes` names what happens, for example "Delete". */
+const sure = (text, yes = "OK") => askSite(text, { yes, safe: true });
+/** In place of the browser's prompt. */
+const typed = (text, value = "", yes = "OK") => askSite(text, { yes, field: value });
+/** In place of the browser's alert. */
+const notice = (text) => askSite(text, { no: null });
 
 document.getElementById("settings-form")?.addEventListener("change", ({ target }) => {
   saveSetting(target.name, target.value);
@@ -171,7 +230,7 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-privacy='hide']")) {
     const reply = await privacy({ op: "hide" }).catch(() => null);
-    if (!reply?.ok) return alert("That did not work. Please try again.");
+    if (!reply?.ok) return notice("That did not work. Please try again.");
     markChanged();
     location.reload();
   }

@@ -170,7 +170,7 @@ def test(browser):
     with g.expect_download() as download:
         g.click("#page-save")
     name = download.value.suggested_filename
-    ok("a page is saved with the title, chapter and page in its name", name.endswith("Chapter 3 - 3.png") and name.startswith(g.inner_text("#top p")), name)
+    ok("a page is saved with the title, chapter and page in its name", name.endswith("Chapter 3 - 3.png") and name.startswith(g.inner_text("#top h1")), name)
     g.click("#page-share")
     g.wait_for_function("window.shared")
     shared = g.evaluate("window.shared")

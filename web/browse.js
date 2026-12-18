@@ -73,14 +73,14 @@ document.addEventListener("click", async (e) => {
       if (reply.ok && (await reply.text()) === "0") return location.reload();
     }
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
     button.disabled = false;
   }
 });
 
 /* ---- saved searches: kept in Suwayomi, for every device ---- */
 actions.searchSave = async (button) => {
-  const name = prompt("Save this search as:", button.dataset.name || document.title);
+  const name = await typed("Save this search as:", button.dataset.name || document.title, "Save");
   if (!name?.trim()) return;
   await send("/api/searches", { action: "save", source: button.dataset.searchSave, name: name.trim(), query: location.search });
   location.reload();

@@ -673,7 +673,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     }
                     div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
                         @if manga.in_library {
-                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
+                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-yes="Remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
                         } @else {
                             @if !same.is_empty() {
                                 div id="already-there" class="w-full rounded-md bg-surface p-3 text-sm" {
@@ -945,11 +945,11 @@ pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden:
                 }
             }
             span class="flex items-center gap-2 px-2 text-muted" {
-                span class="if-marked text-highlight" title="Bookmarked" { (icon!("bookmark-fill")) }
-                span class="if-device" title="On this device" { (icon!("phone-fill")) }
-                span class="if-saved" title="On the server" { (icon!("hdd")) }
+                span class="if-marked text-highlight" role="img" aria-label="Bookmarked" title="Bookmarked" { (icon!("bookmark-fill")) }
+                span class="if-device" role="img" aria-label="On this device" title="On this device" { (icon!("phone-fill")) }
+                span class="if-saved" role="img" aria-label="On the server" title="On the server" { (icon!("hdd")) }
             }
-            button class=(BUTTON) data-toggle="read" aria-label="Toggle read" title="Toggle read" { (icon!("check2")) }
+            button class=(BUTTON) data-toggle="read" aria-label={ "Read: " (chapter.name) } aria-pressed=(chapter.is_read) title="Read or unread" { (icon!("check2")) }
             button class=(BUTTON) data-menu aria-label={ "More for " (chapter.name) } title="More" { (icon!("three-dots")) }
         }
     }

@@ -218,7 +218,7 @@ pub fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Ht
     html! {
         a class={ (TOGGLE) " min-h-10" @if state == Some(false) { " line-through" } } href=(view.cycled_tag(key)) data-replace aria-current=[state.map(|_| "true")] {
             @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
-            (label) @if let Some(count) = count { span class="text-xs tabular-nums opacity-70" { (count) } }
+            (label) @if let Some(count) = count { span class="text-xs tabular-nums" { (count) } }
         }
     }
 }

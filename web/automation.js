@@ -118,12 +118,12 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const button = e.target.closest("[data-feed-key]");
-  if (!button || (button.dataset.confirm && !confirm(button.dataset.confirm))) return;
+  if (!button || (button.dataset.confirm && !(await sure(button.dataset.confirm, button.dataset.yes)))) return;
   try {
     await send("/api/feeds", { op: button.dataset.feedKey });
     location.reload();
   } catch {
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
 });
 
@@ -149,7 +149,7 @@ document.getElementById("webhooks")?.addEventListener("click", async (e) => {
   if (!button) return;
   const row = button.closest("li");
   const op = button.dataset.webhook;
-  if (op === "remove" && !confirm("Remove this webhook?")) return;
+  if (op === "remove" && !(await sure("Remove this webhook?", "Remove"))) return;
   const result = row.querySelector(".webhook-result");
   button.disabled = true;
   try {
@@ -179,8 +179,8 @@ if (telegramSetup) {
   const act = (body) => telegram(body).then(() => location.reload(), showError);
   document.getElementById("telegram-check")?.addEventListener("click", () => act({ op: "token", token: document.getElementById("telegram-token").value }));
   document.getElementById("telegram-chat-save")?.addEventListener("click", () => act({ op: "chat", chat: document.getElementById("telegram-chat").value }));
-  document.getElementById("telegram-disconnect")?.addEventListener("click", () => {
-    if (confirm("Stop sending messages to Telegram? The bot itself stays as it is.")) act({ op: "disconnect" });
+  document.getElementById("telegram-disconnect")?.addEventListener("click", async () => {
+    if (await sure("Stop sending messages to Telegram? The bot itself stays as it is.", "Stop")) act({ op: "disconnect" });
   });
   // While waiting for Start: look again until it is connected or something went wrong.
   if (telegramSetup.dataset.state === "waiting") {
