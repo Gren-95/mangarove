@@ -76,6 +76,15 @@ def test(browser):
     # Nothing can be undone while they are out of sight
     ok("a category stays private while they are out of sight", g.evaluate(SEND, ["/api/category", {"op": "private", "id": CATEGORY, "on": False}]) == 403)
     ok("and no PIN can be set", g.evaluate(SEND, ["/api/privacy", {"op": "pin", "pin": "1"}]) == 403)
+    ok("nor can it be deleted, renamed or emptied, which would show its titles",
+       [g.evaluate(SEND, ["/api/category", body]) for body in ({"op": "delete", "id": CATEGORY}, {"op": "rename", "id": CATEGORY, "name": "x"},
+        {"op": "assign", "manga": PRIVATE[0], "id": CATEGORY, "on": False})] == [403, 403, 403])
+    g.goto(APP + "/settings")
+    shelf = g.evaluate(f"[...document.querySelectorAll('#categories li[data-id]')].map(li => +li.dataset.id)")
+    boxes = g.evaluate(f"[...document.querySelectorAll('#automation input[name=categories]')].map(i => [i.type, +i.value])")
+    ok("Settings leaves the private category out", CATEGORY not in shelf and [t for t, v in boxes if v == CATEGORY] in ([], ["hidden"]), (shelf, boxes))
+    g.goto(APP + f"/m/{MIXED + 1}/move/{PRIVATE[0]}")
+    ok("moving another title does not show a private one", "Out of sight" in g.inner_text("main") and not leaks(g.content(), names))
 
     # Showing them, without a PIN
     g.goto(APP + "/?q=")

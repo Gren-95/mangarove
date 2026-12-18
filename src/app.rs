@@ -19,7 +19,7 @@ pub const FOREVER: &str = "private, max-age=31536000, immutable";
 pub const PAGE_CACHE: &str = "private, max-age=604800, immutable";
 
 pub const CSP: &str = "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self'; img-src 'self' data:; \
-                   connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+                   connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
 pub struct App {
     pub api: Suwayomi,
@@ -246,6 +246,16 @@ pub fn is_open_address(listen: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn only_pictures_are_served_as_pictures() {
+        let kind = |mime: &str| super::picture(mime, "no-store", axum::body::Body::empty()).headers()["content-type"].to_str().unwrap().to_string();
+        assert_eq!(kind("image/PNG"), "image/png");
+        assert_eq!(kind("image/webp; q=1"), "image/webp");
+        for bad in ["image/svg+xml", "image/SVG+xml", "text/html", "image/x-icon; svg", ""] {
+            assert_eq!(kind(bad), "application/octet-stream", "{bad}");
+        }
+    }
+
+    #[test]
     fn only_addresses_other_machines_reach_are_open() {
         assert!(super::is_open_address("0.0.0.0:8080") && super::is_open_address("192.168.1.5:80") && super::is_open_address("[::]:8080"));
         assert!(!super::is_open_address("unix:/run/mangarove.sock") && !super::is_open_address("127.0.0.1:8080") && !super::is_open_address("localhost:8080"));
@@ -286,9 +296,24 @@ impl IntoResponse for Failure {
     }
 }
 
+/// Suwayomi's address for pages, without a user and password that may be in it.
+pub fn suwayomi_address_shown() -> String {
+    let address = SUWAYOMI_ADDRESS.get().map_or("", String::as_str);
+    match reqwest::Url::parse(address) {
+        Ok(mut url) => {
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url.to_string()
+        }
+        Err(_) => address.to_string(),
+    }
+}
+
 pub fn picture(mime: &str, cache: &'static str, body: Body) -> Response {
     // Sources are untrusted: never serve anything but an image from this origin.
-    let mime = if mime.starts_with("image/") && !mime.contains("svg") { mime } else { "application/octet-stream" };
+    const IMAGES: [&str; 5] = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"];
+    let lower = mime.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let mime = if IMAGES.contains(&lower.as_str()) { lower.as_str() } else { "application/octet-stream" };
     ([(header::CONTENT_TYPE, mime.to_string()), (header::CACHE_CONTROL, cache.to_string())], body).into_response()
 }
 

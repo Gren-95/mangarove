@@ -103,8 +103,11 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook]) -> Html {
+pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook], privacy: &crate::privacy::Privacy) -> Html {
     use crate::telegram::State as Bot;
+    // Private categories stay out of sight here too; chosen ones are kept as they are.
+    let shown: Vec<Category> = privacy.categories(categories.to_vec());
+    let categories = shown.as_slice();
     let state = telegram.state();
     let has_telegram = matches!(state, Bot::Server | Bot::Connected { .. });
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
@@ -197,6 +200,9 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                                     input type="checkbox" name="categories" value=(category.id) autocomplete="off" class="size-5 accent-brand" checked[config.categories.contains(&category.id)];
                                     (category.name)
                                 }
+                            }
+                            @for id in config.categories.iter().filter(|id| !categories.iter().any(|c| c.id == **id)) {
+                                input type="hidden" name="categories" value=(id);
                             }
                         }
                         p class="text-sm text-muted" { "Tick none to hear about the whole library." }

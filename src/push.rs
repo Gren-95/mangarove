@@ -101,12 +101,16 @@ impl Push {
 
     /// Whether a device may use this address: only a push service.
     pub fn is_allowed(&self, endpoint: &str) -> bool {
-        if self.extra.iter().any(|start| endpoint.starts_with(start.as_str())) {
+        // Read as the HTTP client will read it: a backslash, for one, counts as a slash.
+        let Ok(url) = reqwest::Url::parse(endpoint) else { return false };
+        if !url.username().is_empty() || url.password().is_some() {
+            return false;
+        }
+        if self.extra.iter().any(|start| url.as_str().starts_with(start.as_str())) {
             return true;
         }
-        let Some(rest) = endpoint.strip_prefix("https://") else { return false };
-        let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-        !host.contains(['@', ':']) && SERVICES.iter().any(|s| if s.starts_with('.') { host.ends_with(s) } else { host == *s })
+        let host = url.host_str().unwrap_or("");
+        url.scheme() == "https" && url.port().is_none() && SERVICES.iter().any(|s| if s.starts_with('.') { host.ends_with(s) } else { host == *s })
     }
 
     /// Adds a device, or names it again when it is known.
@@ -300,7 +304,8 @@ mod tests {
             assert!(push.is_allowed(good), "{good}");
         }
         for bad in ["http://fcm.googleapis.com/x", "https://evil.example/x", "https://fcm.googleapis.com.evil.example/x", "https://user@fcm.googleapis.com/x",
-                    "https://fcm.googleapis.com:8443/x", "https://push.apple.com.evil/x", "http://127.0.0.1:10/push/a", "http://192.168.1.1/"] {
+                    "https://fcm.googleapis.com:8443/x", "https://push.apple.com.evil/x", "http://127.0.0.1:10/push/a", "http://192.168.1.1/",
+                    "https://evil.com\\x.push.apple.com/a", "https://169.254.169.254\\.push.apple.com/", "http://127.0.0.1:9\\@x/push/a"] {
             assert!(!push.is_allowed(bad), "{bad}");
         }
         assert!(push.add("https://evil.example/x", "Chrome", 1).is_err());

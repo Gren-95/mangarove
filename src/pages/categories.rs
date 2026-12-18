@@ -56,12 +56,17 @@ pub async fn category(State(app): Shared, settings: crate::settings::Settings, h
     if !is_own_request(&headers) || !body.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    // A category leaves the private ones only while they are in sight.
-    if let CategoryChange::Private { on: false, .. } = body {
-        let privacy = app.privacy(&settings).await;
-        if privacy.exists() && !privacy.is_shown {
-            return StatusCode::FORBIDDEN.into_response();
-        }
+    // Private categories, and their titles, change only while they are in sight: deleting one, or
+    // taking a title out, would otherwise show its titles without the PIN.
+    let privacy = app.privacy(&settings).await;
+    let touches_hidden = match &body {
+        CategoryChange::Private { on: false, .. } => privacy.exists() && !privacy.is_shown,
+        CategoryChange::Rename { id, .. } | CategoryChange::Move { id, .. } | CategoryChange::Delete { id } | CategoryChange::Icon { id, .. } | CategoryChange::Private { id, .. } => privacy.hides_category(*id),
+        CategoryChange::Assign { manga, id, .. } => privacy.hides_category(*id) || privacy.hides(*manga),
+        CategoryChange::Create { .. } => false,
+    };
+    if touches_hidden {
+        return StatusCode::FORBIDDEN.into_response();
     }
     let result = match body {
         CategoryChange::Create { name } => app.api.create_category(name.trim()).await,
@@ -89,7 +94,8 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
             }
             @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
             ul class="mt-4" {
-                @for (i, category) in own.iter().enumerate() {
+                // Hidden ones keep their place in the count, so moving the others lands right.
+                @for (i, category) in own.iter().enumerate().filter(|(_, c)| !privacy.hides_category(c.id)) {
                     li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
                         button class=(BUTTON) data-pick-icon aria-label={ "Icon of " (category.name) } title="Choose an icon" {
                             @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }

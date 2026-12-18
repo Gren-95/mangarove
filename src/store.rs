@@ -83,7 +83,9 @@ pub fn write<T: Serialize>(file: &Path, value: &T) -> Result<(), String> {
 pub fn write_bytes(file: &Path, bytes: &[u8]) -> Result<(), String> {
     let partial = beside(file, ".part");
     let written = (|| {
-        let mut out = std::fs::File::create(&partial)?;
+        // Only Mangarove's user may read these: several hold keys and secrets.
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut out = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&partial)?;
         out.write_all(bytes)?;
         out.sync_all()?;
         std::fs::rename(&partial, file)?;
@@ -186,5 +188,14 @@ mod tests {
         std::fs::create_dir(beside(&file, ".part")).unwrap();
         assert!(write(&file, &Kept { name: "lost".into(), ..Kept::default() }).is_err());
         assert_eq!(read::<Kept>(&file, &KEPT).name, "safe");
+    }
+
+    #[test]
+    fn only_mangarove_may_read_what_it_keeps() {
+        use std::os::unix::fs::PermissionsExt;
+        let file = std::env::temp_dir().join(format!("mangarove-mode-{}", std::process::id()));
+        write_bytes(&file, b"secret").unwrap();
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o077, 0);
+        let _ = std::fs::remove_file(&file);
     }
 }

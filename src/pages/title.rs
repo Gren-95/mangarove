@@ -429,7 +429,8 @@ pub struct Change {
 }
 
 pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<Change>) -> Response {
-    if !is_own_request(&headers) || body.ids.is_empty() {
+    // Enough for every chapter of the longest titles; a body of millions is not one.
+    if !is_own_request(&headers) || body.ids.is_empty() || body.ids.len() > 20_000 {
         return StatusCode::BAD_REQUEST.into_response();
     }
     // A chapter is read or unread whichever group made it, so its copies change with it.

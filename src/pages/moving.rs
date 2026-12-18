@@ -70,8 +70,11 @@ pub async fn move_confirm(
     Path((old, new)): Path<(i64, i64)>,
     Query(search): Query<Search>,
 ) -> Result<Response, Failure> {
-    if let Some(page) = app.hidden(&settings, old).await {
-        return Ok(page);
+    // Neither side may be out of sight: the page names both.
+    for id in [old, new] {
+        if let Some(page) = app.hidden(&settings, id).await {
+            return Ok(page);
+        }
     }
     let (from, to) = move_pair(&app, old, new).await?;
     let plan = migrate::plan(&from.chapters.nodes, &to.chapters.nodes);
@@ -84,9 +87,13 @@ pub struct MoveBody {
     to: i64,
 }
 
-pub async fn move_manga(State(app): Shared, headers: HeaderMap, Json(body): Json<MoveBody>) -> Response {
+pub async fn move_manga(State(app): Shared, settings: Settings, headers: HeaderMap, Json(body): Json<MoveBody>) -> Response {
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
+    }
+    let privacy = app.privacy(&settings).await;
+    if privacy.hides(body.from) || privacy.hides(body.to) {
+        return StatusCode::NOT_FOUND.into_response();
     }
     let result = match move_pair(&app, body.from, body.to).await {
         Ok((_, to)) if to.chapters.nodes.is_empty() => Err("The new source has no chapters".into()),

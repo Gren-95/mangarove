@@ -217,7 +217,7 @@ impl Automation {
         let is_complete = matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED");
         if tells_finished && is_complete && Groups::of(&manga.meta).unread(&manga.chapters.nodes) == 0 {
             let title = crate::webhooks::Title { id: manga.id, title: manga.title.clone(), chapters: vec![] };
-            let event = crate::webhooks::Event::new("title_finished", format!("Read to its end: {}", manga.title)).with_titles(vec![title]);
+            let event = crate::webhooks::Event::new("title_finished", "A title was read to its end").with_titles(vec![title]);
             app.emit_as(event, saved.config.private_names).await;
         }
         let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::of(&manga.meta));

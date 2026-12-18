@@ -252,19 +252,17 @@ pub fn check_url(url: &str) -> Res<()> {
     }
 }
 
-fn host(url: &str) -> &str {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    // Without a user and password that may be in it.
-    let authority = authority.rsplit('@').next().unwrap_or("");
-    authority.strip_prefix('[').and_then(|a| a.split(']').next()).unwrap_or_else(|| authority.split(':').next().unwrap_or(""))
+/// The host as the HTTP client reads the address (a backslash counts as a slash, for one).
+fn host(url: &str) -> String {
+    reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_matches(['[', ']']).to_string())).unwrap_or_default()
 }
 
-/// Scheme, host and port, the rest left out: the path often holds a secret.
+/// Scheme, host and port, the rest left out: the path, and a user and password, often hold a secret.
 pub fn short(url: &str) -> String {
-    let (scheme, rest) = url.split_once("://").unwrap_or(("http", url));
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    format!("{scheme}://{}/…", authority.rsplit('@').next().unwrap_or(""))
+    match reqwest::Url::parse(url) {
+        Ok(u) => format!("{}://{}{}/…", u.scheme(), u.host_str().unwrap_or(""), u.port().map(|p| format!(":{p}")).unwrap_or_default()),
+        Err(_) => "an address/…".into(),
+    }
 }
 
 /// Addresses on this machine or the home network: allowed, as Home Assistant lives there, but
@@ -356,7 +354,7 @@ fn body(hook: &Hook, event: &Event, context: &Context, at: i64) -> (&'static str
         }
         Format::Discord => {
             let content: String = text(event, context, true).chars().take(2000).collect();
-            ("application/json", json!({ "username": "Mangarove", "content": content }).to_string())
+            ("application/json", json!({ "username": "Mangarove", "content": content, "allowed_mentions": { "parse": [] } }).to_string())
         }
         Format::Ntfy => ("text/plain; charset=utf-8", text(event, context, false)),
     }
@@ -420,6 +418,23 @@ mod tests {
     }
 
     #[test]
+    fn discord_never_pings_from_text_of_sources() {
+        let mut event = chapters_event();
+        event.titles[0].title = "@everyone <@&123>".into();
+        let (_, body) = body(&hook("https://x/", Format::Discord), &event, &context(), 0);
+        let value: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(value["allowed_mentions"], json!({ "parse": [] }));
+    }
+
+    #[test]
+    fn a_private_title_read_to_its_end_is_not_named() {
+        let event = Event::new("title_finished", "A title was read to its end").with_titles(vec![Title { id: 2, title: "Secret".into(), chapters: vec![] }]);
+        for format in [Format::Json, Format::Discord, Format::Ntfy] {
+            assert!(!body(&hook("https://x/", format), &event, &context(), 0).1.contains("Secret"));
+        }
+    }
+
+    #[test]
     fn the_json_body_has_a_version_links_and_no_private_names() {
         let (kind, body) = body(&hook("https://x/", Format::Json), &chapters_event(), &context(), 1_700_000_000);
         let value: Value = serde_json::from_str(&body).unwrap();
@@ -464,6 +479,8 @@ mod tests {
         assert_eq!(short("http://192.168.1.5:8123/api/webhook/secret"), "http://192.168.1.5:8123/…");
         assert!(is_local("http://192.168.1.5:8123/x") && is_local("http://homeassistant.local:8123/") && is_local("http://ha:8123/"));
         assert!(!is_local("https://ntfy.sh/topic") && !is_local("https://172.32.0.1/"));
+        // Read as the client reads it, not by splitting text.
+        assert!(is_local("http://127.0.0.1\\@example.com/") && short("http://127.0.0.1\\@example.com/x") == "http://127.0.0.1/…");
     }
 
     #[test]

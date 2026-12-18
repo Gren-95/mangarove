@@ -99,7 +99,7 @@ self.addEventListener("push", (e) => e.waitUntil((async () => {
     // Signed out, or the server is away: the plain message still says there is news.
   }
   if (note.count > 0) self.navigator.setAppBadge?.(note.count).catch(() => {});
-  const url = typeof note.url === "string" && note.url.startsWith("/") ? note.url : "/updates";
+  const url = typeof note.url === "string" && note.url.startsWith("/") && !note.url.startsWith("//") ? note.url : "/updates";
   await self.registration.showNotification(note.title, { body: note.body, icon: "/static/icon-192.png", tag: "new-chapters", data: { url } });
 })()));
 

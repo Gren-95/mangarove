@@ -196,6 +196,9 @@ async fn main() {
         .merge(pages::push::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
+        // Other sites may not load pictures and pages from here, nor keep a hold on its windows.
+        .layer(header(axum::http::HeaderName::from_static("cross-origin-resource-policy"), "same-origin"))
+        .layer(header(axum::http::HeaderName::from_static("cross-origin-opener-policy"), "same-origin"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
         .layer(header(header::CACHE_CONTROL, "private, no-cache"))
         .layer(CompressionLayer::new())

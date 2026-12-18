@@ -233,7 +233,12 @@ pub async fn cover(State(app): Shared, Path((key, id)): Path<(String, i64)>) -> 
         return denied();
     }
     match app.covers.get(&app.api, id).await {
-        Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
+        // Feed readers show covers on their own site.
+        Ok((mime, bytes)) => {
+            let mut reply = picture(&mime, "private, max-age=86400", bytes.into());
+            reply.headers_mut().insert("cross-origin-resource-policy", axum::http::HeaderValue::from_static("cross-origin"));
+            reply
+        }
         Err(_) => denied(),
     }
 }

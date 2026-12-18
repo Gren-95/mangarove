@@ -506,7 +506,7 @@ pub fn failure(cause: &str) -> Html {
                 Why::SuwayomiDown => {
                     p class="text-muted" {
                         "Mangarove reads everything through Suwayomi, and asked it at "
-                        code class="break-all text-fg" { (crate::app::SUWAYOMI_ADDRESS.get().map_or("", String::as_str)) }
+                        code class="break-all text-fg" { (crate::app::suwayomi_address_shown()) }
                         " without an answer. Usually:"
                     }
                     ul class="list-disc space-y-1 pl-5 text-sm text-muted" {

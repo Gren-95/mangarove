@@ -56,6 +56,12 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
                 return Redirect::to(&format!("/r/{current}")).into_response();
             }
             let explained = explain(&app, id, cause).await;
+            // The explanation names the title: not one that is out of sight.
+            if let Some(manga) = &explained.manga {
+                if let Some(page) = app.hidden(&settings, manga.id).await {
+                    return page;
+                }
+            }
             (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], chapter_failure(&explained)).into_response()
         }
     }
@@ -68,6 +74,11 @@ pub async fn reader_part(State(app): Shared, settings: Settings, Path(id): Path<
         Ok((_, html)) => html.into_response(),
         Err(Failure(cause)) => {
             let explained = explain(&app, id, cause).await;
+            if let Some(manga) = &explained.manga {
+                if app.hides_picture(&settings, manga.id).await {
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+            }
             (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], part_failure(&explained)).into_response()
         }
     }

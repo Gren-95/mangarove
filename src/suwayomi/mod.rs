@@ -42,8 +42,13 @@ pub struct Suwayomi {
 }
 
 fn unreachable(error: reqwest::Error) -> String {
-    format!("{}{error}", crate::failure::UNREACHABLE)
+    // Without the address: it can hold a user and password.
+    format!("{}{}", crate::failure::UNREACHABLE, error.without_url())
 }
+
+/// The biggest picture read from Suwayomi. A broken or hostile source could otherwise send one
+/// larger than the memory of the container.
+const MOST_PICTURE_BYTES: usize = 64 << 20;
 
 impl Suwayomi {
     pub fn new(base: String, login: Option<login::Login>) -> Self {
@@ -103,15 +108,29 @@ impl Suwayomi {
     }
 
     pub async fn bytes(&self, path: &str) -> Res<(String, axum::body::Bytes)> {
+        // Only Suwayomi's own paths: anything else could send its login to another host.
+        if !path.starts_with('/') || path.starts_with("//") || path.contains('\\') {
+            return Err("Suwayomi gave an address that is not its own".into());
+        }
         let url = format!("{}{path}", self.base);
-        let reply = self.send(|| self.http.get(&url)).await?.error_for_status().map_err(|e| e.to_string())?;
+        let mut reply = self.send(|| self.http.get(&url)).await?.error_for_status().map_err(|e| e.without_url().to_string())?;
+        if reply.content_length().is_some_and(|n| n > MOST_PICTURE_BYTES as u64) {
+            return Err("The picture is too big".into());
+        }
         let mime = reply
             .headers()
             .get("content-type")
             .and_then(|v| v.to_str().ok())
             .unwrap_or("image/jpeg")
             .replace("image/jpg", "image/jpeg");
-        Ok((mime, reply.bytes().await.map_err(|e| e.to_string())?))
+        let mut body = Vec::new();
+        while let Some(chunk) = reply.chunk().await.map_err(|e| e.without_url().to_string())? {
+            if body.len() + chunk.len() > MOST_PICTURE_BYTES {
+                return Err("The picture is too big".into());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok((mime, body.into()))
     }
 }
 
