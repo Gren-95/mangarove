@@ -72,14 +72,38 @@ def test(browser):
     g.wait_for_function("document.getElementById('count').textContent.startsWith('4 ')")
     top = g.evaluate("document.querySelectorAll('.page')[3].getBoundingClientRect().top")
     ok("it goes to the top of that page", opened(g) == "" and abs(top) < 2, top)
-    bars(g)
-    g.click("#count")
+    g.keyboard.press("g")
     g.fill("#jump-to", "99")
     g.keyboard.press("Enter")
     g.wait_for_function("document.getElementById('count').textContent.startsWith('5 ')")
     ok("a page past the end goes to the last", True)
     g.evaluate("scrollTo(0, document.querySelectorAll('.page')[1].offsetTop + 300)")
     g.wait_for_timeout(200)
+
+    # The chapters drawer, from the page count
+    phone = browser.page(390, 844)
+    phone.goto(APP + f"/r/{CHAPTER}")
+    reader_ready(phone)
+    phone.click("#count")
+    ok("the page count opens the chapters drawer", opened(phone) == "chapters-drawer" and "page 1 of 5" in phone.inner_text("#drawer-where"))
+    hrefs = phone.evaluate("[...document.querySelectorAll('#drawer-toc a')].map(a => +a.getAttribute('href').split('/').pop())")
+    ok("newest at the top", hrefs == sorted(hrefs, reverse=True) and len(hrefs) > 10, hrefs[:3])
+    current = phone.locator("#drawer-toc a[aria-current]")
+    within = "(() => { const list = document.getElementById('drawer-toc').getBoundingClientRect(); const a = document.querySelector('#drawer-toc a[aria-current]').getBoundingClientRect(); return a.top >= list.top && a.bottom <= list.bottom })()"
+    phone.wait_for_function(within, timeout=3000)
+    box = phone.evaluate(within)
+    ok("opened at the chapter being read, marked", current.get_attribute("href") == f"/r/{CHAPTER}" and box)
+    phone.click("#chapters-drawer [data-open=page]")
+    ok("and a page can be gone to from there", opened(phone) == "page" and phone.input_value("#jump-to") == "1")
+    phone.keyboard.press("Escape")
+    phone.click("#count")
+    other = MIXED * 10000 + 10
+    phone.click(f"#drawer-toc a[href='/r/{other}']")
+    phone.wait_for_url(f"**/r/{other}")
+    reader_ready(phone)
+    ok("tapping a chapter opens it in place", phone.evaluate("history.length") <= 2)
+    phone.keyboard.press("c")
+    ok("c opens the drawer too", opened(phone) == "chapters-drawer")
 
     # Zoom, keeping the place
     base = strip_width(g)
@@ -140,8 +164,7 @@ def test(browser):
     # Saving and sharing one page
     g.evaluate("scrollTo(0, document.querySelectorAll('.page')[2].offsetTop + 100)")
     g.wait_for_function("document.getElementById('count').textContent.startsWith('3 ')")
-    bars(g)
-    g.click("#count")
+    g.keyboard.press("g")
     with g.expect_download() as download:
         g.click("#page-save")
     name = download.value.suggested_filename

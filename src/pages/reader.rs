@@ -214,17 +214,18 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
 }
 
 pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
+    // Newest first, as on the page of the title. In the side list of wide screens, and in the drawer.
+    let choice = Groups::of(&manga.meta);
+    let chapter_links = html! {
+        @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
+            a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
+        }
+    };
     document(&manga.title, &["reader.js"], "", frame, html! {
         // Sits in the empty margin of wide screens, so the pages do not move.
         aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
             a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
-            nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" {
-                // Newest first, as on the page of the title.
-                @let choice = Groups::of(&manga.meta);
-                @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
-                    a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
-                }
-            }
+            nav id="toc" aria-label="Chapters" class="flex-1 overflow-y-auto p-3 text-sm" { (chapter_links) }
         }
         header id="top" class="bar top-0 border-b xl:pl-62" {
             a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label="Back" { (icon!("arrow-left")) }
@@ -267,7 +268,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
             a id="prev" class=(BUTTON) aria-label="Previous chapter" { (icon!("arrow-left")) }
             div class="flex flex-1 justify-center" {
-                button id="count" class={ (BUTTON) " tabular-nums" } data-open="page" aria-label="Page: go to, save or share" title="Go to page (g)" {}
+                button id="count" class={ (BUTTON) " tabular-nums" } data-open="chapters-drawer" aria-label="Chapters and pages" title="Chapters (c)" {}
             }
             a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
         }
@@ -280,6 +281,18 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         }
         // How far into the chapter, when chosen in the settings. Stays while the bars hide.
         div id="progress" aria-hidden="true" { div {} }
+        // The chapters, from the page count: newest at the top, opened at the one being read.
+        dialog id="chapters-drawer" class="drawer" aria-labelledby="drawer-title" {
+            div class="drawer-head" {
+                div class="min-w-0 flex-1" {
+                    h2 id="drawer-title" class="truncate font-bold" { (manga.title) }
+                    p id="drawer-where" class="truncate text-xs text-muted" {}
+                }
+                button class=(BUTTON) data-open="page" title="Go to a page, save or share it (g)" { "Page" }
+                button class=(BUTTON) data-close aria-label="Close" { (icon!("x-lg")) }
+            }
+            nav id="drawer-toc" aria-label="Chapters" class="drawer-list text-sm" { (chapter_links) }
+        }
         // Dims and warms the pages, as chosen in the settings; the bars stay as they are.
         div id="shade" aria-hidden="true" {}
         (dialog("page", "Page", html! {
@@ -308,13 +321,14 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
 }
 
 /// The reader's keys, for the list opened with `?`. Keep in step with web/reader.js.
-const KEYS: [(&[&str], &str); 11] = [
+const KEYS: [(&[&str], &str); 12] = [
     (&["n", "→"], "Next chapter"),
     (&["p", "←"], "Previous chapter"),
     (&["Space", "↓"], "Scroll down"),
     (&["+", "−", "0"], "Zoom in, out, back"),
     (&["s"], "Scroll by itself, or stop"),
     (&["+", "−"], "While scrolling by itself: faster, slower"),
+    (&["c"], "Chapters"),
     (&["g"], "Go to a page"),
     (&["f"], "Full screen"),
     (&["b"], "Bookmark the chapter"),

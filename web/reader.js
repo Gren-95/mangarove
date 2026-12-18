@@ -238,12 +238,13 @@ function locate() {
     }
     showKept();
     $("mark").toggleAttribute("data-marked", "marked" in part.dataset);
-    const toc = $("toc");
-    toc.querySelector("[aria-current]")?.removeAttribute("aria-current");
-    const entry = toc.querySelector(`[href="/r/${id}"]`);
-    if (entry) {
-      entry.setAttribute("aria-current", "page");
-      toc.scrollTop = entry.offsetTop - toc.offsetTop - toc.clientHeight / 3;
+    for (const list of [$("toc"), $("drawer-toc")]) {
+      list.querySelector("[aria-current]")?.removeAttribute("aria-current");
+      const entry = list.querySelector(`[href="/r/${id}"]`);
+      if (entry) {
+        entry.setAttribute("aria-current", "page");
+        list.scrollTop = entry.offsetTop - list.offsetTop - list.clientHeight / 3;
+      }
     }
   }
   if (setting("progress") === "on") {
@@ -320,12 +321,13 @@ addEventListener("keydown", (e) => {
   if (isPlus || e.key === "-") zoomStep(isPlus ? 1 : -1);
   if (e.key === "0") setZoom(1);
   if (e.key === "f" && !$("full").hidden) toggleFull();
-  if (e.key === "g") $("count").click();
+  if (e.key === "g") openPage();
+  if (e.key === "c") $("count").click();
   if (e.key === "b") $("mark").click();
   if (e.key === "?") $("keys").showModal();
 });
 // Replace instead of adding history entries, so one step back always leaves the reader.
-for (const holder of ["bottom", "toc"]) $(holder).addEventListener("click", (e) => {
+for (const holder of ["bottom", "toc", "drawer-toc"]) $(holder).addEventListener("click", (e) => {
   const link = e.target.closest("a[href]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
@@ -503,7 +505,23 @@ function fileOfPage() {
   });
 }
 const canShareFiles = !!navigator.canShare && navigator.canShare({ files: [new File([""], "page.jpg", { type: "image/jpeg" })] });
+// The drawer opens at the chapter being read, with where in it.
 $("count").addEventListener("click", () => {
+  $("drawer-where").textContent = part ? `${part.dataset.name}, page ${page + 1} of ${shownPages().length}` : "";
+  // Focus on the chapter being read, not on the first button: Tab and the keys go on from there.
+  requestAnimationFrame(() => {
+    const current = $("drawer-toc").querySelector("[aria-current]");
+    current?.scrollIntoView({ block: "center" });
+    current?.focus({ preventScroll: true });
+  });
+});
+function openPage() {
+  document.querySelector("dialog[open]")?.close();
+  fillPage();
+  $("page").showModal();
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-open=page]")) fillPage(); });
+function fillPage() {
   const field = $("jump-to");
   field.max = shownPages().length;
   field.value = page + 1;
@@ -514,7 +532,7 @@ $("count").addEventListener("click", () => {
   pageFile = null;
   if (canShareFiles) { pageFile = fileOfPage(); pageFile.catch(() => {}); }
   setTimeout(() => field.select());
-});
+}
 $("jump").addEventListener("submit", (e) => {
   e.preventDefault();
   const wanted = Math.round(+$("jump-to").value);

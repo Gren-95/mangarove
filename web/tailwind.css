@@ -223,6 +223,17 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     .cal-day.today { box-shadow: inset 0 3px 0 var(--color-brand); }
     .cal-day:not(.today) .cal-none { display: none; }
   }
+  /* The chapters drawer in the reader: from the bottom, as tall as it needs, up to most of the screen. */
+  dialog.drawer { width: min(36rem, 100vw); max-width: 100vw; max-height: 80dvh; margin: auto auto 0; padding: 0; overflow: hidden;
+    border-bottom: 0; border-radius: 14px 14px 0 0; }
+  dialog.drawer[open] { display: flex; flex-direction: column; }
+  .drawer-head { display: flex; align-items: center; gap: .25rem; padding: .75rem .5rem .5rem 1.25rem; border-bottom: 1px solid var(--color-line); }
+  .drawer-list { overflow-y: auto; overscroll-behavior: contain; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom)); }
+  .drawer-list .side-link[aria-current] { background: var(--color-raised); color: var(--color-fg); font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.drawer[open] { animation: drawer-up .18s ease-out; }
+    @keyframes drawer-up { from { transform: translateY(40%); opacity: 0; } }
+  }
   /* The reader's bookmark, keep and full screen: icons in the bar, with words in the settings. */
   .action-label { display: none; }
   #reader-actions .action-label { display: inline; }
@@ -259,6 +270,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 
 /* Outside the layers on purpose: these states must win over the utility classes in the HTML. */
 .chapter[data-read] .name, .chapter-link[data-read] { color: var(--color-muted); font-weight: 400; }
+#drawer-toc .chapter-link[aria-current] { color: var(--color-fg); font-weight: 700; }
 .chapter[data-read] [data-toggle] { color: var(--color-brand); }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }
