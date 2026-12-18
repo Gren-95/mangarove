@@ -1,5 +1,31 @@
 # Changes
 
+## 0.22.0
+
+- **Notes between chapters:** chapters such as 45.5, and chapter 0, are often only a note (a break,
+  a delay, a teaser). Settings > Automation > Chapters can leave them out once a later chapter is
+  out or the title is finished: Only notes (short ones, or named as such; side stories and
+  prologues stay) or All of them. They stop counting as unread, are skipped by Continue, the
+  reader and downloading ahead, and wait behind "Show them" in the list. Nothing is marked read in
+  Suwayomi, and a title can always list them.
+- **E-readers:** Settings > E-readers shows the address of Suwayomi's catalogue for e-readers (OPDS)
+  and Suwayomi's settings for it, and signs Suwayomi in to KOReader sync, with the rules for when
+  progress differs. Opening a chapter takes KOReader's page, or asks. A new "E-ink screen" setting
+  for this device: a black-on-white Paper theme, no animations, larger buttons, paged reading and
+  grey pages in the size of the screen. See docs/e-readers.md.
+- **Accessibility:** the site's own dialogs replace the browser's alerts and questions, focus goes
+  back where it was after a dialog or an action, changes are announced ("marked as read"), every
+  button has a name, focus rings are visible in every theme, a skip link, reduced motion is
+  respected, and pages reflow at 320 pixels and 200% text. A new test checks names, contrast,
+  focus, reflow and dialogs on 17 pages.
+- **Documentation:** a short README with screenshots, and the rest in `docs/`: install, reverse
+  proxy (Caddy, nginx, Traefik with Authelia or Authentik), every setting, features, offline,
+  automation, development and troubleshooting. One command makes the screenshots again, from
+  made-up titles only.
+- **Security:** the cookie that shows private titles is Secure over HTTPS; links built without
+  `PUBLIC_URL` take only a plain host; the image installs Debian's security fixes; and weekly checks
+  run `cargo audit`, `cargo deny` and an image scan.
+
 ## 0.21.0
 
 - **Sources without Suwayomi's own page:** Browse > Add sources lists everything your repositories
