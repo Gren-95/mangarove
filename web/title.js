@@ -328,9 +328,11 @@ async function refreshAbout(linked) {
 }
 const discussion = document.getElementById("discussion");
 if (discussion) {
-  const load = async (query = "") => {
+  // A look up saves a match and sends the name to AniList, so it is a POST that only this site can make.
+  const load = async (look = null) => {
     try {
-      const reply = await fetch(discussion.dataset.src + query);
+      const reply = await fetch(discussion.dataset.src, look && {
+        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(look) });
       if (!reply.ok) throw new Error(reply.status);
       discussion.innerHTML = await reply.text();
       refreshAbout(discussion.querySelector("[data-linked]")?.dataset.linked ?? "");
@@ -341,8 +343,8 @@ if (discussion) {
   discussion.addEventListener("click", async (e) => {
     const button = e.target.closest("button");
     if (!button) return;
-    if ("anilistFind" in button.dataset) return load("?find=1");
-    if ("anilistChoose" in button.dataset) return load("?find=1&choose=1");
+    if ("anilistFind" in button.dataset) return load({});
+    if ("anilistChoose" in button.dataset) return load({ choose: "1" });
     if ("anilistRetry" in button.dataset) return load();
     if ("anilist" in button.dataset) {
       button.disabled = true;
@@ -357,7 +359,7 @@ if (discussion) {
   });
   discussion.addEventListener("submit", (e) => {
     e.preventDefault();
-    load(`?find=1&q=${encodeURIComponent(new FormData(e.target).get("q"))}`);
+    load({ q: new FormData(e.target).get("q") });
   });
   // Only once its tab is open: nothing is asked of AniList for a title nobody looks at.
   let isLoaded = false;

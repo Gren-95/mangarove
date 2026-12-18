@@ -117,18 +117,18 @@ impl Details {
             score: r["score"].as_i64().unwrap_or(0),
             helpful: r["rating"].as_i64().unwrap_or(0),
             rated: r["ratingAmount"].as_i64().unwrap_or(0),
-            url: text(&r["siteUrl"]),
+            url: on_anilist(text(&r["siteUrl"])),
             user: text(&r["user"]["name"]),
         });
         let threads = data["Page"]["threads"].as_array().into_iter().flatten().take(THREADS).map(|t| Thread {
             title: text(&t["title"]),
             replies: t["replyCount"].as_i64().unwrap_or(0),
-            url: text(&t["siteUrl"]),
+            url: on_anilist(text(&t["siteUrl"])),
             at: t["repliedAt"].as_i64().or(t["createdAt"].as_i64()).unwrap_or(0),
         });
         Self {
             id: media["id"].as_i64().unwrap_or(0),
-            url: text(&media["siteUrl"]),
+            url: on_anilist(text(&media["siteUrl"])),
             score: media["averageScore"].as_i64(),
             popularity: media["popularity"].as_i64(),
             // Only links to AniList itself.
@@ -555,6 +555,11 @@ impl AniList {
         let around = linked.iter().flat_map(|(_, info)| info.related.iter().chain(&info.similar));
         around.map(|r| &r.title.names).find(|names| names.iter().any(|n| key(n) == wanted)).cloned().unwrap_or_default()
     }
+}
+
+/// Only links to AniList itself, whatever an answer says.
+fn on_anilist(url: String) -> String {
+    if url.starts_with("https://anilist.co/") { url } else { String::new() }
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use crate::library::View;
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use axum::{
-    extract::{Path, Query, RawQuery, State},
+    extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -27,7 +27,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/chapters", post(chapters))
         .route("/api/note", post(set_note))
         .route("/api/groups", post(set_groups))
-        .route("/m/{id}/anilist", get(discussion))
+        // Looking up, which saves a match and sends the name to AniList, only by POST from this site.
+        .route("/m/{id}/anilist", get(discussion).post(find_on_anilist))
         .route("/m/{id}/anilist/about", get(about_anilist))
         .route("/api/anilist", post(set_anilist))
         .route("/r/{id}/source", get(chapter_at_source))
@@ -87,8 +88,19 @@ pub struct Look {
 }
 
 /// The discussion section of a title, fetched by web/title.js so AniList never holds the page up.
-pub async fn discussion(State(app): Shared, settings: Settings, Path(id): Path<i64>, Query(look): Query<Look>) -> Result<Response, Failure> {
-    if app.privacy(&settings).await.hides(id) || !app.automation.config().await.anilist {
+pub async fn discussion(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+    discussion_of(&app, &settings, id, Look { find: false, q: String::new(), choose: false }).await
+}
+
+pub async fn find_on_anilist(State(app): Shared, settings: Settings, headers: HeaderMap, Path(id): Path<i64>, Json(look): Json<Look>) -> Result<Response, Failure> {
+    if !is_own_request(&headers) {
+        return Ok(StatusCode::BAD_REQUEST.into_response());
+    }
+    discussion_of(&app, &settings, id, Look { find: true, ..look }).await
+}
+
+async fn discussion_of(app: &App, settings: &Settings, id: i64, look: Look) -> Result<Response, Failure> {
+    if app.privacy(settings).await.hides(id) || !app.automation.config().await.anilist {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
     let manga = app.api.manga(id).await?;
