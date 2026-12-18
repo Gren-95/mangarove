@@ -147,7 +147,9 @@ pub async fn manga(
         None => kept,
     };
     let source_tags = source_tag_links(&app, &manga).await;
-    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), &app.frame(settings).await).into_response())
+    let plan = app.calendar.lock().unwrap().clone();
+    let next = plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
+    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -282,7 +284,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 /// Tags shown on the title page before "Show all".
 pub const TAGS_AT_FIRST: usize = 8;
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, frame: &Frame) -> Html {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::of(&manga.meta);
     let all_groups = groups::all(chapters);
@@ -323,6 +325,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             p class="mt-1 text-sm text-muted" {
                                 (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) " " (source_dot(source_status)) }
                             }
+                            @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm text-muted" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
                         }
                     }
                     // Visible without opening anything; a tag opens the library with it.

@@ -7,6 +7,7 @@ mod automation;
 mod batch;
 mod browse;
 mod cached;
+mod calendar;
 mod chapters;
 mod decode;
 mod extensions;
@@ -106,6 +107,7 @@ async fn main() {
         feed_key: feeds::Key::new(data.join("feed-key")),
         keeper: privacy::Keeper::new(data.join("privacy-key")),
         webhooks: Arc::new(webhooks::Webhooks::new(data.join("webhooks.json"))),
+        calendar: Mutex::default(),
         places: places::Places::new(data.join("chapters.json")),
         api,
     });
@@ -116,6 +118,18 @@ async fn main() {
     });
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
+    // The calendar's estimates, worked out again every hour.
+    tokio::spawn({
+        let app = app.clone();
+        async move {
+            loop {
+                if let Err(cause) = app.make_calendar().await {
+                    eprintln!("calendar: {cause}");
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        }
+    });
     moves::Moves::wake(app.clone()); // carries on with a list left by a restart
     tokio::spawn({
         let app = app.clone();
@@ -162,6 +176,7 @@ async fn main() {
         .merge(pages::settings::routes())
         .merge(pages::feeds::routes())
         .merge(pages::privacy::routes())
+        .merge(pages::calendar::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

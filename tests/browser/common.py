@@ -15,6 +15,7 @@ SHOTS = os.environ.get("SHOTS", "")                        # a folder: also save
 LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS, BORDERED = 1, 2, 3, 4, 5, 6, 7, 8
 NOT_IN_LIBRARY = 41
 LIBRARY_SIZE = 40
+WEEKLY = 11  # comes out every week, the last chapter a week ago
 READING, FINISHED, LATER = 1, 2, 3
 
 results = []

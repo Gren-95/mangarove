@@ -68,6 +68,11 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     }
                     }
                     div data-unit {
+                    h3 class="mt-4 text-sm font-semibold" { "Expected and released chapters, as a calendar" }
+                    (address("calendar.ics"))
+                    p class="mt-1 text-xs text-muted" { "Subscribe to it in Google Calendar, Apple Calendar or Thunderbird. " code { "?category=<id>" } " works here too." }
+                    }
+                    div data-unit {
                     h3 class="mt-4 text-sm font-semibold" { "Status for dashboards, as JSON" }
                     (address("status.json"))
                     }

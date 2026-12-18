@@ -107,6 +107,7 @@ pub enum Place {
     Device,
     Downloads,
     Manga,
+    Calendar,
 }
 
 /// What every page needs around its content: titles per category and this device's settings.
@@ -173,6 +174,7 @@ pub fn place_link(key: &str) -> (&'static str, &'static str, Html, Place) {
         "bookmarks" => (icon!("bookmark"), Place::Bookmarks),
         "downloads" => (icon!("download"), Place::Downloads),
         "device" => (icon!("phone"), Place::Device),
+        "calendar" => (icon!("calendar3"), Place::Calendar),
         _ => (icon!("compass"), Place::Browse),
     };
     (label, path, icon, place)

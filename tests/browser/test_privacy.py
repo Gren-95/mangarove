@@ -8,7 +8,7 @@ CATEGORY = 2  # every fourth title from 2 is in it, MIXED among them
 PRIVATE = list(range(2, LIBRARY_SIZE + 1, 4))
 SEND = "([url, body]) => fetch(url, {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify(body)}).then(r => r.status)"
 PAGES = ["/", f"/?cat={CATEGORY}", "/?cat=1", "/updates", "/updates?unread=1", "/updates/status", "/history", "/bookmarks",
-         "/downloads", "/downloads/list", "/move?titles=1,2,6", "/moves", "/moves/list", "/settings", "/offline"]
+         "/downloads", "/downloads/list", "/calendar", "/move?titles=1,2,6", "/moves", "/moves/list", "/settings", "/offline"]
 
 
 def leaks(html, names):

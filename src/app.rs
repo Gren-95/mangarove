@@ -54,6 +54,8 @@ pub struct App {
     /// Showing private categories: the signing key and the PIN.
     pub keeper: crate::privacy::Keeper,
     pub webhooks: Arc<crate::webhooks::Webhooks>,
+    /// Expected chapters, worked out in the background.
+    pub calendar: Mutex<Option<Arc<crate::calendar::Plan>>>,
 }
 
 impl App {
@@ -85,6 +87,25 @@ impl App {
         frame.downloads = self.queue_count().await;
         frame.privacy = privacy;
         frame
+    }
+
+    /// The estimates as last worked out; the first time, they are worked out now.
+    pub async fn calendar(&self) -> Arc<crate::calendar::Plan> {
+        let known = self.calendar.lock().unwrap().clone();
+        match known {
+            Some(plan) => plan,
+            None => self.make_calendar().await.unwrap_or_default(),
+        }
+    }
+
+    /// Works the estimates out again from every chapter of the library.
+    pub async fn make_calendar(&self) -> Result<Arc<crate::calendar::Plan>, String> {
+        let (chapters, cards) = tokio::try_join!(self.api.dated_chapters(), self.cards())?;
+        let titles: Vec<(i64, String, i64)> = cards.iter().map(|c| (c.id, c.status.clone(), c.in_library_at.parse().unwrap_or(0))).collect();
+        let now = jiff::Timestamp::now().as_second();
+        let plan = Arc::new(tokio::task::spawn_blocking(move || crate::calendar::plan(&chapters, &titles, &jiff::tz::TimeZone::system(), now)).await.map_err(|e| e.to_string())?);
+        *self.calendar.lock().unwrap() = Some(plan.clone());
+        Ok(plan)
     }
 
     /// What webhooks need to know: the site, categories of titles, and which are private.

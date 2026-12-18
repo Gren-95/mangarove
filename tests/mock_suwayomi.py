@@ -45,6 +45,7 @@ AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak",
 # Titles with a role in the tests; tests/browser/fixtures.py names the same numbers.
 LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS, BORDERED = 1, 2, 3, 4, 5, 6, 7, 8
 ODD_NAME = 12     # a title whose name needs escaping
+WEEKLY = 11       # a title whose chapters come out every week, the last one a week ago
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
 COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
@@ -88,6 +89,8 @@ def build():
             if mid == DUPLICATE_NUMBERS and n in (3, 4):
                 number = 3.0  # two groups released chapter 3
             uploaded = added + n * DAY // 2
+            if mid == WEEKLY:
+                uploaded = NOW - (count - n + 1) * 7 * DAY
             # The last three of each title came in one check, as Suwayomi stamps them.
             fetched = added + 60 if n < count - 2 or mid > 20 else NOW - mid * 600
             chapters[cid] = {

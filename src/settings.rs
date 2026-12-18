@@ -85,13 +85,14 @@ pub const PER_TITLE: [&str; 2] = ["width", "gap"];
 const LAYOUT_COOKIE: &str = "mangarove_layout";
 
 /// Places in the sidebar after the library, in their first order: key, label and address.
-pub const PLACES: [(&str, &str, &str); 6] = [
+pub const PLACES: [(&str, &str, &str); 7] = [
     ("browse", "Browse", "/browse"),
     ("updates", "Updates", "/updates"),
     ("history", "History", "/history"),
     ("bookmarks", "Bookmarks", "/bookmarks"),
     ("downloads", "Downloads", "/downloads"),
     ("device", "On this device", "/offline"),
+    ("calendar", "Calendar", "/calendar"),
 ];
 
 pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -115,7 +116,7 @@ pub enum Start {
 }
 
 /// Places that make sense to open on.
-pub const START_PLACES: [&str; 5] = ["browse", "updates", "history", "bookmarks", "device"];
+pub const START_PLACES: [&str; 6] = ["browse", "updates", "history", "bookmarks", "device", "calendar"];
 
 impl Start {
     fn parse(value: &str) -> Self {

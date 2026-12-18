@@ -36,6 +36,10 @@ people, run one Suwayomi and one Mangarove for each.
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
 - **Updates.** New chapters by day, and a button to check for more.
+- **Calendar.** What came out lately, and when the next chapter of each title is likely to come:
+  estimated from earlier releases, as "every Friday" when it is regular, "around 20 December"
+  when it is rough. Titles that are late are listed apart. Also on each title's page, and as a
+  calendar feed.
 - **Private categories.** For a shared screen: titles in a private category stay out of every page,
   list, feed and message until "Show private" in the menu, for this visit or some minutes, with an
   optional PIN. The server leaves them out. It keeps things out of sight and is no protection:
@@ -148,6 +152,9 @@ reading; Make a new one ends the old address.
 
 - `updates.xml`: new chapters as an Atom feed. `?group=1` makes one entry of the chapters of a title
   that came together; `?category=<id>` keeps one category. It sends `ETag` and `Last-Modified`.
+- `calendar.ics`: released and expected chapters for calendar apps, from four weeks back to eight
+  ahead, as whole day events without reminders. An expected chapter keeps its event ID, so it moves
+  when the estimate changes and becomes the real chapter once it is out. `?category=<id>` works too.
 - `status.json`: numbers for dashboards. Fields (they only change with a new `version`):
   `version`, `suwayomi` (answers), `titles`, `unread_chapters`, `titles_with_unread`, `new_today`,
   `downloads_waiting`, `downloads_failed`, `failing_titles`, `last_check` (time or null),

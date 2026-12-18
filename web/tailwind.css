@@ -176,6 +176,22 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     /* Its text moves when the buttons hide; the browser must not scroll to follow it. */
     overflow-anchor: none; }
   /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */
+  /* The calendar: a week on each row on large screens, a list of days with something on phones. */
+  .days { display: grid; gap: .5rem; }
+  .days .weekday { display: none; }
+  .day { padding: .5rem .75rem; border-radius: 8px; background: var(--color-surface); }
+  .day.empty { display: none; }
+  .day.today { outline: 2px solid var(--color-brand); }
+  .day-name { font-size: .875rem; font-weight: 700; margin-bottom: .25rem; }
+  .day .item { padding: .25rem 0; font-size: .875rem; }
+  .day .released a::before { content: "✓ "; color: var(--color-muted); font-weight: 400; }
+  .day .expected { border-left: 3px solid var(--color-brand); padding-left: .5rem; }
+  .day.past { opacity: .8; }
+  @media (width >= 64rem) {
+    .days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .days .weekday { display: block; font-size: .75rem; color: var(--color-muted); text-align: center; }
+    .day, .day.empty { display: block; min-height: 7rem; }
+  }
   .gap-note { display: grid; justify-items: center; gap: .75rem; padding: 2.5rem 1rem; text-align: center; color: var(--color-muted); }
   .end { display: grid; place-content: center; justify-items: center; gap: 1.25rem; min-height: 50svh; padding: 2rem 1rem;
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); text-align: center; }

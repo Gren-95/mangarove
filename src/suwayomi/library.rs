@@ -226,6 +226,14 @@ impl Suwayomi {
         parse(&data["chapters"]["nodes"])
     }
 
+    /// Every chapter of the library with its dates, for the calendar.
+    pub async fn dated_chapters(&self) -> Res<Vec<crate::calendar::Dated>> {
+        let data = self
+            .gql("{chapters(filter:{inLibrary:{equalTo:true}}){nodes{id mangaId name chapterNumber uploadDate fetchedAt}}}", json!({}))
+            .await?;
+        parse(&data["chapters"]["nodes"])
+    }
+
     /// The titles of the library. Their unread chapters are counted once, whichever groups made
     /// them, and without hidden groups (see `groups`).
     pub async fn library(&self) -> Res<Vec<Card>> {

@@ -1,6 +1,7 @@
 //! One module per part of the site: its routes, its handlers and its HTML.
 pub mod automation;
 pub mod browse;
+pub mod calendar;
 pub mod categories;
 pub mod downloads;
 pub mod feeds;

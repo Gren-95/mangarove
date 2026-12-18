@@ -17,6 +17,7 @@ pub fn routes() -> Router<Arc<App>> {
     Router::new()
         .route("/feed/{key}/updates.xml", get(updates_feed))
         .route("/feed/{key}/status.json", get(status))
+        .route("/feed/{key}/calendar.ics", get(calendar_feed))
         .route("/feed/{key}/cover/{id}", get(cover))
         .route("/api/feeds", post(change_key))
 }
@@ -107,6 +108,65 @@ struct Latest {
     chapter: String,
     url: String,
     at: String,
+}
+
+/// Expected and released chapters for calendar apps: four weeks back, eight ahead.
+pub async fn calendar_feed(State(app): Shared, Path(key): Path<String>, Query(query): Query<FeedQuery>, headers: HeaderMap) -> Response {
+    use crate::calendar::{ics, next_number, Entry, DAYS_AHEAD};
+    use jiff::ToSpan;
+    if !app.feed_key.opens(&key) {
+        return denied();
+    }
+    let (cards, categories) = match tokio::try_join!(app.cards(), app.category_list()) {
+        Ok(found) => found,
+        Err(cause) => return Failure(cause).into_response(),
+    };
+    let privacy = app.privacy(&Settings::default()).await;
+    let cards = privacy.cards(cards);
+    let name = match query.category {
+        Some(id) => match privacy.categories(categories).into_iter().find(|c| c.id == id && c.id != DEFAULT_CATEGORY) {
+            Some(category) => format!("Mangarove: {}", category.name),
+            None => return denied(),
+        },
+        None => "Mangarove".to_string(),
+    };
+    let shown: std::collections::HashMap<i64, &crate::suwayomi::Card> =
+        cards.iter().filter(|c| query.category.is_none_or(|id| c.is_in(id))).map(|c| (c.id, c)).collect();
+    let plan = app.calendar().await;
+    let site = site(&app, &headers);
+    let host = site.split("://").nth(1).unwrap_or("mangarove").split(['/', ':']).next().unwrap_or("mangarove").to_string();
+    let today = plan.today.unwrap_or_else(|| jiff::ZonedDateTime::now().date());
+    let last_day = today.checked_add(DAYS_AHEAD.days()).unwrap_or(today);
+    let uid = |manga: i64, number: Option<f64>, id: i64| match number {
+        Some(n) => format!("m{manga}-c{n}"),
+        None => format!("m{manga}-x{id}"),
+    };
+    let mut entries: Vec<Entry> = plan
+        .released
+        .iter()
+        .filter_map(|r| shown.get(&r.manga).map(|card| (r, card)))
+        .map(|(r, card)| Entry {
+            uid: uid(r.manga, (r.number >= 0.0).then_some(r.number), r.id),
+            day: r.day,
+            summary: format!("{}, {}", card.title, r.name),
+            url: format!("{site}/r/{}", r.id),
+        })
+        .collect();
+    for (manga, estimate) in plan.estimates.iter().filter(|(m, _)| shown.contains_key(m)) {
+        // A late one stays on today until it comes, or the title is taken for stopped.
+        let day = if estimate.is_late { today } else { estimate.next };
+        if day > last_day {
+            continue;
+        }
+        let number = plan.last_number.get(manga).copied().and_then(next_number);
+        let chapter = number.map_or("next chapter".to_string(), |n| format!("chapter {n}"));
+        let how = if estimate.is_late { ", late" } else if estimate.is_certain { "" } else { ", around" };
+        entries.push(Entry { uid: uid(*manga, number, 0), day, summary: format!("{}, {chapter} expected{how}", shown[manga].title), url: format!("{site}/m/{manga}") });
+    }
+    entries.sort_by_key(|e| e.day);
+    let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ").to_string();
+    let body = ics(&name, &entries, &host, &stamp);
+    ([(header::CONTENT_TYPE, "text/calendar; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], body).into_response()
 }
 
 /// From what is kept in memory, so asking often costs nothing; still answers when Suwayomi is down.
