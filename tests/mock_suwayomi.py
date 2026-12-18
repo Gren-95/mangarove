@@ -30,10 +30,13 @@ Test hooks (not part of Suwayomi):
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
+        "new_covers": [<title id>]    the source has a new cover for these, given when the title's
+                                      details are fetched again
+        "failed_check": [<title id>]  these titles failed in the last check for new chapters
     POST /__extensions [..]  replace the installed extensions (what the repository offers stays)
     GET  /__log              the changes made since the last reset, oldest first
 """
-import json, random, re, struct, sys, threading, time, zlib
+import gzip, json, random, re, struct, sys, threading, time, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NOW = int(time.time())
@@ -179,7 +182,10 @@ def build():
             "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600, "updates": []},
             "settings": {"globalUpdateInterval": 12.0, "excludeCompleted": True, "excludeNotStarted": True,
                          "excludeEntryWithUnreadChapters": False, "autoDownloadNewChapters": False},
-            "global_meta": {}}
+            "global_meta": {},
+            # Backups: files made (name -> bytes), files sent in requests, restores under way, and
+            # how often each title's cover changed at its source.
+            "backups": {}, "files": {}, "restores": {}, "covers": {}}
 
 
 STATE = build()
@@ -403,6 +409,46 @@ def answer(query, v):
         if faults.get("slow_writes") and name in ("updateChapter", "updateChapters"):
             time.sleep(faults["slow_writes"])
 
+    # ---- upkeep: backups, caches, versions
+    if "createBackup" in q:
+        flags = {k: v.get(short) for k, short in (("includeManga", "m"), ("includeCategories", "c"), ("includeChapters", "ch"),
+                 ("includeTracking", "t"), ("includeHistory", "h"), ("includeClientData", "cd"), ("includeServerSettings", "s"))}
+        name = f"suwayomi_{time.strftime('%Y-%m-%d_%H-%M')}.tachibk"
+        content = {"mock_backup": 1, "flags": flags, "titles": sum(m["inLibrary"] for m in s["mangas"].values()) if flags["includeManga"] else 0,
+                   "sources": [{"id": x["id"], "name": x["name"]} for x in SOURCES] + [{"id": "9999", "name": "Old Source"}],
+                   "trackers": ["AniList"] if flags["includeTracking"] else []}
+        s["backups"][name] = gzip.compress(json.dumps(content).encode())
+        return {"createBackup": {"url": f"/api/graphql/files/backup/{name}"}}, None
+    if "validateBackup" in q or "restoreBackup" in q:
+        content, error = read_backup(v.get("b"))
+        if error:
+            where = "validateBackup" if "validateBackup" in q else "restoreBackup"
+            return None, f"Exception while fetching data (/{where}) : {error}\n\tat java.util.zip.Inflater"
+        if "validateBackup" in q:
+            installed = {x["id"] for x in SOURCES}
+            return {"validateBackup": {"missingSources": [{"id": int(x["id"]), "name": x["name"]} for x in content["sources"] if x["id"] not in installed],
+                                       "missingTrackers": [{"name": t} for t in content["trackers"]]}}, None
+        rid = f"restore-{len(s['restores']) + 1}"
+        s["restores"][rid] = {"at": time.time(), "total": max(1, content["titles"] // 10)}
+        return {"restoreBackup": {"id": rid, "status": restore_status(rid)}}, None
+    if "restoreStatus" in q:
+        return {"restoreStatus": restore_status(v["id"])}, None
+    if "clearCachedImages" in q:
+        return {"clearCachedImages": {"cachedPages": True, "cachedThumbnails": True}}, None
+    if "clearCookiesAndCache" in q:
+        return {"clearCookiesAndCache": {"clientMutationId": None}}, None
+    if "checkForServerUpdates" in q:
+        return {"checkForServerUpdates": [{"channel": "Stable", "tag": "v2.1.1900", "url": "https://example.com/releases/v2.1.1900"},
+                                          {"channel": "Preview", "tag": "v2.1.1950", "url": "https://example.com/releases/v2.1.1950"}]}, None
+    if "fetchManga(" in q:
+        if v["id"] in faults.get("fail_refresh", []):
+            return None, f"HTTP error 503 while refreshing {v['id']}"
+        if v["id"] in faults.get("new_covers", []):
+            # As Suwayomi does when the source gives a new cover: the kept one is forgotten.
+            s["covers"][v["id"]] = s["covers"].get(v["id"], 0) + 1
+            faults["new_covers"].remove(v["id"])
+        return {"fetchManga": {"manga": {"id": v["id"]}}}, None
+
     if "fetchChapterPages" in q:
         c = s["chapters"].get(v["id"])
         if c is None:
@@ -477,7 +523,7 @@ def answer(query, v):
         pkg = next((x["pkg"] for x in s["sources"] if x["id"] == v["id"]), "unknown")
         return {"source": {"iconUrl": f"/api/v1/extension/icon/{pkg}.png"}}, None
     if "aboutServer" in q:
-        return {"aboutServer": {"version": "v2.1.1867", "name": "Suwayomi-Server (stand-in)"}}, None
+        return {"aboutServer": {"version": "v2.1.1867", "name": "Suwayomi-Server (stand-in)", "buildType": "Stable"}}, None
     if "categories(order" in q:
         return {"categories": {"nodes": [category_obj(c) for c in sorted(s["categories"], key=lambda c: c["order"])]}}, None
     if "lastUpdateTimestamp" in q:
@@ -677,6 +723,58 @@ def answer(query, v):
     return None, f"The stand-in does not know this query: {q[:80]}"
 
 
+def read_backup(upload):
+    """The content of a backup sent as a file, or why it cannot be read."""
+    if not isinstance(upload, dict) or upload.get("upload") not in STATE["files"]:
+        return None, "Variable 'b' has an invalid value: not a file part of a multipart request"
+    try:
+        content = json.loads(gzip.decompress(STATE["files"][upload["upload"]]))
+        assert content.get("mock_backup") == 1
+        return content, None
+    except Exception:
+        return None, "java.io.EOFException: Unexpected end of ZLIB input stream"
+
+
+def restore_status(rid):
+    """A restore takes about two seconds: categories, then titles one by one, then done."""
+    r = STATE["restores"].get(rid)
+    if r is None:
+        return None
+    t = time.time() - r["at"]
+    if t < 0.3:
+        return {"state": "RESTORING_CATEGORIES", "totalManga": r["total"], "mangaProgress": 0}
+    if t < 2:
+        return {"state": "RESTORING_MANGA", "totalManga": r["total"], "mangaProgress": min(r["total"], int((t - 0.3) / 1.7 * r["total"]))}
+    return {"state": "SUCCESS", "totalManga": r["total"], "mangaProgress": r["total"]}
+
+
+def multipart(handler):
+    """A GraphQL request with files, as the GraphQL multipart request spec has it: the query in
+    "operations", which variable each file is in "map", then the files. Each file becomes
+    {"upload": <key in STATE["files"]>, "name": ..., "size": ...} so the log can show it."""
+    boundary = handler.headers.get("Content-Type", "").split("boundary=", 1)[1].strip('"').encode()
+    raw = handler.rfile.read(int(handler.headers.get("Content-Length", 0)))
+    parts = {}
+    for chunk in raw.split(b"--" + boundary)[1:]:
+        if chunk.startswith(b"--"):
+            break
+        head, _, body = chunk.lstrip(b"\r\n").partition(b"\r\n\r\n")
+        name = re.search(rb'name="([^"]*)"', head).group(1).decode()
+        filename = re.search(rb'filename="([^"]*)"', head)
+        parts[name] = (body[:-2] if body.endswith(b"\r\n") else body, filename and filename.group(1).decode())
+    request = json.loads(parts["operations"][0])
+    for key, paths in json.loads(parts["map"][0]).items():
+        body, filename = parts[key]
+        with LOCK:
+            fid = len(STATE["files"]) + 1
+            STATE["files"][fid] = body
+        for path in paths:
+            where, variable = path.split(".")
+            assert where == "variables" and request["variables"][variable] is None, path
+            request["variables"][variable] = {"upload": fid, "name": filename, "size": len(body)}
+    return request
+
+
 def apply_chapter(ids, patch):
     for cid in ids:
         c = STATE["chapters"][cid]
@@ -838,6 +936,9 @@ class Handler(BaseHTTPRequestHandler):
                         "id": mid * 10000 + n, "mangaId": mid, "name": f"Chapter {n}", "chapterNumber": float(n), "sourceOrder": n,
                         "isRead": False, "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
                         "uploadDate": str(at * 1000), "fetchedAt": str(at), "lastReadAt": "0", "pages": 5}
+                for mid in faults.pop("failed_check", []):
+                    m = STATE["mangas"][mid]
+                    STATE["check"]["updates"].append({"status": "FAILED", "manga": {"id": mid, "title": m["title"]}})
                 for old in faults.pop("renumber", []):
                     chapter = STATE["chapters"][old]
                     chapter["gone"] = True
@@ -855,7 +956,10 @@ class Handler(BaseHTTPRequestHandler):
         if STATE["faults"].get("down"):
             self.close_connection = True
             return
-        request = self.body()
+        if self.headers.get("Content-Type", "").startswith("multipart/form-data"):
+            request = multipart(self)
+        else:
+            request = self.body()
         query, variables = request.get("query", ""), request.get("variables") or {}
         if "fetchSourceManga" in query:
             return self.source_list(query, variables)
@@ -916,7 +1020,11 @@ class Handler(BaseHTTPRequestHandler):
         cover = re.match(r"/api/v1/manga/(\d+)/thumbnail", self.path)
         if cover:
             mid = int(cover.group(1))
-            return self.send(200, picture(("cover", mid), 320, 480, color_of(mid), stripe=mid % 10), "image/png")
+            changed = STATE["covers"].get(mid, 0)  # a new cover at the source has another colour
+            return self.send(200, picture(("cover", mid, changed), 320, 480, color_of(mid + 1000 * changed), stripe=mid % 10), "image/png")
+        backup = re.match(r"/api/graphql/files/backup/([\w.-]+)$", self.path)
+        if backup and backup.group(1) in STATE["backups"]:
+            return self.send(200, STATE["backups"][backup.group(1)], "application/octet-stream")
         if self.path.startswith("/api/v1/extension/icon/"):
             return self.send(200, picture(("icon", self.path), 64, 64, color_of(len(self.path))), "image/png")
         self.send(404, b"not found", "text/plain")

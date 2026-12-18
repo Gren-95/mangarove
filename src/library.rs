@@ -201,6 +201,35 @@ impl Covers {
         tokio::fs::rename(&partial, &file).await.map_err(|e| e.to_string())?;
         Ok((SMALL_COVER.into(), small))
     }
+
+    /// Forgets the small cover of one title, so the next visit makes it again.
+    pub async fn forget(&self, manga: i64) -> Res<()> {
+        match tokio::fs::remove_file(self.dir.join(format!("{manga}.jpg"))).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Forgets every small cover; they are made again as titles are seen. Returns how many.
+    pub async fn forget_all(&self) -> Res<usize> {
+        let mut gone = 0;
+        let mut entries = tokio::fs::read_dir(&self.dir).await.map_err(|e| e.to_string())?;
+        while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+            let path = entry.path();
+            if path.extension().is_some_and(|x| x == "jpg" || x == "part") {
+                tokio::fs::remove_file(&path).await.map_err(|e| e.to_string())?;
+                gone += 1;
+            }
+        }
+        Ok(gone)
+    }
+
+    /// How many small covers are kept, and the space they take.
+    pub fn space(&self) -> (usize, u64) {
+        let files = std::fs::read_dir(&self.dir).into_iter().flatten().flatten();
+        let sizes = files.filter(|f| f.path().extension().is_some_and(|x| x == "jpg")).filter_map(|f| f.metadata().ok()).map(|m| m.len());
+        sizes.fold((0, 0), |(count, total), size| (count + 1, total + size))
+    }
 }
 
 fn shrink(original: &[u8]) -> Res<Vec<u8>> {
@@ -285,6 +314,23 @@ mod tests {
         let statuses = |view: View| choices(&cards, &view, |c| status(&c.status));
         assert_eq!(statuses(View::default()), [("Completed", 1), ("Ongoing", 2)]);
         assert_eq!(statuses(View { unread: true, ..View::default() }), [("Ongoing", 2)]);
+    }
+
+    #[tokio::test]
+    async fn kept_covers_are_counted_and_forgotten() {
+        let dir = std::env::temp_dir().join(format!("mangarove-covers-{}", std::process::id()));
+        let covers = Covers::new(dir.clone());
+        for (name, size) in [("1.jpg", 100), ("2.jpg", 50), ("notes.txt", 10)] {
+            std::fs::write(dir.join(name), vec![0u8; size]).unwrap();
+        }
+        assert_eq!(covers.space(), (2, 150));
+        covers.forget(1).await.unwrap();
+        covers.forget(1).await.unwrap(); // gone already is fine
+        assert_eq!(covers.space(), (1, 50));
+        assert_eq!(covers.forget_all().await.unwrap(), 1);
+        assert_eq!(covers.space(), (0, 0));
+        assert!(dir.join("notes.txt").exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

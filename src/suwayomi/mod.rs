@@ -6,6 +6,7 @@ mod library;
 pub mod login;
 mod server;
 mod sources;
+mod upkeep;
 
 pub use chapters::*;
 pub use downloads::*;
@@ -13,6 +14,7 @@ pub use extensions::*;
 pub use library::*;
 pub use server::*;
 pub use sources::*;
+pub use upkeep::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -79,6 +81,11 @@ impl Suwayomi {
     }
 
     async fn gql(&self, query: &str, variables: Value) -> Res<Value> {
+        // Kept for the maintenance page, which shows the last errors.
+        self.gql_noted(query, variables).await.inspect_err(|error| crate::failure::remember("Suwayomi", error))
+    }
+
+    async fn gql_noted(&self, query: &str, variables: Value) -> Res<Value> {
         let body = json!({ "query": query, "variables": variables });
         let mut reply = self.gql_once(&body).await?;
         // A user login can say no in the answer itself: renew the token once.
@@ -89,6 +96,12 @@ impl Suwayomi {
                 reply = self.gql_once(&body).await?;
             }
         }
+        Self::answer_of(query, reply)
+    }
+
+    /// The data of an answer, or its first error. Errors that mean Suwayomi's API changed are
+    /// also kept for About.
+    fn answer_of(query: &str, reply: Value) -> Res<Value> {
         if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) {
             // A field or argument this Suwayomi does not have: a different API, not a failing source.
             let operation: String = query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
@@ -110,6 +123,10 @@ impl Suwayomi {
     }
 
     pub async fn bytes(&self, path: &str) -> Res<(String, axum::body::Bytes)> {
+        self.bytes_noted(path).await.inspect_err(|error| crate::failure::remember("Suwayomi", error))
+    }
+
+    async fn bytes_noted(&self, path: &str) -> Res<(String, axum::body::Bytes)> {
         // Only Suwayomi's own paths: anything else could send its login to another host.
         if !path.starts_with('/') || path.starts_with("//") || path.contains('\\') {
             return Err("Suwayomi gave an address that is not its own".into());

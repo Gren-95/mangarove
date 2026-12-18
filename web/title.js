@@ -282,6 +282,22 @@ actions.share = async (button) => {
     prompt("Copy the link:", url);
   }
 };
+/* ---- a new cover: Mangarove keeps covers for good, so a changed one comes only when asked for ---- */
+actions.newCover = async (button) => {
+  const url = `/cover/${button.dataset.newCover}`;
+  await send("/api/covers", { id: +button.dataset.newCover });
+  // This browser keeps the old one too: in its cache, and with chapters kept on this device.
+  await fetch(url, { cache: "reload" }).catch(() => {});
+  const fresh = await fetch(`${url}?fresh=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+  if (fresh?.ok && "caches" in window) {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      if (await cache.match(url)) await cache.put(url, fresh.clone());
+    }
+  }
+  for (const img of document.querySelectorAll(`img[src="${url}"], img[src^="${url}?"]`)) img.src = `${url}?v=${Date.now()}`;
+  tell("The cover is new");
+};
 document.querySelector("[data-open=cover-view]")?.addEventListener("click", () => {
   const full = document.getElementById("cover-full");
   if (!full.src) full.src = full.dataset.src; // only fetched when asked for

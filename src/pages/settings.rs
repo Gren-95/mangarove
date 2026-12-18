@@ -104,11 +104,13 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                         "Mangarove keeps its own data in its data folder: automation, which downloads it made itself, titles being moved, the feed key and small covers. "
                         "Copy that folder to back it up. Reading progress, categories, notes and the library itself are kept by Suwayomi, so back up Suwayomi too."
                     }
+                    a id="maintenance-link" class={ (BUTTON) " -ml-3 mt-2" } href="/maintenance" { (icon!("tools")) "Back up Suwayomi, and other maintenance" }
                 }
             }
             section id="about" class="settings-section" {
                 h2 { "About Mangarove" }
                 (about(about_facts(version.as_deref(), &frame)))
+                p class="mt-2 text-sm text-muted" { "The Suwayomi version, newer ones, clearing caches and the last errors are on " a class="underline hover:text-fg" href="/maintenance" { "Maintenance" } "." }
                 p id="connection-state" class="mt-2 text-sm text-muted" hidden {}
             }
         }

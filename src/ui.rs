@@ -34,7 +34,7 @@ pub const ICON_512: &[u8] = include_bytes!("../assets/icon-512.png");
 
 /// Every script, by the name it is served under. Each page loads nav.js and offline.js, the
 /// reader reader.js, and the other pages app.js and their own.
-pub const SCRIPTS: [(&str, &str); 16] = [
+pub const SCRIPTS: [(&str, &str); 17] = [
     ("app.js", include_str!("../web/app.js")),
     ("nav.js", include_str!("../web/nav.js")),
     ("offline.js", include_str!("../web/offline.js")),
@@ -51,6 +51,7 @@ pub const SCRIPTS: [(&str, &str); 16] = [
     ("automation.js", include_str!("../web/automation.js")),
     ("settings.js", include_str!("../web/settings.js")),
     ("duplicates.js", include_str!("../web/duplicates.js")),
+    ("maintenance.js", include_str!("../web/maintenance.js")),
 ];
 
 pub const MANIFEST: &str = include_str!("../web/manifest.json");

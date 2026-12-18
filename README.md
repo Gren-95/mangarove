@@ -94,6 +94,13 @@ people, run one Suwayomi and one Mangarove for each.
   or removes its oldest read chapters; it also stops when the disk is nearly full. Chapters you
   downloaded yourself or bookmarked are never removed. [Webhooks](#webhooks) tell Home Assistant,
   Discord, ntfy and others about new chapters, downloads, checks and failures.
+- **Maintenance.** Upkeep that would otherwise need Suwayomi's own page or the server, under
+  Settings > Saved data: make a backup of Suwayomi (choosing what goes in) and download it, check a
+  backup file and restore it after a warning, clear cached images and the cookies of Suwayomi's
+  built-in browser, and see Suwayomi's version and whether a newer one is out. For Mangarove: make
+  covers again (one title's from its page, under Other), the space covers and downloads use, the
+  titles that need attention (source not installed, no chapters, failed in the last check) with
+  Move and Refresh, and the last errors without addresses or tokens.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 
@@ -328,11 +335,14 @@ Mangarove keeps little of its own. In `DATA_DIR`:
 | `moves.json` | Titles being moved to other sources | The list has to be made again |
 | `feed-key` | The key in the feed and status addresses | Make a new address in Settings |
 | `chapters.json` | Titles and numbers of chapters shown, to find renumbered ones | Old links to renumbered chapters open the title instead |
-| `covers/` | Small copies of covers | Made again on the next visit |
+| `covers/` | Small copies of covers, kept for good | Made again on the next visit. Maintenance makes them again on purpose, and New cover on a title's page fetches its current cover |
 | `push-key`, `push.json` | The key that signs notifications, and the devices switched on | Switch notifications on again on each device |
 
 Copy the folder to back it up. Reading progress, categories, notes, chapter views and the library
-itself are kept by Suwayomi, so back up Suwayomi too. Settings > Saved data exports the settings
+itself are kept by Suwayomi, so back up Suwayomi too: Settings > Saved data > Maintenance makes
+a Suwayomi backup and downloads it. Such a backup can hold sign-ins to trackers: it is sent only as
+a download to the one who asked, with `Cache-Control: no-store`, and Mangarove keeps no copy. A
+file to restore may be up to 64 MB. Settings > Saved data also exports the settings
 of a device and of automation as one file, to carry to another device or another Mangarove.
 
 Files are written whole or not at all, so a full disk or a crash leaves the old file. A damaged
