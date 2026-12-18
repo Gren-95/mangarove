@@ -70,11 +70,27 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
   }
 });
 
-/* ---- tags of a title ---- */
-document.querySelector("[data-all-tags]")?.addEventListener("click", (e) => {
-  for (const tag of document.querySelectorAll("#tags [hidden]")) tag.hidden = false;
-  e.currentTarget.remove();
-});
+/* ---- tags and the description: two lines at first, the rest on request ---- */
+const unfolders = [...document.querySelectorAll("[data-unfold]")];
+const offerMore = () => {
+  for (const button of unfolders) {
+    const block = document.getElementById(button.dataset.unfold);
+    const isOpen = button.getAttribute("aria-expanded") === "true";
+    // Only when something is cut off; an open one keeps its button to fold again.
+    button.hidden = !isOpen && block.scrollHeight <= block.clientHeight + 1;
+  }
+};
+for (const button of unfolders) {
+  button.addEventListener("click", () => {
+    const isOpen = button.getAttribute("aria-expanded") !== "true";
+    document.getElementById(button.dataset.unfold).classList.toggle("folded", !isOpen);
+    button.setAttribute("aria-expanded", String(isOpen));
+    button.textContent = isOpen ? button.dataset.less : button.dataset.more;
+  });
+}
+offerMore();
+addEventListener("resize", offerMore);
+document.fonts?.ready.then(offerMore);
 
 /* ---- chapter list: the device filter and jumps ---- */
 const chapterList = document.getElementById("chapters");

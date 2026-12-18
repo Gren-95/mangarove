@@ -454,8 +454,6 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     outcome(result)
 }
 
-/// Tags shown on the title page before "Show all".
-pub const TAGS_AT_FIRST: usize = 8;
 
 pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
@@ -475,9 +473,6 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
     let note = note_in(&manga.meta);
-    let about = |text: &str| html! {
-        p class="whitespace-pre-line leading-relaxed text-muted" { (text) }
-    };
     layout(&manga.title, Place::Manga, frame, &View::default(), &["title.js"], html! {
         main class="max-w-7xl px-3 pb-12 sm:px-6" {
             div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
@@ -502,23 +497,24 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         }
                     }
                     // Visible without opening anything; a tag opens the library with it.
-                    div id="tags" class="mt-3 flex flex-wrap gap-1.5 text-sm" {
+                    // Two rows at first; web/title.js offers the rest when there is more.
+                    div id="tags" class="folded mt-3 flex flex-wrap gap-1.5 text-sm" data-fold {
                         @if manga.genre.is_empty() {
                             p class="text-muted" { "No tags yet." }
                             @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
                         }
-                        @for (i, tag) in manga.genre.iter().enumerate() {
+                        @for tag in &manga.genre {
                             @let key = crate::tags::key(tag);
-                            span class="inline-flex items-center rounded-full bg-surface" hidden[i >= TAGS_AT_FIRST] {
+                            span class="inline-flex items-center rounded-full bg-surface" {
                                 a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
                                 @if let Some(address) = source_tags.get(&key) {
                                     a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
                                 }
                             }
                         }
-                        @if manga.genre.len() > TAGS_AT_FIRST {
-                            button class="inline-flex min-h-8 items-center rounded-full px-3 text-muted hover:text-fg" data-all-tags { "Show all " (manga.genre.len()) }
-                        }
+                    }
+                    button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more={ "Show all " (manga.genre.len()) } data-less="Show fewer" hidden {
+                        "Show all " (manga.genre.len())
                     }
                     @if let Some(chapter) = next.or(chapters.last()) {
                         a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
@@ -570,14 +566,11 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         p class="mt-3 text-sm text-highlight" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
                     }
                     @if let Some(text) = description {
-                        // Folded on small screens, where it would push the chapters down; open beside them.
-                        details class="mt-2 text-sm lg:hidden" {
-                            summary class="cursor-pointer py-3 font-semibold" { "About" }
-                            (about(text))
-                        }
-                        div class="mt-5 hidden text-sm lg:block" {
-                            h2 class="pb-2 font-semibold" { "About" }
-                            (about(text))
+                        // Two lines at first, so it never pushes the chapters down.
+                        section class="mt-5 text-sm" aria-labelledby="about-title" {
+                            h2 id="about-title" class="pb-1 font-semibold" { "About" }
+                            p id="about" class="folded whitespace-pre-line leading-relaxed text-muted" data-fold { (text) }
+                            button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
                         }
                     }
                     // Filled in by web/title.js from AniList, so it never holds the page up.

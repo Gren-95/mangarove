@@ -70,10 +70,22 @@ def test(browser):
 
     # Tags
     g.goto(APP + f"/m/{MANY_TAGS}")
-    visible = lambda: g.locator("#tags > span:visible").count()
-    ok("tags show without opening anything, the first eight", visible() == 8)
-    g.click("[data-all-tags]")
-    ok("Show all shows the rest", visible() == 13)
+    # Chips below the second row are cut off by the folded box.
+    shown = "(() => { const box = document.getElementById('tags').getBoundingClientRect(); return [...document.querySelectorAll('#tags > span')].filter(t => t.getBoundingClientRect().bottom <= box.bottom + 1).length })()"
+    rows = "new Set([...document.querySelectorAll('#tags > span')].filter(t => t.getBoundingClientRect().bottom <= document.getElementById('tags').getBoundingClientRect().bottom + 1).map(t => Math.round(t.getBoundingClientRect().top))).size"
+    ok("tags show two rows at first", g.evaluate(rows) == 2 and 0 < g.evaluate(shown) < 13, (g.evaluate(rows), g.evaluate(shown)))
+    g.click("[data-unfold=tags]")
+    ok("Show all shows the rest", g.evaluate(shown) == 13 and g.inner_text("[data-unfold=tags]") == "Show fewer")
+    g.click("[data-unfold=tags]")
+    ok("and folds them again", g.evaluate(shown) < 13)
+    about = "(() => { const p = document.getElementById('about'); return [p.clientHeight, parseFloat(getComputedStyle(p).lineHeight)] })()"
+    height, line = g.evaluate(about)
+    ok("the description shows two lines at first", height <= line * 2 + 1 and g.locator("[data-unfold=about]").is_visible(), (height, line))
+    g.click("[data-unfold=about]")
+    ok("More shows all of it", g.evaluate(about)[0] > line * 2 + 1 and g.inner_text("[data-unfold=about]") == "Less")
+    g.goto(APP + f"/m/{NO_TAGS}")
+    ok("no button when nothing is cut off", g.locator("[data-unfold=tags]").is_hidden())
+    g.goto(APP + f"/m/{MANY_TAGS}")
     ok("a tag can also be looked for in the source", g.locator("#tags a[title='Look for it in this source']").count() >= 8)
     g.locator("#tags > span a").first.click()
     g.wait_for_url("**tag=**")
