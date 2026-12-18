@@ -5,6 +5,7 @@ pub mod calendar;
 pub mod categories;
 pub mod downloads;
 pub mod duplicates;
+pub mod ereader;
 pub mod feeds;
 pub mod library;
 pub mod lists;

@@ -33,6 +33,9 @@ Test hooks (not part of Suwayomi):
         "new_covers": [<title id>]    the source has a new cover for these, given when the title's
                                       details are fetched again
         "failed_check": [<title id>]  these titles failed in the last check for new chapters
+        "kosync_remote": {"<chapter id>": {"page": n, "device": "name"}}
+                                      the KOReader sync server has newer progress for these
+                                      (pages from 0); a sign in with the password "wrong" fails
     POST /__extensions [..]  replace the installed extensions (what the repository offers stays)
     GET  /__log              the changes made since the last reset, oldest first
 """
@@ -181,7 +184,13 @@ def build():
             "downloads": [], "downloader": "STARTED", "log": [], "faults": {},
             "check": {"running": False, "finished": 0, "total": 0, "last": NOW - 3600, "updates": []},
             "settings": {"globalUpdateInterval": 12.0, "excludeCompleted": True, "excludeNotStarted": True,
-                         "excludeEntryWithUnreadChapters": False, "autoDownloadNewChapters": False},
+                         "excludeEntryWithUnreadChapters": False, "autoDownloadNewChapters": False,
+                         # For e-readers, as Suwayomi starts: no login, OPDS and KOReader sync defaults.
+                         "authMode": "NONE", "downloadAsCbz": False, "opdsEnablePageReadProgress": True,
+                         "opdsMarkAsReadOnDownload": False, "opdsShowOnlyDownloadedChapters": False,
+                         "koreaderSyncChecksumMethod": "BINARY", "koreaderSyncStrategyForward": "PROMPT",
+                         "koreaderSyncStrategyBackward": "DISABLED"},
+            "kosync": {"isLoggedIn": False, "serverAddress": "https://sync.koreader.rocks/", "username": None},
             "global_meta": {},
             # Backups: files made (name -> bytes), files sent in requests, restores under way, and
             # how often each title's cover changed at its source.
@@ -531,6 +540,31 @@ def answer(query, v):
         return {"lastUpdateTimestamp": {"timestamp": str(ch["last"] * 1000)},
                 "libraryUpdateStatus": {"jobsInfo": {"isRunning": ch["running"], "totalJobs": ch["total"], "finishedJobs": ch["finished"]},
                                         "mangaUpdates": ch["updates"]}}, None
+    # ---- KOReader sync
+    if "koSyncStatus" in q and not is_change:
+        data = {"koSyncStatus": dict(s["kosync"])}
+        if "{settings{" in q:
+            data["settings"] = s["settings"]
+        return data, None
+    if "connectKoSyncAccount" in q:
+        if v["p"] == "wrong":
+            return {"connectKoSyncAccount": {"message": "Authentication failed.", "status": dict(s["kosync"])}}, None
+        s["kosync"] = {"isLoggedIn": True, "serverAddress": v["s"], "username": v["u"]}
+        return {"connectKoSyncAccount": {"message": "Login successful.", "status": dict(s["kosync"])}}, None
+    if "logoutKoSyncAccount" in q:
+        s["kosync"] = dict(s["kosync"], isLoggedIn=False)
+        return {"logoutKoSyncAccount": {"status": dict(s["kosync"])}}, None
+    if "pullKoSyncProgress" in q:
+        c = s["chapters"][v["id"]]
+        remote = faults.get("kosync_remote", {}).get(str(v["id"])) if s["kosync"]["isLoggedIn"] else None
+        conflict = None
+        if remote and remote["page"] != c["lastPageRead"]:
+            rule = s["settings"]["koreaderSyncStrategyForward"]
+            if rule == "KEEP_REMOTE":
+                c["lastPageRead"] = remote["page"]
+            elif rule == "PROMPT":
+                conflict = {"deviceName": remote["device"], "remotePage": remote["page"]}
+        return {"pullKoSyncProgress": {"chapter": {"lastPageRead": c["lastPageRead"]}, "syncConflict": conflict}}, None
     if "{settings{" in q and not is_change:
         return {"settings": s["settings"]}, None
     if "downloadStatus{queue" in q and not is_change:

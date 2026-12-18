@@ -27,6 +27,14 @@ const unsent = deviceStore("unsent"); // chapter id -> last progress the server 
 const PAGES_AT_ONCE = 3;
 const cacheName = (id) => `chapter-${id}`;
 
+// The quality part of a page's address. Grey pages are made as wide as the screen (or the window,
+// when narrower), in steps of 100 pixels so that pages stay in the browser's cache.
+const pageQuery = () => {
+  const { quality, trim } = document.documentElement.dataset;
+  const width = Math.ceil((Math.min(screen.width, innerWidth) * (devicePixelRatio || 1)) / 100) * 100;
+  return `${quality === "original" ? "" : `&q=${quality}`}${quality === "grey" ? `&w=${width}` : ""}${trim === "on" ? "&t=1" : ""}`;
+};
+
 const toast = document.getElementById("toast");
 let toastTimer = 0;
 function tell(text, isDone = true) {
@@ -58,14 +66,12 @@ async function keepChapter(id) {
     const manga = html.querySelector("#top [data-back]").getAttribute("href").split("/")[2];
     await cache.put(`/cover/${manga}`, await get(`/cover/${manga}`)).catch(() => {});
 
-    const quality = document.documentElement.dataset.quality;
     const pages = [...part.querySelectorAll("img")].map((img) => img.dataset.src);
     const waiting = [...pages];
     let bytes = 0, done = 0;
     const work = async () => {
       for (let src; (src = waiting.shift());) {
-        const trim = document.documentElement.dataset.trim === "on" ? "&t=1" : "";
-        const image = await (await get(`${src}${quality === "original" ? "" : `&q=${quality}`}${trim}`)).blob();
+        const image = await (await get(`${src}${pageQuery()}`)).blob();
         await cache.put(src, new Response(image, { headers: { "content-type": image.type } }));
         bytes += image.size;
         tell(`Saving ${part.dataset.name}: ${++done} of ${pages.length}`, false);

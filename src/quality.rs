@@ -1,4 +1,5 @@
-//! Smaller versions of pages for slow connections, and pages without their empty borders.
+//! Smaller versions of pages for slow connections, grey pages for e-ink screens, and pages
+//! without their empty borders.
 use axum::body::Bytes;
 use image::codecs::jpeg::JpegEncoder;
 use serde::Deserialize;
@@ -10,23 +11,32 @@ pub enum Quality {
     Original,
     Medium,
     Low,
+    /// Grey and as wide as the screen, for e-ink.
+    Grey,
 }
 
+/// Screen widths a grey page is made for, in pixels. Outside them the nearest is used.
+pub const SCREEN_WIDTHS: std::ops::RangeInclusive<u32> = 240..=2400;
+/// The width of a grey page when the device did not say how wide its screen is.
+pub const SCREEN_WIDTH: u32 = 1080;
+
 impl Quality {
-    /// Widest allowed page and JPEG quality.
-    fn limits(self) -> Option<(u32, u8)> {
+    /// Widest allowed page and JPEG quality. `screen`: the width of the device's screen.
+    fn limits(self, screen: Option<u32>) -> Option<(u32, u8)> {
         match self {
             Quality::Original => None,
             Quality::Medium => Some((1080, 75)),
             Quality::Low => Some((540, 60)),
+            Quality::Grey => Some((screen.unwrap_or(SCREEN_WIDTH).clamp(*SCREEN_WIDTHS.start(), *SCREEN_WIDTHS.end()), 75)),
         }
     }
 }
 
 /// The page as it should be sent: smaller for the quality, and without its empty borders when
-/// `trim` is set. None when the original is as good.
-pub fn prepare(original: &Bytes, quality: Quality, trim: bool) -> Option<Vec<u8>> {
-    let limits = quality.limits();
+/// `trim` is set. `screen` is the width of the device's screen, for grey pages. None when the
+/// original is as good.
+pub fn prepare(original: &Bytes, quality: Quality, trim: bool, screen: Option<u32>) -> Option<Vec<u8>> {
+    let limits = quality.limits(screen);
     if limits.is_none() && !trim {
         return None;
     }
@@ -56,6 +66,12 @@ pub fn prepare(original: &Bytes, quality: Quality, trim: bool) -> Option<Vec<u8>
         page
     };
     let mut out = Vec::new();
+    if quality == Quality::Grey {
+        // One channel instead of three: e-ink shows no colour, and the file is smaller. Always
+        // sent, even when larger than a small original, so every page looks the same.
+        JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&image::imageops::grayscale(&page)).ok()?;
+        return Some(out);
+    }
     JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&page).ok()?;
     (trimmed || out.len() < original.len()).then_some(out)
 }
@@ -102,7 +118,7 @@ mod tests {
     use image::{DynamicImage, ImageFormat, RgbImage};
 
     fn shrink(original: &Bytes, quality: Quality) -> Option<Vec<u8>> {
-        prepare(original, quality, false)
+        prepare(original, quality, false, None)
     }
 
     fn noisy(width: u32, height: u32, format: ImageFormat) -> Bytes {
@@ -169,9 +185,53 @@ mod tests {
         let mut out = std::io::Cursor::new(Vec::new());
         DynamicImage::from(framed(800, 1200, (100, 50), (700, 1150))).write_to(&mut out, ImageFormat::Png).unwrap();
         let page: Bytes = out.into_inner().into();
-        let trimmed = prepare(&page, Quality::Original, true).unwrap();
+        let trimmed = prepare(&page, Quality::Original, true, None).unwrap();
         let size = imagesize::blob_size(&trimmed).unwrap();
         assert_eq!((size.width, size.height), (612, 1112));
-        assert!(prepare(&page, Quality::Original, false).is_none());
+        assert!(prepare(&page, Quality::Original, false, None).is_none());
+    }
+
+    fn grey(bytes: &[u8]) -> image::DynamicImage {
+        image::load_from_memory_with_format(bytes, ImageFormat::Jpeg).unwrap()
+    }
+
+    #[test]
+    fn grey_pages_are_as_wide_as_the_screen_and_have_one_channel() {
+        let page = noisy(1600, 2400, ImageFormat::Png);
+        let small = prepare(&page, Quality::Grey, false, Some(758)).unwrap();
+        let picture = grey(&small);
+        assert_eq!((picture.width(), picture.height()), (758, 1137));
+        assert_eq!(picture.color(), image::ColorType::L8);
+        assert!(small.len() < page.len());
+    }
+
+    #[test]
+    fn grey_pages_keep_their_width_on_a_wider_screen_and_odd_widths_are_kept_in_range() {
+        let page = noisy(600, 900, ImageFormat::Png);
+        let picture = grey(&prepare(&page, Quality::Grey, false, Some(1448)).unwrap());
+        assert_eq!((picture.width(), picture.color()), (600, image::ColorType::L8));
+        let wide = noisy(3000, 1000, ImageFormat::Png);
+        assert_eq!(grey(&prepare(&wide, Quality::Grey, false, Some(10)).unwrap()).width(), *SCREEN_WIDTHS.start());
+        assert_eq!(grey(&prepare(&wide, Quality::Grey, false, Some(99_999)).unwrap()).width(), *SCREEN_WIDTHS.end());
+        assert_eq!(grey(&prepare(&wide, Quality::Grey, false, None).unwrap()).width(), SCREEN_WIDTH);
+    }
+
+    #[test]
+    fn colours_turn_into_their_brightness() {
+        let mut out = std::io::Cursor::new(Vec::new());
+        DynamicImage::from(RgbImage::from_fn(400, 400, |x, _| if x < 200 { image::Rgb([255, 255, 255]) } else { image::Rgb([0, 0, 0]) }))
+            .write_to(&mut out, ImageFormat::Png)
+            .unwrap();
+        let picture = grey(&prepare(&out.into_inner().into(), Quality::Grey, false, Some(400)).unwrap()).to_luma8();
+        assert!(picture.get_pixel(50, 200).0[0] > 240);
+        assert!(picture.get_pixel(350, 200).0[0] < 15);
+    }
+
+    #[test]
+    fn grey_pages_can_also_lose_their_borders() {
+        let mut out = std::io::Cursor::new(Vec::new());
+        DynamicImage::from(framed(800, 1200, (100, 50), (700, 1150))).write_to(&mut out, ImageFormat::Png).unwrap();
+        let picture = grey(&prepare(&out.into_inner().into(), Quality::Grey, true, Some(1000)).unwrap());
+        assert_eq!((picture.width(), picture.height()), (612, 1112));
     }
 }
