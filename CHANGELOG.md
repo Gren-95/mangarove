@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.1
+
+- **Title page:** the description shows two lines and the tags two rows at first, with More and
+  Show all when there is more, on every screen.
+
 ## 0.16.0
 
 - **Discussion from AniList:** the score, reviews and latest forum threads on the page of a title.
