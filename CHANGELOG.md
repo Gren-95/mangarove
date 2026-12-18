@@ -1,5 +1,13 @@
 # Changes
 
+## 0.22.1
+
+- Symbols on more of the interface: buttons that had only text, the title tabs (About, Comments,
+  Other), the filters of the library, the chapter list and Updates, and the sections of Settings
+  and Maintenance. Folding buttons show an arrow that turns.
+- Text arrows and signs are gone: the autoscroll minus and plus, the cross in recent searches and
+  the arrow in the move list are icons, and arrow keys in the lists of keys are drawn as arrows.
+
 ## 0.22.0
 
 - **Notes between chapters:** chapters such as 45.5, and chapter 0, are often only a note (a break,
