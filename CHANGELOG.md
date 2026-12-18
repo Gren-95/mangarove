@@ -1,5 +1,9 @@
 # Changes
 
+## 0.17.1
+
+- **Statistics:** when you read, by time of day and by day of the week, and the tags read most.
+
 ## 0.17.0
 
 - **Statistics:** chapters read by day, week and month, the titles and sources read most, titles
