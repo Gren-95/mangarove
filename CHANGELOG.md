@@ -1,5 +1,19 @@
 # Changes
 
+## 0.19.0
+
+- **Duplicates:** the library says when titles are probably in it twice. The new Duplicates page
+  groups them: the same name first, similar names (an added subtitle, "(Official)") as less
+  certain, and never works by different authors. "Not the same" hides a group for good, on every
+  device. Compare shows them side by side (source, status, author, chapters, the newest one, gaps,
+  read, bookmarked, downloaded) and opens the same chapter from each. "Keep this one" shows what
+  will change, then brings read chapters, started pages, bookmarks and categories over without
+  marking anything unread, and takes the others out of the library; their downloads stay unless
+  you choose to delete them.
+- A title about to be added says when it seems to be in the library already.
+- Any two to six titles chosen in the library can be compared.
+- Moving a title to another source no longer sets what is already further along there.
+
 ## 0.18.0
 
 - **Paged reading:** one page or two side by side, from right to left or left to right, under the
