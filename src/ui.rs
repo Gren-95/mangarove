@@ -387,16 +387,56 @@ pub fn setting_icon(key: &str) -> Html {
     }
 }
 
-/// The reader's settings in groups: what is changed while reading in sight, the rest folded.
-/// (key, title, settings, folded). Settings that do not apply to the reading mode are hidden by
+/// The reader's settings in groups, each in a box of its own, folded until opened; a folded box
+/// says what is chosen in it. Settings that do not apply to the reading mode are hidden by
 /// web/tailwind.css (`data-setting`, `data-group`).
-const READER_GROUPS: [(&str, &str, &[&str], bool); 5] = [
-    ("pages", "Pages", &["mode", "direction", "width", "gap"], false),
-    ("light", "Light", &["brightness", "warm", "readerbg"], false),
-    ("images", "Image quality and loading", &["quality", "trim", "ahead"], true),
-    ("scroll", "Scrolling by itself", &["speed", "autostop"], true),
-    ("screen", "Screen", &["bars", "progress", "awake"], true),
+const READER_GROUPS: [(&str, &str, &[&str]); 5] = [
+    ("pages", "Pages", &["mode", "direction", "width", "gap"]),
+    ("light", "Light", &["brightness", "warm", "readerbg"]),
+    ("images", "Image quality and loading", &["quality", "trim", "ahead"]),
+    ("scroll", "Scrolling by itself", &["speed", "autostop"]),
+    ("screen", "Screen", &["bars", "progress", "awake"]),
 ];
+
+/// A choice as a folded box names it: "Normal width", "No gap", "Full brightness".
+fn summary_part(key: &str, value: &str, label: &str) -> String {
+    let lower = label.to_lowercase();
+    match (key, value) {
+        ("width", _) => format!("{label} width"),
+        ("gap", "none") => "No gap".into(),
+        ("gap", _) => format!("{label} gap"),
+        ("brightness", "100") => "Full brightness".into(),
+        ("brightness", _) => format!("{label} brightness"),
+        ("warm", "off") => "No warm filter".into(),
+        ("warm", _) => format!("{label} warm filter"),
+        ("readerbg", _) => format!("{label} background"),
+        ("quality", _) => format!("{label} quality"),
+        ("trim", "on") => "Borders cut off".into(),
+        ("trim", _) => "Borders kept".into(),
+        ("ahead", _) => format!("Next chapter {}", if value == "early" { "early" } else { "near the end" }),
+        ("speed", _) => format!("{label} screens a minute"),
+        ("autostop", "chapter") => "Stops at the end".into(),
+        ("autostop", _) => "Goes on at the end".into(),
+        ("bars", "keep") => "Bars always shown".into(),
+        ("bars", _) => "Bars hide while scrolling".into(),
+        ("progress", "on") => "Progress bar".into(),
+        ("progress", _) => "No progress bar".into(),
+        ("awake", "on") => "Screen stays on".into(),
+        ("awake", _) => "Screen may sleep".into(),
+        _ => if lower.is_empty() { String::new() } else { label.to_string() },
+    }
+}
+
+/// What is chosen in a group, for its folded box: "Long strip, Normal width, No gap".
+fn group_summary(chosen: &settings::Settings, keys: &[&str]) -> String {
+    let is_strip = chosen.get("mode") == "strip";
+    keys.iter()
+        .filter(|key| !(**key == "direction" && is_strip) && !(**key == "gap" && !is_strip))
+        .filter_map(|key| settings::ALL.iter().find(|s| s.key == *key))
+        .filter_map(|setting| setting.options.iter().find(|(value, _)| *value == chosen.get(setting.key)).map(|(value, label)| summary_part(setting.key, value, label)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 fn group_icon(key: &str) -> Html {
     match key {
@@ -414,7 +454,8 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
             legend class="setting-legend" { (setting_icon(setting.key)) (setting.label) }
             div class="choices" {
                 @for (value, label) in setting.options {
-                    label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
+                    label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
+                        data-summary=(summary_part(setting.key, value, label)); span { (label) } }
                 }
             }
         }
@@ -423,7 +464,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
         @if !reader {
             @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
         } @else {
-            @for (key, title, keys, folded) in READER_GROUPS {
+            @for (key, title, keys) in READER_GROUPS {
                 @let body = html! {
                     @for setting in keys.iter().filter_map(|k| settings::ALL.iter().find(|s| s.key == *k)) { (field(setting)) }
                     // In the reader, how the pages of this title look can be kept for it alone.
@@ -435,16 +476,16 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                         }
                     }
                 };
-                @if folded {
-                    details class="setting-group" data-group=(key) {
-                        summary { (group_icon(key)) span class="flex-1" { (title) } (icon!("chevron-down")) }
-                        div class="pb-4" { (body) }
+                details class="setting-group" data-group=(key) {
+                    summary {
+                        (group_icon(key))
+                        span class="min-w-0 flex-1" {
+                            span class="block" { (title) }
+                            span class="group-summary block truncate text-xs font-normal text-muted" { (group_summary(chosen, keys)) }
+                        }
+                        (icon!("chevron-down"))
                     }
-                } @else {
-                    div class="setting-group-open" data-group=(key) {
-                        h3 class="setting-group-title" { (group_icon(key)) (title) }
-                        (body)
-                    }
+                    div class="pb-4" { (body) }
                 }
             }
         }

@@ -8,6 +8,7 @@ CHAPTER = MIXED * 10000 + 33  # not read yet
 def choose(g, name, value):
     g.evaluate("document.documentElement.classList.remove('immersed')")
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     g.check(f"#settings-form input[name='{name}'][value='{value}']", force=True)
     g.click("#settings [data-close]")
     g.wait_for_timeout(300)
@@ -37,7 +38,12 @@ def test(browser):
     g = browser.page(1280, 900)
     g.goto(APP + f"/r/{CHAPTER}")
     reader_ready(g)
+    groups = g.evaluate("[...document.querySelectorAll('#settings-form details[data-group]')].map(d => [d.dataset.group, d.open, d.querySelector('.group-summary').textContent])")
+    ok("the reader's settings come in five boxes, all folded, each saying what is chosen",
+       len(groups) == 5 and not any(o for _, o, _ in groups) and groups[0][2] == "Long strip, Normal width, No gap", groups)
     choose(g, "mode", "single")
+    pages = g.evaluate("document.querySelector('[data-group=pages] .group-summary').textContent")
+    ok("a change shows in its box: the direction now, not the gap", pages == "One page, Right to left, Normal width", pages)
     settle(g)
     first = g.evaluate("(() => { const r = document.querySelector('.page').getBoundingClientRect(); return [r.top, r.height, innerHeight] })()")
     ok("one page fills the screen", abs(first[1] - first[2]) < 2, first)
@@ -117,6 +123,7 @@ def test(browser):
     # Kept for this title only
     g.evaluate("document.documentElement.classList.remove('immersed')")
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     g.check("#own-layout", force=True)
     g.check("#settings-form input[name='mode'][value='single']", force=True)
     g.click("#settings [data-close]")

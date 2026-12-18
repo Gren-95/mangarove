@@ -39,6 +39,7 @@ def test(browser):
     g.goto(APP + f"/r/{LONG_STRIP * 10000 + 1}")
     reader_ready(g)
     g.click("#top [data-open=settings]")
+    g.evaluate("document.querySelectorAll('#settings details').forEach(d => d.open = true)")  # the groups start folded
     g.locator("#settings label:has(input[name=readerbg][value=black])").click()
     ok("the reader has its own background", g.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)")
     g.goto(APP + f"/m/{MIXED}?order=new&by=source&f=")

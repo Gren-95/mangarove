@@ -58,6 +58,7 @@ def test(browser):
     shot(g, "reader-keys")
     g.keyboard.press("Escape")
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     g.click("#settings [data-open='keys']")
     ok("the reader settings lead to the list too", opened(g) == "keys")
     g.keyboard.press("Escape")
@@ -182,6 +183,7 @@ def test(browser):
     general = cookie(g, "width")
     bars(g)
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     g.check("#own-layout", force=True)
     g.check("#settings-form input[name='width'][value='wide']", force=True)
     g.check("#settings-form input[name='gap'][value='large']", force=True)
@@ -197,6 +199,7 @@ def test(browser):
     ok("the title opens with its own", g.evaluate("[document.documentElement.dataset.width, document.documentElement.dataset.gap]") == ["wide", "large"]
        and g.is_checked("#own-layout"))
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     g.uncheck("#own-layout", force=True)
     g.click("#settings [data-close]")
     ok("and goes back to the general choice", cookie(g, "layout") == "" and g.evaluate("document.documentElement.dataset.width") == "normal"
@@ -209,6 +212,7 @@ def test(browser):
     ok("pages come whole unless chosen", g.evaluate("document.querySelector('.page').naturalWidth") == 720)
     bars(g)
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
     with g.expect_navigation():
         g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # trim is folded
         g.check("#settings-form input[name='trim'][value='on']", force=True)

@@ -175,7 +175,17 @@ const notice = (text) => askSite(text, { no: null });
 document.getElementById("settings-form")?.addEventListener("change", ({ target }) => {
   saveSetting(target.name, target.value);
   dispatchEvent(new CustomEvent("setting", { detail: target.name }));
+  summarizeGroups();
 });
+/** What is chosen in each folded group of settings, as src/ui.rs group_summary says it. */
+function summarizeGroups() {
+  for (const group of document.querySelectorAll("#settings-form details[data-group]")) {
+    const shown = [...group.querySelectorAll("fieldset[data-setting]")].filter((field) => getComputedStyle(field).display !== "none"
+      || (field.dataset.setting === "width")); // only hidden on phones, and still chosen
+    const line = group.querySelector(".group-summary");
+    if (line) line.textContent = shown.map((field) => field.querySelector("input:checked")?.dataset.summary).filter(Boolean).join(", ");
+  }
+}
 
 /* ---- the menu: fold the categories, and order or hide places ---- */
 const keep = (name, value) => {
