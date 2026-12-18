@@ -24,9 +24,6 @@ pub fn routes() -> Router<Arc<App>> {
 
 /// Remembers the category the calendar was last looked at with.
 const COOKIE: &str = "mangarove_calendar";
-/// Weeks shown: the last one and four ahead.
-const WEEKS_BACK: i64 = 1;
-const WEEKS_AHEAD: i64 = 4;
 
 #[derive(Deserialize)]
 pub struct CalendarQuery {
@@ -34,12 +31,26 @@ pub struct CalendarQuery {
     cat: Option<i64>,
 }
 
-/// What happens on one day for one title.
+/// One title on one day: chapters that came out, or the chapter expected.
 struct Item<'a> {
     card: &'a Card,
-    /// Chapters that came out, or the expected chapter.
     what: String,
+    /// Expected, with how sure; None when it came out.
     estimate: Option<&'a Estimate>,
+}
+
+type Days<'a> = Vec<(Date, Vec<Item<'a>>)>;
+
+/// What the page shows, worked out from the plan.
+struct Shown<'a> {
+    /// Monday to Sunday of this week.
+    week: Days<'a>,
+    /// Later days with something expected.
+    coming: Days<'a>,
+    /// Expected before today, and still not out.
+    late: Vec<(&'a Card, &'a Estimate)>,
+    /// Out in the weeks before this one, newest first.
+    past: Days<'a>,
 }
 
 pub async fn calendar_page(State(app): Shared, settings: Settings, headers: HeaderMap, RawQuery(raw): RawQuery, Query(query): Query<CalendarQuery>) -> Result<Response, Failure> {
@@ -51,55 +62,22 @@ pub async fn calendar_page(State(app): Shared, settings: Settings, headers: Head
     let remembered = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
         .find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}=")).and_then(|v| v.parse::<i64>().ok()));
     let category = if raw.is_some() { query.cat } else { remembered }.filter(|id| categories.iter().any(|c| c.id == *id));
-    let shown: HashMap<i64, &Card> = cards.iter().filter(|c| category.is_none_or(|id| c.is_in(id))).map(|c| (c.id, c)).collect();
+    let titles: HashMap<i64, &Card> = cards.iter().filter(|c| category.is_none_or(|id| c.is_in(id))).map(|c| (c.id, c)).collect();
     let today = plan.today.unwrap_or_else(|| jiff::ZonedDateTime::now().date());
-    let start = monday_of(today).checked_sub((WEEKS_BACK * 7).days()).unwrap_or(today);
-    let end = start.checked_add(((WEEKS_BACK + WEEKS_AHEAD + 1) * 7 - 1).days()).unwrap_or(today);
-
-    let mut days: Vec<(Date, Vec<Item>)> = Vec::new();
-    let mut day = start;
-    while day <= end {
-        days.push((day, Vec::new()));
-        day = day.checked_add(1.day()).unwrap_or(end.checked_add(1.day()).unwrap_or(end));
-    }
-    // What came out, a line per title and day.
-    let mut released: Vec<(Date, i64, Vec<&str>)> = Vec::new();
-    for chapter in plan.released.iter().filter(|r| shown.contains_key(&r.manga) && r.day >= start) {
-        match released.iter_mut().find(|(d, m, _)| *d == chapter.day && *m == chapter.manga) {
-            Some((_, _, names)) => names.push(&chapter.name),
-            None => released.push((chapter.day, chapter.manga, vec![&chapter.name])),
-        }
-    }
-    for (day, manga, names) in &released {
-        let what = if names.len() == 1 { names[0].to_string() } else { format!("{} chapters", names.len()) };
-        if let Some(i) = days.iter().position(|(d, _)| d == day) {
-            days[i].1.push(Item { card: shown[manga], what, estimate: None });
-        }
-    }
-    let mut late: Vec<(&Card, &Estimate)> = Vec::new();
-    for (manga, estimate) in plan.estimates.iter().filter(|(m, _)| shown.contains_key(m)) {
-        if estimate.is_late {
-            late.push((shown[manga], estimate));
-            continue;
-        }
-        let what = expected(plan.last_number.get(manga).copied().unwrap_or(-1.0));
-        if let Some(i) = days.iter().position(|(d, _)| *d == estimate.next) {
-            days[i].1.push(Item { card: shown[manga], what, estimate: Some(estimate) });
-        }
-    }
-    late.sort_by_key(|(card, estimate)| (estimate.next, card.title.to_lowercase()));
-    for (_, items) in &mut days {
-        items.sort_by_key(|item| (item.estimate.is_some(), item.card.title.to_lowercase()));
-    }
-    let frame = app.frame(settings).await;
+    let shown = arrange(&plan, &titles, today);
     let made = jiff::Timestamp::from_second(plan.made).ok().filter(|_| plan.made > 0).map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string());
-    let page = calendar_view(&days, &late, &categories, category, today, made.as_deref(), &frame);
+    let frame = app.frame(settings).await;
+    let page = calendar_view(&shown, &categories, category, today, made.as_deref(), &frame);
     let cookie = format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", category.map_or("all".into(), |c| c.to_string()));
     Ok(([(header::SET_COOKIE, cookie)], page).into_response())
 }
 
 fn monday_of(day: Date) -> Date {
     day.checked_sub(i64::from(day.weekday().to_monday_zero_offset()).days()).unwrap_or(day)
+}
+
+fn add(day: Date, days: i64) -> Date {
+    day.checked_add(days.days()).unwrap_or(day)
 }
 
 /// "Chapter 44" when the number is known.
@@ -110,8 +88,72 @@ fn expected(last: f64) -> String {
     }
 }
 
-fn calendar_view(days: &[(Date, Vec<Item>)], late: &[(&Card, &Estimate)], categories: &[Category], category: Option<i64>, today: Date, made: Option<&str>, frame: &Frame) -> Html {
+fn arrange<'a>(plan: &'a crate::calendar::Plan, titles: &HashMap<i64, &'a Card>, today: Date) -> Shown<'a> {
+    let monday = monday_of(today);
+    let sunday = add(monday, 6);
+    let first = add(today, -crate::calendar::DAYS_BACK);
+    let last = add(today, crate::calendar::DAYS_AHEAD);
+    let mut days: HashMap<Date, Vec<Item>> = HashMap::new();
+    // What came out: a line per title and day.
+    let mut out: Vec<(Date, i64, Vec<&str>)> = Vec::new();
+    for chapter in plan.released.iter().filter(|r| titles.contains_key(&r.manga) && r.day >= first) {
+        match out.iter_mut().find(|(d, m, _)| *d == chapter.day && *m == chapter.manga) {
+            Some((_, _, names)) => names.push(&chapter.name),
+            None => out.push((chapter.day, chapter.manga, vec![&chapter.name])),
+        }
+    }
+    for (day, manga, names) in out {
+        let what = if names.len() == 1 { names[0].to_string() } else { format!("{} chapters", names.len()) };
+        days.entry(day).or_default().push(Item { card: titles[&manga], what, estimate: None });
+    }
+    let mut late = Vec::new();
+    for (manga, estimate) in plan.estimates.iter().filter(|(m, _)| titles.contains_key(m)) {
+        if estimate.is_late {
+            late.push((titles[manga], estimate));
+        } else if estimate.next <= last {
+            let what = expected(plan.last_number.get(manga).copied().unwrap_or(-1.0));
+            days.entry(estimate.next).or_default().push(Item { card: titles[manga], what, estimate: Some(estimate) });
+        }
+    }
+    late.sort_by_key(|(card, estimate)| (estimate.next, card.title.to_lowercase()));
+    for items in days.values_mut() {
+        items.sort_by_key(|item| (item.estimate.is_some(), item.card.title.to_lowercase()));
+    }
+    let week = (0..7).map(|i| add(monday, i)).map(|day| (day, days.remove(&day).unwrap_or_default())).collect();
+    let mut rest: Days = days.into_iter().collect();
+    rest.sort_by_key(|(day, _)| *day);
+    let (mut past, coming): (Days, Days) = rest.into_iter().partition(|(day, _)| *day < monday);
+    past.reverse();
+    let coming = coming.into_iter().filter(|(day, _)| *day > sunday).collect();
+    Shown { week, coming, late, past }
+}
+
+/// The cover, framed as it is: solid when expected for sure, dashed when rough, ticked when out.
+fn cover(item: &Item, size: &str) -> Html {
+    let mark = match item.estimate {
+        None => "out",
+        Some(e) if e.is_certain => "sure",
+        Some(_) => "rough",
+    };
+    html! {
+        span class={ "cal-cover " (size) " " (mark) } {
+            img src={ "/cover/" (item.card.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
+            @if item.estimate.is_none() { span class="cal-tick" aria-hidden="true" { (icon!("check2")) } }
+        }
+    }
+}
+
+/// How sure, in words, for screen readers and the lists.
+fn how(item: &Item) -> String {
+    match item.estimate {
+        None => "out".into(),
+        Some(e) => e.rhythm(),
+    }
+}
+
+fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, today: Date, made: Option<&str>, frame: &Frame) -> Html {
     let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY || categories.len() == 1).collect();
+    let nothing = shown.week.iter().all(|(_, items)| items.is_empty()) && shown.coming.is_empty() && shown.late.is_empty();
     layout("Calendar", Place::Calendar, frame, &Default::default(), &[], html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             div class="flex flex-wrap items-center gap-3" {
@@ -121,42 +163,110 @@ fn calendar_view(days: &[(Date, Vec<Item>)], late: &[(&Card, &Estimate)], catego
                     @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
                 }
             }
-            p class="mt-2 text-sm text-muted" {
-                "Sources publish no release dates, so coming days are estimates from earlier releases. "
-                "Ones that repeat on a weekday are marked \"every\"; rough ones say \"around\"."
-                @if let Some(made) = made { " Worked out at " (made) ", again every hour." }
+            p class="mt-1 max-w-prose text-sm text-muted" {
+                "Sources publish no dates, so coming chapters are estimated from earlier ones."
+                @if let Some(made) = made { " Worked out at " (made) "." }
             }
-            @if !late.is_empty() {
-                section id="late" class="mt-6" {
-                    h2 class="border-b border-line pb-2 font-bold" { "Expected earlier" }
-                    ul class="mt-2" {
-                        @for (card, estimate) in late {
-                            li class="flex min-h-11 items-center gap-2 text-sm" {
-                                a class="min-w-0 flex-1 truncate hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
-                                span class="text-muted" { "expected " (estimate.label(today)) }
+            ul class="cal-legend" aria-label="How to read the covers" {
+                li { span class="cal-swatch sure" {} "keeps to its day" }
+                li { span class="cal-swatch rough" {} "around then" }
+                li { span class="cal-swatch out" { (icon!("check2")) } "out" }
+            }
+
+            section id="week" class="cal-week" aria-label="This week" {
+                // Phones start at today; earlier days of the week open with this.
+                @if shown.week.iter().any(|(day, items)| *day < today && !items.is_empty()) {
+                    label class="cal-earlier" {
+                        input id="cal-earlier" type="checkbox" autocomplete="off" class="size-5 accent-brand";
+                        "Earlier this week"
+                    }
+                }
+                @for (day, items) in &shown.week {
+                    div class={ "cal-day" @if *day == today { " today" } @if *day < today { " past" } @if items.is_empty() { " empty" } }
+                        data-day=(day.to_string()) {
+                        h2 class="cal-date" {
+                            span class="cal-number" { (day.day()) }
+                            span class="cal-weekday" { @if *day == today { "Today" } @else { (day.strftime("%a").to_string()) } }
+                        }
+                        @if items.is_empty() {
+                            p class="cal-none" { @if *day == today { "Nothing due" } }
+                        }
+                        ul {
+                            @for item in items {
+                                li class={ "item " @if item.estimate.is_some() { "expected" } @else { "released" } } {
+                                    a class="cal-item" href={ "/m/" (item.card.id) } {
+                                        (cover(item, "small"))
+                                        span class="min-w-0" {
+                                            span class="cal-title" { (item.card.title) }
+                                            span class="cal-what" { (item.what) span class="sr-only" { ", " (how(item)) } }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-            div id="days" class="days mt-6" {
-                @for name in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] {
-                    p class="weekday" aria-hidden="true" { (&name[..3]) }
-                }
-                @for (day, items) in days {
-                    section class={ "day" @if items.is_empty() { " empty" } @if *day == today { " today" } @if *day < today { " past" } }
-                        data-day=(day.to_string()) aria-label=(day.strftime("%A %-d %B").to_string()) {
-                        h2 class="day-name" {
-                            @if *day == today { "Today" } @else { (day.strftime("%a %-d %b").to_string()) }
+
+            @if nothing {
+                p class=(EMPTY) { "No title comes out regularly enough to estimate yet. Titles need a few releases first." }
+            }
+
+            div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" {
+                section id="coming" aria-labelledby="coming-title" {
+                    h2 id="coming-title" class="cal-heading" { "Coming up" }
+                    @if shown.coming.is_empty() { p class="mt-2 text-sm text-muted" { "Nothing estimated after this week yet." } }
+                    @for (day, items) in &shown.coming {
+                        div class="cal-row-day" data-day=(day.to_string()) {
+                            h3 class="cal-row-date" {
+                                (day.strftime("%a %-d %b").to_string())
+                                span class="text-muted font-normal" { "in " ((*day - today).get_days()) " days" }
+                            }
+                            ul {
+                                @for item in items {
+                                    li class="item expected" {
+                                        a class="cal-row" href={ "/m/" (item.card.id) } {
+                                            (cover(item, "tiny"))
+                                            span class="min-w-0 flex-1" { span class="cal-title" { (item.card.title) } span class="cal-what" { (item.what) } }
+                                            span class="cal-how" { (how(item)) }
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        ul {
-                            @for item in items {
-                                li class={ "item" @if item.estimate.is_some() { " expected" } @else { " released" } } title={ (item.card.title) ": " (item.what) } {
-                                    a class="block truncate font-medium hover:text-highlight" href={ "/m/" (item.card.id) } { (item.card.title) }
-                                    span class="block truncate text-xs text-muted" {
-                                        (item.what)
-                                        @if let Some(estimate) = item.estimate {
-                                            @if estimate.is_certain { " · " (estimate.label(today)) } @else { " · around" }
+                    }
+                }
+                aside class="grid content-start gap-10" {
+                    @if !shown.late.is_empty() {
+                        section id="late" aria-labelledby="late-title" {
+                            h2 id="late-title" class="cal-heading" { "Expected earlier" }
+                            ul class="mt-2" {
+                                @for (card, estimate) in &shown.late {
+                                    @let behind = (today - estimate.next).get_days();
+                                    li {
+                                        a class="cal-row" href={ "/m/" (card.id) } {
+                                            span class="min-w-0 flex-1 cal-title" { (card.title) }
+                                            span class="cal-how text-highlight" { (behind) @if behind == 1 { " day late" } @else { " days late" } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    @if !shown.past.is_empty() {
+                        details id="past" class="group" {
+                            summary class="cal-heading cursor-pointer" { "Out in the weeks before" }
+                            @for (day, items) in &shown.past {
+                                div class="cal-row-day" data-day=(day.to_string()) {
+                                    h3 class="cal-row-date" { (day.strftime("%a %-d %b").to_string()) }
+                                    ul {
+                                        @for item in items {
+                                            li class="item released" {
+                                                a class="cal-row" href={ "/m/" (item.card.id) } {
+                                                    span class="min-w-0 flex-1 cal-title" { (item.card.title) }
+                                                    span class="cal-how" { (item.what) }
+                                                }
+                                            }
                                         }
                                     }
                                 }

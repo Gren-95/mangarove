@@ -176,21 +176,52 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     /* Its text moves when the buttons hide; the browser must not scroll to follow it. */
     overflow-anchor: none; }
   /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */
-  /* The calendar: a week on each row on large screens, a list of days with something on phones. */
-  .days { display: grid; gap: .5rem; }
-  .days .weekday { display: none; }
-  .day { padding: .5rem .75rem; border-radius: 8px; background: var(--color-surface); }
-  .day.empty { display: none; }
-  .day.today { outline: 2px solid var(--color-brand); }
-  .day-name { font-size: .875rem; font-weight: 700; margin-bottom: .25rem; }
-  .day .item { padding: .25rem 0; font-size: .875rem; }
-  .day .released a::before { content: "✓ "; color: var(--color-muted); font-weight: 400; }
-  .day .expected { border-left: 3px solid var(--color-brand); padding-left: .5rem; }
-  .day.past { opacity: .8; }
-  @media (width >= 64rem) {
-    .days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-    .days .weekday { display: block; font-size: .75rem; color: var(--color-muted); text-align: center; }
-    .day, .day.empty { display: block; min-height: 7rem; }
+  /* The calendar. This week leads: seven columns with the date large, covers framed by how sure the
+     estimate is (solid: keeps to a day, dashed: around then, ticked: out). On phones, a list of the
+     days that have something, and today. */
+  .cal-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .75rem; font-size: .8125rem; color: var(--color-muted); }
+  .cal-legend li { display: flex; align-items: center; gap: .5rem; }
+  .cal-swatch { display: inline-grid; place-items: center; width: .85rem; height: 1.25rem; border-radius: 2px; background: var(--color-raised); }
+  .cal-swatch.sure, .cal-cover.sure { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  .cal-swatch.rough, .cal-cover.rough { outline: 2px dashed var(--color-brand); outline-offset: 2px; }
+  .cal-swatch svg { width: .7rem; height: .7rem; }
+  .cal-week { display: grid; margin-top: 1.25rem; border-top: 1px solid var(--color-line); }
+  .cal-day { padding: .875rem 0; border-bottom: 1px solid var(--color-line); }
+  .cal-day.empty:not(.today), .cal-day.past { display: none; }
+  .cal-week:has(#cal-earlier:checked) .cal-day.past:not(.empty) { display: block; }
+  .cal-earlier { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; border-bottom: 1px solid var(--color-line); font-size: .875rem; color: var(--color-muted); }
+  .cal-date { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .375rem; }
+  .cal-number { font-size: 1.875rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .cal-weekday { font-size: .875rem; color: var(--color-muted); }
+  .cal-day.past .cal-number { color: var(--color-muted); }
+  .cal-day.today :is(.cal-number, .cal-weekday) { color: var(--color-highlight); }
+  .cal-none { font-size: .8125rem; color: var(--color-muted); }
+  .cal-item { display: flex; align-items: flex-start; gap: .75rem; padding: .375rem 0; }
+  .cal-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .875rem; font-weight: 600; line-height: 1.3;
+    overflow-wrap: anywhere; hyphens: auto; }
+  .cal-what { display: block; margin-top: .125rem; font-size: .75rem; color: var(--color-muted); }
+  :is(.cal-item, .cal-row):hover .cal-title { color: var(--color-highlight); }
+  .cal-cover { position: relative; display: block; flex-shrink: 0; border-radius: 3px; background: var(--color-surface); }
+  .cal-cover img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; }
+  .cal-cover.small { width: 2.5rem; }
+  .cal-cover.tiny { width: 1.75rem; }
+  .cal-cover.out img { opacity: .55; }
+  .cal-tick { position: absolute; right: .125rem; bottom: .125rem; display: grid; place-items: center; width: 1.125rem; height: 1.125rem;
+    border-radius: 999px; background: var(--color-canvas); color: var(--color-fg); }
+  .cal-tick svg { width: .7rem; height: .7rem; }
+  .cal-heading { padding-bottom: .5rem; border-bottom: 1px solid var(--color-line); font-weight: 700; }
+  .cal-row-day { margin-top: 1rem; }
+  .cal-row-date { display: flex; gap: .75rem; font-size: .875rem; font-weight: 700; }
+  .cal-row { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: .25rem 0; }
+  .cal-row .cal-title { -webkit-line-clamp: 1; }
+  .cal-how { flex-shrink: 0; font-size: .8125rem; color: var(--color-muted); text-align: right; }
+  @media (width >= 48rem) {
+    .cal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 0; }
+    .cal-earlier { display: none; }
+    .cal-day, .cal-day.empty:not(.today), .cal-day.past { display: block; min-height: 13rem; padding: .875rem .625rem 1rem; border-bottom: 0; border-left: 1px solid var(--color-line); }
+    .cal-day:first-child { border-left: 0; }
+    .cal-day.today { box-shadow: inset 0 3px 0 var(--color-brand); }
+    .cal-day:not(.today) .cal-none { display: none; }
   }
   .gap-note { display: grid; justify-items: center; gap: .75rem; padding: 2.5rem 1rem; text-align: center; color: var(--color-muted); }
   .end { display: grid; place-content: center; justify-items: center; gap: 1.25rem; min-height: 50svh; padding: 2rem 1rem;

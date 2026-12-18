@@ -48,6 +48,8 @@ AUTHORS = ["Mira Tanaka", "Leo Brandt", "Ana Sousa", "Kenji Arai", "Iris Novak",
 LONG_STRIP, MIXED, BIG, MANY_TAGS, NO_TAGS, SPARE, DUPLICATE_NUMBERS, BORDERED = 1, 2, 3, 4, 5, 6, 7, 8
 ODD_NAME = 12     # a title whose name needs escaping
 WEEKLY = 11       # a title whose chapters come out every week, the last one a week ago
+# More titles for the calendar: weekly on another day, every two weeks, roughly weekly, and late.
+RHYTHMS = {15: (7, 3, 0), 19: (14, 5, 0), 23: (7, 2, 1), 16: (7, 11, 0), 24: (7, 6, 0)}
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
 COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
@@ -93,6 +95,11 @@ def build():
             uploaded = added + n * DAY // 2
             if mid == WEEKLY:
                 uploaded = NOW - (count - n + 1) * 7 * DAY
+            elif mid in RHYTHMS:
+                # (gap in days, days since the last one, how much each gap wanders)
+                gap, since, wander = RHYTHMS[mid]
+                back = count - n
+                uploaded = NOW - (since + back * gap + (back * 7919 % (2 * wander + 1) - wander if wander and back else 0)) * DAY
             # The last three of each title came in one check, as Suwayomi stamps them.
             fetched = added + 60 if n < count - 2 or mid > 20 else NOW - mid * 600
             chapters[cid] = {

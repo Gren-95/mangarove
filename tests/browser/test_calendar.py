@@ -7,7 +7,7 @@ SEND = "([url, body]) => fetch(url, {method: 'POST', headers: {'content-type': '
 
 
 def items(g, day):
-    return g.evaluate("(day) => [...document.querySelectorAll(`.day[data-day='${day}'] .item`)].map(i => [i.className, i.querySelector('a').getAttribute('href'), i.innerText])", day)
+    return g.evaluate("(day) => [...document.querySelectorAll(`[data-day='${day}'] .item`)].map(i => [i.className, i.querySelector('a').getAttribute('href'), i.innerText])", day)
 
 
 def test(browser):
@@ -18,10 +18,23 @@ def test(browser):
     ours = [i for i in expected if i[1] == f"/m/{WEEKLY}"]
     weekday = today.strftime("%A")
     ok("a weekly title is expected today, on its weekday", ours and "expected" in ours[0][0] and f"every {weekday}" in ours[0][2], expected)
+    g.evaluate("document.getElementById('past')?.setAttribute('open', '')")
     released = items(g, (today - datetime.timedelta(days=7)).isoformat())
     ok("and its last chapter shows a week ago, as out", any(i[1] == f"/m/{WEEKLY}" and "released" in i[0] for i in released), released)
-    ok("the page says these are estimates", "estimates" in g.inner_text("main"))
+    ok("the page says these are estimates", "estimated" in g.inner_text("main"))
     shot(g, "calendar")
+    g.evaluate("document.documentElement.dataset.theme = 'dark'")
+    shot(g, "calendar-dark")
+    phone = browser.page(390, 844)
+    phone.goto(APP + "/calendar?")
+    shown = "[...document.querySelectorAll('.cal-day')].filter(d => d.offsetParent)"
+    ok("on a phone, the week starts today and leaves out empty days",
+       phone.evaluate(f"{shown}.every(d => (d.querySelector('.item') || d.classList.contains('today')) && !d.classList.contains('past'))"))
+    if phone.locator("#cal-earlier").count():
+        phone.check("#cal-earlier")
+        ok("earlier days of the week open on request", phone.evaluate(f"{shown}.some(d => d.classList.contains('past'))"))
+        phone.uncheck("#cal-earlier")
+    shot(phone, "calendar-phone")
     g.goto(APP + f"/m/{WEEKLY}")
     ok("the title's page says when the next chapter comes", g.inner_text("#next-chapter") == f"Next chapter: every {weekday}", g.inner_text("#next-chapter"))
 

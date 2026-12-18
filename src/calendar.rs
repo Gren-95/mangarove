@@ -32,7 +32,18 @@ pub struct Estimate {
 }
 
 impl Estimate {
-    /// "every Friday", "around 20 December", or "every 14 days".
+    /// How it repeats, without the day: "every Friday", "every 2 weeks", "every 6 days"; or how
+    /// rough it is.
+    pub fn rhythm(&self) -> String {
+        match (self.weekday, self.is_certain) {
+            (_, false) => "around then".into(),
+            (Some(day), true) if self.gap <= 8 => format!("every {}", weekday_name(day)),
+            (_, true) if self.gap % 7 == 0 => format!("every {} weeks", self.gap / 7),
+            _ => format!("every {} days", self.gap),
+        }
+    }
+
+    /// "every Friday", "around 20 December", or "Tuesday, every 6 days".
     pub fn label(&self, today: Date) -> String {
         match (self.weekday, self.is_certain) {
             (Some(day), true) if self.gap <= 8 => format!("every {}", weekday_name(day)),
@@ -280,12 +291,13 @@ mod tests {
         let made = estimate(&days, "ONGOING", TODAY).unwrap();
         assert_eq!((made.next, made.gap, made.weekday, made.is_certain, made.is_late), (date(2026, 12, 18), 7, Some(Weekday::Friday), true, false));
         assert_eq!(made.label(TODAY), "every Friday");
+        assert_eq!(made.rhythm(), "every Friday");
     }
 
     #[test]
     fn every_two_weeks_and_monthly() {
         let made = estimate(&every(14, 6, date(2026, 12, 10)), "ONGOING", TODAY).unwrap();
-        assert_eq!((made.next, made.gap), (date(2026, 12, 24), 14));
+        assert_eq!((made.next, made.gap, made.rhythm().as_str()), (date(2026, 12, 24), 14, "every 2 weeks"));
         let monthly = [date(2026, 8, 3), date(2026, 9, 2), date(2026, 10, 3), date(2026, 11, 2), date(2026, 12, 2)];
         let made = estimate(&monthly, "ONGOING", TODAY).unwrap();
         assert!((30..=31).contains(&made.gap) && made.next.month() == 1, "{made:?}");
@@ -319,7 +331,7 @@ mod tests {
     fn rough_estimates_say_around() {
         let days = [date(2026, 11, 2), date(2026, 11, 10), date(2026, 11, 17), date(2026, 11, 23), date(2026, 12, 2), date(2026, 12, 9)];
         let made = estimate(&days, "ONGOING", TODAY).unwrap();
-        assert!(!made.is_certain && made.label(TODAY).starts_with("around "), "{made:?}");
+        assert!(!made.is_certain && made.label(TODAY).starts_with("around ") && made.rhythm() == "around then", "{made:?}");
     }
 
     fn dated(id: i64, manga: i64, number: f64, upload: i64, fetched: i64) -> Dated {
