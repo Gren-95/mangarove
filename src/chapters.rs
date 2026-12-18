@@ -170,6 +170,7 @@ mod tests {
             last_page_read: 0,
             scanlator: None,
             upload_date: uploaded.to_string(),
+            page_count: -1,
         }
     }
 

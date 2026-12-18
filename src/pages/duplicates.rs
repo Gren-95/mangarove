@@ -193,7 +193,7 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
 
 fn column(manga: &Manga, number: Option<f64>, all: &str) -> Html {
     let list = &manga.chapters.nodes;
-    let choice = Groups::of(&manga.meta);
+    let choice = Groups::for_title(&manga);
     let newest = list.iter().max_by_key(|c| chapters::upload(c));
     let gaps = groups::gaps(list, &choice);
     let count = |flag: fn(&Chapter) -> bool| list.iter().filter(|c| flag(c)).count();

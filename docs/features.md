@@ -52,6 +52,12 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
   with the group read last, and the reader offers the other copies. Order and hide groups per title;
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
+- **Notes between chapters.** Chapters such as 45.5, and chapter 0, are often only a note: a break,
+  a delay, a teaser. Settings > Automation > Chapters can leave them out once a later chapter is out
+  or the title is finished: "Only notes" (one to three pages, or named as a break, notice, teaser and
+  the like; side stories and prologues stay) or "All of them". They then stop counting as unread,
+  are skipped by Continue, the reader and downloading ahead, and wait behind "Show them" in the list.
+  Nothing is marked read in Suwayomi, and a title can always list them.
 - **A note of your own**, links to the source's site, sharing, and the cover in full size.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
   Many titles can be moved at once, from a source in Browse.

@@ -76,6 +76,7 @@ mod tests {
             last_page_read: page,
             scanlator: None,
             upload_date: String::new(),
+            page_count: -1,
         }
     }
 

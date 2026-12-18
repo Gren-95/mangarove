@@ -32,7 +32,7 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Htm
     let index = list.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
     let count = app.pages.count(id).await?;
     let sizes = app.pages.sizes(id, count);
-    let groups = Groups::of(&manga.meta);
+    let groups = Groups::for_title(&manga);
     app.pages.warm_from(manga.id, list, index, &groups);
     app.places.note(list.iter().map(|c| (c.id, manga.id, c.chapter_number)));
     let (previous, next) = (groups.previous(list, index), groups.next(list, index));
@@ -129,7 +129,7 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
     let next = manga.as_ref().and_then(|manga| {
         let list = &manga.chapters.nodes;
         let index = list.iter().position(|c| c.id == chapter)?;
-        Groups::of(&manga.meta).next(list, index).map(|i| list[i].id)
+        Groups::for_title(&manga).next(list, index).map(|i| list[i].id)
     });
     let pkg = manga.as_ref().and_then(|m| m.source.as_ref()?.extension.as_ref().map(|e| e.pkg_name.clone()));
     let update = match (pkg, why) {
@@ -226,7 +226,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
 
 pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
     // Newest first, as on the page of the title. In the side list of wide screens, and in the drawer.
-    let choice = Groups::of(&manga.meta);
+    let choice = Groups::for_title(&manga);
     let chapter_links = html! {
         @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
             a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }

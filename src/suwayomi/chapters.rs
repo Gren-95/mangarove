@@ -16,10 +16,17 @@ pub struct Chapter {
     /// When the source published it, in ms; "0" when unknown.
     #[serde(default)]
     pub upload_date: String,
+    /// Pages, -1 until Suwayomi has opened the chapter once.
+    #[serde(default = "unknown_pages")]
+    pub page_count: i64,
+}
+
+fn unknown_pages() -> i64 {
+    -1
 }
 
 pub const CHAPTER: &str =
-    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate";
+    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate pageCount";
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -239,6 +246,7 @@ mod tests {
                 last_page_read: 0,
                 scanlator: None,
                 upload_date: String::new(),
+                page_count: -1,
             })
             .collect()
     }

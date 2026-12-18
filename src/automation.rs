@@ -60,6 +60,9 @@ pub struct Config {
     /// Discussion, other names and details from AniList on the page of a title. It sends names of titles to AniList.
     #[serde(default)]
     pub anilist: bool,
+    /// Leave out notes between chapters, and chapter 0, once something follows (`notes`).
+    #[serde(default)]
+    pub notes: crate::notes::Rule,
 }
 
 fn new_most() -> usize {
@@ -77,6 +80,7 @@ impl Default for Config {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
             download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false,
+            notes: crate::notes::Rule::Off,
         }
     }
 }
@@ -168,6 +172,7 @@ impl Automation {
         if saved.told == 0 {
             saved.told = now();
         }
+        crate::notes::set_rule(saved.config.notes);
         Self { file, saved: Mutex::new(saved), telegram, public_url, downloads_dir }
     }
 
@@ -194,6 +199,7 @@ impl Automation {
         if config.notify && !saved.config.notify {
             saved.told = now(); // only what arrives from here on
         }
+        crate::notes::set_rule(config.notes);
         saved.config = config;
         self.write(&saved)
     }
@@ -215,12 +221,12 @@ impl Automation {
             return Ok(());
         }
         let is_complete = matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED");
-        if tells_finished && is_complete && Groups::of(&manga.meta).unread(&manga.chapters.nodes) == 0 {
+        if tells_finished && is_complete && Groups::for_title(&manga).unread(&manga.chapters.nodes) == 0 {
             let title = crate::webhooks::Title { id: manga.id, title: manga.title.clone(), chapters: vec![] };
             let event = crate::webhooks::Event::new("title_finished", "A title was read to its end").with_titles(vec![title]);
             app.emit_as(event, saved.config.private_names).await;
         }
-        let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::of(&manga.meta));
+        let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::for_title(&manga));
         let wanted = self.make_room(app, &mut saved, wanted).await?;
         if !wanted.is_empty() {
             app.api.download(&wanted).await?;
@@ -651,6 +657,7 @@ mod tests {
             last_page_read: 0,
             scanlator: None,
             upload_date: String::new(),
+            page_count: -1,
         }
     }
 

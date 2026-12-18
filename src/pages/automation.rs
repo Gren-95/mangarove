@@ -92,7 +92,12 @@ pub async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(c
     if !is_own_request(&headers) || !config.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    outcome(app.automation.configure(config).await)
+    let notes_change = config.notes != app.automation.config().await.notes;
+    let result = app.automation.configure(config).await;
+    if notes_change {
+        app.forget(); // unread counts follow the rule for notes between chapters
+    }
+    outcome(result)
 }
 
 pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
@@ -166,6 +171,20 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         (choice("at_limit", "oldest", "Remove the oldest read ones", config.at_limit == crate::space::AtLimit::Oldest))
                     }
                     p class="mt-2 text-sm text-muted" { "Only its own downloads count and are removed. When the disk is nearly full it stops in any case, if it can see the disk (DOWNLOADS_DIR)." }
+                }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Chapters" }
+                fieldset class="mt-4" {
+                    legend class=(heading) { "Leave out notes between chapters" }
+                    div class="choices" {
+                        (choice("notes", "off", "Off", config.notes == crate::notes::Rule::Off))
+                        (choice("notes", "notes", "Only notes", config.notes == crate::notes::Rule::Notes))
+                        (choice("notes", "all", "All of them", config.notes == crate::notes::Rule::All))
+                    }
+                    p class="mt-2 text-sm text-muted" {
+                        "Chapters such as 45.5, and chapter 0, are often only a note: a break, a delay, a teaser. Once a later chapter is out, or the title is finished, "
+                        "they stop counting as unread and are skipped when reading on. Only notes leaves out the short ones and those named as such, and keeps side stories. "
+                        "Nothing is marked read, and each title can keep them."
+                    }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Sources" }
                 fieldset class="mt-4" {

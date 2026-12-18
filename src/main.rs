@@ -21,6 +21,7 @@ mod health;
 mod images;
 mod library;
 mod migrate;
+mod notes;
 mod moves;
 mod pages;
 mod places;

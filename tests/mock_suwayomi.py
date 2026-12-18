@@ -100,6 +100,9 @@ IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
 COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
 # Titles in the library twice: (title, the one it repeats, how its name differs, its author or None for the same)
+# Titles with notes between chapters (tests/browser/test_notes.py): a teaser as chapter 0, a short
+# break notice, a long side story; and a prologue as chapter 0, with a break notice as the newest.
+NOTES, NOTES_NEWEST = 35, 36
 TWICE = [(38, 26, "{}", None), (39, 27, "{} (Official)", None), (37, 29, "{}", "Someone Else")]
 
 
@@ -163,6 +166,23 @@ def build():
                 "pages": 3 if mid == LONG_STRIP else 5,
             }
     # Copies in the other source, for moving many titles: (copy, original, chapters compared to it, author)
+    # (number, name, pages, read) in reading order
+    shaped = {
+        NOTES: [(0, "Teaser", 1, False), (1, "Chapter 1", 5, True), (2, "Chapter 2", 5, True), (2.5, "Hiatus notice", 2, False),
+                (3, "Chapter 3", 5, True), (3.5, "Side story: Summer", 18, False), (4, "Chapter 4", 5, False), (5, "Chapter 5", 5, False)],
+        NOTES_NEWEST: [(0, "Prologue", 12, False), (1, "Chapter 1", 5, False), (2, "Chapter 2", 5, False), (2.5, "Break notice", 1, False)],
+    }
+    for mid, rows in shaped.items():
+        for cid in [c for c in chapters if chapters[c]["mangaId"] == mid]:
+            del chapters[cid]
+        added = int(mangas[mid]["inLibraryAt"])
+        for order, (number, name, pages, read) in enumerate(rows, 1):
+            cid = mid * 10000 + order
+            chapters[cid] = {"id": cid, "mangaId": mid, "name": name, "chapterNumber": float(number), "sourceOrder": order, "isRead": read,
+                             "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
+                             "uploadDate": str((added + order * DAY) * 1000), "fetchedAt": str(added + 60),
+                             "lastReadAt": str(NOW - (20 - order) * 3600) if read else "0", "pages": pages}
+        mangas[mid]["status"] = "ONGOING"
     for copy, original, extra, author in COPIES:
         base = mangas[original]
         mangas[copy] = dict(base, id=copy, sourceId=SOURCES[1]["id"], inLibrary=False, inLibraryAt="0", categories=[], meta=[],
@@ -369,7 +389,7 @@ def all_extensions():
 
 
 def chapter_obj(c):
-    return {k: v for k, v in c.items() if k != "pages"} | {"manga": manga_brief(STATE["mangas"][c["mangaId"]])}
+    return {k: v for k, v in c.items() if k != "pages"} | {"pageCount": c["pages"], "manga": manga_brief(STATE["mangas"][c["mangaId"]])}
 
 
 def manga_brief(m):
@@ -389,10 +409,10 @@ def manga_obj(m, with_chapters):
         "thumbnailUrl": f"/api/v1/manga/{m['id']}/thumbnail", "source": source_of(m),
         "categories": {"nodes": [{"id": i} for i in m["categories"]]},
         "unreadCount": sum(not c["isRead"] for c in own), "downloadCount": sum(c["isDownloaded"] for c in own),
-        "lastReadChapter": {"lastReadAt": last["lastReadAt"]} if last else None,
+        "lastReadChapter": {"lastReadAt": last["lastReadAt"], "chapterNumber": last["chapterNumber"]} if last else None,
     }
     if with_chapters:
-        out["chapters"] = {"nodes": [{k: v for k, v in c.items() if k != "pages"} for c in own]}
+        out["chapters"] = {"nodes": [{k: v for k, v in c.items() if k != "pages"} | {"pageCount": c["pages"]} for c in own]}
     return out
 
 
@@ -608,7 +628,7 @@ def answer(query, v):
     if "id:{in:" in q and "chapters(" in q:
         return {"chapters": {"nodes": [{"mangaId": s["chapters"][i]["mangaId"]} for i in v["ids"] if i in s["chapters"]]}}, None
     if "isRead:{equalTo:false}" in q and "inLibrary:{equalTo:true}" in q:
-        return {"chapters": {"nodes": [{k: c[k] for k in ("mangaId", "chapterNumber", "sourceOrder", "scanlator")} for c in s["chapters"].values()
+        return {"chapters": {"nodes": [{k: c[k] for k in ("mangaId", "chapterNumber", "sourceOrder", "scanlator", "name")} | {"pageCount": c["pages"]} for c in s["chapters"].values()
                                        if not c["isRead"] and not c.get("gone") and s["mangas"][c["mangaId"]]["inLibrary"]]}}, None
     if "chapters(" in q and not is_change:
         everything = list(s["chapters"].values())

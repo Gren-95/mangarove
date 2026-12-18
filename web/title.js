@@ -1,4 +1,25 @@
 "use strict";
+/* ---- notes between chapters: out of sight until asked for, or kept for this title ---- */
+document.addEventListener("click", async (e) => {
+  const show = e.target.closest("[data-show-notes]");
+  if (show) {
+    const list = document.getElementById("chapters");
+    const isShown = list.classList.toggle("notes-shown");
+    show.setAttribute("aria-expanded", isShown);
+    show.textContent = isShown ? "Hide them" : "Show them";
+    return;
+  }
+  const keep = e.target.closest("[data-notes-keep]");
+  if (keep) {
+    keep.disabled = true;
+    try {
+      await send("/api/notes", { manga: +keep.closest("[data-manga]").dataset.manga, keep: keep.dataset.notesKeep === "1" });
+      location.reload();
+    } catch {
+      keep.disabled = false;
+    }
+  }
+});
 // The page of a title: chapters, their menu and list, categories and tags.
 /** Every chapter row in reading order, whatever the list shows and in which order. */
 const readingOrder = () => [...document.querySelectorAll(".chapter")].sort((a, b) => a.dataset.order - b.dataset.order);

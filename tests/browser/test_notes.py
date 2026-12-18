@@ -1,81 +1,71 @@
-"""A note of one's own, links to the source's site, sharing and the larger cover."""
+"""Notes between chapters (45.5, chapter 0): left out once something follows, as the setting says.
+Not counted as unread, skipped by Continue and the reader's next chapter, out of sight in the list
+until shown; a side story or a prologue stays with "Only notes"; a title can keep them all."""
 from common import *
 
-ODD = 'Stopped at the tournament & <b>not</b> bold "yet" — l\'été 🐟\nSecond line'
+NOTES, NOTES_NEWEST = 35, 36  # tests/mock_suwayomi.py: teaser 0, 1, 2 (read), hiatus 2.5, 3, side story 3.5, 4, 5
+FIRST = NOTES * 10000         # chapter ids: title * 10000 + place in the list
+
+
+def choose(g, rule):
+    g.goto(APP + "/settings#automation")
+    g.locator(f"#automation label:has(input[name=notes][value='{rule}'])").click()
+    g.wait_for_function("document.getElementById('automation-state').textContent === 'Saved'")
+
+
+def unread_in_library(g, title):
+    g.goto(APP + "/?sort=title")
+    badge = g.locator(f"#cards li[data-id='{title}'] .obi b")
+    return int(badge.inner_text()) if badge.count() else 0
 
 
 def test(browser):
     g = browser.page()
-    g.add_init_script("navigator.share = (data) => { window.shared = data; return Promise.resolve(); };")
-    g.goto(APP + f"/m/{MIXED}")
-    g.click("#tab-other")  # the note is under Other
-    ok("no note at first", g.locator("#note-text").is_hidden() and g.locator("#note-button").inner_text() == "Add a note")
-    g.click("[data-open=note-edit]")
-    g.fill("#note-field", ODD)
-    g.click("#note-form button:not([type])")
-    g.wait_for_function("!document.getElementById('note-edit').open")
-    ok("the note shows at once", g.locator("#note-text").inner_text().strip() == ODD.strip(), g.locator("#note-text").inner_text())
-    saved = changes("setMangaMeta")
-    ok("Suwayomi keeps it", saved and saved[-1]["variables"]["k"] == "mangarove_note" and saved[-1]["variables"]["v"] == ODD, saved[-1:])
-    g.reload()
-    ok("after loading again it is the same text, not markup",
-       g.locator("#note-text").inner_text().strip() == ODD.strip() and g.locator("#note-text b").count() == 0
-       and g.locator("#note-button").inner_text() == "Edit")
-    shot(g, "title-note")
+    ok("off by default: every chapter counts", unread_in_library(g, NOTES) == 5)
+    g.goto(APP + f"/m/{NOTES}")
+    ok("and nothing is left out of the list", g.locator("#notes-line").count() == 0 and g.locator("#chapters [data-note]").count() == 0)
 
-    g.goto(APP + "/?q=tournament")
-    shown = g.evaluate("[...document.querySelectorAll('.card:not([hidden])')].map(c => +c.dataset.id)")
-    ok("the library search finds the title by its note", shown == [MIXED], shown)
-    g.goto(APP + "/")
-    g.fill("#filter", "the tourn")
-    shown = g.evaluate("[...document.querySelectorAll('.card:not([hidden])')].map(c => +c.dataset.id)")
-    ok("also while typing", shown == [MIXED], shown)
-
-    too_long = g.evaluate("""fetch('/api/note', {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'},
-        body: JSON.stringify({id: 2, note: 'x'.repeat(2001)})}).then(r => r.status)""")
-    ok("a note that is too long is refused", too_long == 400, too_long)
-
-    g.goto(APP + f"/m/{MIXED}")
-    g.click("[data-open=note-edit]")
-    g.fill("#note-field", "  ")
-    g.click("#note-form button:not([type])")
-    g.wait_for_function("!document.getElementById('note-edit').open")
-    ok("an empty note removes it", g.locator("#note-text").is_hidden() and changes("deleteMangaMeta")[-1]["variables"]["k"] == "mangarove_note")
-
-    # Links to the source's site: only web addresses, in a new tab, without saying where they came from.
-    source = g.locator("#other-actions a[target=_blank]")
-    ok("the title links to its page at the source", source.get_attribute("href").startswith("https://")
-       and source.get_attribute("target") == "_blank" and {"noopener", "noreferrer"} <= set(source.get_attribute("rel").split()))
-    g.locator(".chapter [data-menu]").first.click()
-    link = g.locator("#chapter-source")
-    first = g.locator(".chapter").first.get_attribute("data-id")
-    ok("the chapter menu links to the chapter at the source", link.get_attribute("href") == f"/r/{first}/source"
-       and link.get_attribute("target") == "_blank" and "noreferrer" in link.get_attribute("rel"))
-    g.keyboard.press("Escape")
-    reply = g.request.get(APP + f"/r/{first}/source", max_redirects=0)
-    ok("which leads to the chapter's own page", reply.status in (302, 303, 307) and reply.headers["location"] == f"https://example.com/chapter/{first}",
-       (reply.status, reply.headers.get("location")))
-    reply = g.request.get(APP + f"/r/{BIG * 10000 + 1}/source", max_redirects=0)
-    ok("a chapter without a page leads to the title's", reply.headers.get("location") == f"https://example.com/title/{BIG}", reply.headers.get("location"))
-    g.goto(APP + f"/m/{NO_TAGS}")
-    ok("a title whose source gives no web address has no link", g.locator("#other-actions a[target=_blank]").count() == 0)
-    reply = g.request.get(APP + f"/r/{NO_TAGS * 10000 + 1}/source", max_redirects=0)
-    ok("nor its chapters: a page says so instead", reply.status == 200 and "No web page" in reply.text())
-
-    g.goto(APP + f"/r/{LONG_STRIP * 10000 + 1}")
+    choose(g, "notes")
+    ok("only notes: the teaser and the short hiatus notice no longer count", unread_in_library(g, NOTES) == 3)
+    g.goto(APP + f"/m/{NOTES}")
+    notes = g.evaluate("[...document.querySelectorAll('#chapters [data-note]')].map(li => li.dataset.name)")
+    ok("they are the ones left out of the list, the side story stays", sorted(notes) == ["Hiatus notice", "Teaser"], notes)
+    ok("out of sight, with a line that says so", "2 notes between chapters left out" in g.inner_text("#notes-line")
+       and g.locator("#chapters [data-note]").first.is_hidden())
+    ok("the count leaves them out", g.inner_text("#chapter-tools h2").startswith("6 chapters"), g.inner_text("#chapter-tools h2"))
+    g.click("[data-show-notes]")
+    ok("Show them brings them into the list", g.locator("#chapters [data-note]").first.is_visible())
+    with g.expect_navigation():
+        g.goto(APP + f"/m/{NOTES}/continue")
+    ok("Continue skips them", g.url.endswith(f"/r/{FIRST + 6}"), g.url)
+    g.goto(APP + f"/r/{FIRST + 3}")
     reader_ready(g)
-    ok("the reader links to the chapter at the source", g.locator("#at-source").get_attribute("href") == f"/r/{LONG_STRIP * 10000 + 1}/source")
+    ok("and the reader's next chapter after chapter 2 is chapter 3", g.get_attribute(".part", "data-next") == str(FIRST + 5), g.get_attribute(".part", "data-next"))
+    ok("a prologue stays, and the newest note too while nothing follows it", unread_in_library(g, NOTES_NEWEST) == 4)
+    changed = [e for e in changes() if e["name"] in ("updateChapter", "updateChapters")]
+    ok("nothing is marked read in Suwayomi", not changed, changed[:2])
 
-    g.goto(APP + f"/m/{MIXED}")
-    g.click("[data-share]")
-    shared = g.evaluate("window.shared")
-    ok("Share hands the title and its address to the device", shared and shared["url"] == f"{APP}/m/{MIXED}" and shared["title"], shared)
-    ok("the larger cover is only fetched when opened", not g.locator("#cover-full").get_attribute("src"))
-    g.click("[data-open=cover-view]")
-    g.wait_for_function("document.getElementById('cover-full').complete && document.getElementById('cover-full').naturalWidth > 0")
-    ok("it opens with a button to save it", opened(g) == "cover-view"
-       and g.locator("#cover-view a[download]").get_attribute("href") == f"/cover/{MIXED}/full")
-    shot(g, "cover-view")
+    # One title keeps them
+    g.goto(APP + f"/m/{NOTES}")
+    with g.expect_navigation():
+        g.click("[data-notes-keep='1']")
+    ok("a title can always list them", g.locator("#chapters [data-note]").count() == 0 and "always listed" in g.inner_text("#notes-line"))
+    ok("and counts them again", unread_in_library(g, NOTES) == 5)
+    g.goto(APP + f"/m/{NOTES}")
+    with g.expect_navigation():
+        g.click("[data-notes-keep='']")
+    ok("until it follows the setting again", g.locator("#chapters [data-note]").count() == 2)
+
+    choose(g, "all")
+    ok("all of them: the side story goes too", unread_in_library(g, NOTES) == 2)
+    ok("and chapter 0 of the other title, but not its newest note", unread_in_library(g, NOTES_NEWEST) == 3)
+    phone = browser.page(390, 844)
+    phone.goto(APP + f"/m/{NOTES}")
+    width = phone.evaluate("document.documentElement.scrollWidth")
+    ok("the line fits a phone", width <= 390 and phone.locator("#notes-line").count() == 1, width)
+
+    choose(g, "off")
+    ok("off again: everything is back as it was", unread_in_library(g, NOTES) == 5 and unread_in_library(g, NOTES_NEWEST) == 4)
 
 
 run(test)

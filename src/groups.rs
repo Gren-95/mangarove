@@ -20,6 +20,9 @@ pub struct Groups {
     pub order: Vec<String>,
     #[serde(default)]
     pub hidden: Vec<String>,
+    /// Chapters that are only notes, left out like hidden groups (`notes`). Never kept.
+    #[serde(skip)]
+    pub notes: Vec<i64>,
 }
 
 /// The group of a chapter, "" when the source names none.
@@ -52,12 +55,26 @@ impl Groups {
         meta.iter().find(|m| m.key == META).and_then(|m| serde_json::from_str(&m.value).ok()).unwrap_or_default()
     }
 
+    /// The choice of a title, with the chapters that are only notes left out as the setting says.
+    pub fn for_title(manga: &crate::suwayomi::Manga) -> Self {
+        let rule = crate::notes::rule_for(&manga.meta);
+        Self { notes: crate::notes::left_out_of(&manga.chapters.nodes, rule, &manga.status), ..Self::of(&manga.meta) }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.order.is_empty() && self.hidden.is_empty()
     }
 
     pub fn is_shown(&self, chapter: &Chapter) -> bool {
+        self.is_group_shown(chapter) && !self.is_note(chapter)
+    }
+
+    pub fn is_group_shown(&self, chapter: &Chapter) -> bool {
         !self.hidden.iter().any(|hidden| hidden == group(chapter))
+    }
+
+    pub fn is_note(&self, chapter: &Chapter) -> bool {
+        self.notes.contains(&chapter.id)
     }
 
     fn rank(&self, name: &str) -> usize {
@@ -227,6 +244,7 @@ mod tests {
             last_page_read: 0,
             scanlator: (!group.is_empty()).then(|| group.to_string()),
             upload_date: String::new(),
+            page_count: -1,
         }
     }
 
@@ -268,17 +286,17 @@ mod tests {
 
     #[test]
     fn the_chosen_order_decides_when_the_group_read_last_has_no_copy() {
-        let owls_first = Groups { order: vec!["Owls".into(), "Tide".into()], hidden: vec![] };
+        let owls_first = Groups { order: vec!["Owls".into(), "Tide".into()], hidden: vec![], notes: vec![] };
         let list = list();
         // After the unnumbered extra (no group of its own here): the preferred group.
         assert_eq!(owls_first.pick(&list, 4, "Someone"), 5);
-        let tide_first = Groups { order: vec!["Tide".into()], hidden: vec![] };
+        let tide_first = Groups { order: vec!["Tide".into()], hidden: vec![], notes: vec![] };
         assert_eq!(tide_first.pick(&list, 1, ""), 0);
     }
 
     #[test]
     fn hidden_groups_are_left_out() {
-        let groups = Groups { order: vec![], hidden: vec!["Tide".into()] };
+        let groups = Groups { order: vec![], hidden: vec!["Tide".into()], notes: vec![] };
         assert_eq!(path(&groups, 1), [1, 2, 5, 6, 7, 8, 9, 10, 11]);
         let list = list();
         assert_eq!(groups.copies(&list, 2), [2]);
@@ -320,7 +338,7 @@ mod tests {
             (1, 2.0, 20, "Owls".to_string()),
             (2, 5.0, 1, "Gone".to_string()),
         ];
-        let groups = HashMap::from([(2, Groups { order: vec![], hidden: vec!["Gone".into()] })]);
+        let groups = HashMap::from([(2, Groups { order: vec![], hidden: vec!["Gone".into()], notes: vec![] })]);
         let counts = unread_counts(unread, &groups);
         assert_eq!((counts.get(&1), counts.get(&2)), (Some(&5), None));
     }

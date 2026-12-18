@@ -30,6 +30,14 @@ struct UnreadChapter {
     chapter_number: f64,
     source_order: i64,
     scanlator: Option<String>,
+    #[serde(default)]
+    name: String,
+    #[serde(default = "unknown_pages")]
+    page_count: i64,
+}
+
+fn unknown_pages() -> i64 {
+    -1
 }
 
 /// Where a note of one's own on a title is kept, in Suwayomi, so every device shares it.
@@ -147,6 +155,9 @@ pub struct Nodes<T> {
 #[serde(rename_all = "camelCase")]
 pub struct LastRead {
     pub last_read_at: String,
+    /// To know that later chapters are out, for notes between chapters.
+    #[serde(default)]
+    pub chapter_number: Option<f64>,
 }
 
 fn unset() -> String {
@@ -242,11 +253,11 @@ impl Suwayomi {
     pub async fn library(&self) -> Res<Vec<Card>> {
         let titles = self.gql(
             "{mangas(condition:{inLibrary:true}){nodes{id title author unreadCount downloadCount \
-             inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
+             inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt chapterNumber}}}}",
             json!({}),
         );
         let unread = self.gql(
-            "{chapters(filter:{inLibrary:{equalTo:true},isRead:{equalTo:false}}){nodes{mangaId chapterNumber sourceOrder scanlator}}}",
+            "{chapters(filter:{inLibrary:{equalTo:true},isRead:{equalTo:false}}){nodes{mangaId chapterNumber sourceOrder scanlator name pageCount}}}",
             json!({}),
         );
         let (titles, unread) = tokio::join!(titles, unread);
@@ -260,6 +271,18 @@ impl Suwayomi {
             }
         };
         let choices = cards.iter().map(|c| (c.id, crate::groups::Groups::of(&c.meta))).filter(|(_, g)| !g.is_empty()).collect();
+        // Notes between chapters that something follows are not counted (crate::notes).
+        let mut highest: std::collections::HashMap<i64, f64> = cards.iter().map(|c| (c.id, c.last_read_chapter.as_ref().and_then(|l| l.chapter_number).unwrap_or(-1.0))).collect();
+        for chapter in &unread {
+            let known = highest.entry(chapter.manga_id).or_insert(-1.0);
+            *known = known.max(chapter.chapter_number);
+        }
+        let by_id: std::collections::HashMap<i64, &Card> = cards.iter().map(|c| (c.id, c)).collect();
+        let is_left_out = |c: &UnreadChapter| by_id.get(&c.manga_id).is_some_and(|card| {
+            let later = crate::notes::is_finished(&card.status) || highest.get(&c.manga_id).is_some_and(|h| *h > c.chapter_number);
+            crate::notes::left_out(crate::notes::rule_for(&card.meta), c.chapter_number, &c.name, c.page_count, later)
+        });
+        let unread: Vec<UnreadChapter> = unread.into_iter().filter(|c| !is_left_out(c)).collect();
         let rows = unread.into_iter().map(|c| (c.manga_id, c.chapter_number, c.source_order, c.scanlator.unwrap_or_default())).collect();
         let counts = crate::groups::unread_counts(rows, &choices);
         for card in &mut cards {
