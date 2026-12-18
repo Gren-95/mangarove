@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.2
+
+- **Title page:** About, Comments and Other are tabs below the read button, so the page stays short.
+  Comments from AniList load only when their tab is opened. The last tab is remembered.
+
 ## 0.16.1
 
 - **Title page:** the description shows two lines and the tags two rows at first, with More and
