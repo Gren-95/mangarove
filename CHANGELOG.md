@@ -1,5 +1,22 @@
 # Changes
 
+## 0.13.0
+
+- **Reader:** zoom with a double tap, Ctrl and the wheel, or `+` `-` `0`, keeping the place;
+  brightness and a warm filter; empty borders cut off on the server, as a choice; width and gap per
+  title; full screen; the screen stays on while reading; a page dialog (tap the page count or `g`) to
+  go to, save or share a page; all keys under `?`.
+- **Groups:** reading stays with the group read last, then follows an order chosen per title; groups
+  can be hidden. The reader names the group and offers other copies. A chapter counts once in unread
+  counts, Updates, messages and feeds, and reading one copy marks the others read.
+- **Missing chapters:** gaps such as "Chapters 41 to 43 are missing" show in the chapter list and in
+  the reader, with a way to look in other sources.
+- **Private categories:** titles in them stay out of every page, list, feed and message until "Show
+  private" in the menu, optionally with a PIN. "Blur covers" in the menu blurs every cover.
+- **One reader:** the README says that Mangarove is made for one person, as Suwayomi keeps one
+  library and one record of what was read.
+- Updated dependencies, Debian 13 images. The image now includes CA certificates.
+
 ## 0.12.0
 
 - **Notes:** a note of your own on a title, kept in Suwayomi so every device shows it; the library
