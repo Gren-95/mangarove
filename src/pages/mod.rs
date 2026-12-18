@@ -8,6 +8,7 @@ pub mod duplicates;
 pub mod feeds;
 pub mod library;
 pub mod lists;
+pub mod maintenance;
 pub mod moving;
 pub mod offline;
 pub mod privacy;

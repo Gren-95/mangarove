@@ -583,11 +583,15 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             }
                         }
                         div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
-                            @if manga.in_library || at_source.is_some() {
+                            @if manga.in_library || at_source.is_some() || manga.source.is_some() {
                                 div id="other-actions" class="-ml-3 mb-3 flex flex-wrap gap-x-2" {
                                     @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move to another source" } }
                                     @if let Some(url) = at_source {
                                         a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on the source's site" }
+                                    }
+                                    // Covers are kept for good, so a new one at the source only comes when asked for.
+                                    @if manga.source.is_some() {
+                                        button class=(BUTTON) data-new-cover=(manga.id) title="Get the cover the source has now" { (icon!("image")) "New cover" }
                                     }
                                 }
                             }

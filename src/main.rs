@@ -194,6 +194,7 @@ async fn main() {
         .merge(pages::stats::routes())
         .merge(pages::duplicates::routes())
         .merge(pages::push::routes())
+        .merge(pages::maintenance::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

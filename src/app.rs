@@ -281,6 +281,7 @@ impl From<String> for Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         eprintln!("error: {}", self.0);
+        crate::failure::remember("Page", &self.0);
         // Tells the service worker that Mangarove answered, so this is not taken for "Mangarove is down".
         (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], failure(&self.0)).into_response()
     }
@@ -303,6 +304,7 @@ pub fn outcome(result: Result<(), String>) -> Response {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(cause) => {
             eprintln!("action: {cause}");
+            crate::failure::remember("Action", &cause);
             StatusCode::BAD_GATEWAY.into_response()
         }
     }
