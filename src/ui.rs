@@ -478,11 +478,16 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
     }
 }
 
-pub fn failure() -> Html {
-    document("This page did not load", &["app.js"], "", &Frame::default(), html! {
+pub fn failure(cause: &str) -> Html {
+    let why = crate::failure::Why::of(cause);
+    let is_login = why == crate::failure::Why::SuwayomiLogin;
+    let title = if is_login { why.title() } else { "This page did not load" };
+    document(title, &["app.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
-            h1 class="text-2xl font-bold" { "This page did not load" }
-            p class="text-muted" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            h1 class="text-2xl font-bold" { (title) }
+            p class="text-muted" {
+                @if is_login { (why.advice()) } @else { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." }
+            }
             div class="flex gap-2" {
                 button class=(PRIMARY) data-reload { "Try again" }
                 a class=(BUTTON) href=(View::default().address()) { "Go to library" }

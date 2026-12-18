@@ -108,7 +108,7 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
     eprintln!("chapter {chapter}: {cause}");
     let why = failure::Why::of(&cause);
     let manga = match why {
-        failure::Why::SuwayomiDown => None,
+        failure::Why::SuwayomiDown | failure::Why::SuwayomiLogin => None,
         _ => match app.api.manga_id_of(chapter).await {
             Ok(id) => app.api.manga(id).await.ok(),
             Err(_) => None,

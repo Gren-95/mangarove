@@ -17,6 +17,8 @@ pub fn short(cause: &str) -> String {
 pub enum Why {
     /// Suwayomi is down or restarting: nothing else can be known.
     SuwayomiDown,
+    /// Suwayomi asks for a login and refused the one Mangarove has.
+    SuwayomiLogin,
     /// Suwayomi no longer knows the chapter, usually after the chapter list was refreshed.
     Unknown,
     /// The source removed or renumbered it: refreshing the chapter list helps.
@@ -36,6 +38,8 @@ impl Why {
         let lower = cause.to_lowercase();
         if cause.starts_with(UNREACHABLE) {
             Self::SuwayomiDown
+        } else if cause.starts_with(crate::suwayomi::login::REFUSED) {
+            Self::SuwayomiLogin
         } else if cause == "No such chapter" {
             Self::Unknown
         } else if GONE.iter().any(|words| lower.contains(words)) {
@@ -48,6 +52,7 @@ impl Why {
     pub fn title(self) -> &'static str {
         match self {
             Self::SuwayomiDown => "Suwayomi did not answer",
+            Self::SuwayomiLogin => "Suwayomi refused the login",
             Self::Unknown => "This chapter no longer exists",
             Self::GoneAtSource => "This chapter is gone at the source",
             Self::SourceFailed => "The source did not answer",
@@ -57,6 +62,7 @@ impl Why {
     pub fn advice(self) -> &'static str {
         match self {
             Self::SuwayomiDown => "Mangarove reads everything through Suwayomi, which may be restarting. Try again in a moment.",
+            Self::SuwayomiLogin => "Suwayomi asks for a login, and did not accept the one Mangarove has. Check SUWAYOMI_AUTH, SUWAYOMI_USER and SUWAYOMI_PASSWORD on the server, then restart Mangarove.",
             Self::Unknown => "The chapter list of this title changed since this link was made. Open the title to find the chapter again.",
             Self::GoneAtSource => "The source removed or renumbered it. Refreshing the chapter list usually finds it again, under a new number.",
             Self::SourceFailed => "The site may be down, slow, or have changed. Try again later, or move the title to another source.",

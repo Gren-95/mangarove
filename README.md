@@ -75,7 +75,9 @@ docker run -d --name mangarove \
 
 | Setting | Default in the image | Meaning |
 |---|---|---|
-| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself. Tested with Suwayomi v2.4 builds 2373 to 2373; About says when yours differs |
+| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. Tested with Suwayomi v2.4 builds 2373 to 2373; About says when yours differs |
+| `SUWAYOMI_AUTH` | empty | When Suwayomi asks for a login: its mode, `basic`, `simple` or `ui` (Suwayomi calls them `BASIC_AUTH`, `SIMPLE_LOGIN` and `UI_LOGIN`). A user name alone means `basic` |
+| `SUWAYOMI_USER`, `SUWAYOMI_PASSWORD` | empty | The login for it. `SUWAYOMI_PASSWORD_FILE` reads the password from a file instead, such as a Docker secret. Never shown or logged; an expired session is renewed by itself |
 | `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
 | `DATA_DIR` | `/data` | Mangarove's own data (see [Backups](#backups)). The container user has id 3000 |
 | `DOWNLOADS_DIR` | empty | Suwayomi's downloads folder, mounted read-only. Then Downloads shows the space each title uses and what is left, and Mangarove stops downloading by itself when the disk is nearly full (less than 2 GB or 5% free) |

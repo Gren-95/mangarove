@@ -2,6 +2,7 @@
 mod chapters;
 mod downloads;
 mod library;
+pub mod login;
 mod server;
 mod sources;
 
@@ -36,30 +37,51 @@ pub static NOT_UNDERSTOOD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new
 pub struct Suwayomi {
     http: reqwest::Client,
     base: String,
+    /// For a Suwayomi that asks for a login.
+    login: Option<std::sync::Arc<login::Login>>,
+}
+
+fn unreachable(error: reqwest::Error) -> String {
+    format!("{}{error}", crate::failure::UNREACHABLE)
 }
 
 impl Suwayomi {
-    pub fn new(base: String) -> Self {
+    pub fn new(base: String, login: Option<login::Login>) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(90))
             .pool_idle_timeout(Duration::from_secs(60))
             .build()
             .expect("http client");
-        Self { http, base }
+        Self { http, base, login: login.map(std::sync::Arc::new) }
+    }
+
+    /// Sends a request, signed in when Suwayomi asks for a login. A refused pass is renewed once.
+    async fn send(&self, build: impl Fn() -> reqwest::RequestBuilder) -> Res<reqwest::Response> {
+        let Some(login) = &self.login else { return build().send().await.map_err(unreachable) };
+        let pass = login.pass(&self.http, &self.base).await?;
+        let reply = login.apply(build(), &pass).send().await.map_err(unreachable)?;
+        if !login::is_refused(&reply, login.mode) {
+            return Ok(reply);
+        }
+        let pass = login.renew(&self.http, &self.base, &pass).await?;
+        let reply = login.apply(build(), &pass).send().await.map_err(unreachable)?;
+        if login::is_refused(&reply, login.mode) {
+            return Err(format!("{}check SUWAYOMI_USER and SUWAYOMI_PASSWORD", login::REFUSED));
+        }
+        Ok(reply)
     }
 
     async fn gql(&self, query: &str, variables: Value) -> Res<Value> {
         let body = json!({ "query": query, "variables": variables });
-        let reply: Value = self
-            .http
-            .post(format!("{}/api/graphql", self.base))
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| format!("{}{e}", crate::failure::UNREACHABLE))?
-            .json()
-            .await
-            .map_err(|e| format!("{}{e}", crate::failure::UNREACHABLE))?;
+        let mut reply = self.gql_once(&body).await?;
+        // A user login can say no in the answer itself: renew the token once.
+        if let (Some(login), Some(error)) = (&self.login, reply["errors"][0]["message"].as_str()) {
+            if login::is_refused_message(error) {
+                let pass = login.pass(&self.http, &self.base).await?;
+                login.renew(&self.http, &self.base, &pass).await?;
+                reply = self.gql_once(&body).await?;
+            }
+        }
         if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) {
             // A field or argument this Suwayomi does not have: a different API, not a failing source.
             let operation: String = query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
@@ -75,14 +97,14 @@ impl Suwayomi {
         Ok(reply["data"].clone())
     }
 
+    async fn gql_once(&self, body: &Value) -> Res<Value> {
+        let url = format!("{}/api/graphql", self.base);
+        self.send(|| self.http.post(&url).json(body)).await?.json().await.map_err(unreachable)
+    }
+
     pub async fn bytes(&self, path: &str) -> Res<(String, axum::body::Bytes)> {
-        let reply = self
-            .http
-            .get(format!("{}{path}", self.base))
-            .send()
-            .await
-            .and_then(|r| r.error_for_status())
-            .map_err(|e| e.to_string())?;
+        let url = format!("{}{path}", self.base);
+        let reply = self.send(|| self.http.get(&url)).await?.error_for_status().map_err(|e| e.to_string())?;
         let mime = reply
             .headers()
             .get("content-type")

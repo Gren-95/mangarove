@@ -47,13 +47,37 @@ use std::{path::PathBuf, sync::{atomic::AtomicI64, Arc, Mutex}};
 use suwayomi::Suwayomi;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
 
+/// The login for a Suwayomi that asks for one: `SUWAYOMI_AUTH` (its mode), `SUWAYOMI_USER`, and
+/// `SUWAYOMI_PASSWORD` or a file named in `SUWAYOMI_PASSWORD_FILE`.
+fn suwayomi_login() -> Option<suwayomi::login::Login> {
+    let setting = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    let mode = setting("SUWAYOMI_AUTH", "");
+    let user = setting("SUWAYOMI_USER", "");
+    if mode.is_empty() && user.is_empty() {
+        return None;
+    }
+    let password = match std::env::var("SUWAYOMI_PASSWORD_FILE") {
+        Ok(file) => std::fs::read_to_string(&file).map(|p| p.trim_end_matches(['\r', '\n']).to_string()).unwrap_or_else(|e| {
+            eprintln!("SUWAYOMI_PASSWORD_FILE: {e}");
+            String::new()
+        }),
+        Err(_) => setting("SUWAYOMI_PASSWORD", ""),
+    };
+    // A user name alone means basic authentication, Suwayomi's oldest mode.
+    let Some(mode) = (if mode.is_empty() { Some(suwayomi::login::Mode::Basic) } else { suwayomi::login::Mode::parse(&mode) }) else {
+        eprintln!("SUWAYOMI_AUTH must be basic, simple or ui; signing in is off");
+        return None;
+    };
+    Some(suwayomi::login::Login::new(mode, user, password))
+}
+
 #[tokio::main]
 async fn main() {
     let setting = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
     if std::env::args().nth(1).as_deref() == Some("--health") {
         std::process::exit(health::check(&setting("LISTEN", "127.0.0.1:8080")).await);
     }
-    let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
+    let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"), suwayomi_login());
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
     let app = Arc::new(App {
         pages: images::Pages::new(api.clone()),

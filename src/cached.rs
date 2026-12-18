@@ -82,7 +82,7 @@ mod tests {
     use super::*;
 
     async fn get(cache: &Cached<i32>, fetched: i32) -> i32 {
-        let api = Suwayomi::new(String::new());
+        let api = Suwayomi::new(String::new(), None);
         cache.get(&api, |_| async move { Ok(fetched) }).await.unwrap()
     }
 

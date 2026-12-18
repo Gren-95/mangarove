@@ -206,7 +206,7 @@ impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         eprintln!("error: {}", self.0);
         // Tells the service worker that Mangarove answered, so this is not taken for "Mangarove is down".
-        (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], failure()).into_response()
+        (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], failure(&self.0)).into_response()
     }
 }
 
