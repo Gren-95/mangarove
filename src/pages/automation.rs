@@ -103,7 +103,7 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, hooks: &[crate::webhooks::Hook]) -> Html {
+pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook]) -> Html {
     use crate::telegram::State as Bot;
     let state = telegram.state();
     let has_telegram = matches!(state, Bot::Server | Bot::Connected { .. });
@@ -135,7 +135,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                     legend class=(heading) { "Download new chapters before telling about them" }
                     div class="choices" { (choice("download_new", "", "Off", !config.download_new)) (choice("download_new", "1", "On", config.download_new)) }
                     p class="mt-2 text-sm text-muted" {
-                        "New chapters in the categories chosen under Telegram, or in the whole library. A message waits up to half an hour for them, "
+                        "New chapters in the categories chosen under New chapters, or in the whole library. A message waits up to half an hour for them, "
                         "then says which are not saved. Cleaning up after reading includes them."
                     }
                 }
@@ -183,17 +183,11 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         "after that only its AniList number. No account is needed."
                     }
                 }
-                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Telegram" }
-                @if let Some(why) = telegram.refused() {
-                    p id="telegram-refused" role="alert" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
-                        "Telegram refused the last message for good: " (why) ". The bot may have been blocked, or its token replaced."
-                    }
-                }
-                (telegram_setup(&state))
-                @if has_telegram {
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
                     fieldset class="mt-4" {
-                        legend class=(heading) { "Message me about new chapters" }
+                        legend class=(heading) { "Tell me about new chapters" }
                         div class="choices" { (choice("notify", "", "Off", !config.notify)) (choice("notify", "1", "On", config.notify)) }
+                        p class="mt-2 text-sm text-muted" { "As notifications on the devices switched on below, and in Telegram when it is connected. One message per check, once the chapters really open." }
                     }
                     fieldset class="mt-6" {
                         legend class=(heading) { "Only for these categories" }
@@ -222,6 +216,15 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         div class="choices" { (choice("private_names", "", "Count only", !config.private_names)) (choice("private_names", "1", "Name the titles", config.private_names)) }
                         p class="mt-2 text-sm text-muted" { "Without names a message says \"1 new chapter in private categories\"." }
                     }
+                (crate::pages::push::push_settings(push))
+                h3 class="mt-8 font-semibold" { "Telegram" }
+                @if let Some(why) = telegram.refused() {
+                    p id="telegram-refused" role="alert" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
+                        "Telegram refused the last message for good: " (why) ". The bot may have been blocked, or its token replaced."
+                    }
+                }
+                (telegram_setup(&state))
+                @if has_telegram {
                     button type="button" id="test-message" class={ (BUTTON) " mt-4 border border-line" } { "Send a test message" }
                 } @else {
                     p class="mt-4 text-sm text-muted" { "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to get messages about new chapters." }

@@ -87,3 +87,32 @@ self.addEventListener("fetch", (e) => {
   if (/^\/(static|img|cover)\//.test(url.pathname)) e.respondWith(savedFirst(request));
   else if (request.mode === "navigate" || url.pathname.startsWith("/part/")) e.respondWith(networkFirst(request));
 });
+
+/* ---- notifications (Web Push) ---- */
+// A push carries nothing: what is new comes from Mangarove itself, over this site's connection.
+self.addEventListener("push", (e) => e.waitUntil((async () => {
+  let note = { title: "New chapters", body: "", url: "/updates", count: 0 };
+  try {
+    const reply = await fetch("/api/push/latest", { cache: "no-store", redirect: "error" });
+    if (reply.ok) note = { ...note, ...(await reply.json()) };
+  } catch {
+    // Signed out, or the server is away: the plain message still says there is news.
+  }
+  if (note.count > 0) self.navigator.setAppBadge?.(note.count).catch(() => {});
+  const url = typeof note.url === "string" && note.url.startsWith("/") ? note.url : "/updates";
+  await self.registration.showNotification(note.title, { body: note.body, icon: "/static/icon-192.png", tag: "new-chapters", data: { url } });
+})()));
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const url = new URL(e.notification.data?.url ?? "/updates", self.location.origin).href;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+    if (open) {
+      await open.focus();
+      return open.navigate(url);
+    }
+    return self.clients.openWindow(url);
+  })());
+});

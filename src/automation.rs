@@ -14,6 +14,11 @@ pub const NEW_MOST_CHOICES: [usize; 3] = [3, 10, 25];
 /// How long a message waits for new chapters to download.
 const DOWNLOAD_WAIT: i64 = 30 * 60;
 const LOOK_EVERY: Duration = Duration::from_secs(120);
+
+/// Seconds between looks for new chapters: `NEW_CHAPTERS_EVERY`, shorter in tests.
+fn look_every() -> Duration {
+    std::env::var("NEW_CHAPTERS_EVERY").ok().and_then(|s| s.parse().ok()).filter(|s| *s > 0).map_or(LOOK_EVERY, Duration::from_secs)
+}
 /// Telegram allows 4096 characters.
 const MAX_MESSAGE: usize = 3800;
 const MAX_LABEL: usize = 80;
@@ -158,7 +163,11 @@ pub struct Automation {
 impl Automation {
     pub fn new(file: PathBuf, telegram: Arc<crate::telegram::Telegram>, public_url: String, downloads_dir: Option<PathBuf>) -> Self {
         // A damaged file starts empty: then no download counts as ours, so nothing is deleted.
-        let saved = Saved { version: FORMAT.version, ..crate::store::read(&file, &FORMAT) };
+        let mut saved = Saved { version: FORMAT.version, ..crate::store::read(&file, &FORMAT) };
+        // A first start tells only about what arrives from then on.
+        if saved.told == 0 {
+            saved.told = now();
+        }
         Self { file, saved: Mutex::new(saved), telegram, public_url, downloads_dir }
     }
 
@@ -242,7 +251,7 @@ impl Automation {
             }
         });
         loop {
-            tokio::time::sleep(LOOK_EVERY).await;
+            tokio::time::sleep(look_every()).await;
             if let Err(cause) = app.automation.look(&app).await {
                 eprintln!("new chapters: {cause}");
             }
@@ -252,8 +261,9 @@ impl Automation {
     async fn look(&self, app: &App) -> Res<()> {
         let mut saved = self.saved.lock().await;
         let telegram = saved.config.notify && self.telegram.is_connected();
+        let push = saved.config.notify && app.push.has_devices();
         let hooks = app.webhooks.wants("new_chapters");
-        let tells = telegram || hooks;
+        let tells = telegram || push || hooks;
         let fetches = saved.config.download_new;
         // One message per check, so wait until a running check is done.
         if !(tells || fetches) || app.api.check().await?.is_running {
@@ -300,10 +310,16 @@ impl Automation {
         if !ready.is_empty() {
             // Whoever opens the message must find the chapters on this site.
             app.refresh_lists().await?;
-            if telegram {
+            if telegram || push {
                 let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
                 let ours: Vec<Vec<Update>> = ready.iter().filter(|t| in_categories(t[0].manga.id, &cards, &saved.config.categories)).cloned().collect();
-                if !ours.is_empty() {
+                if !ours.is_empty() && push {
+                    // A device that does not answer must not hold up Telegram, nor send it twice.
+                    if let Err(cause) = app.push.send(crate::push::note(&ours, &unnamed), None, now()).await {
+                        eprintln!("push: {cause}");
+                    }
+                }
+                if !ours.is_empty() && telegram {
                     self.send(&message(&ours, &self.public_url, &unnamed, &not_saved)).await?;
                 }
             }

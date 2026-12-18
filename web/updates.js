@@ -1,4 +1,6 @@
 "use strict";
+// The number on the app's icon is about these chapters: seen now.
+navigator.clearAppBadge?.().catch(() => {});
 // Updates: checking for new chapters, and following the check.
 /* ---- check for new chapters ---- */
 const checking = document.getElementById("check");

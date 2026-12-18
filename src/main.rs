@@ -24,6 +24,7 @@ mod migrate;
 mod moves;
 mod pages;
 mod places;
+mod push;
 mod privacy;
 mod prune;
 mod quality;
@@ -119,6 +120,7 @@ async fn main() {
         calendar: Mutex::default(),
         read_dates: Cached::new(),
         not_duplicates: Cached::new(),
+        push: push::Push::new(data.join("push-key"), data.join("push.json"), &setting("PUBLIC_URL", ""), &setting("PUSH_ENDPOINTS", "")),
         anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
         places: places::Places::new(data.join("chapters.json")),
         api,
@@ -191,6 +193,7 @@ async fn main() {
         .merge(pages::calendar::routes())
         .merge(pages::stats::routes())
         .merge(pages::duplicates::routes())
+        .merge(pages::push::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

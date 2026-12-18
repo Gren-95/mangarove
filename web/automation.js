@@ -14,7 +14,7 @@ if (automation) {
     const form = new FormData(automation);
     // A time that is being typed is not whole yet; the next change sends it.
     if (!automation.checkValidity()) return;
-    attempt(send("/api/automation", {
+    automation.saving = attempt(send("/api/automation", {
       ahead: +form.get("ahead"), clean: !!form.get("clean"), notify: !!form.get("notify"), categories: form.getAll("categories").map(Number),
       quiet: !!form.get("quiet"), quiet_from: form.get("quiet_from") ?? "", quiet_to: form.get("quiet_to") ?? "",
       source_checks: +(form.get("source_checks") ?? 1), private_names: !!form.get("private_names"),
@@ -23,6 +23,91 @@ if (automation) {
     }), "Saved");
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));
+}
+
+/* ---- notifications on this device (Web Push) ---- */
+// Asked for only after the switch is tapped, never on opening a page.
+const push = document.getElementById("push");
+if (push) {
+  const [line, toggle, test] = ["push-state", "push-switch", "push-test"].map((id) => document.getElementById(id));
+  const key = Uint8Array.from(atob(push.dataset.key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const isIos = /iPhone|iPad/.test(navigator.userAgent);
+  const isInstalled = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const subscription = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  const say = (text) => { line.textContent = text; };
+  const reply = async (request) => {
+    const answer = await request;
+    if (!answer.ok) throw new Error((await answer.text()) || `${answer.status}`);
+  };
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  async function show() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      return say(isIos && !isInstalled ? "On an iPhone or iPad, add Mangarove to the home screen, then switch notifications on there." : "This browser cannot get notifications.");
+    }
+    const current = await subscription();
+    if (Notification.permission === "denied") {
+      toggle.hidden = !current;
+      return say("Notifications are blocked for this site. Allow them in the browser's settings for this site, then come back.");
+    }
+    toggle.hidden = false;
+    toggle.textContent = current ? "Switch off" : "Switch on";
+    test.hidden = !current;
+    say(current ? "On for this device." : "Off for this device.");
+  }
+  toggle.addEventListener("click", async () => {
+    toggle.disabled = true;
+    try {
+      const current = await subscription();
+      if (current) {
+        await reply(post("/api/push/remove", { device: current.endpoint }));
+        await current.unsubscribe();
+      } else {
+        if ((await Notification.requestPermission()) !== "granted") return await show();
+        const made = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        try {
+          await reply(post("/api/push/subscribe", { endpoint: made.endpoint }));
+        } catch (error) {
+          await made.unsubscribe();
+          throw error;
+        }
+        // Telling about new chapters is one switch for every way of telling.
+        const on = automation?.querySelector("input[name=notify][value='1']");
+        if (on && !on.checked) {
+          on.checked = true;
+          on.dispatchEvent(new Event("change", { bubbles: true }));
+          await automation.saving;
+        }
+      }
+      location.reload(); // the list of devices
+    } catch (error) {
+      say(`That did not work: ${error.message}`);
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+  test.addEventListener("click", async () => {
+    test.disabled = true;
+    try {
+      const current = await subscription();
+      await reply(post("/api/push/test", { device: current.endpoint }));
+      say("Sent. It should show in a moment.");
+    } catch (error) {
+      say(`That did not work: ${error.message}`);
+    }
+    test.disabled = false;
+  });
+  document.getElementById("push-devices")?.addEventListener("click", async (e) => {
+    const button = e.target.closest("[data-push-remove]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await reply(post("/api/push/remove", { device: button.dataset.pushRemove }));
+      button.closest("li").remove();
+    } catch {
+      button.disabled = false;
+    }
+  });
+  show().catch(() => say("This browser cannot get notifications."));
 }
 
 /* ---- the secret address of feeds and dashboards ---- */

@@ -19,6 +19,7 @@ Test hooks (not part of Suwayomi):
         "new_filters": true           sources have other filters, as after an update
         "empty_library": true         nothing is in the library, as on a first start
         "no_sources": true            no source is installed
+        "new_chapters": [<title id>]  a new chapter comes in for each of these titles
         "replace": [<chapter id>]     the same, but the old chapter is forgotten entirely
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
@@ -165,6 +166,7 @@ def png(width, height, color, stripe, border=0):
 
 PICTURES = {}
 HOOKS = []  # what webhooks sent to /__hook/...
+PUSHES = []  # what was pushed to /push/<device>, as a browser's push service gets it
 # A stand-in for the Telegram API at /telegram/bot<token>/<method>. Tokens: 123:good, 123:hooked
 # (has a webhook), 123:busy (another program reads it), 123:blocked (messages are refused).
 TELEGRAM = {"updates": [], "sent": [], "next": 1, "blocked": False}
@@ -627,6 +629,11 @@ class Handler(BaseHTTPRequestHandler):
                 TELEGRAM["updates"].append({"update_id": TELEGRAM["next"], "message": {"text": body["text"], "chat": body["chat"]}})
                 TELEGRAM["next"] += 1
             return self.send(200, {"ok": True})
+        if self.path.startswith("/push/"):
+            # A browser's push service. Devices named gone... no longer exist there.
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            PUSHES.append({"path": self.path, "length": len(raw), "headers": {k.lower(): v for k, v in self.headers.items()}})
+            return self.send(410 if self.path.startswith("/push/gone") else 201, b"")
         if self.path.startswith("/__hook/"):
             # A webhook receiver: keeps what arrives. /__hook/fail answers 500, /__hook/away
             # redirects to another host.
@@ -643,6 +650,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204, b"")
         if self.path == "/__reset":
             HOOKS.clear()
+            PUSHES.clear()
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
             ANILIST.update({"searches": [], "down": False})
             self.body()
@@ -658,6 +666,14 @@ class Handler(BaseHTTPRequestHandler):
                     # As a refreshed list does when the source changed the chapter: the old one is forgotten.
                     chapter = STATE["chapters"].pop(old)
                     STATE["chapters"][old + 5000] = dict(chapter, id=old + 5000)
+                for mid in faults.pop("new_chapters", []):
+                    # A chapter that just came in for this title, as a check finds it.
+                    n = len(chapters_of(mid)) + 1
+                    at = int(time.time()) + 2
+                    STATE["chapters"][mid * 10000 + n] = {
+                        "id": mid * 10000 + n, "mangaId": mid, "name": f"Chapter {n}", "chapterNumber": float(n), "sourceOrder": n,
+                        "isRead": False, "isDownloaded": False, "isBookmarked": False, "lastPageRead": 0, "scanlator": None,
+                        "uploadDate": str(at * 1000), "fetchedAt": str(at), "lastReadAt": "0", "pages": 5}
                 for old in faults.pop("renumber", []):
                     chapter = STATE["chapters"][old]
                     chapter["gone"] = True
@@ -707,6 +723,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/__hooks":
             return self.send(200, HOOKS)
+        if self.path == "/__push":
+            return self.send(200, PUSHES)
         if self.path == "/__telegram":
             return self.send(200, TELEGRAM)
         if self.path == "/__anilist":

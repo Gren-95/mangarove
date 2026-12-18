@@ -62,6 +62,8 @@ pub struct App {
     pub read_dates: Cached<Vec<(i64, i64)>>,
     /// Groups of titles marked "not the same" (`duplicates`).
     pub not_duplicates: Cached<std::collections::HashSet<String>>,
+    /// Notifications of devices, through their browser's push service.
+    pub push: crate::push::Push,
 }
 
 impl App {

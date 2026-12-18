@@ -68,6 +68,10 @@ people, run one Suwayomi and one Mangarove for each.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
 - **Downloads.** Save chapters to the server, follow the queue, and free space again: delete the read
   chapters or all of them, for one title or the whole library.
+- **Notifications.** New chapters as a notification on your phone or computer, also when Mangarove
+  is closed: switch it on per device in Settings (on an iPhone, from the home screen). One per check,
+  opening the title or Updates, with the number on the app's icon. Pushes go through the push
+  service of the browser's maker but carry no titles: the app asks Mangarove what is new.
 - **Automation.** Keep the next chapters downloaded while reading, delete them when done, and get a
   Telegram message about new chapters, with links, once they can really be opened. Do not disturb
   holds messages during the hours you choose. New chapters can be downloaded first, so the message
@@ -273,6 +277,7 @@ Mangarove keeps little of its own. In `DATA_DIR`:
 | `feed-key` | The key in the feed and status addresses | Make a new address in Settings |
 | `chapters.json` | Titles and numbers of chapters shown, to find renumbered ones | Old links to renumbered chapters open the title instead |
 | `covers/` | Small copies of covers | Made again on the next visit |
+| `push-key`, `push.json` | The key that signs notifications, and the devices switched on | Switch notifications on again on each device |
 
 Copy the folder to back it up. Reading progress, categories, notes, chapter views and the library
 itself are kept by Suwayomi, so back up Suwayomi too. Settings > Saved data exports the settings

@@ -6,6 +6,8 @@ description = "A fast web reader for a Suwayomi library"
 edition = "2021"
 
 [dependencies]
+# Already built for HTTPS (reqwest, rustls); signs Web Push requests.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 form_urlencoded = "1"
 fast_image_resize = { version = "6", features = ["image"] }

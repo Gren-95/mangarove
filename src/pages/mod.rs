@@ -11,6 +11,7 @@ pub mod lists;
 pub mod moving;
 pub mod offline;
 pub mod privacy;
+pub mod push;
 pub mod reader;
 pub mod settings;
 pub mod stats;
