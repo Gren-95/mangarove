@@ -34,6 +34,9 @@ pub struct Config {
     /// Hours between checks of whether each source answers; 0 turns them off.
     #[serde(default = "hourly")]
     pub source_checks: u32,
+    /// Messages name titles of private categories too; otherwise they only count them.
+    #[serde(default)]
+    pub private_names: bool,
 }
 
 fn hourly() -> u32 {
@@ -45,7 +48,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
-            quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(),
+            quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
         }
     }
 }
@@ -223,7 +226,8 @@ impl Automation {
         if !ready.is_empty() {
             // Whoever opens the message must find the chapters on this site.
             app.refresh_lists().await?;
-            self.send(&message(&ready, &self.public_url)).await?;
+            let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
+            self.send(&message(&ready, &self.public_url, &unnamed)).await?;
             saved.waiting = waiting;
         }
         self.write(&saved)
@@ -316,13 +320,17 @@ async fn split_ready(app: &App, chapters: Vec<Update>) -> (Vec<Vec<Update>>, Vec
 }
 
 /// Titles lead to the title and chapter names to the chapter.
-fn message(titles: &[Vec<Update>], public_url: &str) -> String {
+/// Titles in `unnamed` are only counted, at the end.
+fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>) -> String {
+    let (titles, private): (Vec<&Vec<Update>>, Vec<&Vec<Update>>) = titles.iter().partition(|t| !unnamed.contains(&t[0].manga.id));
+    let private_count: usize = private.iter().map(|t| t.len()).sum();
     let site = public_url.trim_end_matches('/');
     let link = |path: String, label: &str| {
         let short: String = label.chars().take(MAX_LABEL).collect();
         if site.is_empty() { escape(&short) } else { format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short)) }
     };
     let mut text = String::from("New chapters\n");
+    let titles = titles.as_slice();
     for (i, title) in titles.iter().enumerate() {
         let manga = &title[0].manga;
         let chapter = |c: &Update| link(format!("/r/{}", c.id), &c.name);
@@ -336,6 +344,9 @@ fn message(titles: &[Vec<Update>], public_url: &str) -> String {
             break;
         }
         text += &line;
+    }
+    if private_count > 0 {
+        text += &format!("\n{private_count} new {} in private categories\n", if private_count == 1 { "chapter" } else { "chapters" });
     }
     text.trim_end().into()
 }
@@ -446,17 +457,27 @@ mod tests {
     fn links_to_the_title_and_the_chapters_in_reading_order() {
         let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(1, "A <b> & \"c\"", 29, false)]);
         assert_eq!(
-            message(&titles, "https://x/"),
+            message(&titles, "https://x/", &HashSet::new()),
             "New chapters\n\n<b><a href=\"https://x/m/1\">Title 1</a></b>\n\
              <a href=\"https://x/r/29\">A &lt;b&gt; &amp; &quot;c&quot;</a>, <a href=\"https://x/r/30\">Ch. 3</a>"
         );
-        assert_eq!(message(&titles[..1], "").lines().nth(2), Some("<b>Title 1</b>"));
+        assert_eq!(message(&titles[..1], "", &HashSet::new()).lines().nth(2), Some("<b>Title 1</b>"));
+    }
+
+    #[test]
+    fn titles_of_private_categories_are_only_counted() {
+        let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(2, "Secret 1", 31, false), update(2, "Secret 2", 32, false)]);
+        let text = message(&titles, "https://x", &HashSet::from([2]));
+        assert!(!text.contains("Title 2") && !text.contains("Secret") && !text.contains("/m/2") && !text.contains("/r/31"), "{text}");
+        assert!(text.contains("Title 1") && text.ends_with("2 new chapters in private categories"), "{text}");
+        let one = message(&titles[1..2], "", &HashSet::from([2]));
+        assert!(one.contains("new chapters in private categories"));
     }
 
     #[test]
     fn long_lists_fit_in_one_message_with_whole_links() {
         let titles = by_title((0..200).map(|i| update(i, &"x&".repeat(400), 50, false)).collect());
-        let text = message(&titles, "https://x");
+        let text = message(&titles, "https://x", &HashSet::new());
         assert!(text.chars().count() < 4096 && text.contains("more titles"));
         assert_eq!(text.matches("<a ").count(), text.matches("</a>").count());
     }

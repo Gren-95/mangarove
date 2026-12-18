@@ -34,6 +34,7 @@ pub enum CategoryChange {
     Assign { manga: i64, id: i64, on: bool },
     /// An empty name removes the icon.
     Icon { id: i64, icon: String },
+    Private { id: i64, on: bool },
 }
 
 pub const MAX_CATEGORY_NAME: usize = 60;
@@ -45,15 +46,22 @@ impl CategoryChange {
             Self::Create { name } => is_name(name),
             Self::Rename { id, name } => *id != DEFAULT_CATEGORY && is_name(name),
             Self::Move { id, position } => *id != DEFAULT_CATEGORY && *position > 0,
-            Self::Delete { id } | Self::Assign { id, .. } => *id != DEFAULT_CATEGORY,
+            Self::Delete { id } | Self::Assign { id, .. } | Self::Private { id, .. } => *id != DEFAULT_CATEGORY,
             Self::Icon { id, icon } => *id != DEFAULT_CATEGORY && (icon.is_empty() || CATEGORY_ICONS.contains(&icon.as_str())),
         }
     }
 }
 
-pub async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<CategoryChange>) -> Response {
+pub async fn category(State(app): Shared, settings: crate::settings::Settings, headers: HeaderMap, Json(body): Json<CategoryChange>) -> Response {
     if !is_own_request(&headers) || !body.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
+    }
+    // A category leaves the private ones only while they are in sight.
+    if let CategoryChange::Private { on: false, .. } = body {
+        let privacy = app.privacy(&settings).await;
+        if privacy.exists() && !privacy.is_shown {
+            return StatusCode::FORBIDDEN.into_response();
+        }
     }
     let result = match body {
         CategoryChange::Create { name } => app.api.create_category(name.trim()).await,
@@ -62,13 +70,14 @@ pub async fn category(State(app): Shared, headers: HeaderMap, Json(body): Json<C
         CategoryChange::Delete { id } => app.api.delete_category(id).await,
         CategoryChange::Assign { manga, id, on } => app.api.assign_category(manga, id, on).await,
         CategoryChange::Icon { id, icon } => app.api.set_category_icon(id, &icon).await,
+        CategoryChange::Private { id, on } => app.api.set_category_meta(id, crate::privacy::PRIVATE_META, if on { "1" } else { "" }).await,
     };
     app.forget();
     outcome(result)
 }
 
 /// Adding, ordering, renaming, deleting categories, and their icons: a section of Settings.
-pub fn categories_editor(categories: &[Category]) -> Markup {
+pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Privacy) -> Markup {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
         section id="categories" class="settings-section" {
@@ -86,6 +95,12 @@ pub fn categories_editor(categories: &[Category]) -> Markup {
                             @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
                         }
                         span class="min-w-0 flex-1 truncate" { (category.name) }
+                        @let is_private = privacy.categories.contains(&category.id);
+                        button class={ (BUTTON) @if is_private { " text-highlight" } } data-private aria-pressed=(is_private)
+                            disabled[is_private && !privacy.is_shown] aria-label={ "Private: " (category.name) }
+                            title=(if is_private { "Private: its titles stay out of sight until shown" } else { "Make private" }) {
+                            @if is_private { (icon!("lock")) } @else { (icon!("unlock")) }
+                        }
                         button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label="Move up" { (icon!("arrow-up")) }
                         button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label="Move down" { (icon!("arrow-down")) }
                         button class=(BUTTON) data-rename aria-label="Rename" { (icon!("pencil")) }

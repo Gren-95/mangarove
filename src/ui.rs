@@ -117,6 +117,8 @@ pub struct Frame {
     pub downloads: (usize, usize),
     pub tabs: Vec<(usize, Category)>,
     pub settings: Settings,
+    /// What is out of sight, for the switch that shows it.
+    pub privacy: crate::privacy::Privacy,
 }
 
 pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Markup) -> Markup {
@@ -127,7 +129,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -225,6 +227,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 }
             }
             div class="mt-auto pt-6 text-sm" {
+                (privacy_switches(frame))
                 a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) "Settings" }
                 a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
             }
@@ -244,10 +247,56 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
                     a class="side-link" href=(path) { (icon) (label) }
                 }
+                (privacy_switches(frame))
                 a class="side-link" href="/settings" { (icon!("gear")) "Settings" }
                 a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
             }
         }))
+        @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
+    })
+}
+
+/// Quick switches for a shared screen: private categories, and blurred covers.
+fn privacy_switches(frame: &Frame) -> Markup {
+    let item = "side-link w-full";
+    html! {
+        @if frame.privacy.exists() {
+            @if frame.privacy.is_shown {
+                button class=(item) data-privacy="hide" title="Put private categories out of sight again" { (icon!("eye-slash")) "Hide private" }
+            } @else {
+                button class=(item) data-open="show-private" title="Show private categories" { (icon!("eye")) "Show private" }
+            }
+        }
+        button class=(item) data-blur-switch aria-pressed=(frame.settings.get("blur") == "on") title="Blur every cover, or show them again" {
+            span class="blur-mark" { (icon!("eye-slash")) } "Blur covers"
+        }
+    }
+}
+
+/// Shows private categories again, with the PIN when one is set.
+fn show_private_dialog(frame: &Frame) -> Markup {
+    dialog("show-private", "Show private", html! {
+        form id="show-private-form" {
+            @if frame.privacy.has_pin {
+                label class="grid gap-1 text-sm" {
+                    "PIN"
+                    input name="pin" type="password" inputmode="numeric" required maxlength=(crate::privacy::LONGEST_PIN) autocomplete="off" class={ (FIELD) " w-full" };
+                }
+            }
+            fieldset class="mt-4" {
+                legend class="mb-2 text-sm font-semibold" { "For" }
+                div class="choices" {
+                    @for (i, minutes) in crate::privacy::DURATIONS.iter().enumerate() {
+                        label { input type="radio" name="minutes" value=(minutes) checked[i == 0]; span { @match minutes { 0 => "This visit", m => { (m) " minutes" } } } }
+                    }
+                }
+            }
+            p id="show-private-error" role="alert" hidden class="mt-3 text-sm text-highlight" {}
+            div class="mt-5 flex justify-end gap-2" {
+                button type="button" class=(BUTTON) data-close { "Cancel" }
+                button class=(PRIMARY) { (icon!("eye")) "Show" }
+            }
+        }
     })
 }
 
@@ -271,6 +320,20 @@ pub fn dialog(id: &str, title: &str, body: Markup) -> Markup {
             div class="px-5 pb-5" { (body) }
         }
     }
+}
+
+/// A title from a private category, while those are out of sight. Says nothing about the title.
+pub fn out_of_sight(frame: &Frame) -> Markup {
+    layout("Out of sight", Place::Manga, frame, &crate::library::View::default(), &[], html! {
+        main class="max-w-xl px-3 pt-6 sm:px-6" {
+            h1 class="text-xl font-bold" { "Out of sight" }
+            p class="mt-2 text-muted" { "This is in a private category. Show private categories to open it." }
+            div class="mt-4 flex gap-2" {
+                button class=(PRIMARY) data-open="show-private" { (icon!("eye")) "Show private" }
+                a class=(BUTTON) href=(frame.settings.library.address()) { "Go to library" }
+            }
+        }
+    })
 }
 
 /// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.

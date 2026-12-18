@@ -37,6 +37,9 @@ pub async fn move_search(
     Path(id): Path<i64>,
     Query(search): Query<Search>,
 ) -> Result<Response, Failure> {
+    if let Some(page) = app.hidden(&settings, id).await {
+        return Ok(page);
+    }
     let (manga, mut sources) = tokio::try_join!(app.api.manga(id), app.source_list())?;
     if let Some(current) = &manga.source {
         sources.retain(|source| source.display_name != current.display_name);
@@ -67,6 +70,9 @@ pub async fn move_confirm(
     Path((old, new)): Path<(i64, i64)>,
     Query(search): Query<Search>,
 ) -> Result<Response, Failure> {
+    if let Some(page) = app.hidden(&settings, old).await {
+        return Ok(page);
+    }
     let (from, to) = move_pair(&app, old, new).await?;
     let plan = migrate::plan(&from.chapters.nodes, &to.chapters.nodes);
     Ok(move_confirm_page(&from, &to, &plan, search.list, &app.frame(settings).await).into_response())
@@ -169,7 +175,7 @@ pub async fn move_many(State(app): Shared, settings: Settings, Query(which): Que
     if app.moves.job().await.is_some_and(|j| j.is_busy()) {
         return Ok(Redirect::to("/moves").into_response());
     }
-    let cards = app.cards().await?;
+    let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let ids: Vec<i64> = which.titles.split(',').filter_map(|t| t.trim().parse().ok()).collect();
     let chosen: Vec<&Card> = cards
         .iter()
@@ -243,7 +249,7 @@ pub async fn start_moves(State(app): Shared, headers: HeaderMap, Json(body): Jso
 }
 
 pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
-    let job = app.moves.job().await;
+    let job = visible_job(&app, &settings).await;
     layout("Moving titles", Place::Manga, &app.frame(settings).await, &Default::default(), &["moving.js"], html! {
         main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Moving titles" }
@@ -253,8 +259,16 @@ pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
     .into_response()
 }
 
-pub async fn moves_list(State(app): Shared) -> Markup {
-    moves_html(app.moves.job().await.as_ref())
+pub async fn moves_list(State(app): Shared, settings: Settings) -> Markup {
+    moves_html(visible_job(&app, &settings).await.as_ref())
+}
+
+/// The job of moving many titles, without titles out of sight.
+async fn visible_job(app: &App, settings: &Settings) -> Option<crate::moves::Job> {
+    let mut job = app.moves.job().await?;
+    let privacy = app.privacy(settings).await;
+    job.items.retain(|item| !privacy.hides(item.old));
+    Some(job)
 }
 
 fn moves_html(job: Option<&crate::moves::Job>) -> Markup {

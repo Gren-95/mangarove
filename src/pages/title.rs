@@ -72,6 +72,9 @@ pub async fn set_groups(State(app): Shared, headers: HeaderMap, Json(body): Json
 
 /// Opens a chapter on its source's site; the title's page there when the chapter has none.
 pub async fn chapter_at_source(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+    if let Some(page) = app.hidden(&settings, app.api.manga_id_of(id).await?).await {
+        return Ok(page);
+    }
     Ok(match app.api.chapter_url(id).await? {
         Some(url) => Redirect::to(&url).into_response(),
         None => {
@@ -89,7 +92,10 @@ pub async fn chapter_at_source(State(app): Shared, settings: Settings, Path(id):
 }
 
 /// The cover as the source has it, for the larger view and saving.
-pub async fn full_cover(State(app): Shared, Path(id): Path<i64>) -> Response {
+pub async fn full_cover(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Response {
+    if app.hides_picture(&settings, id).await {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let fetched = async { app.api.bytes(&app.api.thumbnail_url(id).await?).await }.await;
     match fetched {
         Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
@@ -110,6 +116,9 @@ pub async fn manga(
     RawQuery(query): RawQuery,
 ) -> Result<Response, Failure> {
     app.settle().await;
+    if let Some(page) = app.hidden(&settings, id).await {
+        return Ok(page);
+    }
     let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
     // A title fresh from the results only has a name so far.
     if !manga.in_library && (!manga.initialized || manga.chapters.nodes.is_empty()) {
@@ -162,24 +171,34 @@ pub async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<Str
 }
 
 /// The chapter with this number, as after the chapter list changed; else the title.
-pub async fn chapter_by_number(State(app): Shared, Path((id, number)): Path<(i64, f64)>) -> Result<Redirect, Failure> {
+pub async fn chapter_by_number(State(app): Shared, settings: Settings, Path((id, number)): Path<(i64, f64)>) -> Result<Response, Failure> {
     app.settle().await;
+    if let Some(page) = app.hidden(&settings, id).await {
+        return Ok(page);
+    }
+
     let manga = app.api.manga(id).await?;
     Ok(match manga.chapters.nodes.iter().find(|c| c.chapter_number == number) {
         Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
         None => Redirect::to(&format!("/m/{id}")),
-    })
+    }
+    .into_response())
 }
 
-pub async fn continue_reading(State(app): Shared, Path(id): Path<i64>) -> Result<Redirect, Failure> {
+pub async fn continue_reading(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
     app.settle().await;
+    if let Some(page) = app.hidden(&settings, id).await {
+        return Ok(page);
+    }
+
     let manga = app.api.manga(id).await?;
     let list = &manga.chapters.nodes;
     let target = Groups::of(&manga.meta).first_unread(list).map(|i| &list[i]).or(list.last());
     Ok(match target {
         Some(chapter) => Redirect::to(&format!("/r/{}", chapter.id)),
         None => Redirect::to(&format!("/m/{id}")),
-    })
+    }
+    .into_response())
 }
 
 #[derive(Deserialize)]

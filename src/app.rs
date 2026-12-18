@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use crate::cached::Cached;
+pub use crate::privacy::Privacy;
 use std::sync::{atomic::{AtomicI64, Ordering}, Mutex};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -50,6 +51,8 @@ pub struct App {
     pub source_status: crate::status::Statuses,
     /// Address of this site, from `PUBLIC_URL`.
     pub public_url: String,
+    /// Showing private categories: the signing key and the PIN.
+    pub keeper: crate::privacy::Keeper,
 }
 
 impl App {
@@ -76,9 +79,25 @@ impl App {
                 Err(_) => return Frame { settings, ..Frame::default() },
             },
         };
-        let mut frame = shelve(&cards, categories, settings);
+        let privacy = self.privacy_of(&cards, &categories, &settings).await;
+        let mut frame = shelve(&privacy.cards(cards), privacy.categories(categories), settings);
         frame.downloads = self.queue_count().await;
+        frame.privacy = privacy;
         frame
+    }
+
+    /// What is out of sight for this request: private categories, unless they are shown.
+    pub async fn privacy(&self, settings: &Settings) -> Privacy {
+        // Last known values when Suwayomi does not answer, so nothing slips out meanwhile.
+        let cards = match self.cards().await { Ok(cards) => cards, Err(_) => self.library.peek().unwrap_or_default() };
+        let categories = match self.category_list().await { Ok(list) => list, Err(_) => self.categories.peek().unwrap_or_default() };
+        self.privacy_of(&cards, &categories, settings).await
+    }
+
+    async fn privacy_of(&self, cards: &[Card], categories: &[Category], settings: &Settings) -> Privacy {
+        let is_shown = self.keeper.is_shown(settings.shown.as_deref(), jiff::Timestamp::now().as_second());
+        let has_pin = self.keeper.pin(&self.api).await.is_ok_and(|pin| pin.is_some());
+        Privacy::of(cards, categories, is_shown, has_pin)
     }
 
     /// Waiting and failed downloads. A value known already is used at once (and refreshed in the
@@ -152,10 +171,27 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Frame { total: cards.len(), tabs, settings, downloads: (0, 0) }
+    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default() }
 }
 
 pub type Shared = State<Arc<App>>;
+
+impl App {
+    /// In place of a page of a title from a private category while those are out of sight.
+    pub async fn hidden(&self, settings: &Settings, title: i64) -> Option<Response> {
+        let privacy = self.privacy(settings).await;
+        if !privacy.hides(title) {
+            return None;
+        }
+        let frame = self.frame(settings.clone()).await;
+        Some((StatusCode::NOT_FOUND, out_of_sight(&frame)).into_response())
+    }
+
+    /// The same for a picture: nothing.
+    pub async fn hides_picture(&self, settings: &Settings, title: i64) -> bool {
+        self.privacy(settings).await.hides(title)
+    }
+}
 
 /// An error page for people; the cause goes to the log only.
 pub struct Failure(pub String);

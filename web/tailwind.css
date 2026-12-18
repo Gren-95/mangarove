@@ -200,4 +200,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }
 .if-full:not([aria-pressed="true"] *), [aria-pressed="true"] .unless-full { display: none; }
+/* Blurred covers, for a shared screen. */
+[data-blur="on"] :is(img[src^="/cover/"], #cover-full) { filter: blur(18px); }
+[data-blur="on"] .cover { overflow: hidden; }
+[data-blur-switch][aria-pressed="true"] .blur-mark { color: var(--color-highlight); }
 .if-saved:not([data-saved] *), [data-saved] .unless-saved { display: none; }

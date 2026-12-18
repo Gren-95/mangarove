@@ -28,6 +28,8 @@ pub async fn home(
 ) -> Result<Response, Failure> {
     app.settle().await;
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
+    let privacy = app.privacy(&settings).await;
+    let (cards, categories) = (privacy.cards(cards), privacy.categories(categories));
     // Only the bare address opens the start page; every link in the app carries a view.
     if query.is_none() {
         let start = match settings.start {
@@ -41,7 +43,8 @@ pub async fn home(
             return Ok(Redirect::to(&address).into_response());
         }
     }
-    let frame = shelve(&cards, categories, settings);
+    let mut frame = shelve(&cards, categories, settings);
+    frame.privacy = privacy;
     let menus = Menus {
         // Counted among what is shown now, so each number is what choosing that tag gives.
         tags: tags::choices(cards.iter().filter(|card| view.admits(card))),

@@ -369,6 +369,24 @@ impl Suwayomi {
         .map(drop)
     }
 
+    /// Sets a value in the metadata of a category; an empty one removes it.
+    pub async fn set_category_meta(&self, id: i64, key: &str, value: &str) -> Res<()> {
+        let result = if value.is_empty() {
+            self.gql(
+                "mutation($id:Int!,$k:String!){deleteCategoryMeta(input:{categoryId:$id,key:$k}){category{id}}}",
+                json!({ "id": id, "k": key }),
+            )
+            .await
+        } else {
+            self.gql(
+                "mutation($id:Int!,$k:String!,$v:String!){setCategoryMeta(input:{meta:{categoryId:$id,key:$k,value:$v}}){meta{key}}}",
+                json!({ "id": id, "k": key, "v": value }),
+            )
+            .await
+        };
+        result.map(drop)
+    }
+
     pub async fn set_category_icon(&self, id: i64, icon: &str) -> Res<()> {
         self.gql(
             "mutation($id:Int!,$k:String!){deleteCategoryMeta(input:{categoryId:$id,key:$k}){category{id}}}",

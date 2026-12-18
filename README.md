@@ -36,6 +36,10 @@ people, run one Suwayomi and one Mangarove for each.
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
 - **Updates.** New chapters by day, and a button to check for more.
+- **Private categories.** For a shared screen: titles in a private category stay out of every page,
+  list, feed and message until "Show private" in the menu, for this visit or some minutes, with an
+  optional PIN. The server leaves them out. It keeps things out of sight and is no protection:
+  Suwayomi itself shows everything. "Blur covers" in the menu blurs every cover at once.
 - **History and bookmarks.** Everything read recently, and chapters you marked.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
 - **Downloads.** Save chapters to the server, follow the queue, and free space again: delete the read

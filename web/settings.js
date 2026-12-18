@@ -67,3 +67,21 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
   }
   location.reload();
 });
+
+/* ---- the PIN that private categories ask for ---- */
+const savePin = async (pin) => {
+  try {
+    await send("/api/privacy", { op: "pin", pin });
+    location.reload();
+  } catch {
+    alert("That did not work. Show private categories first, then try again.");
+  }
+};
+document.getElementById("pin-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const pin = e.target.elements.pin.value.trim();
+  if (pin) savePin(pin);
+});
+document.getElementById("pin-remove")?.addEventListener("click", () => {
+  if (confirm("Show private categories without a PIN from now on?")) savePin("");
+});

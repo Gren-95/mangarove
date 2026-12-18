@@ -21,6 +21,7 @@ mod migrate;
 mod moves;
 mod pages;
 mod places;
+mod privacy;
 mod prune;
 mod quality;
 mod saving;
@@ -76,6 +77,7 @@ async fn main() {
         moves: moves::Moves::new(data.join("moves.json")),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
+        keeper: privacy::Keeper::new(data.join("privacy-key")),
         places: places::Places::new(data.join("chapters.json")),
         api,
     });
@@ -131,6 +133,7 @@ async fn main() {
         .merge(pages::system::routes())
         .merge(pages::settings::routes())
         .merge(pages::feeds::routes())
+        .merge(pages::privacy::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

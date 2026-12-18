@@ -62,7 +62,10 @@ pub async fn asset(Path(name): Path<String>) -> Response {
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER)], body).into_response()
 }
 
-pub async fn cover(State(app): Shared, Path(id): Path<i64>) -> Response {
+pub async fn cover(State(app): Shared, settings: crate::settings::Settings, Path(id): Path<i64>) -> Response {
+    if app.hides_picture(&settings, id).await {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     match app.covers.get(&app.api, id).await {
         Ok((mime, bytes)) => picture(&mime, "private, max-age=86400", bytes.into()),
         Err(cause) => {

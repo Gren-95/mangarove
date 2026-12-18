@@ -14,7 +14,7 @@ pub struct Setting {
     pub reader: bool,
 }
 
-pub const ALL: [Setting; 17] = [
+pub const ALL: [Setting; 18] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
@@ -58,6 +58,7 @@ pub const ALL: [Setting; 17] = [
         label: "When scrolling by itself reaches the end of a chapter",
         options: &[("never", "Go on"), ("chapter", "Stop")], reader: true
     },
+    Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On")], reader: false },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
     Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
     Setting {
@@ -155,6 +156,8 @@ pub struct Settings {
     layouts: Vec<(i64, [&'static str; PER_TITLE.len()])>,
     /// In the reader: the title being read, and whether it has its own width and gap.
     pub title: Option<(i64, bool)>,
+    /// The cookie that shows private categories, still to be checked (see `privacy`).
+    pub shown: Option<String>,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -179,6 +182,7 @@ impl Default for Settings {
             start: Start::default(),
             layouts: Vec::new(),
             title: None,
+            shown: None,
         }
     }
 }
@@ -236,6 +240,7 @@ impl Settings {
                 TREE_COOKIE => settings.tree_open = value != "closed",
                 START_COOKIE => settings.start = Start::parse(value),
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
+                crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
                 _ => {}
             }
             if name == LIBRARY_COOKIE {

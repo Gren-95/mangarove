@@ -44,9 +44,12 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
             app.api.updates(query.from.min(1_000_000)).await
         }
     };
-    let ((mut updates, older), status, rules, categories, cards) =
+    let ((mut updates, older), mut status, rules, categories, cards) =
         tokio::try_join!(feed, app.api.check(), app.api.check_settings(), app.api.categories(), app.cards())?;
+    let privacy = app.privacy(&settings).await;
     updates = crate::groups::once(updates, &cards);
+    updates.retain(|update| !privacy.hides(update.manga.id));
+    out_of_sight(&mut status, &privacy);
     if query.unread {
         updates.retain(|update| !update.is_read);
     }
@@ -57,8 +60,15 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
     Ok(updates_view(&days, &status, older, query.unread, what, &app.frame(settings).await).into_response())
 }
 
-pub async fn update_status(State(app): Shared) -> Result<Response, Failure> {
-    let status = app.api.check().await?;
+/// Titles of private categories leave the state of a check too.
+fn out_of_sight(status: &mut Check, privacy: &crate::privacy::Privacy) {
+    status.failed.retain(|title| !privacy.hides(title.id));
+    status.skipped.retain(|title| !privacy.hides(title.id));
+}
+
+pub async fn update_status(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    let mut status = app.api.check().await?;
+    out_of_sight(&mut status, &app.privacy(&settings).await);
     if status.is_running {
         app.forget();
         app.updates.forget();
@@ -198,7 +208,9 @@ pub struct ReadQuery {
 
 pub async fn history(State(app): Shared, settings: Settings, Query(query): Query<ReadQuery>) -> Result<Response, Failure> {
     app.settle().await;
-    let (chapters, older) = app.api.history(query.from.min(1_000_000)).await?;
+    let (mut chapters, older) = app.api.history(query.from.min(1_000_000)).await?;
+    let privacy = app.privacy(&settings).await;
+    chapters.retain(|chapter| !privacy.hides(chapter.manga.id));
     app.places.note(chapters.iter().map(|u| (u.id, u.manga.id, u.chapter_number)));
     let now = jiff::Zoned::now();
     let days = updates::by_day(chapters, now.time_zone(), now.date());
@@ -207,7 +219,10 @@ pub async fn history(State(app): Shared, settings: Settings, Query(query): Query
 
 pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
     app.settle().await;
-    let days = updates::by_title(app.api.bookmarks().await?);
+    let privacy = app.privacy(&settings).await;
+    let mut marked = app.api.bookmarks().await?;
+    marked.retain(|chapter| !privacy.hides(chapter.manga.id));
+    let days = updates::by_title(marked);
     Ok(bookmarks_page(&days, &app.frame(settings).await).into_response())
 }
 

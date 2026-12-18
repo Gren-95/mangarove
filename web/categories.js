@@ -22,6 +22,12 @@ actions.rename = async (button, row) => {
   location.reload();
   return "keep";
 };
+actions.private = async (button, row) => {
+  await category({ op: "private", id: +row.dataset.id, on: button.getAttribute("aria-pressed") !== "true" });
+  markChanged(); // pages kept in memory showed the titles
+  location.reload();
+  return "keep";
+};
 actions.remove = async (button, row) => {
   if (!confirm(`Delete "${row.dataset.name}"? Its titles stay in your library.`)) return;
   await category({ op: "delete", id: +row.dataset.id });

@@ -47,7 +47,9 @@ pub fn moved_page(target: &str) -> Markup {
 /// Filled in by web/offline.js. This page is also what the app shows without a connection.
 pub fn device_page(frame: &Frame) -> Markup {
     layout("On this device", Place::Device, frame, &Default::default(), &[], html! {
-        main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+        // Kept by this browser, so it leaves out titles of private categories itself.
+        @let hidden: Vec<String> = if frame.privacy.is_shown { vec![] } else { frame.privacy.titles.iter().map(i64::to_string).collect() };
+        main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden.join(",")) {
             h1 class="text-2xl font-bold tracking-tight" { "On this device" }
             // web/offline.js fills in why, from what web/sw.js found.
             div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {

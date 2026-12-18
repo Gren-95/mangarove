@@ -1,6 +1,7 @@
 //! /feed/<key>/…: the feed of new chapters, the status for dashboards, and covers for both. Only
 //! for reading, and only with the key; a wrong one gets the same answer as an unknown address.
 use crate::app::*;
+use crate::settings::Settings;
 use crate::suwayomi::DEFAULT_CATEGORY;
 use axum::{
     extract::{Path, Query, State},
@@ -49,6 +50,10 @@ pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(que
         Ok(((updates, _), cards, categories)) => (crate::groups::once(updates, &cards), cards, categories),
         Err(cause) => return Failure(cause).into_response(),
     };
+    // Feeds never show private categories: nobody can show them there.
+    let privacy = app.privacy(&Settings::default()).await;
+    let (mut updates, cards, categories) = (updates, privacy.cards(cards), privacy.categories(categories));
+    updates.retain(|u| !privacy.hides(u.manga.id));
     let (updates, title) = match query.category {
         Some(id) => match categories.iter().find(|c| c.id == id && c.id != DEFAULT_CATEGORY) {
             Some(category) => (crate::feeds::in_category(updates, &cards, id), format!("New chapters in {}", category.name)),
@@ -114,12 +119,18 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
         Some(cards) => Some(cards),
         None => app.cards().await.ok(),
     };
-    let categories = app.categories.peek().unwrap_or_default();
-    let updates = app.updates.peek().map(|(u, _)| u).unwrap_or_default();
+    let privacy = app.privacy(&Settings::default()).await;
+    let categories = privacy.categories(app.categories.peek().unwrap_or_default());
+    let mut updates = app.updates.peek().map(|(u, _)| u).unwrap_or_default();
+    updates.retain(|u| !privacy.hides(u.manga.id));
+    let check = check.map(|mut c| {
+        c.failed.retain(|t| !privacy.hides(t.id));
+        c
+    });
     let (waiting, failed) = app.queue_counts.peek().unwrap_or_default();
     let site = site(&app, &headers);
     let today = jiff::Zoned::now().date();
-    let cards = cards.unwrap_or_default();
+    let cards = privacy.cards(cards.unwrap_or_default());
     let count = |list: &[&crate::suwayomi::Card]| (list.iter().map(|c| c.unread_count).sum::<i64>(), list.iter().filter(|c| c.unread_count > 0).count());
     let all: Vec<_> = cards.iter().collect();
     let (unread, with_unread) = count(&all);
@@ -158,7 +169,7 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
 }
 
 pub async fn cover(State(app): Shared, Path((key, id)): Path<(String, i64)>) -> Response {
-    if !app.feed_key.opens(&key) {
+    if !app.feed_key.opens(&key) || app.hides_picture(&Settings::default(), id).await {
         return denied();
     }
     match app.covers.get(&app.api, id).await {

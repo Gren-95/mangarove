@@ -14,8 +14,9 @@ def test(browser):
     ok("gone at the source: says so, with the source's words", "gone at the source" in g.inner_text("h1") and "HTTP error 404" in g.inner_text("main"))
     ok("offers the next chapter and moving", g.locator("main a:has-text('Next chapter')").count() == 1 and g.locator("main a:has-text('Move')").count() == 1)
     shot(g, "failure")
-    g.click("text=Refresh the chapter list")
-    g.wait_for_url(f"**/r/{NEXT}")  # the chapter with the same number, found again after refreshing
+    # The page is at that address already, so wait for the navigation itself, not the address.
+    with g.expect_navigation(url=f"**/r/{NEXT}"):
+        g.click("text=Refresh the chapter list")  # the chapter with the same number, found again after refreshing
     ok("refreshing asks the source and opens the chapter with that number again", changes("fetchMangaAndChapters"))
 
     g.goto(APP + f"/r/{FIRST}", wait_until="domcontentloaded")

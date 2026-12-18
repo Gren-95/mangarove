@@ -158,3 +158,33 @@ for (const [key, name] of [["theme", "theme"], ["readerbg", "readerBg"]]) {
   const chosen = document.cookie.match(new RegExp(`mangarove_${key}=([a-z]+)`))?.[1];
   if (chosen && document.documentElement.dataset[name] !== chosen) document.documentElement.dataset[name] = chosen;
 }
+
+/* ---- a shared screen: blurred covers, and private categories out of sight ---- */
+const privacy = (body) => fetch("/api/privacy", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+document.addEventListener("click", async (e) => {
+  const blur = e.target.closest("[data-blur-switch]");
+  if (blur) {
+    const on = blur.getAttribute("aria-pressed") !== "true";
+    saveSetting("blur", on ? "on" : "off");
+    for (const button of document.querySelectorAll("[data-blur-switch]")) button.setAttribute("aria-pressed", String(on));
+    return;
+  }
+  if (e.target.closest("[data-privacy='hide']")) {
+    const reply = await privacy({ op: "hide" }).catch(() => null);
+    if (!reply?.ok) return alert("That did not work. Please try again.");
+    markChanged();
+    location.reload();
+  }
+});
+document.getElementById("show-private-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const error = document.getElementById("show-private-error");
+  const reply = await privacy({ op: "show", pin: form.get("pin") ?? "", minutes: +form.get("minutes") }).catch(() => null);
+  if (reply?.ok) {
+    markChanged();
+    return location.reload();
+  }
+  error.textContent = reply?.status === 403 ? "That PIN is not right." : reply?.status === 429 ? "Too many wrong tries. Please wait a few minutes." : "That did not work. Please try again.";
+  error.hidden = false;
+});

@@ -42,14 +42,15 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             section id="menu" class="settings-section" {
                 h2 { "Menu" }
                 (menu_editor(&frame.settings))
             }
-            (crate::pages::categories::categories_editor(&categories))
+            (crate::pages::categories::categories_editor(&categories, &frame.privacy))
+            (crate::pages::privacy::privacy_section(&frame.privacy))
             (crate::pages::automation::automation_settings(&config, &categories, has_telegram))
             section id="feeds" class="settings-section" {
                 h2 { "Feeds and dashboards" }

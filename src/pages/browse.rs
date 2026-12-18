@@ -203,7 +203,8 @@ pub async fn browse_source(
     if let Err(cause) = &listing {
         eprintln!("source {}: {cause}", source.display_name);
     }
-    let cards = app.cards().await?;
+    // Titles out of sight are not marked as in the library either.
+    let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &cards)).unwrap_or_default();
     let found = listing.as_ref().ok().map(|l| (l, &shown));
@@ -212,13 +213,14 @@ pub async fn browse_source(
 
 pub async fn browse_part(
     State(app): Shared,
+    settings: Settings,
     Path(id): Path<String>,
     Query(search): Query<PartQuery>,
 ) -> Result<Response, Failure> {
     let (source, text) = (app.source(&id).await?, search.q.trim().to_string());
     let request = browse::Request { source: id, listed: browse::Listed::Popular, search: text.clone(), filters: Default::default(), page: 1 };
     let listing = app.results.get(&app.api, request).await?;
-    let cards = app.cards().await?;
+    let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let shown = browse::show(&listing.mangas, (!search.loose).then_some(text.as_str()), &cards);
     let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())

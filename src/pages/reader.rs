@@ -45,6 +45,10 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Mar
 
 pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Response {
     match part(&app, id).await {
+        Ok((manga, _)) if app.privacy(&settings).await.hides(manga.id) => match app.hidden(&settings, manga.id).await {
+            Some(page) => page,
+            None => StatusCode::NOT_FOUND.into_response(),
+        },
         Ok((manga, html)) => reader_page(&manga, html, &app.frame(settings.for_title(manga.id)).await).into_response(),
         Err(Failure(cause)) => {
             // An old link to a chapter the source renumbered: the same number in the list now.
@@ -58,8 +62,9 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
 }
 
 /// The next chapter, for the reader. When it does not open, a short explanation in its place.
-pub async fn reader_part(State(app): Shared, Path(id): Path<i64>) -> Response {
+pub async fn reader_part(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Response {
     match part(&app, id).await {
+        Ok((manga, _)) if app.privacy(&settings).await.hides(manga.id) => StatusCode::NOT_FOUND.into_response(),
         Ok((_, html)) => html.into_response(),
         Err(Failure(cause)) => {
             let explained = explain(&app, id, cause).await;
@@ -137,9 +142,13 @@ pub struct ImageQuery {
 
 pub async fn image(
     State(app): Shared,
+    settings: Settings,
     Path((manga, order, page)): Path<(i64, i64, usize)>,
     Query(query): Query<ImageQuery>,
 ) -> Response {
+    if app.hides_picture(&settings, manga).await {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     match app.pages.fetch(query.c, manga, order, page).await {
         Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q, query.t == Some(1)).await {
             Some(small) => picture("image/jpeg", PAGE_CACHE, small.into()),

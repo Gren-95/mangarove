@@ -104,6 +104,11 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
                         }
                         p class="mt-2 text-sm text-muted" { "Messages wait until then, and the chapters that came in the meantime arrive in one message. Times are the server's." }
                     }
+                    fieldset class="mt-6" {
+                        legend class=(heading) { "Private categories" }
+                        div class="choices" { (choice("private_names", "", "Count only", !config.private_names)) (choice("private_names", "1", "Name the titles", config.private_names)) }
+                        p class="mt-2 text-sm text-muted" { "Without names a message says \"1 new chapter in private categories\"." }
+                    }
                     button type="button" id="test-message" class={ (BUTTON) " mt-4 border border-line" } { "Send a test message" }
                 } @else {
                     p class="mt-4 text-sm text-muted" { "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to get messages about new chapters." }

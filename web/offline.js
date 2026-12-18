@@ -144,7 +144,8 @@ async function sendAll() {
 const size = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(0)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 const deviceList = document.getElementById("device-list");
 function listDevice() {
-  const chapters = Object.entries(onDevice.read()).sort(([, a], [, b]) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const hidden = new Set((document.getElementById("device").dataset.hidden || "").split(",").filter(Boolean));
+  const chapters = Object.entries(onDevice.read()).filter(([, c]) => !hidden.has(String(c.manga))).sort(([, a], [, b]) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   document.getElementById("device-empty").hidden = chapters.length > 0;
   document.getElementById("device-tools").hidden = !chapters.length;
   document.getElementById("device-total").textContent = `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}, ${size(chapters.reduce((sum, [, c]) => sum + c.bytes, 0))}`;

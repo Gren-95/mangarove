@@ -26,8 +26,12 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    let (queue, stored, running, categories, rules) =
+    let (mut queue, mut stored, running, categories, rules) =
         tokio::try_join!(app.api.downloads(), app.api.stored(), app.api.downloader_running(), app.api.categories(), app.api.check_settings())?;
+    let privacy = app.privacy(&settings).await;
+    queue.retain(|d| !privacy.hides(d.manga.id));
+    stored.retain(|s| !privacy.hides(s.manga.id));
+    let categories = privacy.categories(categories);
     let shelf = prune::summary(&stored);
     let ahead = app.automation.config().await.ahead;
     let mut frame = app.frame(settings).await;
@@ -130,12 +134,15 @@ pub struct PruneBody {
 }
 
 /// Deletes downloaded chapters to free space: the read ones, or all of them.
-pub async fn prune_downloads(State(app): Shared, headers: HeaderMap, Json(body): Json<PruneBody>) -> Response {
+pub async fn prune_downloads(State(app): Shared, settings: Settings, headers: HeaderMap, Json(body): Json<PruneBody>) -> Response {
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
     }
+    let privacy = app.privacy(&settings).await;
     let result = match app.api.stored().await {
-        Ok(stored) => {
+        Ok(mut stored) => {
+            // Only what the page showed: titles out of sight keep their chapters.
+            stored.retain(|s| !privacy.hides(s.manga.id));
             let ids = prune::chosen(&stored, body.manga, body.all);
             if ids.is_empty() { Ok(()) } else { app.api.delete_downloads(&ids).await }
         }
@@ -145,8 +152,10 @@ pub async fn prune_downloads(State(app): Shared, headers: HeaderMap, Json(body):
     outcome(result)
 }
 
-pub async fn download_list(State(app): Shared) -> Result<Response, Failure> {
-    let (queue, running) = tokio::try_join!(app.api.downloads(), app.api.downloader_running())?;
+pub async fn download_list(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    let (mut queue, running) = tokio::try_join!(app.api.downloads(), app.api.downloader_running())?;
+    let privacy = app.privacy(&settings).await;
+    queue.retain(|d| !privacy.hides(d.manga.id));
     Ok(queue_list(&queue, running).into_response())
 }
 
