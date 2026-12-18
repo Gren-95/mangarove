@@ -8,6 +8,7 @@ library only.
 
 Test hooks (not part of Suwayomi):
     POST /__reset            back to the starting data
+    POST /__hook/<name>      a webhook receiver; GET /__hooks lists what arrived
     POST /__control {..}     faults, merged into the current ones:
         "down": true                  every request fails at once
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
@@ -144,6 +145,7 @@ def png(width, height, color, stripe, border=0):
 
 
 PICTURES = {}
+HOOKS = []  # what webhooks sent to /__hook/...
 
 
 def picture(key, width, height, color, stripe=0, border=0):
@@ -526,7 +528,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global STATE
+        if self.path.startswith("/__hook/"):
+            # A webhook receiver: keeps what arrives. /__hook/fail answers 500, /__hook/away
+            # redirects to another host.
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            HOOKS.append({"path": self.path, "body": raw.decode(), "headers": {k.lower(): v for k, v in self.headers.items()}})
+            if self.path == "/__hook/fail":
+                return self.send(500, {"error": "no"})
+            if self.path == "/__hook/away":
+                self.send_response(302)
+                self.send_header("Location", "http://other.invalid/__hook/ok")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self.send(204, b"")
         if self.path == "/__reset":
+            HOOKS.clear()
             self.body()
             with LOCK:
                 STATE = build()
@@ -587,6 +604,8 @@ class Handler(BaseHTTPRequestHandler):
                 BUSY["now"] -= 1
 
     def do_GET(self):
+        if self.path == "/__hooks":
+            return self.send(200, HOOKS)
         if self.path == "/__log":
             with LOCK:
                 return self.send(200, STATE["log"])

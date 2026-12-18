@@ -40,3 +40,40 @@ document.addEventListener("click", async (e) => {
     alert("That did not work. Please try again.");
   }
 });
+
+/* ---- webhooks ---- */
+const hookAnswer = async (body) => {
+  const reply = await fetch("/api/webhooks", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
+};
+document.getElementById("new-webhook")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const error = document.getElementById("new-webhook-error");
+  try {
+    await hookAnswer({ op: "add", url: form.get("url"), format: form.get("format"), events: form.getAll("events"), categories: form.getAll("categories").map(Number) });
+    location.reload();
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  }
+});
+document.getElementById("webhooks")?.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-webhook]");
+  if (!button) return;
+  const row = button.closest("li");
+  const op = button.dataset.webhook;
+  if (op === "remove" && !confirm("Remove this webhook?")) return;
+  const result = row.querySelector(".webhook-result");
+  button.disabled = true;
+  try {
+    await hookAnswer({ op, id: row.dataset.id });
+    if (op !== "test") return location.reload();
+    result.textContent = "Sent. The receiver answered.";
+  } catch (failure) {
+    result.textContent = `It did not arrive: ${failure.message}`;
+  } finally {
+    button.disabled = false;
+  }
+  result.hidden = false;
+});

@@ -51,7 +51,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             (crate::pages::categories::categories_editor(&categories, &frame.privacy))
             (crate::pages::privacy::privacy_section(&frame.privacy))
-            (crate::pages::automation::automation_settings(&config, &categories, has_telegram))
+            (crate::pages::automation::automation_settings(&config, &categories, has_telegram, &app.webhooks.list()))
             section id="feeds" class="settings-section" {
                 h2 { "Feeds and dashboards" }
                 p class="text-sm text-muted" {

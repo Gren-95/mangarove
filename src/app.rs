@@ -53,6 +53,7 @@ pub struct App {
     pub public_url: String,
     /// Showing private categories: the signing key and the PIN.
     pub keeper: crate::privacy::Keeper,
+    pub webhooks: Arc<crate::webhooks::Webhooks>,
 }
 
 impl App {
@@ -84,6 +85,33 @@ impl App {
         frame.downloads = self.queue_count().await;
         frame.privacy = privacy;
         frame
+    }
+
+    /// What webhooks need to know: the site, categories of titles, and which are private.
+    pub async fn webhook_context(&self, private_names: bool) -> crate::webhooks::Context {
+        let cards = self.cards().await.unwrap_or_default();
+        let unnamed = if private_names { Default::default() } else { self.privacy(&Settings::default()).await.titles };
+        crate::webhooks::Context {
+            site: self.public_url.clone(),
+            categories_of: cards.iter().map(|c| (c.id, c.categories.nodes.iter().map(|n| n.id).collect())).collect(),
+            unnamed,
+        }
+    }
+
+    /// Tells webhooks that want it, in the background.
+    pub async fn emit(&self, event: crate::webhooks::Event) {
+        if self.webhooks.wants(event.kind) {
+            let names = self.automation.config().await.private_names;
+            self.emit_as(event, names).await;
+        }
+    }
+
+    /// The same, from code that holds the automation settings already.
+    pub async fn emit_as(&self, event: crate::webhooks::Event, private_names: bool) {
+        if self.webhooks.wants(event.kind) {
+            let context = self.webhook_context(private_names).await;
+            self.webhooks.emit(event, context);
+        }
     }
 
     /// What is out of sight for this request: private categories, unless they are shown.

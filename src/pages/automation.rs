@@ -19,6 +19,36 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/automation", get(automation_page))
         .route("/api/automation", post(configure_automation))
         .route("/api/automation/test", post(test_message))
+        .route("/api/webhooks", post(change_webhooks))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum WebhookChange {
+    Add { url: String, format: crate::webhooks::Format, events: Vec<String>, #[serde(default)] categories: Vec<i64> },
+    Remove { id: String },
+    Test { id: String },
+    On { id: String },
+}
+
+pub async fn change_webhooks(State(app): Shared, headers: HeaderMap, Json(change): Json<WebhookChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match change {
+        WebhookChange::Add { url, format, events, categories } => app.webhooks.add(&url, format, events, categories).map(drop),
+        WebhookChange::Remove { id } => app.webhooks.remove(&id),
+        WebhookChange::On { id } => app.webhooks.turn_on(&id),
+        WebhookChange::Test { id } => {
+            let context = app.webhook_context(app.automation.config().await.private_names).await;
+            app.webhooks.test(&id, &context).await
+        }
+    };
+    // Says why, so the page can show it: nothing here holds a secret.
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(why) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+    }
 }
 
 /// The old address of the automation page.
@@ -41,7 +71,7 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool) -> Html {
+pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool, hooks: &[crate::webhooks::Hook]) -> Html {
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };
@@ -148,6 +178,88 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
                 }
             }
             p id="automation-state" role="status" class="mt-6 text-sm text-muted" {}
+            (webhooks_settings(hooks, categories))
+        }
+    }
+}
+
+/// Webhooks: a list, and a form to add one. Outside the automation form, which saves on change.
+fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -> Html {
+    use crate::webhooks::{Format, EVENTS};
+    let label = |kind: &str| EVENTS.iter().find(|(k, _)| *k == kind).map_or(kind.to_string(), |(_, l)| l.to_string());
+    let format = |f: Format| match f { Format::Json => "JSON", Format::Discord => "Discord", Format::Ntfy => "ntfy" };
+    let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
+    html! {
+        h2 class="mt-10 border-b border-line pb-2 font-bold" { "Webhooks" }
+        p class="mt-3 text-sm text-muted" data-unit {
+            "Mangarove calls these addresses when something happens: for Home Assistant, ntfy, Discord, n8n and others. "
+            "Each call is signed with the webhook's secret; the README shows how to check it. Titles of private categories are only counted, as in messages."
+        }
+        ul id="webhooks" class="mt-3" {
+            @for hook in hooks {
+                li class="border-b border-line py-3" data-id=(hook.id) data-unit {
+                    div class="flex flex-wrap items-center gap-2" {
+                        p class="min-w-0 flex-1" {
+                            span class="block truncate font-mono text-sm" { (hook.short_url()) }
+                            span class="block text-xs text-muted" {
+                                (format(hook.format)) ": " (hook.events.iter().map(|e| label(e)).collect::<Vec<_>>().join(", "))
+                                @if !hook.categories.is_empty() {
+                                    " · " (categories.iter().filter(|c| hook.categories.contains(&c.id)).map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "))
+                                }
+                            }
+                        }
+                        button class=(BUTTON) data-webhook="test" { "Test" }
+                        button class=(BUTTON) data-copy=(hook.secret) title="Copy the secret that signs its calls" { "Copy secret" }
+                        button class=(BUTTON) data-webhook="remove" aria-label="Remove webhook" title="Remove" { (icon!("trash3")) }
+                    }
+                    @if hook.is_local() { p class="mt-1 text-xs text-muted" { "On this machine or your own network: check that this is the address you mean." } }
+                    @if let Some(why) = &hook.off {
+                        p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlight" { (why) button class={ (BUTTON) " border border-line" } data-webhook="on" { "Switch on" } }
+                    } @else if let Some(since) = hook.failing_since {
+                        p class="mt-1 text-sm text-highlight" { "Failing since " (jiff::Timestamp::from_second(since).map(|t| t.strftime("%-d %b %H:%M UTC").to_string()).unwrap_or_default()) ". It is tried again a few times, and switched off after three days." }
+                    }
+                    p class="webhook-result mt-1 text-sm" role="status" hidden {}
+                }
+            }
+        }
+        @if hooks.len() < crate::webhooks::MOST_HOOKS {
+            form id="new-webhook" class="mt-4 rounded-md bg-canvas p-3" data-unit {
+                label class="grid gap-1 text-sm font-semibold" {
+                    "Address"
+                    input name="url" type="url" required placeholder="https://ntfy.sh/your-topic" autocomplete="off" class={ (FIELD) " w-full font-normal" };
+                }
+                label class="mt-3 grid gap-1 text-sm font-semibold" {
+                    "Form"
+                    select name="format" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
+                        option value="json" { "JSON (Home Assistant, n8n and others)" }
+                        option value="discord" { "Discord" }
+                        option value="ntfy" { "ntfy" }
+                    }
+                }
+                fieldset class="mt-3" {
+                    legend class="mb-1 text-sm font-semibold" { "When" }
+                    @for (kind, text) in EVENTS {
+                        label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                            input type="checkbox" name="events" value=(kind) checked[kind == "new_chapters"] class="size-5 accent-brand" autocomplete="off"; (text)
+                        }
+                    }
+                }
+                @if !own.is_empty() {
+                    fieldset class="mt-3" {
+                        legend class="mb-1 text-sm font-semibold" { "Only titles in" }
+                        div class="flex flex-wrap gap-x-5" {
+                            @for category in &own {
+                                label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                                    input type="checkbox" name="categories" value=(category.id) class="size-5 accent-brand" autocomplete="off"; (category.name)
+                                }
+                            }
+                        }
+                        p class="text-xs text-muted" { "Tick none for the whole library." }
+                    }
+                }
+                p id="new-webhook-error" role="alert" hidden class="mt-2 text-sm text-highlight" {}
+                button class={ (PRIMARY) " mt-3" } { (icon!("plus-lg")) "Add webhook" }
+            }
         }
     }
 }

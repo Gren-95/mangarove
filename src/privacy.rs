@@ -169,18 +169,22 @@ pub fn pin_matches(stored: &str, given: &str) -> bool {
 }
 
 /// Compared in constant time.
-fn same(a: &str, b: &str) -> bool {
+pub fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// HMAC-SHA256, as in RFC 2104.
-fn hmac(key: &[u8; 32], message: &[u8]) -> [u8; 32] {
+pub fn hmac(key: &[u8], message: &[u8]) -> [u8; 32] {
     let mut block = [0u8; 64];
-    block[..32].copy_from_slice(key);
+    if key.len() > block.len() {
+        block[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
     let inner: Vec<u8> = block.iter().map(|b| b ^ 0x36).chain(message.iter().copied()).collect();
     let outer: Vec<u8> = block.iter().map(|b| b ^ 0x5c).chain(Sha256::digest(&inner)).collect();
     Sha256::digest(&outer).into()
@@ -189,6 +193,8 @@ fn hmac(key: &[u8; 32], message: &[u8]) -> [u8; 32] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LONG_KEY_MAC: &str = "246744db1b92fde5a79e3f247a79cda0568f4bf337d5b4c24a5e8cfa1969b8fd";
 
     fn keeper() -> Keeper {
         Keeper { key: [7; 32], pin: Mutex::new(None), failures: Mutex::new(Vec::new()) }
@@ -199,6 +205,8 @@ mod tests {
         // The same as Python's hmac module gives for this key and message.
         let mac = hmac(&[0x0b; 32], b"Hi There");
         assert_eq!(hex(&mac), "198a607eb44bfbc69903a0f1cf2bbdc5ba0aa3f3d9ae3c1c7a3b1696a0b68cf7");
+        // A key longer than a block is hashed first.
+        assert_eq!(hex(&hmac(&[b'k'; 100], b"1700000000.{}")), LONG_KEY_MAC);
     }
 
     #[test]

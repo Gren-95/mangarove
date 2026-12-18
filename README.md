@@ -49,7 +49,8 @@ people, run one Suwayomi and one Mangarove for each.
   holds messages during the hours you choose. New chapters can be downloaded first, so the message
   waits for them and says which are not saved. A limit for what Mangarove downloads by itself stops
   or removes its oldest read chapters; it also stops when the disk is nearly full. Chapters you
-  downloaded yourself or bookmarked are never removed.
+  downloaded yourself or bookmarked are never removed. [Webhooks](#webhooks) tell Home Assistant,
+  Discord, ntfy and others about new chapters, downloads, checks and failures.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 
@@ -184,6 +185,42 @@ For [Homepage](https://gethomepage.dev), a custom API widget:
         - field: downloads_waiting
           label: Downloading
 ```
+
+## Webhooks
+
+Settings > Automation > Webhooks calls addresses when something happens: new chapters (once they
+really open, as for Telegram), a download that failed, downloads that finished, a check for new
+chapters that finished, a title or source that keeps failing, and a title read to its end. Each
+webhook has its own events, categories and form: JSON, Discord or ntfy. Titles of private
+categories are only counted.
+
+The JSON form looks like this:
+
+```json
+{"version": 1, "event": "new_chapters", "at": "2026-12-18T10:00:00Z", "site": "https://manga.example.com",
+ "text": "2 new chapters\n...", "titles": [{"id": 12, "title": "...", "url": "https://manga.example.com/m/12",
+ "chapters": [{"id": 345, "name": "Chapter 41", "url": "https://manga.example.com/r/345"}]}]}
+```
+
+Every call has the headers `X-Mangarove-Event`, `X-Mangarove-Timestamp` and `X-Mangarove-Signature`:
+`sha256=` and the HMAC-SHA256 of `timestamp.body` with the webhook's secret (Copy secret). Check it
+like this:
+
+```python
+expected = "sha256=" + hmac.new(secret.encode(), f"{timestamp}.{body}".encode(), hashlib.sha256).hexdigest()
+```
+
+A receiver has 10 seconds to answer. A failed call is tried again after 1, 5 and 30 minutes, and a
+webhook that fails for three days is switched off, which the page says. Redirects are only followed
+on the same host. Addresses are shown shortened and never written to the log.
+
+- **Home Assistant:** add an automation with a webhook trigger, and use
+  `http://homeassistant.local:8123/api/webhook/<id>` with the JSON form. `trigger.json.text` holds the
+  message, `trigger.json.titles` the titles.
+- **Discord:** in a channel's settings, Integrations > Webhooks, copy the address and choose the
+  Discord form.
+- **ntfy:** use `https://ntfy.sh/<your topic>` (or your own server) with the ntfy form. The title
+  of the push names the event; a tap opens the title.
 
 ## Health checks
 

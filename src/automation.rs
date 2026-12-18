@@ -205,12 +205,19 @@ impl Automation {
     pub async fn reading(&self, app: &App, chapter: i64, is_finished: bool) -> Res<()> {
         let mut saved = self.saved.lock().await;
         let (ahead, clean) = (saved.config.ahead, saved.config.clean && is_finished);
-        if ahead == 0 && !clean {
+        let tells_finished = is_finished && app.webhooks.wants("title_finished");
+        if ahead == 0 && !clean && !tells_finished {
             return Ok(());
         }
         let manga = app.api.manga(app.api.manga_id_of(chapter).await?).await?;
         if !manga.in_library {
             return Ok(());
+        }
+        let is_complete = matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED");
+        if tells_finished && is_complete && Groups::of(&manga.meta).unread(&manga.chapters.nodes) == 0 {
+            let title = crate::webhooks::Title { id: manga.id, title: manga.title.clone(), chapters: vec![] };
+            let event = crate::webhooks::Event::new("title_finished", format!("Read to its end: {}", manga.title)).with_titles(vec![title]);
+            app.emit_as(event, saved.config.private_names).await;
         }
         let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::of(&manga.meta));
         let wanted = self.make_room(app, &mut saved, wanted).await?;
@@ -229,6 +236,19 @@ impl Automation {
     }
 
     pub async fn watch(app: Arc<App>) {
+        // Webhooks about checks and downloads look more often, so a short check is not missed.
+        tokio::spawn({
+            let app = app.clone();
+            async move {
+                let mut seen = Seen::default();
+                loop {
+                    tokio::time::sleep(NOTICE_EVERY).await;
+                    if let Err(cause) = notice(&app, &mut seen).await {
+                        eprintln!("webhook events: {cause}");
+                    }
+                }
+            }
+        });
         loop {
             tokio::time::sleep(LOOK_EVERY).await;
             if let Err(cause) = app.automation.look(&app).await {
@@ -239,7 +259,9 @@ impl Automation {
 
     async fn look(&self, app: &App) -> Res<()> {
         let mut saved = self.saved.lock().await;
-        let tells = saved.config.notify && self.telegram.is_some();
+        let telegram = saved.config.notify && self.telegram.is_some();
+        let hooks = app.webhooks.wants("new_chapters");
+        let tells = telegram || hooks;
         let fetches = saved.config.download_new;
         // One message per check, so wait until a running check is done.
         if !(tells || fetches) || app.api.check().await?.is_running {
@@ -254,12 +276,14 @@ impl Automation {
         }
         let cards = app.api.library().await?;
         if has_news {
-            let fresh = crate::groups::once(wanted(&updates, &cards, &saved.config.categories, saved.told), &cards);
+            // Webhooks choose their own categories, so they get everything; Telegram only its own.
+            let all = crate::groups::once(wanted(&updates, &cards, &[], saved.told), &cards);
+            let chosen: Vec<Update> = all.iter().filter(|u| in_categories(u.manga.id, &cards, &saved.config.categories)).cloned().collect();
             if fetches {
-                self.fetch_new(app, &mut saved, &fresh).await?;
+                self.fetch_new(app, &mut saved, &chosen).await?;
             }
             if tells {
-                saved.waiting.extend(fresh);
+                saved.waiting.extend(if hooks { all } else { chosen });
             }
             saved.told = newest;
             self.write(&saved)?;
@@ -284,8 +308,16 @@ impl Automation {
         if !ready.is_empty() {
             // Whoever opens the message must find the chapters on this site.
             app.refresh_lists().await?;
-            let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
-            self.send(&message(&ready, &self.public_url, &unnamed, &not_saved)).await?;
+            if telegram {
+                let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
+                let ours: Vec<Vec<Update>> = ready.iter().filter(|t| in_categories(t[0].manga.id, &cards, &saved.config.categories)).cloned().collect();
+                if !ours.is_empty() {
+                    self.send(&message(&ours, &self.public_url, &unnamed, &not_saved)).await?;
+                }
+            }
+            if hooks {
+                app.emit_as(new_chapters(&ready, &not_saved), saved.config.private_names).await;
+            }
             for chapter in ready.iter().flatten() {
                 saved.fetching.remove(&chapter.id);
             }
@@ -419,14 +451,82 @@ fn downloads_done(
     (checked, not_saved)
 }
 
+/// Whether a title of the library is in one of the categories; with none, any title is.
+fn in_categories(manga: i64, cards: &[Card], categories: &[i64]) -> bool {
+    cards.iter().any(|card| card.id == manga && (categories.is_empty() || categories.iter().any(|c| View { category: Some(*c), ..View::default() }.admits(card))))
+}
+
 /// New unread chapters in the chosen categories.
 fn wanted(updates: &[Update], cards: &[Card], categories: &[i64], told: i64) -> Vec<Update> {
-    let is_wanted = |manga: i64| {
-        cards.iter().any(|card| {
-            card.id == manga && (categories.is_empty() || categories.iter().any(|c| View { category: Some(*c), ..View::default() }.admits(card)))
+    updates.iter().filter(|u| time_of(u) > told && !u.is_read && in_categories(u.manga.id, cards, categories)).cloned().collect()
+}
+
+/// The webhook event for chapters that are ready.
+fn new_chapters(ready: &[Vec<Update>], not_saved: &HashSet<i64>) -> crate::webhooks::Event {
+    let titles = ready
+        .iter()
+        .map(|title| crate::webhooks::Title {
+            id: title[0].manga.id,
+            title: title[0].manga.title.clone(),
+            chapters: title.iter().map(|c| (c.id, if not_saved.contains(&c.id) { format!("{} (not saved)", c.name) } else { c.name.clone() })).collect(),
         })
-    };
-    updates.iter().filter(|u| time_of(u) > told && !u.is_read && is_wanted(u.manga.id)).cloned().collect()
+        .collect();
+    let count: usize = ready.iter().map(Vec::len).sum();
+    let summary = if count == 1 { "1 new chapter".to_string() } else { format!("{count} new chapters") };
+    crate::webhooks::Event::new("new_chapters", summary).with_titles(titles).with(serde_json::json!({ "not_saved": not_saved }))
+}
+
+/// What the webhook watcher saw last time.
+#[derive(Default)]
+struct Seen {
+    started: bool,
+    was_checking: bool,
+    failed_downloads: HashSet<i64>,
+    downloading: usize,
+}
+
+const NOTICE_EVERY: Duration = Duration::from_secs(30);
+
+/// Events for webhooks about checks and downloads: what changed since the last look.
+async fn notice(app: &App, seen: &mut Seen) -> Res<()> {
+    use crate::webhooks::{Event, Title};
+    let tells_check = app.webhooks.wants("check_done") || app.webhooks.wants("failing");
+    let tells_downloads = app.webhooks.wants("download_failed") || app.webhooks.wants("downloads_done");
+    if !tells_check && !tells_downloads {
+        seen.started = false;
+        return Ok(());
+    }
+    let (check, queue) = tokio::try_join!(app.api.check(), app.api.downloads())?;
+    let failed: HashSet<i64> = queue.iter().filter(|d| d.state == "ERROR").map(|d| d.chapter.id).collect();
+    let downloading = queue.len() - failed.len();
+    // The first look only learns how things are.
+    if seen.started {
+        if seen.was_checking && !check.is_running {
+            let summary = format!("The check for new chapters finished: {} titles, {} could not be checked", check.total, check.failed.len());
+            app.emit(Event::new("check_done", summary).with(serde_json::json!({ "titles_checked": check.total, "titles_failed": check.failed.len() }))).await;
+            if !check.failed.is_empty() {
+                let titles = check.failed.iter().map(|t| Title { id: t.id, title: t.title.clone(), chapters: vec![] }).collect();
+                app.emit(Event::new("failing", "These titles could not be checked").with_titles(titles)).await;
+            }
+        }
+        let fresh: Vec<_> = queue.iter().filter(|d| d.state == "ERROR" && !seen.failed_downloads.contains(&d.chapter.id)).collect();
+        if !fresh.is_empty() {
+            let mut titles: Vec<Title> = Vec::new();
+            for item in &fresh {
+                match titles.iter_mut().find(|t| t.id == item.manga.id) {
+                    Some(title) => title.chapters.push((item.chapter.id, item.chapter.name.clone())),
+                    None => titles.push(Title { id: item.manga.id, title: item.manga.title.clone(), chapters: vec![(item.chapter.id, item.chapter.name.clone())] }),
+                }
+            }
+            let summary = if fresh.len() == 1 { "A download failed".to_string() } else { format!("{} downloads failed", fresh.len()) };
+            app.emit(Event::new("download_failed", summary).with_titles(titles)).await;
+        }
+        if seen.downloading > 0 && downloading == 0 {
+            app.emit(Event::new("downloads_done", "Downloads finished").with(serde_json::json!({ "failed": failed.len() }))).await;
+        }
+    }
+    *seen = Seen { started: true, was_checking: check.is_running, failed_downloads: failed, downloading };
+    Ok(())
 }
 
 fn is_read_by_now(chapter: &Update, updates: &[Update]) -> bool {
@@ -630,6 +730,15 @@ mod tests {
         // Title 1 still downloads chapter 31; 32 failed; 33 waited long enough.
         assert_eq!(done, [false, true, true]);
         assert_eq!(not_saved, HashSet::from([32, 33]));
+    }
+
+    #[test]
+    fn the_webhook_event_lists_titles_and_chapters_not_saved() {
+        let ready = by_title(vec![update(1, "Ch. 3", 30, false), update(1, "Ch. 4", 31, false), update(2, "Ch. 9", 32, false)]);
+        let event = new_chapters(&ready, &HashSet::from([31]));
+        assert_eq!((event.kind, event.summary.as_str(), event.titles.len()), ("new_chapters", "3 new chapters", 2));
+        assert_eq!(event.titles[0].chapters, [(30, "Ch. 3".to_string()), (31, "Ch. 4 (not saved)".to_string())]);
+        assert_eq!(event.extra["not_saved"], serde_json::json!([31]));
     }
 
     #[test]

@@ -35,6 +35,7 @@ mod suwayomi;
 mod tags;
 mod ui;
 mod updates;
+mod webhooks;
 
 use app::{App, CSP};
 use axum::{
@@ -104,6 +105,7 @@ async fn main() {
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
         keeper: privacy::Keeper::new(data.join("privacy-key")),
+        webhooks: Arc::new(webhooks::Webhooks::new(data.join("webhooks.json"))),
         places: places::Places::new(data.join("chapters.json")),
         api,
     });

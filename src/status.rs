@@ -73,10 +73,14 @@ impl Statuses {
         self.running.load(Ordering::SeqCst)
     }
 
-    fn record(&self, source: &str, result: Result<Duration, String>) {
+    /// Keeps the answer. True when the source has just started failing.
+    fn record(&self, source: &str, result: Result<Duration, String>) -> bool {
         let mut map = self.map.lock().unwrap();
-        let next = map.get(source).cloned().unwrap_or_default().after(result);
+        let before = map.get(source).cloned().unwrap_or_default();
+        let next = before.after(result);
+        let starts_failing = before.health != Health::Failing && next.health == Health::Failing;
         map.insert(source.to_string(), next);
+        starts_failing
     }
 
     /// Checks every source, or only one, in the background. Nothing happens if a round runs.
@@ -119,7 +123,12 @@ async fn round(app: &App, only: Option<&str>) -> Result<(), String> {
             Ok(Err(cause)) => Err(cause),
             Err(_) => Err(format!("No answer within {} s", LIMIT.as_secs())),
         };
-        app.source_status.record(&source.id, result);
+        let why = result.as_ref().err().map(|e| crate::failure::short(e));
+        if app.source_status.record(&source.id, result) {
+            let event = crate::webhooks::Event::new("failing", format!("The source {} keeps failing: {}", source.display_name, why.unwrap_or_default()))
+                .with(serde_json::json!({ "source": { "id": source.id, "name": source.display_name } }));
+            app.emit(event).await;
+        }
     }
     Ok(())
 }
