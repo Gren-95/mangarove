@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.3
+
+- **Title page:** the status, source and tags moved into the About tab, above the description, so
+  the read button comes right after the name.
+
 ## 0.16.2
 
 - **Title page:** About, Comments and Other are tabs below the read button, so the page stays short.
