@@ -29,8 +29,8 @@ pub async fn stats_page(State(app): Shared, settings: Settings, Query(query): Qu
     let (read, cards) = tokio::try_join!(app.read_dates.get(&app.api, |api| async move { api.read_dates().await }), app.cards())?;
     let privacy = app.privacy(&settings).await;
     let zone = jiff::tz::TimeZone::system();
-    let day_of = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned_datetime(zone.clone()).date());
-    let read: Vec<(i64, Date)> = read.iter().filter(|(title, _)| !privacy.hides(*title)).filter_map(|(title, at)| day_of(*at).map(|d| (*title, d))).collect();
+    let day_of = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned_datetime(zone.clone())).map(|z| (z.date(), z.hour() as u8));
+    let read: Vec<stats::Read> = read.iter().filter(|(title, _)| !privacy.hides(*title)).filter_map(|(title, at)| day_of(*at).map(|(d, h)| (*title, d, h))).collect();
     let titles: Vec<stats::Title> = privacy
         .cards(cards)
         .into_iter()
@@ -39,6 +39,7 @@ pub async fn stats_page(State(app): Shared, settings: Settings, Query(query): Qu
             source: c.source.as_ref().map(|s| s.display_name.clone()).unwrap_or_default(),
             is_complete: matches!(c.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED"),
             unread: c.unread_count,
+            tags: c.genre,
             name: c.title,
         })
         .collect();
@@ -72,11 +73,48 @@ fn series(stats: &Stats, by: By, today: Date) -> (&'static str, Vec<(String, Str
     }
 }
 
-fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
-    let (title, bars) = series(stats, by, today);
+/// Columns from one baseline: the highest carries its number, every one says its own on hover, on
+/// focus and to screen readers, and a table holds them all. `short` labels some under the axis.
+fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(usize) -> bool, height: &str) -> Html {
     let most = bars.iter().map(|(_, _, n)| *n).max().unwrap_or(0);
     let peak = bars.iter().rposition(|(_, _, n)| *n == most && most > 0);
-    let label_at = |i: usize| i == 0 || i + 1 == bars.len() || i == bars.len() / 2;
+    html! {
+        @if most == 0 {
+            p class=(EMPTY) { "Nothing read in this time yet." }
+        } @else {
+            div class="stat-chart mt-3" {
+                div class={ "stat-bars " (height) } {
+                    @for (i, (_, words, n)) in bars.iter().enumerate() {
+                        div class="stat-slot" tabindex="0" data-tip=(words) aria-label=(words) {
+                            @if Some(i) == peak { span class="stat-peak" { (n) } }
+                            span class="stat-bar" style={ "height:" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) "%" } {}
+                        }
+                    }
+                }
+                div class="stat-axis" aria-hidden="true" {
+                    @for (i, (short, _, _)) in bars.iter().enumerate() { span { @if label_at(i) { (short) } } }
+                }
+            }
+            details class="mt-2 text-sm" {
+                summary class="cursor-pointer py-2 text-muted" { "Show as a table" }
+                table class="stat-table" {
+                    thead { tr { th scope="col" { (column) } th scope="col" { "Chapters" } } }
+                    tbody { @for (_, words, n) in bars { tr { td { (words.split(':').next().unwrap_or("")) } td { (n) } } } }
+                }
+            }
+        }
+    }
+}
+
+const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
+    let (title, bars) = series(stats, by, today);
+    let chapters = |n: usize| if n == 1 { "1 chapter".to_string() } else { format!("{n} chapters") };
+    let hours: Vec<(String, String, usize)> = stats.hours.iter().enumerate()
+        .map(|(h, n)| (format!("{h:02}"), format!("{h:02}:00 to {:02}:00: {}", (h + 1) % 24, chapters(*n)), *n)).collect();
+    let weekdays: Vec<(String, String, usize)> = stats.weekdays.iter().zip(WEEKDAYS)
+        .map(|(n, day)| (day[..3].to_string(), format!("{day}: {}", chapters(*n)), *n)).collect();
     let tile = |number: usize, label: &str| html! {
         div class="stat-tile" { p class="stat-number" { (number) } p class="stat-label" { (label) } }
     };
@@ -96,6 +134,7 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
     };
     let titles: Vec<(String, String, usize)> = stats.titles.iter().map(|(id, name, n)| (name.clone(), format!("/m/{id}"), *n)).collect();
     let sources: Vec<(String, String, usize)> = stats.sources.iter().map(|(name, n)| (name.clone(), String::new(), *n)).collect();
+    let tags: Vec<(String, String, usize)> = stats.tags.iter().map(|(name, n)| (name.clone(), crate::library::View::default().with(|v| v.tag = crate::tags::key(name)), *n)).collect();
     layout("Statistics", Place::Stats, frame, &Default::default(), &[], html! {
         main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             h1 class="text-2xl font-bold tracking-tight" { "Statistics" }
@@ -116,34 +155,22 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                         }
                     }
                 }
-                @if most == 0 {
-                    p class=(EMPTY) { "Nothing read in this time yet." }
-                } @else {
-                    div class="stat-chart mt-3" {
-                        // The highest bar carries its number; the others say theirs on hover, on focus and in the table.
-                        div class="stat-bars" {
-                            @for (i, (_, words, n)) in bars.iter().enumerate() {
-                                div class="stat-slot" tabindex="0" data-tip=(words) aria-label=(words) {
-                                    @if Some(i) == peak { span class="stat-peak" { (n) } }
-                                    span class="stat-bar" style={ "height:" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) "%" } {}
-                                }
-                            }
-                        }
-                        div class="stat-axis" aria-hidden="true" {
-                            @for (i, (short, _, _)) in bars.iter().enumerate() { span { @if label_at(i) { (short) } } }
-                        }
-                    }
-                    details class="mt-2 text-sm" {
-                        summary class="cursor-pointer py-2 text-muted" { "Show as a table" }
-                        table class="stat-table" {
-                            thead { tr { th scope="col" { (match by { By::Day => "Day", By::Week => "Week", By::Month => "Month" }) } th scope="col" { "Chapters" } } }
-                            tbody { @for (_, words, n) in &bars { tr { td { (words.split(':').next().unwrap_or("")) } td { (n) } } } }
-                        }
-                    }
+                (bar_chart(&bars, match by { By::Day => "Day", By::Week => "Week", By::Month => "Month" }, |i| i == 0 || i + 1 == bars.len() || i == bars.len() / 2, "h-44"))
+            }
+
+            // When reading happens: from the time each chapter was last read.
+            div class="mt-10 grid gap-10 md:grid-cols-2" {
+                section aria-labelledby="hours-title" {
+                    h2 id="hours-title" class="font-bold" { "By time of day" }
+                    (bar_chart(&hours, "Hour", |i| i % 6 == 0 || i == 23, "h-32"))
+                }
+                section aria-labelledby="weekdays-title" {
+                    h2 id="weekdays-title" class="font-bold" { "By day of the week" }
+                    (bar_chart(&weekdays, "Day", |_| true, "h-32"))
                 }
             }
 
-            div class="mt-10 grid gap-10 md:grid-cols-2" {
+            div class="mt-10 grid gap-10 md:grid-cols-3" {
                 section aria-labelledby="titles-title" {
                     h2 id="titles-title" class="font-bold" { "Read most" }
                     @if titles.is_empty() { p class="mt-2 text-sm text-muted" { "Nothing read yet." } } @else { (ranked(&titles)) }
@@ -151,6 +178,10 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                 section aria-labelledby="sources-title" {
                     h2 id="sources-title" class="font-bold" { "Sources read most" }
                     @if sources.is_empty() { p class="mt-2 text-sm text-muted" { "Nothing read yet." } } @else { (ranked(&sources)) }
+                }
+                section aria-labelledby="tags-title" {
+                    h2 id="tags-title" class="font-bold" { "Tags read most" }
+                    @if tags.is_empty() { p class="mt-2 text-sm text-muted" { "Nothing read yet." } } @else { (ranked(&tags)) }
                 }
             }
             p class="mt-10 max-w-prose text-xs text-muted" {
