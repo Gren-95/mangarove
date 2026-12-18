@@ -21,7 +21,9 @@ def linked():
 def test(browser):
     g = browser.page()
     g.goto(APP + f"/m/{LONG_STRIP}")
-    ok("off by default: no discussion and nothing sent", g.locator("#discussion").count() == 0 and not mock("/__anilist")["searches"])
+    g.click("#tab-comments")
+    ok("off by default: no discussion and nothing sent", g.locator("#discussion").count() == 0 and not mock("/__anilist")["searches"]
+       and "Switch that on" in g.inner_text("#panel-comments"))
     ok("it can be switched on", g.evaluate(SEND, ["/api/automation", CONFIG | {"anilist": True}]) == 204)
 
     g.goto(APP + f"/m/{LONG_STRIP}")

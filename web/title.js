@@ -70,6 +70,34 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
   }
 });
 
+/* ---- About, Comments and Other: one tab at a time, the last one remembered on this device ---- */
+const tabs = [...document.querySelectorAll("[role=tab][data-tab]")];
+const TAB_KEY = "title-tab";
+function openTab(tab, focus = false) {
+  for (const other of tabs) {
+    const isOn = other === tab;
+    other.setAttribute("aria-selected", String(isOn));
+    other.tabIndex = isOn ? 0 : -1;
+    document.getElementById(other.getAttribute("aria-controls")).hidden = !isOn;
+  }
+  if (focus) tab.focus();
+  localStorage.setItem(TAB_KEY, tab.dataset.tab);
+  dispatchEvent(new CustomEvent("tab", { detail: tab.dataset.tab }));
+}
+for (const tab of tabs) tab.addEventListener("click", () => openTab(tab));
+document.querySelector("[role=tablist]")?.addEventListener("keydown", (e) => {
+  const at = tabs.indexOf(document.activeElement);
+  if (at < 0) return;
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  openTab(tabs[(to + tabs.length) % tabs.length], true);
+});
+{
+  const remembered = tabs.find((tab) => tab.dataset.tab === localStorage.getItem(TAB_KEY));
+  if (remembered && remembered !== tabs[0]) openTab(remembered);
+}
+
 /* ---- tags and the description: two lines at first, the rest on request ---- */
 const unfolders = [...document.querySelectorAll("[data-unfold]")];
 const offerMore = () => {
@@ -90,6 +118,7 @@ for (const button of unfolders) {
 }
 offerMore();
 addEventListener("resize", offerMore);
+addEventListener("tab", offerMore);
 document.fonts?.ready.then(offerMore);
 
 /* ---- chapter list: the device filter and jumps ---- */
@@ -318,5 +347,13 @@ if (discussion) {
     e.preventDefault();
     load(`?find=1&q=${encodeURIComponent(new FormData(e.target).get("q"))}`);
   });
-  load();
+  // Only once its tab is open: nothing is asked of AniList for a title nobody looks at.
+  let isLoaded = false;
+  const loadOnce = () => {
+    if (isLoaded || discussion.closest("[hidden]")) return;
+    isLoaded = true;
+    load();
+  };
+  addEventListener("tab", loadOnce);
+  loadOnce();
 }

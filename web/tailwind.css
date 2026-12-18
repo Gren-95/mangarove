@@ -223,6 +223,12 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     .cal-day.today { box-shadow: inset 0 3px 0 var(--color-brand); }
     .cal-day:not(.today) .cal-none { display: none; }
   }
+  /* About, Comments and Other on a title's page: one row of tabs, the open one underlined. */
+  .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--color-line); }
+  .tabs [role="tab"] { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: .875rem; font-weight: 600; color: var(--color-muted); }
+  .tabs [role="tab"]:hover { color: var(--color-fg); }
+  .tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--color-brand); color: var(--color-fg); }
+  .tab-panel { padding-top: .75rem; }
   /* Two lines of a title's description, two rows of its tags (chips are 2rem, .375rem apart). */
   #about.folded { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   #tags.folded { max-height: 4.375rem; overflow: hidden; }

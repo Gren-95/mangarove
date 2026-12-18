@@ -158,10 +158,7 @@ fn discussion_html(state: &Discussion) -> Html {
         match days { 0 => "today".to_string(), 1 => "yesterday".into(), d if d < 60 => format!("{d} days ago"), d => format!("{} months ago", d / 30) }
     };
     html! {
-        div class="flex items-baseline justify-between gap-2" {
-            h2 class="text-sm font-semibold" { "Discussion" }
-            span class="text-xs text-muted" { "from AniList" }
-        }
+        p class="text-xs text-muted" { "From AniList" }
         @match state {
             Discussion::Ask => {
                 p class="mt-1 text-sm text-muted" { "Scores, reviews and forum threads about this title. Looking it up sends its name to AniList." }
@@ -537,47 +534,65 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         }
                         button class=(BUTTON) data-share=(manga.title) title="Share or copy the link" { (act(icon!("share"), "Share")) }
                     }
-                    @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
-                        fieldset id="categories" data-manga=(manga.id) class="mt-5" {
-                            legend class="text-sm font-semibold" { "Categories" }
-                            div class="flex flex-wrap gap-x-5" {
-                                @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
-                                    label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
-                                        input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
-                                            checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
-                                        @if let Some(icon) = shelf_icon(category) { (icon) }
-                                        (category.name)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // A note of one's own; Suwayomi keeps it, so every device shows it.
-                    section id="note" class="mt-4" data-manga=(manga.id) {
-                        div class="flex items-center justify-between gap-2" {
-                            h2 class="text-sm font-semibold" hidden[note.is_none()] { "Note" }
-                            button class={ (BUTTON) " -ml-3" } data-open="note-edit" title="A note of your own on this title" {
-                                (icon!("pencil")) span id="note-button" { @if note.is_some() { "Edit" } @else { "Add a note" } }
-                            }
-                        }
-                        p id="note-text" class="whitespace-pre-line break-words text-sm leading-relaxed" hidden[note.is_none()] { (note.unwrap_or_default()) }
-                    }
                     @if manga.source.is_none() {
                         p class="mt-3 text-sm text-highlight" { "The source of this title is no longer installed, so it gets no new chapters. Use Move to pick another one." }
                     }
-                    @if let Some(text) = description {
-                        // Two lines at first, so it never pushes the chapters down.
-                        section class="mt-5 text-sm" aria-labelledby="about-title" {
-                            h2 id="about-title" class="pb-1 font-semibold" { "About" }
-                            p id="about" class="folded whitespace-pre-line leading-relaxed text-muted" data-fold { (text) }
-                            button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
+                    // About, comments and the rest, one at a time. web/title.js switches between them and
+                    // remembers the last one on this device.
+                    div class="title-tabs mt-5" {
+                        div class="tabs" role="tablist" aria-label="More on this title" {
+                            @for (key, label) in [("about", "About"), ("comments", "Comments"), ("other", "Other")] {
+                                button type="button" role="tab" id={ "tab-" (key) } aria-controls={ "panel-" (key) } aria-selected=(key == "about")
+                                    tabindex=(if key == "about" { "0" } else { "-1" }) data-tab=(key) { (label) }
+                            }
                         }
-                    }
-                    // Filled in by web/title.js from AniList, so it never holds the page up.
-                    @if has_discussion {
-                        section id="discussion" class="mt-5" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
-                            h2 class="text-sm font-semibold" { "Discussion" }
-                            p class="mt-1 text-sm text-muted" { "Loading…" }
+                        div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel" {
+                            @if let Some(text) = description {
+                                p id="about" class="folded whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
+                                button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
+                            } @else {
+                                p class="text-sm text-muted" { "The source gives no description." }
+                            }
+                        }
+                        div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="tab-panel" hidden {
+                            // Filled in by web/title.js from AniList when the tab is opened, so it never holds the page up.
+                            @if has_discussion {
+                                section id="discussion" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
+                                    p class="text-sm text-muted" { "Loading…" }
+                                }
+                            } @else {
+                                p class="text-sm text-muted" {
+                                    "Scores, reviews and forum threads can come from AniList. Switch that on in "
+                                    a class="underline hover:text-fg" href="/settings#automation" { "Settings, under Automation" } "."
+                                }
+                            }
+                        }
+                        div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
+                            @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                                fieldset id="categories" data-manga=(manga.id) class="mb-4" {
+                                    legend class="text-sm font-semibold" { "Categories" }
+                                    div class="flex flex-wrap gap-x-5" {
+                                        @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
+                                            label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
+                                                input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
+                                                    checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                                                @if let Some(icon) = shelf_icon(category) { (icon) }
+                                                (category.name)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // A note of one's own; Suwayomi keeps it, so every device shows it.
+                            section id="note" data-manga=(manga.id) {
+                                div class="flex items-center justify-between gap-2" {
+                                    h2 class="text-sm font-semibold" hidden[note.is_none()] { "Note" }
+                                    button class={ (BUTTON) " -ml-3" } data-open="note-edit" title="A note of your own on this title" {
+                                        (icon!("pencil")) span id="note-button" { @if note.is_some() { "Edit" } @else { "Add a note" } }
+                                    }
+                                }
+                                p id="note-text" class="whitespace-pre-line break-words text-sm leading-relaxed" hidden[note.is_none()] { (note.unwrap_or_default()) }
+                            }
                         }
                     }
                 }

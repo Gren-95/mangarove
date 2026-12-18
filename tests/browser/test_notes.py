@@ -8,6 +8,7 @@ def test(browser):
     g = browser.page()
     g.add_init_script("navigator.share = (data) => { window.shared = data; return Promise.resolve(); };")
     g.goto(APP + f"/m/{MIXED}")
+    g.click("#tab-other")  # the note is under Other
     ok("no note at first", g.locator("#note-text").is_hidden() and g.locator("#note-button").inner_text() == "Add a note")
     g.click("[data-open=note-edit]")
     g.fill("#note-field", ODD)

@@ -95,8 +95,24 @@ def test(browser):
     g.goto(APP + f"/m/{NO_TAGS}")
     ok("a title without tags says so, with Refresh", "No tags yet" in g.inner_text("#tags") and g.locator("#tags button").count() == 1)
 
+    # About, Comments and Other
+    g.goto(APP + f"/m/{MIXED}")
+    selected = lambda: g.evaluate("document.querySelector('[role=tab][aria-selected=true]').dataset.tab")
+    panels = lambda: g.evaluate("[...document.querySelectorAll('[role=tabpanel]')].filter(p => !p.hidden).map(p => p.id)")
+    ok("About is open at first, alone", selected() == "about" and panels() == ["panel-about"])
+    g.click("#tab-comments")
+    ok("a tab opens its part and closes the others", selected() == "comments" and panels() == ["panel-comments"])
+    g.keyboard.press("ArrowRight")
+    ok("arrow keys move between the tabs", selected() == "other" and g.evaluate("document.activeElement.id") == "tab-other")
+    g.keyboard.press("Home")
+    ok("Home goes to the first", selected() == "about")
+    g.keyboard.press("End")
+    g.reload()
+    ok("the last tab is remembered on this device", selected() == "other" and panels() == ["panel-other"])
+
     # Categories and the library
     g.goto(APP + f"/m/{MIXED}")
+    g.click("#tab-other")  # categories are under Other
     g.check(f"#categories input[value='{LATER}']")
     g.wait_for_timeout(300)
     g.goto(APP + f"/?cat={LATER}")
