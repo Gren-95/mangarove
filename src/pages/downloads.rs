@@ -236,10 +236,10 @@ pub fn downloads_page(
                             (chapters(total)) " of " (stored.len()) @if stored.len() == 1 { " title" } @else { " titles" } ", " (read) " of them read."
                         }
                         button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
-                            data-confirm={ "Delete " (chapters(read)) " that you have read? Bookmarked ones stay." } title="Delete read chapters" {
+                            data-yes="Delete" data-confirm={ "Delete " (chapters(read)) " that you have read? Bookmarked ones stay." } title="Delete read chapters" {
                             (act(icon!("trash3"), "Delete read"))
                         }
-                        button class=(BUTTON) data-prune="all" data-confirm={ "Delete all " (chapters(total)) " from the server?" } title="Delete all downloads" {
+                        button class=(BUTTON) data-prune="all" data-yes="Delete" data-confirm={ "Delete all " (chapters(total)) " from the server?" } title="Delete all downloads" {
                             (act(icon!("trash3"), "Delete all"))
                         }
                     }
@@ -254,10 +254,10 @@ pub fn downloads_page(
                                     }
                                 }
                                 @if title.read > 0 {
-                                    button class=(BUTTON) data-prune="read" data-confirm={ "Delete the read chapters of " (title.title) "?" }
+                                    button class=(BUTTON) data-prune="read" data-yes="Delete" data-confirm={ "Delete the read chapters of " (title.title) "?" }
                                         aria-label={ "Delete read chapters of " (title.title) } title="Delete read" { (act(icon!("trash3"), "Read")) }
                                 }
-                                button class=(BUTTON) data-prune="all" data-confirm={ "Delete every downloaded chapter of " (title.title) "?" }
+                                button class=(BUTTON) data-prune="all" data-yes="Delete" data-confirm={ "Delete every downloaded chapter of " (title.title) "?" }
                                     aria-label={ "Delete all downloads of " (title.title) } title="Delete all" { (act(icon!("trash3"), "All")) }
                             }
                         }
@@ -322,7 +322,7 @@ pub fn queue_list(queue: &[Download], running: bool) -> Html {
                         (icon!("arrow-repeat")) "Try all again"
                     }
                 }
-                button class=(BUTTON) data-queue="clear" data-confirm={ "Take all " (queue.len()) " chapters out of the queue?" } { (icon!("x-lg")) "Clear" }
+                button class=(BUTTON) data-queue="clear" data-yes="Clear" data-confirm={ "Take all " (queue.len()) " chapters out of the queue?" } { (icon!("x-lg")) "Clear" }
             }
         }
         @if queue.is_empty() { p class=(EMPTY) { "Open a title to save chapters to the server." } }

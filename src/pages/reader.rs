@@ -241,14 +241,14 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         header id="top" class="bar top-0 border-b xl:pl-62" {
             a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label="Back" { (icon!("arrow-left")) }
             div class="min-w-0 flex-1" {
-                p class="truncate text-sm font-semibold" { (manga.title) }
+                h1 class="truncate text-sm font-semibold" { (manga.title) }
                 p id="where" class="truncate text-xs text-muted" {}
             }
             button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
             // On phones web/reader.js moves these three into the reader settings, so the title has room.
             span id="bar-actions" class="contents" {
-            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { "Bookmark this chapter" } }
-            button id="keep" class=(BUTTON) aria-label="Keep on this device" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { "Keep on this device" } }
+            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" aria-pressed="false" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { "Bookmark this chapter" } }
+            button id="keep" class=(BUTTON) aria-label="Keep on this device" aria-pressed="false" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { "Keep on this device" } }
             // Shown by web/reader.js where the browser can do it.
             button id="full" hidden class=(BUTTON) aria-label="Full screen" title="Full screen (f)" aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { "Full screen" } }
             }
@@ -342,9 +342,10 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
 }
 
 /// The reader's keys, for the list opened with `?`. Keep in step with web/reader.js.
-const KEYS: [(&[&str], &str); 12] = [
+const KEYS: [(&[&str], &str); 13] = [
     (&["n", "→"], "Next chapter"),
     (&["p", "←"], "Previous chapter"),
+    (&["←", "→"], "In pages mode: turn the page"),
     (&["Space", "↓"], "Scroll down"),
     (&["+", "−", "0"], "Zoom in, out, back"),
     (&["s"], "Scroll by itself, or stop"),
@@ -394,7 +395,7 @@ pub fn part_html(
             }
             @for (page, size) in sizes.iter().enumerate() {
                 // A spread (wider than tall) takes a whole row when two pages are shown.
-                img class={ "page" @if size.is_none() { " unsized" } @if size.is_some_and(|(w, h)| w > h) { " wide" } } alt={ "Page " (page + 1) } decoding="async"
+                img class={ "page" @if size.is_none() { " unsized" } @if size.is_some_and(|(w, h)| w > h) { " wide" } } alt={ "Page " (page + 1) " of " (sizes.len()) } decoding="async"
                     width=[size.map(|s| s.0)] height=[size.map(|s| s.1)]
                     data-src={ "/img/" (manga.id) "/" (chapter.source_order) "/" (page) "?c=" (chapter.id) };
             }

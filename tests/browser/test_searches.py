@@ -43,10 +43,10 @@ def test(browser):
 
     # Saved: a search with its filters, for every device.
     g.goto(APP + f"/browse/{SOURCE}?q=ember&s1=2&t4.2=1")
-    # The test browsers answer prompts differently; a person types a name or keeps the suggestion.
-    g.evaluate("window.prompt = (text, suggested) => { window.suggested = suggested; return 'Ember comedy'; }")
+    # Asked for a name in the site's own dialog; a person types one or keeps the suggestion.
+    g.click("[data-search-save]")
     with g.expect_navigation():
-        g.click("[data-search-save]")
+        agree(g, "Ember comedy")
     saved = changes("setGlobalMeta")
     ok("saving keeps the filters by name in Suwayomi", saved and '"path":["Genres","Comedy"]' in saved[-1]["variables"]["v"]
        and '"path":["Status"]' in saved[-1]["variables"]["v"], saved[-1:])

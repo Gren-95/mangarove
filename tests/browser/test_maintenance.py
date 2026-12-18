@@ -92,9 +92,11 @@ def test(browser):
 
     # Clearing
     g.click("[data-clear=images]")
+    agree(g)
     until(g, lambda: "cleared" in g.inner_text("#clear-state"))
     ok("cached images are cleared", len(changes("clearCachedImages")) == 1 and "Cached images" in g.inner_text("#clear-state"))
     g.click("[data-clear=browser]")
+    agree(g)
     until(g, lambda: "built-in browser" in g.inner_text("#clear-state"))
     ok("and the cookies and cache of the built-in browser", len(changes("clearCookiesAndCache")) == 1)
     ok("both say first what is lost", "Downloaded chapters" in g.get_attribute("[data-clear=images]", "data-confirm") and "forgotten" in g.get_attribute("[data-clear=browser]", "data-confirm"))
@@ -112,7 +114,7 @@ def test(browser):
     g.goto(APP + f"/m/{MIXED}")
     g.click("#tab-other")
     g.click("[data-new-cover]")
-    until(g, lambda: changes("fetchManga") and g.locator("#toast").is_visible())
+    until(g, lambda: changes("fetchManga") and g.evaluate("document.getElementById('toast').textContent"))
     ok("New cover asks the source for the title's details", [e["variables"]["id"] for e in changes("fetchManga")] == [MIXED])
     ok("and the cover is new", g.evaluate(FINGERPRINT, f"/cover/{MIXED}?after") != before)
     ok("on the page too", "?v=" in (g.get_attribute(".cover img", "src") or ""), g.get_attribute(".cover img", "src"))
@@ -136,6 +138,7 @@ def test(browser):
     g.wait_for_timeout(500)  # the page reloads after Refresh
     g.goto(APP + "/maintenance")
     g.click("[data-covers-all]")
+    agree(g)
     until(g, lambda: "again" in g.inner_text("#covers-space"))
     ok("all covers can be made again", "made again" in g.inner_text("#covers-space"))
     ok("and come back when seen", g.evaluate(f"fetch('/cover/{SPARE}', {{cache: 'no-store'}}).then(r => r.ok)"))

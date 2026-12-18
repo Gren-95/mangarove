@@ -171,6 +171,7 @@ def test(browser):
     for _ in range(2):
         with g.expect_navigation():
             g.click("#repos button[data-repo-remove] >> nth=0")
+            agree(g)
     ok("repositories can be removed", g.locator("#repos").count() == 0 and len(changes("removeExtensionStore")) == 2)
     ok("before the first one, it explains that extensions are code from others, run on the server",
        "code written by other people" in g.inner_text("#repo-warning") and "does not suggest" in g.inner_text("#repo-warning"))

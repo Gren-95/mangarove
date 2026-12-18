@@ -144,7 +144,7 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                     "To get the new cover of one title, use New cover on its page, under Other."
                 }
                 button class={ (BUTTON) " -ml-3 mt-2" } data-covers-all
-                    data-confirm="Make all covers again? They are made again from Suwayomi as you browse, which is slower for a while." {
+                    data-yes="Make again" data-confirm="Make all covers again? They are made again from Suwayomi as you browse, which is slower for a while." {
                     (icon!("image")) "Make all covers again"
                 }
             }
@@ -158,7 +158,7 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                     ul id="troubled" class="mt-3 space-y-3" {
                         @for (card, found) in &troubled {
                             li class="flex gap-3" data-id=(card.id) {
-                                a class="cover w-12 shrink-0" href={ "/m/" (card.id) } { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
+                                a class="cover w-12 shrink-0" href={ "/m/" (card.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
                                 div class="min-w-0 flex-1" {
                                     a class="line-clamp-2 text-sm font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
                                     @for trouble in found { p class="text-xs text-muted" { (trouble.text()) } }
@@ -264,7 +264,7 @@ fn clearing_section() -> Html {
                 h3 class="text-sm font-semibold" { "Cached images" }
                 p class="mt-1 text-sm text-muted" { "Helps when pages or covers look broken or out of date, or to free space on the server." }
                 button class={ (BUTTON) " -ml-3 mt-1" } data-clear="images"
-                    data-confirm="Clear cached images? Pages and covers kept from browsing are removed and fetched again from the sources when needed. Downloaded chapters and the covers of your library stay." {
+                    data-yes="Clear" data-confirm="Clear cached images? Pages and covers kept from browsing are removed and fetched again from the sources when needed. Downloaded chapters and the covers of your library stay." {
                     (icon!("trash3")) "Clear cached images"
                 }
             }
@@ -272,7 +272,7 @@ fn clearing_section() -> Html {
                 h3 class="mt-4 text-sm font-semibold" { "Cookies and cache of the built-in browser" }
                 p class="mt-1 text-sm text-muted" { "Suwayomi opens some sites in a browser of its own. Clearing it helps when a source keeps failing its site check, or asks to sign in again and again." }
                 button class={ (BUTTON) " -ml-3 mt-1" } data-clear="browser"
-                    data-confirm="Clear the cookies and cache of the built-in browser? Sign-ins at sources and passed site checks are forgotten." {
+                    data-yes="Clear" data-confirm="Clear the cookies and cache of the built-in browser? Sign-ins at sources and passed site checks are forgotten." {
                     (icon!("trash3")) "Clear cookies and cache"
                 }
             }

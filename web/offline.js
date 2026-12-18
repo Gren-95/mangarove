@@ -27,13 +27,21 @@ const unsent = deviceStore("unsent"); // chapter id -> last progress the server 
 const PAGES_AT_ONCE = 3;
 const cacheName = (id) => `chapter-${id}`;
 
+// A live region: it stays on the page, empty when there is nothing to say, so screen readers
+// announce each message. A message stays while it is pointed at or has the focus.
 const toast = document.getElementById("toast");
 let toastTimer = 0;
+function clearToast(after) {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function again() {
+    if (toast.matches(":hover, :focus-within")) toastTimer = setTimeout(again, 1000);
+    else toast.replaceChildren();
+  }, after);
+}
 function tell(text, isDone = true) {
   toast.textContent = text;
-  toast.hidden = false;
   clearTimeout(toastTimer);
-  if (isDone) toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+  if (isDone) clearToast(4000);
 }
 
 /* ---- saving ---- */

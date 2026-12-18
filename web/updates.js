@@ -34,7 +34,7 @@ rules?.addEventListener("change", async ({ target }) => {
     await send("/api/check-settings", { [name]: target.type === "checkbox" ? target.checked : +target.value });
   } catch {
     if (target.type === "checkbox") target.checked = !target.checked;
-    alert("That did not work. Please try again.");
+    notice("That did not work. Please try again.");
   }
   target.disabled = false;
 });

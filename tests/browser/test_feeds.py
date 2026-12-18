@@ -19,6 +19,7 @@ def test(browser):
     g.goto(APP + "/settings#feeds")
     ok("no address until one is made", get(APP + "/feed/" + "0" * 64 + "/updates.xml")[0] == 404)
     g.click("[data-feed-key=new]")
+    agree(g)
     g.wait_for_selector("[data-copy]")
     feed_url = g.locator("[data-copy]").first.get_attribute("data-copy")
     key = feed_url.split("/feed/")[1].split("/")[0]
@@ -55,9 +56,11 @@ def test(browser):
     ok("a wrong key opens nothing", get(APP + "/feed/" + "f" * 64 + "/updates.xml")[0] == 404 and get(APP + f"/feed/{key[:-1]}/status.json")[0] == 404)
     ok("the key opens nothing but the feeds", get(APP + f"/feed/{key}/m/{MIXED}")[0] == 404 and get(APP + f"/feed/{key}/../settings")[0] in (404, 200))
     g.click("[data-feed-key=new]")
+    agree(g)
     g.wait_for_function(f"!document.querySelector('[data-copy]').dataset.copy.includes('{key}')")
     ok("a new address ends the old one", get(APP + f"/feed/{key}/updates.xml")[0] == 404)
     g.click("[data-feed-key=remove]")
+    agree(g)
     g.wait_for_selector("text=Make an address")
     ok("removing it ends the feeds", get(g.evaluate("location.origin") + "/feed/x/updates.xml")[0] == 404)
 

@@ -162,7 +162,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 (body)
                 // Elsewhere Settings is a page; the reader keeps a short dialog so reading goes on.
                 @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
-                p id="toast" role="status" hidden {}
+                (ask_dialog())
+                p id="toast" role="status" {}
                 // Only when Mangarove can tell: an open address, and a request that came without a proxy.
                 @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
                     div id="open-warning" role="alert" {
@@ -206,6 +207,8 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
     let shown: Vec<_> = frame.settings.shown_places().map(place_link).collect();
     let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
     document(title, &[&["app.js"], scripts].concat(), "pb-20 md:pb-0 md:pl-60", frame, html! {
+        // web/nav.js moves the focus to the page's main part.
+        a class="skip" href="#main" data-skip { "Skip to content" }
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
                 span class="text-highlight" { (icon!("book-half")) } "Mangarove"
@@ -338,6 +341,23 @@ pub fn dialog(id: &str, title: &str, body: Html) -> Html {
     }
 }
 
+/// The site's own question, in place of the browser's alert, confirm and prompt: `sure()`,
+/// `typed()` and `notice()` in web/nav.js fill it in.
+fn ask_dialog() -> Html {
+    html! {
+        dialog id="ask" role="alertdialog" aria-labelledby="ask-text" {
+            form method="dialog" class="p-5" {
+                p id="ask-text" class="whitespace-pre-line" {}
+                input id="ask-field" hidden aria-labelledby="ask-text" autocomplete="off" class={ (FIELD) " mt-3 w-full" };
+                div class="mt-5 flex flex-wrap justify-end gap-2" {
+                    button id="ask-no" type="button" class={ (BUTTON) " border border-line" } data-close { "Cancel" }
+                    button id="ask-yes" value="yes" class=(PRIMARY) { "OK" }
+                }
+            }
+        }
+    }
+}
+
 /// A title from a private category, while those are out of sight. Says nothing about the title.
 pub fn out_of_sight(frame: &Frame) -> Html {
     layout("Out of sight", Place::Manga, frame, &crate::library::View::default(), &[], html! {
@@ -384,7 +404,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                     p class="text-sm text-muted" { "Kept on this device only, in its cookies." }
                     fieldset class="mt-5" {
                         legend class="mb-2 text-sm font-semibold" { "Open the app on" }
-                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" {
+                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" aria-label="Open the app on" {
                             option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
                             @for (_, shelf) in &frame.tabs {
                                 option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }

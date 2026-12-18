@@ -86,7 +86,7 @@ pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
                 "This keeps things out of sight on a shared screen. It is no protection: once shown, the titles are sent as usual, and Suwayomi itself shows everything."
             }
             form id="pin-form" class="mt-4" data-unit {
-                label class="grid gap-1 text-sm font-semibold" {
+                label class="grid grid-cols-1 gap-1 text-sm font-semibold" {
                     @if privacy.has_pin { "Change the PIN" } @else { "Ask for a PIN before showing them" }
                     div class="flex gap-2" {
                         input name="pin" type="password" inputmode="numeric" maxlength=(privacy::LONGEST_PIN) autocomplete="new-password" disabled[!may_change]

@@ -54,8 +54,27 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 @layer base {
   /* The accent color, so the scrollbar is easy to find and grab on the dark background. */
   html { color-scheme: dark; scrollbar-color: var(--color-brand) var(--color-canvas); }
-  :focus-visible { outline-color: var(--color-highlight); }
-  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  /* The accent as text: it keeps 3:1 against every background, also in the light theme. */
+  :focus-visible { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
+  main[tabindex="-1"]:focus { outline: none; }
+  /* A time field has the focus in its parts, which the browsers do not count as visible focus. */
+  input[type="time"]:is(:focus, :focus-within) { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
+  /* On phones the bottom bar, and the bar of chosen titles, cover the foot of the screen: what gets the
+     focus is scrolled clear of them. Not in the reader, where pages snap to the edges. */
+  @media (width < 48rem) {
+    html:not(:has(#strip)) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    html:has(body.selecting) { scroll-padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+  }
+  /* A file chooser drawn as its label shows the focus there. */
+  label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
+  /* A way past the menu for the keyboard, seen once it has the focus. */
+  .skip { position: absolute; top: .5rem; left: .5rem; z-index: 50; padding: .5rem 1rem; border-radius: 6px; background: var(--color-brand);
+    color: var(--color-on-brand); font-weight: 700; transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+  /* Asked for less motion: no animation, transition or smooth scrolling anywhere. */
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  }
   svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
   [hidden] { display: none !important; }
   progress { appearance: none; border: 0; border-radius: 9px; overflow: hidden; background: var(--color-raised); }
@@ -167,7 +186,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     font-size: .875rem; color: var(--color-muted); white-space: nowrap; }
   .choices span:hover { color: var(--color-fg); }
   .choices input:checked + span { background: var(--color-raised); color: var(--color-fg); font-weight: 600; }
-  .choices input:focus-visible + span { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  .choices input:focus-visible + span { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
   /* Each part of Settings on a card of its own. */
   .settings-section { margin-top: 1.25rem; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--color-line); border-radius: 12px;
     background: var(--color-surface); scroll-margin-top: 1rem; }
@@ -193,6 +212,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     padding: .5rem .875rem; border-radius: 999px; background: var(--color-raised); color: var(--color-fg); font-size: .8125rem; box-shadow: 0 2px 10px rgb(0 0 0 / .35); }
   #connection a { margin-left: .5rem; text-decoration: underline; }
   @media (width >= 48rem) { body:not(:has(#strip)) #connection { left: 15.75rem; bottom: 1rem; } }
+  /* Empty, it is still there for screen readers (web/offline.js), but takes no room. */
+  #toast:empty { width: 1px; height: 1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); }
   #toast { position: fixed; inset: auto 0 5rem; z-index: 30; width: fit-content; max-width: calc(100vw - 2rem); margin-inline: auto; padding: .75rem 1rem;
     border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-raised); font-size: .875rem; }
   kbd { font: inherit; font-weight: 600; }
@@ -342,7 +363,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 /* In the reader's chapter lists, unread chapters stand out and read ones step back. */
 #drawer-toc .chapter-link:not([data-read]), #toc .chapter-link:not([data-read]) { color: var(--color-fg); }
 #drawer-toc .chapter-link[aria-current] { color: var(--color-fg); font-weight: 700; }
-.chapter[data-read] [data-toggle] { color: var(--color-brand); }
+.chapter[data-read] [data-toggle] { color: var(--color-highlight); }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }
 .if-full:not([aria-pressed="true"] *), [aria-pressed="true"] .unless-full { display: none; }

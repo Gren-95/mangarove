@@ -97,7 +97,7 @@ pub async fn duplicates_page(State(app): Shared, settings: Settings) -> Result<R
                         ul class="mt-2 flex flex-wrap gap-4" {
                             @for card in group.ids.iter().filter_map(|id| card(*id)) {
                                 li class="flex w-64 min-w-0 gap-3" {
-                                    a class="cover w-14 shrink-0" href={ "/m/" (card.id) } { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
+                                    a class="cover w-14 shrink-0" href={ "/m/" (card.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
                                     div class="min-w-0 text-sm" {
                                         a class="line-clamp-2 font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
                                         p class="truncate text-muted" { (if card.source.is_some() { card.source_name() } else { "Source not installed" }) }
@@ -200,7 +200,7 @@ fn column(manga: &Manga, number: Option<f64>, all: &str) -> Html {
     let opened = number.and_then(|n| list.iter().find(|c| c.chapter_number == n));
     html! {
         section class="min-w-0" data-title=(manga.id) {
-            a class="cover block max-w-40" href={ "/m/" (manga.id) } { img src={ "/cover/" (manga.id) } alt="" width="320" height="480" decoding="async"; }
+            a class="cover block max-w-40" href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480" decoding="async"; }
             h2 class="mt-3 font-semibold leading-snug" { a class="hover:text-highlight" href={ "/m/" (manga.id) } { (manga.title) } }
             dl class="compare-facts mt-2 text-sm" {
                 dt { "Source" } dd { (manga.source.as_ref().map_or("Not installed", |s| s.display_name.as_str())) }

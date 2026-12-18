@@ -113,7 +113,7 @@ document.getElementById("restore-confirm")?.addEventListener("click", async (e) 
 
 /* ---- clearing, after saying what is lost ---- */
 actions.clear = async (button) => {
-  if (!confirm(button.dataset.confirm)) return;
+  if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send("/api/maintenance/clear", { what: button.dataset.clear });
   say("clear-state", button.dataset.clear === "images" ? "Cached images are cleared." : "Cookies and cache of the built-in browser are cleared.");
 };
@@ -135,7 +135,7 @@ actions.checkVersion = async () => {
 
 /* ---- covers ---- */
 actions.coversAll = async (button) => {
-  if (!confirm(button.dataset.confirm)) return;
+  if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send("/api/covers", {});
   document.getElementById("covers-space").textContent = "Covers are made again as you browse.";
   return "keep";
