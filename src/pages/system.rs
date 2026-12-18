@@ -55,7 +55,16 @@ pub async fn status(State(app): Shared) -> Response {
             answers
         }
     };
-    ([(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "mangarove": true, "suwayomi": answers }))).into_response()
+    let body = serde_json::json!({ "mangarove": true, "suwayomi": answers, "memory_peak_mb": memory_peak_mb() });
+    ([(header::CACHE_CONTROL, "no-store")], axum::Json(body)).into_response()
+}
+
+/// The most memory the server has held, for the speed budget (tests/browser/test_speed.py):
+/// making small images once ran out of a 512 MB container.
+fn memory_peak_mb() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    line.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kb| kb / 1024)
 }
 
 pub async fn asset(Path(name): Path<String>) -> Response {

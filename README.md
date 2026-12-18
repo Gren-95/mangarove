@@ -169,6 +169,12 @@ real library, and each file starts from the same data with a freshly started app
 on Linux. `bash tests/run.sh test_reader` runs one file; `SHOTS=1` also saves screenshots in
 `tests/shots`.
 
+`test_speed` keeps Mangarove fast: limits for the size of scripts and styles, the time to build
+pages, requests per page, a library of 2,000 titles, a title with 1,200 chapters, scrolling very
+tall pages, and the server's memory while it makes small images. Going over one fails the test. It
+prints each figure next to the last release's from `tests/speed-baseline.json`, and writes this
+run's to `tests/speed-latest-<browser>.json`, which a release copies into the baseline.
+
 ## Feeds and dashboards
 
 Feed readers and dashboards cannot sign in, so Settings → Feeds makes an address with a long secret

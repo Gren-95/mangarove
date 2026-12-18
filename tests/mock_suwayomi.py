@@ -20,6 +20,7 @@ Test hooks (not part of Suwayomi):
         "empty_library": true         nothing is in the library, as on a first start
         "no_sources": true            no source is installed
         "new_chapters": [<title id>]  a new chapter comes in for each of these titles
+        "many_titles": <n>            n more titles in the library, one unread chapter each
         "replace": [<chapter id>]     the same, but the old chapter is forgotten entirely
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
@@ -666,6 +667,11 @@ class Handler(BaseHTTPRequestHandler):
                     # As a refreshed list does when the source changed the chapter: the old one is forgotten.
                     chapter = STATE["chapters"].pop(old)
                     STATE["chapters"][old + 5000] = dict(chapter, id=old + 5000)
+                for n in range(faults.pop("many_titles", 0)):
+                    # A big library: titles in it with one unread chapter each.
+                    mid = 1000 + n
+                    STATE["mangas"][mid] = dict(STATE["mangas"][IN_LIBRARY], id=mid, title=f"Extra title {n:04d}", meta=[], categories=[])
+                    STATE["chapters"][mid * 10000 + 1] = dict(STATE["chapters"][IN_LIBRARY * 10000 + 1], id=mid * 10000 + 1, mangaId=mid, isRead=False, lastReadAt="0")
                 for mid in faults.pop("new_chapters", []):
                     # A chapter that just came in for this title, as a check finds it.
                     n = len(chapters_of(mid)) + 1
