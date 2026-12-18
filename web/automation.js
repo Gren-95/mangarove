@@ -9,7 +9,8 @@ if (automation) {
     try { await request; state.textContent = done; } catch { state.textContent = "That did not work. Please try again."; }
   };
   automation.addEventListener("submit", (e) => e.preventDefault());
-  automation.addEventListener("change", () => {
+  automation.addEventListener("change", (e) => {
+    if (e.target.closest("[data-telegram]")) return; // connecting a bot is not a setting
     const form = new FormData(automation);
     // A time that is being typed is not whole yet; the next change sends it.
     if (!automation.checkValidity()) return;
@@ -77,3 +78,33 @@ document.getElementById("webhooks")?.addEventListener("click", async (e) => {
   }
   result.hidden = false;
 });
+
+/* ---- connecting a Telegram bot ---- */
+const telegramSetup = document.getElementById("telegram-setup");
+if (telegramSetup) {
+  const telegram = async (body) => {
+    const reply = await fetch("/api/telegram", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+    if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
+  };
+  const showError = (failure) => {
+    const error = document.getElementById("telegram-error");
+    error.textContent = failure.message;
+    error.hidden = false;
+  };
+  const act = (body) => telegram(body).then(() => location.reload(), showError);
+  document.getElementById("telegram-check")?.addEventListener("click", () => act({ op: "token", token: document.getElementById("telegram-token").value }));
+  document.getElementById("telegram-chat-save")?.addEventListener("click", () => act({ op: "chat", chat: document.getElementById("telegram-chat").value }));
+  document.getElementById("telegram-disconnect")?.addEventListener("click", () => {
+    if (confirm("Stop sending messages to Telegram? The bot itself stays as it is.")) act({ op: "disconnect" });
+  });
+  // While waiting for Start: look again until it is connected or something went wrong.
+  if (telegramSetup.dataset.state === "waiting") {
+    const look = setInterval(async () => {
+      const state = await fetch("/api/telegram").then((r) => r.json()).catch(() => null);
+      if (state && (state.state !== "connecting" || state.problem)) {
+        clearInterval(look);
+        location.reload();
+      }
+    }, 2000);
+  }
+}

@@ -12,7 +12,6 @@ pub fn routes() -> Router<Arc<App>> {
 
 pub async fn settings_page(State(app): Shared, settings: Settings, headers: HeaderMap) -> Result<Response, Failure> {
     let (config, categories) = (app.automation.config().await, app.api.categories().await?);
-    let has_telegram = app.automation.has_telegram();
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
     let link = |id: &str, label: &str| html! { a class=(CHIP) href={ "#" (id) } { (label) } };
@@ -51,7 +50,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             (crate::pages::categories::categories_editor(&categories, &frame.privacy))
             (crate::pages::privacy::privacy_section(&frame.privacy))
-            (crate::pages::automation::automation_settings(&config, &categories, has_telegram, &app.webhooks.list()))
+            (crate::pages::automation::automation_settings(&config, &categories, &app.automation.telegram, &app.webhooks.list()))
             section id="feeds" class="settings-section" {
                 h2 { "Feeds and dashboards" }
                 p class="text-sm text-muted" {

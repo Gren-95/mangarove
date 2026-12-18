@@ -62,7 +62,10 @@ def test(browser):
     deleted = [i for e in changes("deleteDownloadedChapters") for i in e["variables"]["ids"]]
     ok("Delete read deletes only read chapters", sorted(deleted) == [MIXED * 10000 + n for n in (7, 14, 21, 28)], deleted)
 
-    # Automation
+    # Automation: messages need a bot, here the stand-in's, connected by typing the chat in
+    hook = "([url, body]) => fetch(url, {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify(body)}).then(r => r.status)"
+    g.evaluate(hook, ["/api/telegram", {"op": "token", "token": "123:hooked"}])
+    g.evaluate(hook, ["/api/telegram", {"op": "chat", "chat": "7"}])
     g.goto(APP + "/automation")
     g.locator("#automation label:has(input[name=quiet][value='1'])").click()
     g.fill("input[name=quiet_from]", "23:30")

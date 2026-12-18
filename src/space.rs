@@ -118,7 +118,8 @@ pub fn size(bytes: u64) -> String {
     match bytes {
         b if b < 1 << 20 => format!("{} KB", b.div_ceil(1 << 10)),
         b if b < 1 << 30 => format!("{} MB", b >> 20),
-        b => format!("{:.1} GB", b as f64 / f64::from(1u32 << 30)),
+        b if b < 1 << 40 => format!("{:.1} GB", b as f64 / f64::from(1u32 << 30)),
+        b => format!("{:.1} TB", b as f64 / (1u64 << 40) as f64),
     }
 }
 
@@ -190,5 +191,6 @@ mod tests {
         assert!(same_name("Fish  Chips Deluxe Edition", "Fish & Chips <Deluxe> \"Edition\""));
         assert!(!same_name("Other", "Fish"));
         assert_eq!(size(3 << 30), "3.0 GB");
+        assert_eq!(size(1_439_062_556_672), "1.3 TB");
     }
 }

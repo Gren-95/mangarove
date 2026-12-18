@@ -142,16 +142,10 @@ struct Saved {
     held: Option<String>,
 }
 
-struct Telegram {
-    http: reqwest::Client,
-    token: String,
-    chat: String,
-}
-
 pub struct Automation {
     file: PathBuf,
     saved: Mutex<Saved>,
-    telegram: Option<Telegram>,
+    pub telegram: Arc<crate::telegram::Telegram>,
     /// Address of this site, for the link in messages.
     public_url: String,
     /// Suwayomi's downloads, when mounted: for the free space of the disk.
@@ -159,15 +153,10 @@ pub struct Automation {
 }
 
 impl Automation {
-    pub fn new(file: PathBuf, token: String, chat: String, public_url: String, downloads_dir: Option<PathBuf>) -> Self {
+    pub fn new(file: PathBuf, telegram: Arc<crate::telegram::Telegram>, public_url: String, downloads_dir: Option<PathBuf>) -> Self {
         // A damaged file starts empty: then no download counts as ours, so nothing is deleted.
         let saved = Saved { version: FORMAT.version, ..crate::store::read(&file, &FORMAT) };
-        let telegram = (!token.is_empty() && !chat.is_empty()).then(|| Telegram { http: reqwest::Client::new(), token, chat });
         Self { file, saved: Mutex::new(saved), telegram, public_url, downloads_dir }
-    }
-
-    pub fn has_telegram(&self) -> bool {
-        self.telegram.is_some()
     }
 
     /// Why downloads by Mangarove were held back the last time, and how many it keeps now.
@@ -259,7 +248,7 @@ impl Automation {
 
     async fn look(&self, app: &App) -> Res<()> {
         let mut saved = self.saved.lock().await;
-        let telegram = saved.config.notify && self.telegram.is_some();
+        let telegram = saved.config.notify && self.telegram.is_connected();
         let hooks = app.webhooks.wants("new_chapters");
         let tells = telegram || hooks;
         let fetches = saved.config.download_new;
@@ -381,17 +370,7 @@ impl Automation {
     }
 
     pub async fn send(&self, text: &str) -> Res<()> {
-        let telegram = self.telegram.as_ref().ok_or("Telegram is not set up")?;
-        let body = serde_json::json!({ "chat_id": telegram.chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true });
-        let reply = telegram
-            .http
-            .post(format!("https://api.telegram.org/bot{}/sendMessage", telegram.token))
-            .timeout(Duration::from_secs(20))
-            .json(&body)
-            .send()
-            .await;
-        // The address holds the token, so it must never end up in a log.
-        reply.and_then(|r| r.error_for_status()).map(drop).map_err(|e| format!("Telegram: {}", e.without_url()))
+        self.telegram.send(text).await
     }
 }
 
@@ -605,6 +584,10 @@ fn escape(text: &str) -> String {
 mod tests {
     use super::*;
 
+    fn no_telegram() -> Arc<crate::telegram::Telegram> {
+        Arc::new(crate::telegram::Telegram::new(std::env::temp_dir().join("mangarove-no-telegram.json"), String::new(), String::new(), String::new()))
+    }
+
     /// automation.json as each earlier release wrote it.
     const EARLIER: [(&str, &str); 5] = [
         ("first automation", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"downloaded":[20010,20011]}"#),
@@ -621,7 +604,7 @@ mod tests {
         for (release, text) in EARLIER {
             let file = dir.join(format!("{}.json", release.replace(' ', "-")));
             std::fs::write(&file, text).unwrap();
-            let automation = Automation::new(file.clone(), String::new(), String::new(), String::new(), None);
+            let automation = Automation::new(file.clone(), no_telegram(), String::new(), None);
             let saved = automation.saved.try_lock().unwrap();
             assert_eq!((saved.config.ahead, saved.config.notify, saved.told), (3, true, 1765000000), "{release}");
             assert_eq!(saved.downloaded, HashSet::from([20010, 20011]), "{release}: which downloads are ours");
@@ -632,7 +615,7 @@ mod tests {
             assert_eq!(written["version"], FORMAT.version, "{release}: written in the current format");
         }
         assert!(!crate::store::notices().iter().any(|n| n.contains("source-checks") || n.contains("first-automation")));
-        let fresh = Automation::new(dir.join("none.json"), String::new(), String::new(), String::new(), None);
+        let fresh = Automation::new(dir.join("none.json"), no_telegram(), String::new(), None);
         assert_eq!(fresh.saved.try_lock().unwrap().config.source_checks, 1, "a new install checks sources every hour");
     }
     use crate::suwayomi::{Id, Nodes, UpdateManga};

@@ -87,7 +87,7 @@ docker run -d --name mangarove \
 | `DATA_DIR` | `/data` | Mangarove's own data (see [Backups](#backups)). The container user has id 3000 |
 | `DOWNLOADS_DIR` | empty | Suwayomi's downloads folder, mounted read-only. Then Downloads shows the space each title uses and what is left, and Mangarove stops downloading by itself when the disk is nearly full (less than 2 GB or 5% free) |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages and for moving from an old address |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Not needed: Settings > Automation > Telegram connects a bot step by step. When both are set, they win, and the page cannot change them |
 | `TZ` | UTC | Time zone for the updates page and the do not disturb hours |
 
 The image is built for x86-64. Building runs the tests.

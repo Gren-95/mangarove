@@ -9,6 +9,8 @@ library only.
 Test hooks (not part of Suwayomi):
     POST /__reset            back to the starting data
     POST /__hook/<name>      a webhook receiver; GET /__hooks lists what arrived
+    /telegram/bot<token>/... a stand-in for the Telegram API; POST /__telegram writes to the bot,
+                             GET /__telegram shows what it sent
     POST /__control {..}     faults, merged into the current ones:
         "down": true                  every request fails at once
         "fail_pages": {"<id>": "msg"} that chapter does not open, with that message
@@ -149,6 +151,30 @@ def png(width, height, color, stripe, border=0):
 
 PICTURES = {}
 HOOKS = []  # what webhooks sent to /__hook/...
+# A stand-in for the Telegram API at /telegram/bot<token>/<method>. Tokens: 123:good, 123:hooked
+# (has a webhook), 123:busy (another program reads it), 123:blocked (messages are refused).
+TELEGRAM = {"updates": [], "sent": [], "next": 1, "blocked": False}
+BOT_TOKENS = ("123:good", "123:hooked", "123:busy", "123:blocked")
+
+
+def telegram(token, method, body):
+    """Status and answer of the Telegram API."""
+    if token not in BOT_TOKENS:
+        return 401, {"ok": False, "error_code": 401, "description": "Unauthorized"}
+    if method == "getMe":
+        return 200, {"ok": True, "result": {"id": 1, "is_bot": True, "first_name": "Test", "username": "mangarove_test_bot"}}
+    if method == "getWebhookInfo":
+        return 200, {"ok": True, "result": {"url": "https://elsewhere.example/hook" if token == "123:hooked" else ""}}
+    if method == "getUpdates":
+        if token == "123:busy":
+            return 409, {"ok": False, "error_code": 409, "description": "Conflict: terminated by other getUpdates request"}
+        return 200, {"ok": True, "result": [u for u in TELEGRAM["updates"] if u["update_id"] >= body.get("offset", 0)]}
+    if method == "sendMessage":
+        if token == "123:blocked" or TELEGRAM["blocked"]:
+            return 403, {"ok": False, "error_code": 403, "description": "Forbidden: bot was blocked by the user"}
+        TELEGRAM["sent"].append({"token": token, "chat_id": str(body.get("chat_id")), "text": body.get("text", "")})
+        return 200, {"ok": True, "result": {"message_id": len(TELEGRAM["sent"])}}
+    return 404, {"ok": False, "error_code": 404, "description": "Not Found"}
 
 
 def picture(key, width, height, color, stripe=0, border=0):
@@ -531,6 +557,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global STATE
+        found = re.match(r"/telegram/bot([^/]+)/(\w+)", self.path)
+        if found:
+            code, reply = telegram(found.group(1), found.group(2), self.body())
+            return self.send(code, reply)
+        if self.path == "/__telegram":
+            # What a person writes to the bot, or {"blocked": true}.
+            body = self.body()
+            if "blocked" in body:
+                TELEGRAM["blocked"] = body["blocked"]
+            else:
+                TELEGRAM["updates"].append({"update_id": TELEGRAM["next"], "message": {"text": body["text"], "chat": body["chat"]}})
+                TELEGRAM["next"] += 1
+            return self.send(200, {"ok": True})
         if self.path.startswith("/__hook/"):
             # A webhook receiver: keeps what arrives. /__hook/fail answers 500, /__hook/away
             # redirects to another host.
@@ -547,6 +586,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204, b"")
         if self.path == "/__reset":
             HOOKS.clear()
+            TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
             self.body()
             with LOCK:
                 STATE = build()
@@ -609,6 +649,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/__hooks":
             return self.send(200, HOOKS)
+        if self.path == "/__telegram":
+            return self.send(200, TELEGRAM)
         if self.path == "/__log":
             with LOCK:
                 return self.send(200, STATE["log"])

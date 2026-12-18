@@ -20,6 +20,38 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/automation", post(configure_automation))
         .route("/api/automation/test", post(test_message))
         .route("/api/webhooks", post(change_webhooks))
+        .route("/api/telegram", get(telegram_state).post(change_telegram))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+pub enum TelegramChange {
+    /// A bot's token: checked, then a code to connect a chat.
+    Token { token: String },
+    /// The chat typed in, for bots whose messages Mangarove cannot read.
+    Chat { chat: String },
+    Disconnect,
+}
+
+pub async fn telegram_state(State(app): Shared) -> Response {
+    Json(app.automation.telegram.state()).into_response()
+}
+
+pub async fn change_telegram(State(app): Shared, headers: HeaderMap, Json(change): Json<TelegramChange>) -> Response {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let telegram = &app.automation.telegram;
+    let result = match change {
+        TelegramChange::Token { token } => telegram.start(&token).await.map(drop),
+        TelegramChange::Chat { chat } => telegram.connect_chat(&chat).await,
+        TelegramChange::Disconnect => telegram.disconnect(),
+    };
+    // The reasons never hold the token.
+    match result {
+        Ok(()) => Json(telegram.state()).into_response(),
+        Err(why) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -71,7 +103,10 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], has_telegram: bool, hooks: &[crate::webhooks::Hook]) -> Html {
+pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, hooks: &[crate::webhooks::Hook]) -> Html {
+    use crate::telegram::State as Bot;
+    let state = telegram.state();
+    let has_telegram = matches!(state, Bot::Server | Bot::Connected { .. });
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };
@@ -140,6 +175,12 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
                     p class="mt-2 text-sm text-muted" { "One source at a time, for the first page of its popular list. The result shows as a dot next to each source." }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Telegram" }
+                @if let Some(why) = telegram.refused() {
+                    p id="telegram-refused" role="alert" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
+                        "Telegram refused the last message for good: " (why) ". The bot may have been blocked, or its token replaced."
+                    }
+                }
+                (telegram_setup(&state))
                 @if has_telegram {
                     fieldset class="mt-4" {
                         legend class=(heading) { "Message me about new chapters" }
@@ -179,6 +220,62 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
             }
             p id="automation-state" role="status" class="mt-6 text-sm text-muted" {}
             (webhooks_settings(hooks, categories))
+        }
+    }
+}
+
+/// Connecting a bot, step by step; or what it is connected to. Not part of the automation form.
+fn telegram_setup(state: &crate::telegram::State) -> Html {
+    use crate::telegram::State as Bot;
+    html! {
+        div id="telegram-setup" class="mt-3 text-sm" data-telegram data-state=(match state { Bot::Server => "server", Bot::Connected { .. } => "connected", Bot::Connecting { problem: None, .. } => "waiting", Bot::Connecting { .. } => "problem", Bot::None => "none" }) {
+            @match state {
+                Bot::Server => { p class="text-muted" { "Set on the server with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, so it cannot be changed here." } }
+                Bot::Connected { bot, chat, token_end } => {
+                    div class="flex flex-wrap items-center gap-2" {
+                        p id="telegram-connected" class="min-w-0 flex-1" {
+                            "Connected: " b { "@" (bot) } " sends messages to " b { (chat) } ". " span class="text-muted" { "Token ending in …" (token_end) }
+                        }
+                        button type="button" class={ (BUTTON) " border border-line" } id="telegram-disconnect" { "Disconnect" }
+                    }
+                }
+                _ => {
+                    ol class="list-decimal space-y-3 pl-5" {
+                        li {
+                            "Make a bot: in Telegram, open "
+                            a class="underline" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" { "@BotFather" }
+                            ", send " code { "/newbot" } ", and choose a name and a user name ending in bot. It answers with a token."
+                        }
+                        li {
+                            "Paste the token here. It stays on the server, and only its last four characters are shown."
+                            div class="mt-2 flex gap-2" {
+                                input id="telegram-token" type="password" autocomplete="off" placeholder="123456:ABC-DEF…" aria-label="Bot token" class={ (FIELD) " min-w-0 flex-1" };
+                                button type="button" class=(PRIMARY) id="telegram-check" { "Check" }
+                            }
+                        }
+                        @if let Bot::Connecting { bot, link, code, problem } = state {
+                            li {
+                                @if !bot.is_empty() {
+                                    "Open the bot and press Start: "
+                                    a class={ (BUTTON) " border border-line" } id="telegram-open" href=(link) target="_blank" rel="noopener noreferrer" { "Open @" (bot) }
+                                    p class="mt-1 text-muted" { "For a group, add the bot to it and send " code { (code) } " there. The code works once, for ten minutes." }
+                                }
+                                @match problem {
+                                    None => { p id="telegram-waiting" class="mt-2 text-muted" role="status" { "Waiting for you to press Start…" } }
+                                    Some(why) => {
+                                        p id="telegram-problem" class="mt-2 text-highlight" role="alert" { (why) }
+                                        div class="mt-2 flex gap-2" {
+                                            input id="telegram-chat" autocomplete="off" placeholder="Chat ID, such as 123456789" aria-label="Chat ID" class={ (FIELD) " min-w-0 flex-1" };
+                                            button type="button" class=(PRIMARY) id="telegram-chat-save" { "Connect" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            p id="telegram-error" role="alert" hidden class="mt-2 text-highlight" {}
         }
     }
 }

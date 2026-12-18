@@ -34,6 +34,7 @@ mod status;
 mod store;
 mod suwayomi;
 mod tags;
+mod telegram;
 mod ui;
 mod updates;
 mod webhooks;
@@ -92,8 +93,12 @@ async fn main() {
         saving: saving::Saving::default(),
         automation: automation::Automation::new(
             data.join("automation.json"),
-            setting("TELEGRAM_BOT_TOKEN", ""),
-            setting("TELEGRAM_CHAT_ID", ""),
+            Arc::new(telegram::Telegram::new(
+                data.join("telegram.json"),
+                setting("TELEGRAM_API", "https://api.telegram.org"),
+                setting("TELEGRAM_BOT_TOKEN", ""),
+                setting("TELEGRAM_CHAT_ID", ""),
+            )),
             setting("PUBLIC_URL", ""),
             Some(setting("DOWNLOADS_DIR", "")).filter(|d| !d.is_empty()).map(PathBuf::from),
         ),
