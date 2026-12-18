@@ -2,7 +2,7 @@
 use crate::app::*;
 use crate::settings::Settings;
 use crate::ui::*;
-use axum::{extract::State, http::{header, HeaderMap}, response::Response, routing::get, response::IntoResponse, Router};
+use axum::{extract::State, http::HeaderMap, response::Response, routing::get, response::IntoResponse, Router};
 use maud::html;
 use std::sync::Arc;
 
@@ -17,9 +17,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let ereader = app.api.ereader().await.ok();
     let link = |id: &str, label: &str| html! { a class=(CHIP) href={ "#" (id) } { (label) } };
     let site = if app.public_url.is_empty() {
-        let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("localhost");
-        let scheme = headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()).unwrap_or("http");
-        format!("{scheme}://{host}")
+        asked_site(&headers)
     } else {
         app.public_url.clone()
     };

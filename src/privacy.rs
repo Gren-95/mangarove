@@ -108,10 +108,11 @@ impl Keeper {
     }
 
     /// The cookie for showing private titles for these minutes; 0 for this visit.
-    pub fn cookie(&self, minutes: i64, now: i64) -> String {
+    /// `secure` when the browser came over HTTPS: the cookie then never travels without it.
+    pub fn cookie(&self, minutes: i64, now: i64, secure: bool) -> String {
         let end = now + if minutes > 0 { minutes * 60 } else { VISIT };
         let age = if minutes > 0 { format!("; Max-Age={}", minutes * 60) } else { String::new() };
-        format!("{SHOWN_COOKIE}={}; Path=/; SameSite=Lax; HttpOnly{age}", self.token(end))
+        format!("{SHOWN_COOKIE}={}; Path=/; SameSite=Lax; HttpOnly{age}{}", self.token(end), if secure { "; Secure" } else { "" })
     }
 
     pub fn hidden_cookie() -> String {
@@ -245,7 +246,8 @@ mod tests {
     #[test]
     fn this_visit_has_no_max_age_and_minutes_do() {
         let keeper = keeper();
-        assert!(!keeper.cookie(0, 0).contains("Max-Age"));
-        assert!(keeper.cookie(15, 0).contains("Max-Age=900"));
+        assert!(!keeper.cookie(0, 0, false).contains("Max-Age"));
+        assert!(keeper.cookie(15, 0, false).contains("Max-Age=900") && !keeper.cookie(15, 0, false).contains("Secure"));
+        assert!(keeper.cookie(15, 0, true).ends_with("; Secure"));
     }
 }

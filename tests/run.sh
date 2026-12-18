@@ -5,6 +5,7 @@
 #   bash tests/run.sh               every test
 #   bash tests/run.sh test_reader   one file of tests/browser
 #   SHOTS=1 bash tests/run.sh       also save screenshots in tests/shots
+#   bash tests/run.sh screenshots   make the pictures in docs/screenshots again (Chromium only)
 set -u
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -14,6 +15,7 @@ docker build -q -t mangarove:test . >/dev/null || exit 1
 docker build -q -t mangarove-tests -f tests/Dockerfile tests >/dev/null || exit 1
 out=$(mktemp -d)
 shots=""; [ -n "${SHOTS:-}" ] && { mkdir -p tests/shots; shots=/t/shots; }
+mkdir -p docs/screenshots
 cleanup() { docker rm -f $(docker ps -aq --filter label=mangarove-tests) >/dev/null 2>&1; }
 trap cleanup EXIT
 cleanup
@@ -30,7 +32,7 @@ suite() {
     -e LISTEN=127.0.0.1:$app -e SUWAYOMI_URL=http://127.0.0.1:$mock -e PUBLIC_URL=https://new.example/ \
     -e TELEGRAM_API=http://127.0.0.1:$mock/telegram -e ANILIST_API=http://127.0.0.1:$mock/anilist -e DOWNLOADS_DIR=/downloads \
     -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 mangarove:test >/dev/null
-  docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t \
+  docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t -v "$root/docs/screenshots":/screenshots \
     -e PYTHONDONTWRITEBYTECODE=1 -e APP=http://127.0.0.1:$app -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
     mangarove-tests sleep infinity >/dev/null
   wait_for http://127.0.0.1:$mock/__log || return
@@ -50,6 +52,6 @@ suite() {
 }
 
 start=$SECONDS
-suite chromium 0 & suite firefox 1 & wait
+if [ "${tests[*]}" = screenshots ]; then suite chromium 0 & wait; else suite chromium 0 & suite firefox 1 & wait; fi
 echo "done in $((SECONDS - start))s; logs in $out"
 ! grep -lqE "FAILED|Traceback" "$out"/*.log

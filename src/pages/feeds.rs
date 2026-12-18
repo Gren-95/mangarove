@@ -31,9 +31,7 @@ fn site(app: &App, headers: &HeaderMap) -> String {
     if !app.public_url.is_empty() {
         return app.public_url.clone();
     }
-    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("localhost");
-    let scheme = headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()).unwrap_or("http");
-    format!("{scheme}://{host}")
+    asked_site(headers)
 }
 
 #[derive(Deserialize)]
@@ -76,7 +74,7 @@ pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(que
     (headers, body).into_response()
 }
 
-/// Numbers for dashboards. The fields only change with a new version (see the README).
+/// Numbers for dashboards. The fields only change with a new version (see docs/automation.md).
 #[derive(Serialize, Default)]
 pub struct Status {
     version: u32,

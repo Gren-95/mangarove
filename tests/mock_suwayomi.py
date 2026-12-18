@@ -216,7 +216,29 @@ def png(width, height, color, stripe, border=0):
         plain, band = b"\x00" + side + bytes(color) * inner + side, b"\x00" + side + dark * inner + side
         empty = b"\x00" + white * width
         return b"".join(empty if y < border or y >= height - border else band if (y // 60) % 10 == stripe else plain for y in range(height))
-    body = zlib.compress(rows(), 6)
+    return encode(width, height, rows())
+
+
+def panels(width, height, color, turn):
+    """A made-up comic page: three tiers of panels with white gutters, running off the edges like
+    a printed page, so nothing counts as an empty border. `turn` mirrors the split tiers."""
+    light, white, gutter = bytes(min(255, c + 45) for c in color), b"\xff\xff\xff", 14
+    plain = bytes(color)
+    def tier(split, light_first):
+        left, right = (light, plain) if light_first else (plain, light)
+        at = int(width * (1 - split if turn else split))
+        return b"\x00" + left * at + white * gutter + right * (width - at - gutter)
+    lines = [b"\x00" + plain * width, b"\x00" + white * width, tier(0.58, True), tier(0.36, False)]
+    ends = [int(height * 0.3), int(height * 0.64)]
+    def line(y):
+        if any(end <= y < end + gutter for end in ends):
+            return lines[1]
+        return lines[0] if y < ends[0] else lines[2] if y < ends[1] else lines[3]
+    return encode(width, height, b"".join(line(y) for y in range(height)))
+
+
+def encode(width, height, raw):
+    body = zlib.compress(raw, 6)
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
 
@@ -1050,7 +1072,9 @@ class Handler(BaseHTTPRequestHandler):
             if mid == BORDERED:  # pages in a white frame, to cut off
                 return self.send(200, picture(("framed", number), 720, 1100, color_of(number), 99, 80), "image/png")
             group = (mid % 6, number % 5)
-            return self.send(200, picture(("page",) + group, 720, 1100, color_of(group[0] * 10 + group[1]), number), "image/png")
+            if ("page",) + group not in PICTURES:
+                PICTURES[("page",) + group] = panels(720, 1100, color_of(group[0] * 10 + group[1]), number % 2)
+            return self.send(200, PICTURES[("page",) + group], "image/png")
         cover = re.match(r"/api/v1/manga/(\d+)/thumbnail", self.path)
         if cover:
             mid = int(cover.group(1))

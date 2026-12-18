@@ -1,0 +1,115 @@
+# Configuration
+
+Mangarove is set up with environment variables on the container. Everything else is chosen in
+the app: settings of one device under **Settings**, and what the server does by itself under
+**Settings > Automation**.
+
+Every variable is optional. Most setups only need `SUWAYOMI_URL` and `LISTEN`.
+
+## Suwayomi
+
+| Variable | Default | Example |
+|---|---|---|
+| `SUWAYOMI_URL` | `http://127.0.0.1:4567` | `http://suwayomi:4567` |
+| `SUWAYOMI_AUTH` | empty | `simple` |
+| `SUWAYOMI_USER` | empty | `reader` |
+| `SUWAYOMI_PASSWORD` | empty | `a long password` |
+| `SUWAYOMI_PASSWORD_FILE` | not set | `/run/secrets/suwayomi_password` |
+
+- **`SUWAYOMI_URL`** is where Suwayomi answers, as Mangarove sees it. Inside Compose that is
+  usually the service name. Mangarove was tested with Suwayomi v2.4 builds 2373 to 2373. When yours
+  is another build, the About page and the log say so; it may still work.
+- **`SUWAYOMI_AUTH`** is only needed when Suwayomi asks for a login. Use the same mode as
+  Suwayomi: `basic`, `simple` or `ui` (Suwayomi calls them `BASIC_AUTH`, `SIMPLE_LOGIN` and
+  `UI_LOGIN`). A user name without a mode means `basic`. Any other value turns signing in off and
+  says so in the log.
+- **`SUWAYOMI_USER`** and **`SUWAYOMI_PASSWORD`** are that login. The password is never shown or
+  logged, and an expired session is renewed by itself.
+- **`SUWAYOMI_PASSWORD_FILE`** reads the password from a file instead, such as a Docker secret. A
+  line break at the end is ignored. When it is set, `SUWAYOMI_PASSWORD` is not used.
+
+## Where Mangarove listens and keeps its data
+
+| Variable | Default | Example |
+|---|---|---|
+| `LISTEN` | `unix:/run/mangarove/mangarove.sock` in the image, `127.0.0.1:8080` outside it | `0.0.0.0:8080` |
+| `DATA_DIR` | `/data` | `/data` |
+| `DOWNLOADS_DIR` | empty | `/suwayomi/downloads` |
+
+- **`LISTEN`** is `ip:port`, or `unix:/path` for a socket the reverse proxy shares (see
+  [Reverse proxy](reverse-proxy.md#a-unix-socket-instead-of-a-port)). The built in health check asks
+  the same address. When it is an open address (not a socket, not `127.x`, `localhost` or
+  `[::1]`) and a page is opened without a proxy in between, every page shows a warning.
+- **`DATA_DIR`** holds Mangarove's own files: see [Backups](install.md#backups). In the image it
+  belongs to the user with id 3000, which the server runs as.
+- **`DOWNLOADS_DIR`** is Suwayomi's downloads folder, mounted read only. With it, Downloads shows
+  the space each title uses and what is left, and Mangarove stops downloading by itself when the
+  disk is nearly full: less than 2 GB or 5% free.
+
+## Address and time
+
+| Variable | Default | Example |
+|---|---|---|
+| `PUBLIC_URL` | empty | `https://manga.example.com` |
+| `SUWAYOMI_PUBLIC_URL` | empty | `https://suwayomi.example.com` |
+| `TZ` | `UTC` | `Europe/Berlin` |
+
+- **`PUBLIC_URL`** is the address of this site. It is used for links in Telegram messages and
+  webhooks, as the sender's address for notifications, and when [moving to a new
+  address](install.md#moving-to-a-new-address).
+- **`SUWAYOMI_PUBLIC_URL`** is where e-readers reach Suwayomi, when it has an address of its own.
+  Settings > E-readers shows Suwayomi's catalogue on it. Empty: on this site's address, where the
+  proxy sends Suwayomi's paths to it. See [E-readers](e-readers.md).
+- **`TZ`** is the time zone for the Updates page, the calendar and the do not disturb hours.
+
+## Telegram
+
+| Variable | Default | Example |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | empty | `123456:ABC-DEF...` |
+| `TELEGRAM_CHAT_ID` | empty | `123456789` |
+| `TELEGRAM_API` | `https://api.telegram.org` | `http://telegram-bot-api:8081` |
+
+You do not need these: **Settings > Automation > Telegram** connects a bot step by step (see
+[Automation](automation.md#telegram)). When both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are
+set, they win, and the page cannot change them.
+
+`TELEGRAM_API` is the address of the Telegram Bot API. Change it only for your own Bot API
+server; the tests point it at a stand-in.
+
+## Rarely needed
+
+These exist mostly for the tests. Leave them unset unless you know you need them.
+
+| Variable | Default | Example | Meaning |
+|---|---|---|---|
+| `ANILIST_API` | `https://graphql.anilist.co` | `http://127.0.0.1:18295/anilist` | Where AniList's API is |
+| `PUSH_ENDPOINTS` | empty | `http://127.0.0.1:18295/push/` | More address beginnings that notifications may be sent to, comma separated, besides the push services of the browser makers |
+| `NEW_CHAPTERS_EVERY` | `120` | `2` | Seconds between looks for new chapters that Suwayomi found, for messages, notifications and webhooks |
+
+## Set by the image
+
+The `Dockerfile` also sets these. You do not need to touch them.
+
+| Variable | Value | Why |
+|---|---|---|
+| `MALLOC_ARENA_MAX` | `2` | Decoding images would otherwise keep much more memory than it uses |
+| `MALLOC_MMAP_THRESHOLD_` | `1048576` | Large buffers go back to the system right away |
+
+## Example
+
+A Compose service with the common settings:
+
+```yaml
+services:
+  mangarove:
+    environment:
+      TZ: Europe/Berlin
+      SUWAYOMI_URL: http://suwayomi:4567
+      LISTEN: 0.0.0.0:8080
+      PUBLIC_URL: https://manga.example.com
+      DOWNLOADS_DIR: /suwayomi/downloads
+    env_file: mangarove.env   # SUWAYOMI_PASSWORD, TELEGRAM_BOT_TOKEN and other secrets
+```
+
+Keep passwords and tokens in an `env_file` or a Docker secret, not in the Compose file itself.

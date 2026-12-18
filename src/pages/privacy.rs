@@ -54,7 +54,7 @@ pub async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, 
                     return StatusCode::FORBIDDEN.into_response();
                 }
             }
-            (StatusCode::NO_CONTENT, [(header::SET_COOKIE, app.keeper.cookie(minutes, now()))]).into_response()
+            (StatusCode::NO_CONTENT, [(header::SET_COOKIE, app.keeper.cookie(minutes, now(), is_https(&headers)))]).into_response()
         }
         Change::Hide => (StatusCode::NO_CONTENT, [(header::SET_COOKIE, Keeper::hidden_cookie())]).into_response(),
         Change::Pin { pin } => {

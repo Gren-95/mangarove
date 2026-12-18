@@ -309,7 +309,7 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
         h2 class="mt-10 border-b border-line pb-2 font-bold" { "Webhooks" }
         p class="mt-3 text-sm text-muted" data-unit {
             "Mangarove calls these addresses when something happens: for Home Assistant, ntfy, Discord, n8n and others. "
-            "Each call is signed with the webhook's secret; the README shows how to check it. Titles of private categories are only counted, as in messages."
+            "Each call is signed with the webhook's secret; docs/automation.md in Mangarove's repository shows how to check it. Titles of private categories are only counted, as in messages."
         }
         ul id="webhooks" class="mt-3" {
             @for hook in hooks {

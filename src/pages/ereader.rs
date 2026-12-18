@@ -132,7 +132,7 @@ pub fn ereader_section(site: &str, found: Option<&Ereader>) -> Html {
             h2 { "E-readers" }
             p class="text-sm text-muted" {
                 "Read on a Kobo, Kindle or other e-reader with KOReader. Suwayomi has a catalogue for e-readers and can share progress with KOReader, "
-                "so pages read there count here too. The README says how to set it up. For reading Mangarove itself on e-ink, see E-ink screen under This device."
+                "so pages read there count here too. The documentation, under E-readers, says how to set it up. For reading Mangarove itself on e-ink, see E-ink screen under This device."
             }
             div data-unit {
                 h3 class="mt-4 text-sm font-semibold" { "Catalogue address (OPDS)" }

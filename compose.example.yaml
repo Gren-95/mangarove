@@ -39,7 +39,8 @@ services:
     image: ghcr.io/suwayomi/suwayomi-server:stable
     container_name: suwayomi
     restart: unless-stopped
-    # Sources are installed in Suwayomi's own web page. It has no login either.
+    # Sources can be added in Mangarove (Browse > Add sources) or in Suwayomi's own web page.
+    # That page has no login either, so keep it on 127.0.0.1.
     ports:
       - "127.0.0.1:4567:4567"
     environment:

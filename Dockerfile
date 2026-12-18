@@ -22,8 +22,8 @@ COPY --from=css /build/web/ web/
 RUN touch src/main.rs && cargo test && cargo build --release
 
 FROM debian:trixie-slim
-# Certificates for HTTPS, such as to Telegram.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+# Security fixes released since the base image was made, then the certificates for HTTPS.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN useradd -u 3000 -U -M app && install -d -o app -g app /data /run/mangarove
 COPY --from=build /build/target/release/mangarove /usr/local/bin/mangarove
 USER app

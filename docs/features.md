@@ -1,0 +1,262 @@
+# Features
+
+A tour of Mangarove, one part of the site at a time. Every picture here comes from the test
+stand-in, with made-up titles and plain placeholder covers and pages.
+
+**One reader.** Mangarove is made for one person. Suwayomi keeps one library and one record of what
+was read, so everyone who opens the same Mangarove shares them. Mangarove does not build accounts on
+top of that: it would mean keeping a second copy of everything Suwayomi already does well. For
+several people, run one Suwayomi and one Mangarove for each.
+
+**Fast.** The server sends finished HTML, with a few KB of JavaScript on top, so pages show at once
+even on a slow phone. A [speed budget](development.md#the-speed-budget) in the tests keeps it so.
+
+- [Library](#library)
+- [A title's page](#a-titles-page)
+- [Reader](#reader)
+- [Browse and search](#browse-and-search)
+- [Sources](#sources)
+- [Updates](#updates)
+- [History and bookmarks](#history-and-bookmarks)
+- [Calendar](#calendar)
+- [Statistics](#statistics)
+- [Duplicates](#duplicates)
+- [Downloads](#downloads)
+- [Settings](#settings)
+- [Private categories](#private-categories)
+- [Maintenance](#maintenance)
+- [More](#more)
+- [On a phone](#on-a-phone)
+
+## Library
+
+![The library: a grid of placeholder covers with unread counts, filters above, and categories in the sidebar](screenshots/library.webp)
+
+- **Categories, sorting, instant search, and filters** for unread, not started, downloaded, status,
+  source and tags. All of it is kept in the address, and remembered on the device.
+- **Sidebar.** Categories fold under the library and can have an icon; the other places can be
+  reordered and hidden. Phones get a bottom bar instead.
+- **Select** several titles to change them at once: categories, mark read or unread, download,
+  refresh, move to another source, compare, or remove from the library.
+- A hint shows when titles are probably [in the library twice](#duplicates).
+
+## A title's page
+
+![A title's page: cover, Continue button, tags and description on the left, the chapter list with filters on the right](screenshots/title.webp)
+
+- **Continue** where you stopped, chapters newest or oldest first, filters for unread, bookmarked,
+  downloaded and kept on this device, and a box to jump to a chapter number.
+- **Select** chapters to mark them read or unread, bookmark, download, delete, or keep on the
+  device at once.
+- **Groups and missing chapters.** When a source has a chapter from several groups, reading stays
+  with the group read last, and the reader offers the other copies. Order and hide groups per title;
+  a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
+  in the reader, with a way to look in other sources.
+- **A note of your own**, links to the source's site, sharing, and the cover in full size.
+- **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
+  Many titles can be moved at once, from a source in Browse.
+- **More from AniList.** The score, reviews by readers and the latest forum threads, linked to
+  AniList. Off until switched on under Automation, as it sends names of titles to AniList; even then
+  a title is only looked up when you ask on its page. A clear match is used at once; otherwise you
+  choose, and a wrong match can be corrected. Once a title is linked, the About tab also shows its
+  other names (native, romanised, English and more), a line of facts (year, state, story and art)
+  and, on request, AniList's description and tags and the related and similar titles, each a search
+  in your own sources. What the source says stays; each part says it comes from AniList.
+
+  Other names also help elsewhere: exact search in Browse finds a title a source lists under another
+  name, moving a title looks for its other names where its own finds nothing, and Duplicates finds a
+  title that another one is called on AniList. Names and details are kept for weeks and fetched
+  again in the background, one title every few seconds, sending only AniList numbers. Without
+  AniList everything else works as before.
+- **Calendar.** When the next chapter is likely to come, as on the [Calendar](#calendar) page.
+
+## Reader
+
+![The long strip reader: chapter list on the left, a page of placeholder panels, and the reader's bars](screenshots/reader.webp)
+
+- **Long strip.** The browser scrolls the original images itself, so very tall pages stay smooth.
+  It resumes where you stopped and runs into the next chapter. Zoom with two fingers, a double tap,
+  Ctrl and the wheel, or the keys, without losing the place; go to a page; save or share one; full
+  screen; scroll by itself; and the screen stays on while you read.
+- **Paged reading.** One page or two side by side, right to left or left to right, chosen in the
+  reader and kept per title if you like. Tap a side, swipe or use the arrow keys to turn pages;
+  progress, the next chapter and offline reading work as in the strip.
+
+  ![Paged reading, two pages side by side](screenshots/reader-paged.webp)
+
+- **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
+  the one that comes next.
+- **In the reader's settings:** image quality (original, up to 1080 px wide, up to 540 px wide, or grey
+  at the width of the screen),
+  empty borders cut off on the server, brightness and a warm filter, the background behind the
+  pages, page width and gaps (also per title), when to load the next chapter, bars that hide while
+  scrolling, and a progress bar.
+- The sidebar lists the chapters. Bookmark a chapter, or keep it on the device, from the top bar.
+- The first time the reader opens, a hint shows how to use it.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| `/` | Search the library (in the library) |
+| `n` or right arrow | Next chapter (in paged reading the arrows turn pages, and `n` and `p` change chapters) |
+| `p` or left arrow | Previous chapter |
+| Space or down arrow | Scroll down |
+| `+`, `-`, `0` | Zoom in, out, back (faster and slower while scrolling by itself) |
+| `s` | Scroll by itself, or stop |
+| `c` | Chapters |
+| `g` | Go to a page |
+| `f` | Full screen |
+| `b` | Bookmark the chapter |
+| `?` | All keys of the reader |
+| `Esc` | Leave the reader, back to the title |
+
+## Browse and search
+
+![Browse: the popular list of one source, with titles already in the library marked](screenshots/browse.webp)
+
+- **Popular, latest and filtered** titles of every source. Filters of a source can be saved under
+  a name, and recent searches are remembered on the device.
+- **One search through all sources.** Search is exact unless you ask for all results: exact means
+  the words you typed, whole and in that order.
+- Add a title to the library, or read it first.
+
+![Searching all sources at once: exact matches grouped by source](screenshots/search.webp)
+
+## Sources
+
+![Sources: installed extensions with their language, how many titles use them and where they come from](screenshots/sources.webp)
+
+Add sources without Suwayomi's own page: search everything the repositories offer, by language,
+installed or not, and content warning (remembered on the device), and install with one tap. One
+with sources in many languages asks which to switch on. Installed ones can be switched on and off
+(the same switch as Suwayomi's page), set up where the source has settings, updated, and removed;
+removing one that titles use names how many and offers to move them first.
+
+Repositories are added by their address: extensions are code from other people that runs on the
+server, and Mangarove does not suggest any.
+
+Optionally, Mangarove asks each source now and then whether it still answers, and shows the result
+as a dot (see [Automation](automation.md#checking-sources)).
+
+## Updates
+
+![Updates: new chapters grouped by day and title](screenshots/updates.webp)
+
+New chapters by day, a filter for unread ones, what Suwayomi checks and how often, and a button to
+check for more now.
+
+## History and bookmarks
+
+![History: chapters read today, grouped by title](screenshots/history.webp)
+
+Everything read recently, by day and title, and the chapters you bookmarked.
+
+## Calendar
+
+![Calendar: this week with released and expected chapters, what comes next, and titles that are late](screenshots/calendar.webp)
+
+What came out lately, and when the next chapter of each title is likely to come: estimated from
+earlier releases, as "every Friday" when it is regular, "around 20 December" when it is rough.
+Titles that are late are listed apart. Also on each title's page, and as a
+[calendar feed](automation.md#feeds-and-dashboards).
+
+## Statistics
+
+![Statistics: chapters read this week and month, a chart by day, and charts by time of day and day of the week](screenshots/statistics.webp)
+
+Chapters read by day, week and month, the titles and sources read most, and how many titles were
+finished. Each chart can also be shown as a table. Suwayomi keeps only the last time each chapter
+was read, so rereads are not counted; the page says so.
+
+## Duplicates
+
+![Duplicates: two pairs of titles that are probably the same, each with Compare and Not the same](screenshots/duplicates.webp)
+
+Titles that are probably in the library twice, usually from two sources, are found by name (telling
+apart works by different authors, and by AniList's names when that is on) and compared side by
+side: chapters, gaps, progress, and the same chapter opened from each. Keep one and what was read
+comes along; nothing read becomes unread. Adding a title that is there already says so.
+
+## Downloads
+
+Save chapters to the server, follow the queue (pause, change the order, try again), and free space
+again: delete the read chapters or all of them, for one title or the whole library. With
+[`DOWNLOADS_DIR`](configuration.md#where-mangarove-listens-and-keeps-its-data) it also shows the
+space each title uses and what is left on the disk.
+
+Downloading ahead and cleaning up by themselves are in [Automation](automation.md).
+
+## Settings
+
+![Settings: sections for this device, the reader, the menu, categories, private, automation, feeds, saved data and about](screenshots/settings.webp)
+
+Settings of a device are kept in its cookies, so each phone or computer can have its own:
+
+- The page the app opens on: the library as you left it, one category, Updates or another place.
+- Theme (system, light, dark, black or paper), **E-ink screen** (see
+  [E-readers](e-readers.md#reading-mangarove-on-an-e-ink-screen)), cover size, newest or oldest
+  chapters first, buttons with or without text, blurred covers.
+- Everything the reader offers (see [Reader](#reader)).
+- **Check the connection** (optional): a small line says when Mangarove, Suwayomi or the network is
+  away (or the sign in ended), and what still works; waiting progress is sent once it is back.
+- The menu: order and hide the places in the sidebar. Categories: add, rename, order, delete, make
+  private, and give them an icon.
+
+Other sections hold server settings: [Automation](automation.md), [Feeds](automation.md#feeds-and-dashboards),
+[E-readers](e-readers.md) (Suwayomi's catalogue and KOReader sync),
+and **Saved data**, which exports the settings of the device and of automation as one file and
+leads to [Maintenance](#maintenance).
+
+**First start.** Hints show when Suwayomi cannot be reached (with the address asked), when there are
+no sources or no titles yet, the first time the reader opens, and a warning when Mangarove can tell
+that no login is in front of it.
+
+## Private categories
+
+For a shared screen: titles in a private category stay out of every page, list, feed and message
+until "Show private" in the menu, for this visit or some minutes, with an optional PIN. The server
+leaves them out. It keeps things out of sight and is no protection: Suwayomi itself shows
+everything. "Blur covers" in the menu blurs every cover at once.
+
+## Maintenance
+
+![Maintenance: Suwayomi backups, clearing caches, version, covers, titles that need attention, and errors](screenshots/maintenance.webp)
+
+Upkeep that would otherwise need Suwayomi's own page or the server, under **Settings > Saved
+data**:
+
+- Make a backup of Suwayomi (choosing what goes in) and download it, check a backup file, and
+  restore it after a warning.
+- Clear cached images and the cookies of Suwayomi's built-in browser.
+- See Suwayomi's version and whether a newer one is out.
+- For Mangarove: make covers again (one title's from its page, under Other), the space covers and
+  downloads use, the titles that need attention (source not installed, no chapters, failed in the
+  last check) with Move and Refresh, and the last errors without addresses or tokens.
+
+## More
+
+- **[Offline reading](offline.md):** install it as an app, keep chapters on the device and read them
+  without a connection. Progress is sent when you are back. This needs HTTPS.
+- **[Automation](automation.md):** keep the next chapters downloaded while reading, delete them
+  when done, a limit for what Mangarove downloads by itself, and messages about new chapters by
+  Telegram, notifications on devices and webhooks.
+- **[E-readers](e-readers.md):** read on a Kobo or Kindle with KOReader through Suwayomi's own
+  catalogue, and go on in Mangarove at the same page through KOReader sync.
+- **[Feeds and dashboards](automation.md#feeds-and-dashboards):** an Atom feed, a calendar feed and
+  numbers for dashboards such as Homepage and [Home Assistant](automation.md#home-assistant).
+
+## On a phone
+
+The same site, laid out for a phone, with a bottom bar instead of the sidebar.
+
+<p>
+<img src="screenshots/phone-library.webp" width="195" alt="The library on a phone: three covers in a row, category tabs above and a bottom bar">
+<img src="screenshots/phone-title.webp" width="195" alt="A title's page on a phone: cover, Continue button, tags and the start of the chapter list">
+<img src="screenshots/phone-reader.webp" width="195" alt="The reader on a phone: a page of placeholder panels between the top and bottom bars">
+<img src="screenshots/phone-updates.webp" width="195" alt="Updates on a phone: new chapters of each title as buttons">
+</p>
+
+## Not there yet
+
+Trackers.
