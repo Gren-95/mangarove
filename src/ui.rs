@@ -374,7 +374,6 @@ pub fn out_of_sight(frame: &Frame) -> Html {
     })
 }
 
-/// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
 /// The symbol of each setting of `settings::ALL`, so the list reads at a glance.
 pub fn setting_icon(key: &str) -> Html {
     match key {
@@ -388,25 +387,64 @@ pub fn setting_icon(key: &str) -> Html {
     }
 }
 
+/// The reader's settings in groups: what is changed while reading in sight, the rest folded.
+/// (key, title, settings, folded). Settings that do not apply to the reading mode are hidden by
+/// web/tailwind.css (`data-setting`, `data-group`).
+const READER_GROUPS: [(&str, &str, &[&str], bool); 5] = [
+    ("pages", "Pages", &["mode", "direction", "width", "gap"], false),
+    ("light", "Light", &["brightness", "warm", "readerbg"], false),
+    ("images", "Image quality and loading", &["quality", "trim", "ahead"], true),
+    ("scroll", "Scrolling by itself", &["speed", "autostop"], true),
+    ("screen", "Screen", &["bars", "progress", "awake"], true),
+];
+
+fn group_icon(key: &str) -> Html {
+    match key {
+        "pages" => icon!("files"), "light" => icon!("brightness-high"), "images" => icon!("image"),
+        "scroll" => icon!("speedometer2"), _ => icon!("display"),
+    }
+}
+
+/// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
 pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
     let start = chosen.start.value();
-    let choices = |reader: bool| html! {
-        @for setting in settings::ALL.iter().filter(|s| s.reader == reader) {
-            fieldset class="mt-5" {
-                legend class="setting-legend" { (setting_icon(setting.key)) (setting.label) }
-                div class="choices" {
-                    @for (value, label) in setting.options {
-                        label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
-                    }
+    let field = |setting: &settings::Setting| html! {
+        fieldset class="mt-4" data-setting=(setting.key) {
+            legend class="setting-legend" { (setting_icon(setting.key)) (setting.label) }
+            div class="choices" {
+                @for (value, label) in setting.options {
+                    label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]; span { (label) } }
                 }
             }
-            // In the reader, width and gap can be kept for the title being read.
-            @if let Some((title, own)) = chosen.title.filter(|_| reader_only && setting.key == "gap") {
-                label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                    input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
-                        data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
-                    span { "Width, gap and how pages follow each other only for this title" }
+        }
+    };
+    let choices = |reader: bool| html! {
+        @if !reader {
+            @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
+        } @else {
+            @for (key, title, keys, folded) in READER_GROUPS {
+                @let body = html! {
+                    @for setting in keys.iter().filter_map(|k| settings::ALL.iter().find(|s| s.key == *k)) { (field(setting)) }
+                    // In the reader, how the pages of this title look can be kept for it alone.
+                    @if let Some((title, own)) = chosen.title.filter(|_| reader_only && key == "pages") {
+                        label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                            input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
+                                data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
+                            span { "Keep these for this title only" }
+                        }
+                    }
+                };
+                @if folded {
+                    details class="setting-group" data-group=(key) {
+                        summary { (group_icon(key)) span class="flex-1" { (title) } (icon!("chevron-down")) }
+                        div class="pb-4" { (body) }
+                    }
+                } @else {
+                    div class="setting-group-open" data-group=(key) {
+                        h3 class="setting-group-title" { (group_icon(key)) (title) }
+                        (body)
+                    }
                 }
             }
         }

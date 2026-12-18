@@ -320,6 +320,26 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .setting-help > summary:hover { color: var(--color-fg); }
   .setting-help[open] > summary { color: var(--color-fg); }
   .setting-help > p { margin-top: .25rem; }
+  /* The reader's settings in groups (src/ui.rs READER_GROUPS): two in sight, the rest folded. */
+  .setting-group-title { display: flex; align-items: center; gap: .5rem; margin-top: 1.25rem; font-size: .8125rem; font-weight: 700; color: var(--color-muted); }
+  .setting-group-title > .bi { width: 1rem; height: 1rem; }
+  .setting-group-open + .setting-group-open, .setting-group-open + .setting-group { margin-top: 1.25rem; }
+  .setting-group { border-top: 1px solid var(--color-line); }
+  .setting-group + .setting-group { margin-top: 0; }
+  .setting-group:last-of-type { border-bottom: 1px solid var(--color-line); }
+  .setting-group > summary { display: flex; align-items: center; gap: .5rem; min-height: 3rem; cursor: pointer; list-style: none; font-size: .875rem; font-weight: 600; }
+  .setting-group > summary::-webkit-details-marker { display: none; }
+  .setting-group > summary > .bi:first-child { color: var(--color-highlight); }
+  .setting-group > summary > .bi-chevron-down { color: var(--color-muted); transition: transform .15s; }
+  .setting-group[open] > summary > .bi-chevron-down { transform: rotate(180deg); }
+  .setting-group-open > fieldset:first-of-type { margin-top: .75rem; }
+  /* Only what applies to the reading mode: the direction when turning pages, the gap and scrolling by
+     itself in the long strip. */
+  html[data-mode="strip"] [data-setting="direction"],
+  html:not([data-mode="strip"]) [data-setting="gap"],
+  html:not([data-mode="strip"]) [data-group="scroll"] { display: none; }
+  /* The page width only matters on large screens. */
+  @media (width < 48rem) { [data-setting="width"] { display: none; } }
   /* An unfolding button's arrow points up once open. */
   [data-unfold] > .bi-chevron-down { transition: transform .15s; }
   [data-unfold][aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }

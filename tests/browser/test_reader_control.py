@@ -40,6 +40,7 @@ def bars(g):
 def choose(g, name, value):
     bars(g)
     g.click("[data-open='settings']")
+    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # some are folded
     g.check(f"#settings-form input[name='{name}'][value='{value}']", force=True)
     g.click("#settings [data-close]")
 
@@ -209,6 +210,7 @@ def test(browser):
     bars(g)
     g.click("[data-open='settings']")
     with g.expect_navigation():
+        g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # trim is folded
         g.check("#settings-form input[name='trim'][value='on']", force=True)
     reader_ready(g)
     g.wait_for_function("document.querySelector('.page').complete && document.querySelector('.page').naturalWidth")

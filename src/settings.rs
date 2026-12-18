@@ -30,8 +30,8 @@ pub const ALL: [Setting; 22] = [
     },
     Setting {
         key: "readerbg", default: "theme",
-        label: "Background behind the pages",
-        options: &[("theme", "As the theme"), ("black", "Black"), ("grey", "Grey"), ("white", "White")], reader: true
+        label: "Background",
+        options: &[("theme", "Theme"), ("black", "Black"), ("grey", "Grey"), ("white", "White")], reader: true
     },
     Setting {
         key: "quality", default: "original",
@@ -40,17 +40,17 @@ pub const ALL: [Setting; 22] = [
     },
     Setting {
         key: "mode", default: "strip",
-        label: "How pages follow each other",
+        label: "Reading mode",
         options: &[("strip", "Long strip"), ("single", "One page"), ("double", "Two pages")], reader: true
     },
     Setting {
         key: "direction", default: "rtl",
-        label: "Turning pages, one or two at a time",
+        label: "Direction",
         options: &[("rtl", "Right to left"), ("ltr", "Left to right")], reader: true
     },
     Setting {
         key: "width", default: "normal",
-        label: "Page width on large screens",
+        label: "Page width",
         options: &[("narrow", "Narrow"), ("normal", "Normal"), ("wide", "Wide"), ("full", "Full")], reader: true
     },
     Setting { key: "gap", default: "none", label: "Gap between pages", options: &[("none", "None"), ("small", "Small"), ("large", "Large")], reader: true },
@@ -59,7 +59,7 @@ pub const ALL: [Setting; 22] = [
         label: "Load the next chapter",
         options: &[("early", "Early"), ("late", "Near the end")], reader: true
     },
-    Setting { key: "bars", default: "hide", label: "Reader bars", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")], reader: true },
+    Setting { key: "bars", default: "hide", label: "Bars at the top and bottom", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")], reader: true },
     Setting { key: "covers", default: "medium", label: "Cover size", options: &[("small", "Small"), ("medium", "Medium"), ("large", "Large")], reader: false },
     Setting {
         key: "chapters", default: "new",
@@ -68,12 +68,12 @@ pub const ALL: [Setting; 22] = [
     },
     Setting {
         key: "speed", default: "4",
-        label: "Scrolling by itself, screens a minute",
+        label: "Speed, in screens a minute",
         options: &[("2", "2"), ("4", "4"), ("6", "6"), ("10", "10"), ("16", "16")], reader: true
     },
     Setting {
         key: "autostop", default: "never",
-        label: "When scrolling by itself reaches the end of a chapter",
+        label: "At the end of a chapter",
         options: &[("never", "Go on"), ("chapter", "Stop")], reader: true
     },
     Setting {
@@ -84,21 +84,21 @@ pub const ALL: [Setting; 22] = [
     // Manual: a switch in the menu blurs them for a while, as on a shared screen (`blur_now`).
     Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On"), ("manual", "Switch in the menu")], reader: false },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
-    Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
+    Setting { key: "progress", default: "off", label: "Progress bar", options: &[("off", "Off"), ("on", "On")], reader: true },
     Setting {
         key: "brightness", default: "100",
-        label: "Brightness of the pages",
+        label: "Brightness",
         options: &[("100", "Full"), ("80", "80%"), ("60", "60%"), ("40", "40%")], reader: true
     },
     Setting { key: "warm", default: "off", label: "Warm filter", options: &[("off", "Off"), ("low", "Light"), ("high", "Strong")], reader: true },
     Setting {
         key: "trim", default: "off",
-        label: "Cut off empty borders of pages",
+        label: "Cut off empty borders",
         options: &[("off", "Off"), ("on", "On")], reader: true
     },
     Setting {
         key: "awake", default: "on",
-        label: "Keep the screen on while reading",
+        label: "Keep the screen on",
         options: &[("on", "On"), ("off", "Off")], reader: true
     },
 ];
