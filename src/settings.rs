@@ -14,6 +14,9 @@ pub struct Setting {
     pub reader: bool,
 }
 
+/// The menu's switch for blurring covers by hand (setting "blur", manual).
+pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
+
 pub const ALL: [Setting; 22] = [
     Setting {
         key: "theme", default: "system",
@@ -78,7 +81,8 @@ pub const ALL: [Setting; 22] = [
         label: "Check the connection",
         options: &[("off", "Off"), ("30", "Every 30 seconds"), ("60", "Every minute"), ("300", "Every 5 minutes")], reader: false
     },
-    Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On")], reader: false },
+    // Manual: a switch in the menu blurs them for a while, as on a shared screen (`blur_now`).
+    Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On"), ("manual", "Switch in the menu")], reader: false },
     Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
     Setting { key: "progress", default: "off", label: "Progress bar in the reader", options: &[("off", "Off"), ("on", "On")], reader: true },
     Setting {
@@ -188,6 +192,8 @@ pub struct Settings {
     pub direct: bool,
     /// The warning about a missing login was put away on this device.
     pub open_ok: bool,
+    /// With covers blurred by hand: whether the menu's switch is on now.
+    pub blur_now: bool,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -215,6 +221,7 @@ impl Default for Settings {
             shown: None,
             direct: false,
             open_ok: false,
+            blur_now: false,
         }
     }
 }
@@ -284,6 +291,7 @@ impl Settings {
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
                 "mangarove_open_ok" => settings.open_ok = value == "1",
+                BLUR_NOW_COOKIE => settings.blur_now = value == "on",
                 _ => {}
             }
             if name == LIBRARY_COOKIE {
@@ -320,6 +328,15 @@ impl Settings {
         }
         self.title = Some((id, own.is_some()));
         self
+    }
+
+    /// Whether covers are blurred: always, or by the menu's switch when it is set to manual.
+    pub fn blurs(&self) -> bool {
+        match self.get("blur") {
+            "on" => true,
+            "manual" => self.blur_now,
+            _ => false,
+        }
     }
 
     pub fn get(&self, key: &str) -> &'static str {

@@ -134,7 +134,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -287,7 +287,8 @@ fn privacy_switches(frame: &Frame) -> Html {
                 button class=(item) data-open="show-private" title="Show private categories" { (icon!("eye")) "Show private" }
             }
         }
-        button class=(item) data-blur-switch aria-pressed=(frame.settings.get("blur") == "on") title="Blur every cover, or show them again" {
+        // Only when blurring is set to be done by hand (Settings, Blur covers).
+        button class=(item) data-blur-switch aria-pressed=(frame.settings.blur_now) hidden[frame.settings.get("blur") != "manual"] title="Blur every cover, or show them again" {
             span class="blur-mark" { (icon!("eye-slash")) } "Blur covers"
         }
     }

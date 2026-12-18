@@ -219,13 +219,26 @@ for (const [key, name] of [["theme", "theme"], ["readerbg", "readerBg"]]) {
 }
 
 /* ---- a shared screen: blurred covers, and private categories out of sight ---- */
+// Blur covers: off, on, or by the menu's switch ("manual"), which is only in the menu then.
+function showBlur() {
+  const mode = document.cookie.match(/mangarove_blur=([a-z]+)/)?.[1] ?? "off";
+  const now = /mangarove_blurnow=on/.test(document.cookie);
+  const root = document.documentElement;
+  root.dataset.blurMode = mode;
+  root.dataset.blur = mode === "on" || (mode === "manual" && now) ? "on" : "off";
+  for (const button of document.querySelectorAll("[data-blur-switch]")) {
+    button.hidden = mode !== "manual";
+    button.setAttribute("aria-pressed", String(now));
+  }
+}
+addEventListener("setting", ({ detail }) => { if (detail === "blur") showBlur(); });
 const privacy = (body) => fetch("/api/privacy", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 document.addEventListener("click", async (e) => {
   const blur = e.target.closest("[data-blur-switch]");
   if (blur) {
     const on = blur.getAttribute("aria-pressed") !== "true";
-    saveSetting("blur", on ? "on" : "off");
-    for (const button of document.querySelectorAll("[data-blur-switch]")) button.setAttribute("aria-pressed", String(on));
+    keep("blurnow", on ? "on" : "");
+    showBlur();
     return;
   }
   if (e.target.closest("[data-privacy='hide']")) {

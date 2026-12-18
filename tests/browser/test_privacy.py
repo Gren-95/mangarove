@@ -128,12 +128,29 @@ def test(browser):
     shown = [c for c in g.context.cookies() if c["name"] == "mangarove_shown"]
     ok("the right PIN shows them, for 15 minutes", len(title_names(g)) == LIBRARY_SIZE and shown and 800 < shown[0]["expires"] - time.time() < 1000, shown)
 
-    # Blurred covers, on any page
+    # Blurred covers: off, always, or by a switch in the menu
+    cover_filter = "getComputedStyle(document.querySelector('.card img')).filter"
+    ok("covers are not blurred at first, and the menu has no switch for it", g.evaluate(cover_filter) == "none" and g.locator("aside [data-blur-switch]").is_hidden())
+    g.goto(APP + "/settings")
+    g.locator("label:has(input[name=blur][value=on])").click()
+    g.goto(APP + "/")
+    ok("On blurs every cover, still without a switch", "blur" in g.evaluate(cover_filter) and g.locator("aside [data-blur-switch]").is_hidden())
+    g.goto(APP + "/settings")
+    g.locator("label:has(input[name=blur][value=manual])").click()
+    ok("Switch in the menu puts the switch in the menu at once", g.locator("aside [data-blur-switch]").is_visible())
+    g.goto(APP + "/")
+    ok("and leaves covers clear until it is used", g.evaluate(cover_filter) == "none")
     g.click("aside [data-blur-switch]")
-    blur = g.evaluate("getComputedStyle(document.querySelector('.card img')).filter")
-    ok("Blur covers blurs them at once, and is kept", "blur" in blur and cookie(g, "blur") == "on", blur)
+    blur = g.evaluate(cover_filter)
+    ok("the switch blurs them at once, and is kept", "blur" in blur and cookie(g, "blurnow") == "on" and cookie(g, "blur") == "manual", blur)
+    g.reload()
+    ok("also on the next page", "blur" in g.evaluate(cover_filter) and g.get_attribute("aside [data-blur-switch]", "aria-pressed") == "true")
     g.click("aside [data-blur-switch]")
-    ok("and the switch turns it off", g.evaluate("getComputedStyle(document.querySelector('.card img')).filter") == "none")
+    ok("and turns it off", g.evaluate(cover_filter) == "none")
+    g.goto(APP + "/settings")
+    g.locator("label:has(input[name=blur][value=off])").click()
+    g.goto(APP + "/")
+    ok("Off takes the switch away again", g.locator("aside [data-blur-switch]").is_hidden() and g.evaluate(cover_filter) == "none")
 
     # Back as it was, then too many wrong PINs
     ok("no PIN again", g.evaluate(SEND, ["/api/privacy", {"op": "pin", "pin": ""}]) == 204)
