@@ -1,35 +1,35 @@
 {
- "release": "0.20.0",
+ "release": "0.21.0",
  "figures": {
   "chromium": {
-   "scripts_kb": 39.9,
-   "styles_kb": 10.6,
+   "scripts_kb": 40.5,
+   "styles_kb": 10.8,
+   "library_ms": 1,
+   "title_ms": 17,
+   "reader_ms": 1,
+   "updates_ms": 1,
+   "stats_ms": 1,
+   "library_requests": 7,
+   "slow_frames_pct": 0.0,
+   "memory_peak_mb": 120,
+   "big_library_kb": 20.6,
+   "big_library_raw_kb": 756.0,
+   "big_library_ms": 10
+  },
+  "firefox": {
+   "scripts_kb": 40.5,
+   "styles_kb": 10.8,
    "library_ms": 1,
    "title_ms": 19,
    "reader_ms": 2,
    "updates_ms": 1,
    "stats_ms": 1,
-   "library_requests": 7,
-   "slow_frames_pct": 0.0,
-   "memory_peak_mb": 111,
-   "big_library_kb": 20.6,
-   "big_library_raw_kb": 756.0,
-   "big_library_ms": 12
-  },
-  "firefox": {
-   "scripts_kb": 39.9,
-   "styles_kb": 10.6,
-   "library_ms": 1,
-   "title_ms": 16,
-   "reader_ms": 2,
-   "updates_ms": 1,
-   "stats_ms": 1,
    "library_requests": 9,
    "slow_frames_pct": 0.0,
-   "memory_peak_mb": 117,
+   "memory_peak_mb": 120,
    "big_library_kb": 20.6,
    "big_library_raw_kb": 756.0,
-   "big_library_ms": 10
+   "big_library_ms": 11
   }
  }
 }

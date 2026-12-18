@@ -1,5 +1,46 @@
 # Changes
 
+## 0.21.0
+
+- **Sources without Suwayomi's own page:** Browse > Add sources lists everything your repositories
+  offer, searched and filtered on the server (language, installed, content warnings), and installs
+  with one tap, saying why when it fails; for an extension with many languages it asks which to
+  switch on. Manage lists installed extensions by how many titles use them, switches sources on and
+  off as Suwayomi's own page does, opens a source's settings, and warns before removing one your
+  titles use, offering to move them first. Repositories are added by address after a word on what
+  extensions are; Mangarove suggests none.
+- **Maintenance** (Settings > Saved data): back up Suwayomi with the parts you choose and download
+  it, check a backup file, and restore one after a clear warning; clear cached images and the built
+  in browser's cookies; see Suwayomi's version and whether a newer one exists; make covers again,
+  for all titles or one (New cover on its page); titles that need attention, with Move and
+  Refresh; and the last errors, without addresses or keys.
+- **More from AniList** (when linked and switched on): other names of a title, a line of facts
+  (year, status, story and art), AniList's description and tags in a fold, and related and
+  similar titles, each searched in your own sources. Other names also find titles in Browse,
+  when moving titles to another source, and among duplicates. Fetched slowly in the background and
+  kept for weeks; everything still works when AniList is down.
+- **Home Assistant example:** a package with sensors from the status address, a phone notification
+  with a "Read now" button and a lamp for one category from webhooks, and a dashboard card. See the
+  README.
+- **Speed budget:** a test with limits on the size of scripts and styles, the time to build pages,
+  requests per page, a library of 2,000 titles, scrolling very tall pages and the server's memory;
+  each figure is printed next to the last release's. The status page also shows the server's peak
+  memory.
+- **Security review fixes:**
+  - **Private titles:** a private title read to its end is no longer named in webhooks, and the
+    reader's error page and the move page no longer name one. Private categories can no longer be
+    deleted, renamed or emptied while hidden, which showed their titles without the PIN, and
+    Settings leaves them out.
+  - **Addresses:** push and webhook addresses are read as the HTTP client reads them.
+  - **Pictures:** pictures from Suwayomi are capped at 64 MB, and only real image types are served
+    as pictures.
+  - **Files:** files in `DATA_DIR` are readable by Mangarove only.
+  - **Discord:** Discord webhooks never ping everyone.
+  - **AniList:** looking a title up on AniList needs a POST from this site.
+  - **Headers:** stricter browser headers.
+  - **Errors:** a broken picture ends one request, not the server.
+  - **Reporting:** `SECURITY.md` says how to report a problem privately.
+
 ## 0.20.0
 
 - **Notifications without Telegram:** new chapters as a notification on a phone or computer, also
