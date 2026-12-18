@@ -8,6 +8,11 @@ Mangarove is a small Rust server that sends finished HTML, with a few KB of Java
 keeps doing the hard part: sources, library, progress and downloads. Mangarove only talks to its API, so
 you can use it next to any other Suwayomi client.
 
+**One reader.** Mangarove is made for one person. Suwayomi keeps one library and one record of what
+was read, so everyone who opens the same Mangarove shares them. Mangarove does not build accounts on
+top of that: it would mean keeping a second copy of everything Suwayomi already does well. For several
+people, run one Suwayomi and one Mangarove for each.
+
 ## Features
 
 - **Long strip reader.** The browser scrolls the original images itself, so very tall pages stay
