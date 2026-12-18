@@ -134,13 +134,14 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
                 // The browser's bar follows the theme; System follows the device.
                 @match settings.get("theme") {
                     "light" => { meta name="theme-color" content="#f5f4ef"; },
+                    "paper" => { meta name="theme-color" content="#ffffff"; },
                     "black" => { meta name="theme-color" content="#000000"; },
                     "dark" => { meta name="theme-color" content="#171a27"; },
                     _ => {

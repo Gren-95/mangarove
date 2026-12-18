@@ -57,6 +57,7 @@ backups.
 | [Reverse proxy](docs/reverse-proxy.md) | Why a login in front is needed, and how: Caddy, nginx, Traefik, Authelia, Authentik |
 | [Configuration](docs/configuration.md) | Every environment variable, its default and an example |
 | [Features](docs/features.md) | Each part of the site, with screenshots, and the reader's keys |
+| [E-readers](docs/e-readers.md) | Kobo or Kindle with KOReader: Suwayomi's catalogue and KOReader sync, the proxy, limits, and an e-ink setting |
 | [Offline reading](docs/offline.md) | Installing the app, keeping chapters, notifications, and what browsers limit |
 | [Automation](docs/automation.md) | Downloading ahead, cleaning up, Telegram, notifications, webhooks, feeds, Home Assistant |
 | [Troubleshooting](docs/troubleshooting.md) | Suwayomi not answering, failing sources, missing covers, an app that does not update |

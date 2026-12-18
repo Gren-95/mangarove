@@ -14,6 +14,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let (config, categories) = (app.automation.config().await, app.api.categories().await?);
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
+    let ereader = app.api.ereader().await.ok();
     let link = |id: &str, label: &str| html! { a class=(CHIP) href={ "#" (id) } { (label) } };
     let site = if app.public_url.is_empty() {
         asked_site(&headers)
@@ -39,7 +40,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("ereaders", "E-readers")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             section id="menu" class="settings-section" {
@@ -81,6 +82,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     button class={ (BUTTON) " mt-4 border border-line" } data-feed-key="new" { (icon!("plus-lg")) "Make an address" }
                 }
             }
+            (crate::pages::ereader::ereader_section(&site, ereader.as_ref()))
             section id="data" class="settings-section" {
                 h2 { "Saved data" }
                 @for text in crate::store::notices() {

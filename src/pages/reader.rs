@@ -27,9 +27,17 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Html), Failure> {
-    let manga = app.api.manga(app.api.manga_id_of(id).await?).await?;
+    let mut manga = app.api.manga(app.api.manga_id_of(id).await?).await?;
+    let index = manga.chapters.nodes.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
+    // Where KOReader is, when Suwayomi shares progress with it: Suwayomi applies its own rules.
+    let koreader = match crate::pages::ereader::kosync_on(app).await {
+        true => app.api.kosync_pull(id, manga.chapters.nodes[index].last_page_read).await.inspect_err(|e| eprintln!("KOReader sync of chapter {id}: {e}")).ok().flatten(),
+        false => None,
+    };
+    if let Some(Pulled::Taken(page)) = koreader {
+        manga.chapters.nodes[index].last_page_read = page;
+    }
     let list = &manga.chapters.nodes;
-    let index = list.iter().position(|c| c.id == id).ok_or("No such chapter".to_string())?;
     let count = app.pages.count(id).await?;
     let sizes = app.pages.sizes(id, count);
     let groups = Groups::for_title(&manga);
@@ -39,7 +47,7 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Htm
     let copies: Vec<(i64, &str)> = groups.copies(list, index).into_iter().filter(|i| *i != index).map(|i| (list[i].id, groups::group(&list[i]))).collect();
     let gap = next.and_then(|n| groups::between(list[index].chapter_number, list[n].chapter_number))
         .map(|(first, last)| groups::Gap { after: index, first, last }.text());
-    let html = part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap });
+    let html = part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap, koreader: koreader.as_ref() });
     Ok((manga, html))
 }
 
@@ -149,6 +157,8 @@ pub struct ImageQuery {
     q: quality::Quality,
     /// 1: without empty borders.
     t: Option<u8>,
+    /// Width of the device's screen in pixels, for grey pages.
+    w: Option<u32>,
 }
 
 pub async fn image(
@@ -161,7 +171,7 @@ pub async fn image(
         return StatusCode::NOT_FOUND.into_response();
     }
     match app.pages.fetch(query.c, manga, order, page).await {
-        Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q, query.t == Some(1)).await {
+        Ok((mime, bytes)) => match app.pages.shrink(bytes.clone(), query.q, query.t == Some(1), query.w).await {
             Some(small) => picture("image/jpeg", PAGE_CACHE, small.into()),
             None => picture(&mime, PAGE_CACHE, bytes.into()),
         },
@@ -361,6 +371,8 @@ const KEYS: [(&[&str], &str); 12] = [
 pub struct Around<'a> {
     pub copies: &'a [(i64, &'a str)],
     pub gap: Option<String>,
+    /// What the KOReader sync server said about this chapter.
+    pub koreader: Option<&'a Pulled>,
 }
 
 fn group_name(group: &str) -> &str {
@@ -378,7 +390,22 @@ pub fn part_html(
     let start = if chapter.is_read { 0 } else { chapter.last_page_read.clamp(0, sizes.len() as i64 - 1) as usize };
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
-            data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
+            data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked]
+            data-synced[matches!(around.koreader, Some(Pulled::Taken(_)))] {
+            // KOReader read on elsewhere: say so, or ask where to go on when Suwayomi leaves it to the reader.
+            @match around.koreader {
+                Some(Pulled::Taken(_)) if !chapter.is_read => { p class="ko-note" role="status" data-ko-taken hidden { "Going on at page " (start + 1) ", where KOReader is." } },
+                Some(Pulled::Asked { device, page }) if (*page as usize) < sizes.len() && *page != start as i64 => {
+                    div class="ko-note" role="alert" data-ko-page=(page) hidden {
+                        p { (device) " is at page " (page + 1) ". Go there?" }
+                        div class="flex gap-2" {
+                            button type="button" class=(PRIMARY) data-ko="go" { "Go there" }
+                            button type="button" class={ (BUTTON) " border border-line" } data-ko="stay" { "Stay here" }
+                        }
+                    }
+                },
+                _ => {},
+            }
             h2 class={ "pt-20 text-center text-sm text-muted" @if around.copies.is_empty() { " pb-6" } } {
                 (chapter.name)
                 @if !around.copies.is_empty() { " · " (group_name(groups::group(chapter))) }

@@ -51,11 +51,15 @@ Every variable is optional. Most setups only need `SUWAYOMI_URL` and `LISTEN`.
 | Variable | Default | Example |
 |---|---|---|
 | `PUBLIC_URL` | empty | `https://manga.example.com` |
+| `SUWAYOMI_PUBLIC_URL` | empty | `https://suwayomi.example.com` |
 | `TZ` | `UTC` | `Europe/Berlin` |
 
 - **`PUBLIC_URL`** is the address of this site. It is used for links in Telegram messages and
   webhooks, as the sender's address for notifications, and when [moving to a new
   address](install.md#moving-to-a-new-address).
+- **`SUWAYOMI_PUBLIC_URL`** is where e-readers reach Suwayomi, when it has an address of its own.
+  Settings > E-readers shows Suwayomi's catalogue on it. Empty: on this site's address, where the
+  proxy sends Suwayomi's paths to it. See [E-readers](e-readers.md).
 - **`TZ`** is the time zone for the Updates page, the calendar and the do not disturb hours.
 
 ## Telegram

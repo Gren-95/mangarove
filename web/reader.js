@@ -32,7 +32,7 @@ addEventListener("setting", ({ detail }) => {
 });
 
 /* ---- loading pages: one after another, so the page being read always comes first ---- */
-const withQuality = (src) => `${src}${setting("quality") === "original" ? "" : `&q=${setting("quality")}`}${setting("trim") === "on" ? "&t=1" : ""}`;
+const withQuality = (src) => `${src}${pageQuery()}`; // web/offline.js
 let loading = false;
 function pump() {
   if (loading) return;
@@ -238,6 +238,7 @@ function locate() {
       if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
     }
     showKept();
+    showKoreader();
     $("mark").toggleAttribute("data-marked", "marked" in part.dataset);
     for (const list of [$("toc"), $("drawer-toc")]) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
@@ -291,6 +292,8 @@ strip.addEventListener("click", (e) => {
     flush(true);
     return location.replace(link.href);
   }
+  const note = e.target.closest(".ko-note");
+  if (note) return koreaderChoice(note, e.target.closest("[data-ko]"));
   const button = e.target.closest("button");
   const box = e.target.closest(".page-failed");
   if (button && box) return "retryAll" in button.dataset ? retryAll() : retry(box);
@@ -521,7 +524,7 @@ function zoomStep(step, x, y) {
   if (next !== undefined) setZoom(next, x, y);
 }
 strip.addEventListener("dblclick", (e) => {
-  if (e.target.closest(".page-failed")) return;
+  if (e.target.closest(".page-failed, .ko-note")) return;
   setZoom(zoom > 1 ? 1 : 2, e.clientX, e.clientY);
 });
 addEventListener("wheel", (e) => {
@@ -597,12 +600,35 @@ $("jump").addEventListener("submit", (e) => {
   if (!wanted) return;
   const number = Math.min(shownPages().length, Math.max(1, wanted)) - 1;
   $("page").close();
+  jumpTo(shownPages()[number]);
+});
+function jumpTo(target) {
   moved = true;
-  jumpHold = shownPages()[number];
+  jumpHold = target;
   jumpHold.classList.add("urgent");
   pump();
   scrollTo(scrollX, scrollY + jumpHold.getBoundingClientRect().top);
-});
+}
+/* ---- KOReader: Suwayomi asks which page counts, or says it went on where KOReader is ---- */
+// Only the chapter being read shows its note; one that only tells goes away by itself.
+function showKoreader() {
+  for (const note of strip.querySelectorAll(".ko-note")) {
+    const isShown = note.closest(".part") === part && !("seen" in note.dataset);
+    note.hidden = !isShown;
+    if (isShown && "koTaken" in note.dataset) {
+      note.dataset.seen = "";
+      setTimeout(() => { note.hidden = true; }, 6000);
+    }
+  }
+}
+function koreaderChoice(note, button) {
+  if (!button) return;
+  note.dataset.seen = "";
+  note.hidden = true;
+  if (button.dataset.ko !== "go") return;
+  const pages = note.closest(".part").querySelectorAll(".page, .page-failed");
+  jumpTo(pages[Math.min(+note.dataset.koPage, pages.length - 1)]);
+}
 new ResizeObserver(() => { if (jumpHold) scrollTo(scrollX, scrollY + jumpHold.getBoundingClientRect().top); }).observe(strip);
 for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, () => { jumpHold = null; }, { passive: true, capture: true });
 async function pageAction(use) {
@@ -674,7 +700,7 @@ const offlineProgress = unsent.read()[first.dataset.id];
 let start = offlineProgress && !offlineProgress.read ? offlineProgress.page : +first.dataset.start;
 // The exact place, unless the server knows of a later page because reading went on elsewhere.
 const kept = places.read()[first.dataset.id];
-const isKept = !!kept && kept.page >= start && kept.page < firstPages().length;
+const isKept = !!kept && !("synced" in first.dataset) && kept.page >= start && kept.page < firstPages().length;
 if (isKept) start = kept.page;
 start = Math.min(start, firstPages().length - 1);
 for (const image of [...firstPages()].slice(start, start + 2)) image.classList.add("urgent");

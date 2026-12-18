@@ -191,6 +191,7 @@ async fn main() {
         .merge(pages::downloads::routes())
         .merge(pages::system::routes())
         .merge(pages::settings::routes())
+        .merge(pages::ereader::routes())
         .merge(pages::feeds::routes())
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())

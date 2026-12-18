@@ -92,7 +92,8 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
 
 - **Preloading.** The server pulls the next 5 chapters into Suwayomi's cache. Your device only loads
   the one that comes next.
-- **In the reader's settings:** image quality (original, up to 1080 px wide, or up to 540 px wide),
+- **In the reader's settings:** image quality (original, up to 1080 px wide, up to 540 px wide, or grey
+  at the width of the screen),
   empty borders cut off on the server, brightness and a warm filter, the background behind the
   pages, page width and gaps (also per title), when to load the next chapter, bars that hide while
   scrolling, and a progress bar.
@@ -199,8 +200,9 @@ Downloading ahead and cleaning up by themselves are in [Automation](automation.m
 Settings of a device are kept in its cookies, so each phone or computer can have its own:
 
 - The page the app opens on: the library as you left it, one category, Updates or another place.
-- Theme (system, light, dark or black), cover size, newest or oldest chapters first, buttons with or
-  without text, blurred covers.
+- Theme (system, light, dark, black or paper), **E-ink screen** (see
+  [E-readers](e-readers.md#reading-mangarove-on-an-e-ink-screen)), cover size, newest or oldest
+  chapters first, buttons with or without text, blurred covers.
 - Everything the reader offers (see [Reader](#reader)).
 - **Check the connection** (optional): a small line says when Mangarove, Suwayomi or the network is
   away (or the sign in ended), and what still works; waiting progress is sent once it is back.
@@ -208,6 +210,7 @@ Settings of a device are kept in its cookies, so each phone or computer can have
   private, and give them an icon.
 
 Other sections hold server settings: [Automation](automation.md), [Feeds](automation.md#feeds-and-dashboards),
+[E-readers](e-readers.md) (Suwayomi's catalogue and KOReader sync),
 and **Saved data**, which exports the settings of the device and of automation as one file and
 leads to [Maintenance](#maintenance).
 
@@ -244,6 +247,8 @@ data**:
 - **[Automation](automation.md):** keep the next chapters downloaded while reading, delete them
   when done, a limit for what Mangarove downloads by itself, and messages about new chapters by
   Telegram, notifications on devices and webhooks.
+- **[E-readers](e-readers.md):** read on a Kobo or Kindle with KOReader through Suwayomi's own
+  catalogue, and go on in Mangarove at the same page through KOReader sync.
 - **[Feeds and dashboards](automation.md#feeds-and-dashboards):** an Atom feed, a calendar feed and
   numbers for dashboards such as Homepage and [Home Assistant](automation.md#home-assistant).
 

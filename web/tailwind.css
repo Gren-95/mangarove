@@ -45,6 +45,13 @@ html[data-theme="black"] {
   --color-canvas: #000000; --color-surface: #0e0f14; --color-raised: #1c1e27; --color-line: #262833;
   --color-fg: #ecebf1; --color-muted: #9da2b8; --color-brand: #f2cf5b; --color-highlight: #f2cf5b; --color-on-brand: #000000;
 }
+/* Black on white, for e-ink screens and paper-like reading: no greys that e-ink turns muddy, and
+   lines that stay sharp. */
+html[data-theme="paper"] {
+  --color-canvas: #ffffff; --color-surface: #ffffff; --color-raised: #e4e4e4; --color-line: #000000;
+  --color-fg: #000000; --color-muted: #333333; --color-brand: #000000; --color-highlight: #000000; --color-on-brand: #ffffff; --color-series: #000000;
+  color-scheme: light;
+}
 
 /* The reader's own background, when chosen. */
 html[data-reader-bg="black"] body:has(#strip) { background: #000; }
@@ -197,6 +204,10 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-raised); font-size: .875rem; }
   kbd { font: inherit; font-weight: 600; }
 
+  /* Where KOReader is, over the pages until answered. */
+  .ko-note { position: fixed; inset: auto .75rem calc(4.75rem + env(safe-area-inset-bottom)); z-index: 26; display: grid; justify-items: center; gap: .75rem;
+    max-width: 26rem; margin-inline: auto; padding: .875rem 1rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface);
+    text-align: center; font-size: .875rem; box-shadow: 0 4px 16px rgb(0 0 0 / .4); }
   .page { display: block; width: 100%; height: auto; }
   .page.unsized { min-height: 100vh; background: var(--color-surface); }
   .page-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem;
@@ -353,3 +364,12 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 [data-blur="on"] .cover { overflow: hidden; }
 [data-blur-switch][aria-pressed="true"] .blur-mark { color: var(--color-highlight); }
 .if-saved:not([data-saved] *), [data-saved] .unless-saved { display: none; }
+/* An e-ink screen: nothing moves, as every change is a slow redraw that leaves ghosts, and
+   everything to tap is larger. Outside the layers, so it wins over the sizes in the HTML. */
+html[data-eink="on"] { scroll-behavior: auto; }
+html[data-eink="on"] *, html[data-eink="on"] *::before, html[data-eink="on"] *::after {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important; box-shadow: none !important; }
+html[data-eink="on"] dialog::backdrop { background: rgb(0 0 0 / .4); }
+html[data-eink="on"] :is(.min-h-11, .choices span, .side-link, .tree-toggle, .cycle) { min-height: 3.5rem; }
+html[data-eink="on"] :is(.min-w-11, .tree-toggle) { min-width: 3.5rem; }
+html[data-eink="on"] .choices input:checked + span { outline: 2px solid var(--color-fg); }

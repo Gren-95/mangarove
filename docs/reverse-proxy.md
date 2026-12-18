@@ -14,6 +14,8 @@ does three jobs:
    over HTTPS.
 3. **Lets `/feed/` through without the login**, if you use feeds, the status address or Home
    Assistant. Those addresses carry their own long secret key and only read.
+   For e-readers, `/api/opds/` and `/api/v1/` can also go straight to Suwayomi, which then asks for
+   its own login: see [E-readers](e-readers.md).
 
 Give Mangarove its own host name, such as `manga.example.com`. It cannot live under a path such as
 `example.com/manga`.
