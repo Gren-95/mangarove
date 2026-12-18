@@ -1,5 +1,11 @@
 # Changes
 
+## 0.16.6
+
+- **Reader:** tapping the page count opens a drawer with the chapters, newest at the top, opened at
+  the one you are reading. Page in the drawer (or `g`) goes to, saves or shares a page; `c` opens
+  the drawer.
+
 ## 0.16.5
 
 - **Simpler on phones:** the library's filters open from one Filters button that counts the ones on;
