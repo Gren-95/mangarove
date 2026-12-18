@@ -31,9 +31,7 @@ fn site(app: &App, headers: &HeaderMap) -> String {
     if !app.public_url.is_empty() {
         return app.public_url.clone();
     }
-    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("localhost");
-    let scheme = headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()).unwrap_or("http");
-    format!("{scheme}://{host}")
+    asked_site(headers)
 }
 
 #[derive(Deserialize)]
