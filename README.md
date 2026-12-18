@@ -35,6 +35,10 @@ people, run one Suwayomi and one Mangarove for each.
   with the group read last, and the reader offers the other copies. Order and hide groups per title;
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
+- **Discussion from AniList.** The score, reviews by readers and the latest forum threads on the
+  page of a title, linked to AniList. Off until switched on under Automation, as it sends names of
+  titles to AniList; even then a title is only looked up when you ask on its page. A clear match
+  is used at once; otherwise you choose, and a wrong match can be corrected.
 - **Updates.** New chapters by day, and a button to check for more.
 - **Calendar.** What came out lately, and when the next chapter of each title is likely to come:
   estimated from earlier releases, as "every Friday" when it is regular, "around 20 December"

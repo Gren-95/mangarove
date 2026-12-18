@@ -174,6 +174,15 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                     }
                     p class="mt-2 text-sm text-muted" { "One source at a time, for the first page of its popular list. The result shows as a dot next to each source." }
                 }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Other sites" }
+                fieldset class="mt-4" {
+                    legend class=(heading) { "Discussion from AniList on the page of a title" }
+                    div class="choices" { (choice("anilist", "", "Off", !config.anilist)) (choice("anilist", "1", "On", config.anilist)) }
+                    p class="mt-2 text-sm text-muted" {
+                        "Shows the score, reviews and forum threads from AniList. When you look a title up there, its name is sent to AniList, another company; "
+                        "after that only its AniList number. No account is needed."
+                    }
+                }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Telegram" }
                 @if let Some(why) = telegram.refused() {
                     p id="telegram-refused" role="alert" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {

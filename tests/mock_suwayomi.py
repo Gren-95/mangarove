@@ -162,6 +162,37 @@ HOOKS = []  # what webhooks sent to /__hook/...
 # (has a webhook), 123:busy (another program reads it), 123:blocked (messages are refused).
 TELEGRAM = {"updates": [], "sent": [], "next": 1, "blocked": False}
 BOT_TOKENS = ("123:good", "123:hooked", "123:busy", "123:blocked")
+# A stand-in for AniList at /anilist: the title of LONG_STRIP has one clear match, that of MIXED
+# three loose ones, "Correct Name" one, anything else none. GET /__anilist lists the searches.
+ANILIST = {"searches": [], "down": False}
+
+
+def anilist(query, variables):
+    def media(mid, romaji, english=None):
+        return {"id": mid, "title": {"romaji": romaji, "english": english, "native": None}, "synonyms": [], "startDate": {"year": 2015}, "format": "MANGA", "chapters": 40}
+    if "media(search" in query:
+        name = variables.get("s", "")
+        ANILIST["searches"].append(name)
+        titles = {m["id"]: m["title"] for m in STATE["mangas"].values()}
+        if name == titles[LONG_STRIP]:
+            found = [media(5001, name), media(5002, name + " Side Stories")]
+        elif name == titles[MIXED]:
+            found = [media(5101, name + " Side Story"), media(5102, "The " + name, "Its English Name"), media(5103, "Another Story")]
+        elif name == "Correct Name":
+            found = [media(5200, "Correct Name")]
+        else:
+            found = []
+        return {"data": {"Page": {"media": found}}}
+    if "Media(id" in query:
+        mid = variables["id"]
+        return {"data": {
+            "Media": {"id": mid, "siteUrl": f"https://anilist.co/manga/{mid}", "averageScore": 88, "popularity": 1234, "reviews": {"nodes": [
+                {"summary": f"A review of {mid} & more <b>", "score": 90, "rating": 10, "ratingAmount": 12, "siteUrl": f"https://anilist.co/review/{mid}1", "user": {"name": "reader1"}},
+                {"summary": "Too slow for me", "score": 40, "rating": 2, "ratingAmount": 9, "siteUrl": f"https://anilist.co/review/{mid}2", "user": {"name": "reader2"}}]}},
+            "Page": {"threads": [
+                {"title": f"Chapter 40 Discussion ({mid})", "replyCount": 7, "siteUrl": f"https://anilist.co/forum/thread/{mid}1", "repliedAt": int(time.time()) - 2 * DAY, "createdAt": 1},
+                {"title": "Where to start?", "replyCount": 1, "siteUrl": f"https://anilist.co/forum/thread/{mid}2", "repliedAt": None, "createdAt": int(time.time())}]}}}
+    return {"errors": [{"message": "Unknown query"}]}
 
 
 def telegram(token, method, body):
@@ -564,6 +595,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global STATE
+        if self.path == "/anilist":
+            request = self.body()
+            if ANILIST["down"]:
+                return self.send(500, {"errors": [{"message": "Internal Server Error"}]})
+            return self.send(200, anilist(request.get("query", ""), request.get("variables") or {}))
+        if self.path == "/__anilist":
+            ANILIST["down"] = bool(self.body().get("down"))
+            return self.send(200, ANILIST)
         found = re.match(r"/telegram/bot([^/]+)/(\w+)", self.path)
         if found:
             code, reply = telegram(found.group(1), found.group(2), self.body())
@@ -594,6 +633,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__reset":
             HOOKS.clear()
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
+            ANILIST.update({"searches": [], "down": False})
             self.body()
             with LOCK:
                 STATE = build()
@@ -658,6 +698,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, HOOKS)
         if self.path == "/__telegram":
             return self.send(200, TELEGRAM)
+        if self.path == "/__anilist":
+            return self.send(200, ANILIST)
         if self.path == "/__log":
             with LOCK:
                 return self.send(200, STATE["log"])

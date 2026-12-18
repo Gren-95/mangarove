@@ -7,7 +7,7 @@ use crate::library::View;
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use axum::{
-    extract::{Path, RawQuery, State},
+    extract::{Path, Query, RawQuery, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -27,6 +27,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/chapters", post(chapters))
         .route("/api/note", post(set_note))
         .route("/api/groups", post(set_groups))
+        .route("/m/{id}/anilist", get(discussion))
+        .route("/api/anilist", post(set_anilist))
         .route("/r/{id}/source", get(chapter_at_source))
         .route("/cover/{id}/full", get(full_cover))
 }
@@ -68,6 +70,177 @@ pub async fn set_groups(State(app): Shared, headers: HeaderMap, Json(body): Json
     };
     app.forget(); // unread counts leave hidden groups out
     outcome(result)
+}
+
+#[derive(Deserialize)]
+pub struct Look {
+    /// Look the title up now.
+    #[serde(default, deserialize_with = "crate::library::flag")]
+    find: bool,
+    /// Another name to look for.
+    #[serde(default)]
+    q: String,
+    /// Show the choices even when one is clear: the link was wrong.
+    #[serde(default, deserialize_with = "crate::library::flag")]
+    choose: bool,
+}
+
+/// The discussion section of a title, fetched by web/title.js so AniList never holds the page up.
+pub async fn discussion(State(app): Shared, settings: Settings, Path(id): Path<i64>, Query(look): Query<Look>) -> Result<Response, Failure> {
+    if app.privacy(&settings).await.hides(id) || !app.automation.config().await.anilist {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let manga = app.api.manga(id).await?;
+    let html = match (crate::anilist::linked(&manga.meta), look.find) {
+        (Some(anilist), false) if anilist > 0 => match app.anilist.details(anilist).await {
+            Ok(details) => discussion_html(&Discussion::Found(details)),
+            Err(cause) => down(&cause),
+        },
+        (Some(0), false) => discussion_html(&Discussion::NotThere),
+        (_, true) => {
+            let name = if look.q.trim().is_empty() { manga.title.clone() } else { look.q.trim().chars().take(200).collect() };
+            match app.anilist.search(&name).await {
+                // Clear enough to use at once; it can still be changed.
+                Ok(found) => match crate::anilist::clear_match(&name, &found).filter(|_| look.q.trim().is_empty() && !look.choose) {
+                    Some(anilist) => {
+                        app.api.set_manga_meta(id, crate::anilist::META, &anilist.to_string()).await?;
+                        match app.anilist.details(anilist).await {
+                            Ok(details) => discussion_html(&Discussion::Found(details)),
+                            Err(cause) => down(&cause),
+                        }
+                    }
+                    None => discussion_html(&Discussion::Choose(name, found)),
+                },
+                Err(cause) => down(&cause),
+            }
+        }
+        _ => discussion_html(&Discussion::Ask),
+    };
+    Ok(html.into_response())
+}
+
+#[derive(Deserialize)]
+pub struct AniListChoice {
+    manga: i64,
+    /// The AniList title; 0 for "not on AniList"; none to forget the choice.
+    anilist: Option<i64>,
+}
+
+pub async fn set_anilist(State(app): Shared, headers: HeaderMap, Json(body): Json<AniListChoice>) -> Response {
+    if !is_own_request(&headers) || body.anilist.is_some_and(|id| id < 0) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body.anilist {
+        Some(id) => app.api.set_manga_meta(body.manga, crate::anilist::META, &id.to_string()).await,
+        None => app.api.delete_manga_meta(body.manga, crate::anilist::META).await,
+    };
+    outcome(result)
+}
+
+enum Discussion {
+    /// Not looked up yet.
+    Ask,
+    Choose(String, Vec<crate::anilist::Candidate>),
+    Found(crate::anilist::Details),
+    NotThere,
+    Down,
+}
+
+/// AniList did not answer: the log says why, the page only that it did not.
+fn down(cause: &str) -> Html {
+    eprintln!("anilist: {cause}");
+    discussion_html(&Discussion::Down)
+}
+
+fn discussion_html(state: &Discussion) -> Html {
+    let ago = |seconds: i64| {
+        let days = (jiff::Timestamp::now().as_second() - seconds).max(0) / 86400;
+        match days { 0 => "today".to_string(), 1 => "yesterday".into(), d if d < 60 => format!("{d} days ago"), d => format!("{} months ago", d / 30) }
+    };
+    html! {
+        div class="flex items-baseline justify-between gap-2" {
+            h2 class="text-sm font-semibold" { "Discussion" }
+            span class="text-xs text-muted" { "from AniList" }
+        }
+        @match state {
+            Discussion::Ask => {
+                p class="mt-1 text-sm text-muted" { "Scores, reviews and forum threads about this title. Looking it up sends its name to AniList." }
+                button class={ (BUTTON) " -ml-3" } data-anilist-find { (icon!("search")) "Find on AniList" }
+            }
+            Discussion::Choose(name, found) => {
+                @if found.is_empty() {
+                    p class="mt-1 text-sm text-muted" { "AniList knows no title called " q { (name) } "." }
+                } @else {
+                    p class="mt-1 text-sm text-muted" { "Which of these is it?" }
+                    ul class="mt-1" {
+                        @for candidate in found {
+                            li class="flex items-center gap-2 border-b border-line py-1" {
+                                span class="min-w-0 flex-1 text-sm" {
+                                    span class="block truncate font-medium" { (candidate.name()) }
+                                    span class="block truncate text-xs text-muted" {
+                                        @if let Some(year) = candidate.year { (year) }
+                                        @if let Some(format) = &candidate.format { " " (format.replace('_', " ").to_lowercase()) }
+                                        @if let Some(chapters) = candidate.chapters { ", " (chapters) " chapters" }
+                                        @if candidate.names.len() > 1 { ", also " (candidate.names[1..].iter().take(2).cloned().collect::<Vec<_>>().join(", ")) }
+                                    }
+                                }
+                                button class={ (BUTTON) " border border-line" } data-anilist=(candidate.id) { "This one" }
+                            }
+                        }
+                    }
+                }
+                form class="mt-2 flex gap-2" data-anilist-search {
+                    input name="q" value=(name) aria-label="Another name to look for" autocomplete="off" class={ (FIELD) " min-w-0 flex-1" };
+                    button class=(BUTTON) aria-label="Look for this name" { (icon!("search")) }
+                }
+                button class={ (BUTTON) " -ml-3" } data-anilist="0" { "It is not on AniList" }
+            }
+            Discussion::Found(details) => {
+                p class="mt-1 text-sm" {
+                    @if let Some(score) = details.score { b class="text-base" { (score) "%" } " average score" }
+                    @if let Some(popularity) = details.popularity { span class="text-muted" { @if details.score.is_some() { ", " } (popularity) " readers" } }
+                }
+                @if !details.reviews.is_empty() {
+                    h3 class="mt-3 text-xs font-semibold text-muted" { "Reviews" }
+                    ul {
+                        @for review in &details.reviews {
+                            li class="py-1.5 text-sm" {
+                                a class="hover:text-highlight" href=(review.url) target="_blank" rel="noopener noreferrer" { (review.summary) }
+                                span class="block text-xs text-muted" {
+                                    (review.score) "/100 by " (review.user)
+                                    @if review.rated > 0 { ", " (review.helpful) " of " (review.rated) " found it helpful" }
+                                }
+                            }
+                        }
+                    }
+                }
+                @if !details.threads.is_empty() {
+                    h3 class="mt-3 text-xs font-semibold text-muted" { "Forum" }
+                    ul {
+                        @for thread in &details.threads {
+                            li class="py-1.5 text-sm" {
+                                a class="hover:text-highlight" href=(thread.url) target="_blank" rel="noopener noreferrer" { (thread.title) }
+                                span class="block text-xs text-muted" { (thread.replies) @if thread.replies == 1 { " reply" } @else { " replies" } ", last " (ago(thread.at)) }
+                            }
+                        }
+                    }
+                }
+                @if details.reviews.is_empty() && details.threads.is_empty() { p class="mt-1 text-sm text-muted" { "No reviews or threads yet." } }
+                div class="mt-2 flex flex-wrap gap-x-3" {
+                    a class={ (BUTTON) " -ml-3" } href=(details.url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on AniList" }
+                    button class=(BUTTON) data-anilist-choose { "Not this title?" }
+                }
+            }
+            Discussion::NotThere => {
+                p class="mt-1 text-sm text-muted" { "Marked as not on AniList." }
+                button class={ (BUTTON) " -ml-3" } data-anilist-find { (icon!("search")) "Look again" }
+            }
+            Discussion::Down => {
+                p class="mt-1 text-sm text-muted" { "AniList did not answer. The rest of Mangarove works as usual; try again later." }
+                button class={ (BUTTON) " -ml-3" } data-anilist-retry { (icon!("arrow-counterclockwise")) "Try again" }
+            }
+        }
+    }
 }
 
 /// Opens a chapter on its source's site; the title's page there when the chapter has none.
@@ -149,7 +322,7 @@ pub async fn manga(
     let source_tags = source_tag_links(&app, &manga).await;
     let plan = app.calendar.lock().unwrap().clone();
     let next = plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
-    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), &app.frame(settings).await).into_response())
+    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), app.automation.config().await.anilist, &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -284,7 +457,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 /// Tags shown on the title page before "Show all".
 pub const TAGS_AT_FIRST: usize = 8;
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, frame: &Frame) -> Html {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::of(&manga.meta);
     let all_groups = groups::all(chapters);
@@ -405,6 +578,13 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         div class="mt-5 hidden text-sm lg:block" {
                             h2 class="pb-2 font-semibold" { "About" }
                             (about(text))
+                        }
+                    }
+                    // Filled in by web/title.js from AniList, so it never holds the page up.
+                    @if has_discussion {
+                        section id="discussion" class="mt-5" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
+                            h2 class="text-sm font-semibold" { "Discussion" }
+                            p class="mt-1 text-sm text-muted" { "Loading…" }
                         }
                     }
                 }

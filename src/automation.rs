@@ -52,6 +52,9 @@ pub struct Config {
     pub limit: usize,
     #[serde(default)]
     pub at_limit: space::AtLimit,
+    /// Discussion from AniList on the page of a title. It sends names of titles to AniList.
+    #[serde(default)]
+    pub anilist: bool,
 }
 
 fn new_most() -> usize {
@@ -68,7 +71,7 @@ impl Default for Config {
         Self {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
-            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop,
+            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false,
         }
     }
 }

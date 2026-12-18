@@ -268,3 +268,39 @@ if (groupOrder) {
   });
   document.getElementById("groups-reset").addEventListener("click", () => saveGroups([], []));
 }
+
+/* ---- discussion from AniList ---- */
+const discussion = document.getElementById("discussion");
+if (discussion) {
+  const load = async (query = "") => {
+    try {
+      const reply = await fetch(discussion.dataset.src + query);
+      if (!reply.ok) throw new Error(reply.status);
+      discussion.innerHTML = await reply.text();
+    } catch {
+      discussion.querySelector("p")?.replaceChildren("The discussion did not load.");
+    }
+  };
+  discussion.addEventListener("click", async (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if ("anilistFind" in button.dataset) return load("?find=1");
+    if ("anilistChoose" in button.dataset) return load("?find=1&choose=1");
+    if ("anilistRetry" in button.dataset) return load();
+    if ("anilist" in button.dataset) {
+      button.disabled = true;
+      try {
+        await send("/api/anilist", { manga: +discussion.dataset.manga, anilist: +button.dataset.anilist });
+        load();
+      } catch {
+        button.disabled = false;
+        alert("That did not work. Please try again.");
+      }
+    }
+  });
+  discussion.addEventListener("submit", (e) => {
+    e.preventDefault();
+    load(`?find=1&q=${encodeURIComponent(new FormData(e.target).get("q"))}`);
+  });
+  load();
+}

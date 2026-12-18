@@ -56,6 +56,8 @@ pub struct App {
     pub webhooks: Arc<crate::webhooks::Webhooks>,
     /// Expected chapters, worked out in the background.
     pub calendar: Mutex<Option<Arc<crate::calendar::Plan>>>,
+    /// Discussion of titles, when switched on.
+    pub anilist: crate::anilist::AniList,
 }
 
 impl App {

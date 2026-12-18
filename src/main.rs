@@ -2,6 +2,7 @@
 //! parts of the site are in pages/, what they share in app.rs and ui.rs.
 #[macro_use]
 mod icons;
+mod anilist;
 mod app;
 mod automation;
 mod batch;
@@ -113,6 +114,7 @@ async fn main() {
         keeper: privacy::Keeper::new(data.join("privacy-key")),
         webhooks: Arc::new(webhooks::Webhooks::new(data.join("webhooks.json"))),
         calendar: Mutex::default(),
+        anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
         places: places::Places::new(data.join("chapters.json")),
         api,
     });
