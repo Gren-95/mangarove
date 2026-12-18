@@ -166,7 +166,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 // Only when Mangarove can tell: an open address, and a request that came without a proxy.
                 @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
                     div id="open-warning" role="alert" {
-                        p { b { "Anyone who can reach this address can use Mangarove." } " It has no login of its own: put a proxy that asks for one in front of it. The README says how." }
+                        p { b { "Anyone who can reach this address can use Mangarove." } " It has no login of its own: put a proxy that asks for one in front of it. docs/reverse-proxy.md in Mangarove's repository says how." }
                         button type="button" class=(BUTTON) data-open-ok { "I know" }
                     }
                 }

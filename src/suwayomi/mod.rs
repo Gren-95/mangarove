@@ -22,7 +22,7 @@ use std::time::Duration;
 pub type Res<T> = Result<T, String>;
 
 /// Suwayomi builds Mangarove was tested with (the last number of the version, such as v2.4.2373).
-/// Also in the README.
+/// Also in docs/configuration.md.
 pub const TESTED: (u32, u32) = (2373, 2373);
 
 /// The build of a version such as "v2.4.2373".
