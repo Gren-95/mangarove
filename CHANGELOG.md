@@ -1,5 +1,10 @@
 # Changes
 
+## 0.17.2
+
+- **Statistics:** the bars show again. Their lengths were set in a way the page's security rules
+  refuse, so browsers drew them empty.
+
 ## 0.17.1
 
 - **Statistics:** when you read, by time of day and by day of the week, and the tags read most.
