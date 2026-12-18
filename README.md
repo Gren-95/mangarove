@@ -38,6 +38,13 @@ people, run one Suwayomi and one Mangarove for each.
   status and source. All of it is kept in the address, and remembered on the device.
 - **Browse.** Popular, latest and filtered titles of every source, or one search through all of them.
   Search is exact unless you ask for all results. Add a title to the library, or read it first.
+- **Sources.** Add sources without Suwayomi's own page: search everything the repositories offer,
+  by language, installed or not, and content warning (remembered on the device), and install with
+  one tap. One with sources in many languages asks which to switch on. Installed ones can be
+  switched on and off (the same switch as Suwayomi's page), set up where the source has settings,
+  and removed; removing one that titles use names how many and offers to move them first.
+  Repositories are added by their address: extensions are code from other people that runs on the
+  server, and Mangarove does not suggest any.
 - **Groups and missing chapters.** When a source has a chapter from several groups, reading stays
   with the group read last, and the reader offers the other copies. Order and hide groups per title;
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
@@ -90,8 +97,7 @@ people, run one Suwayomi and one Mangarove for each.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 
-Not there yet: paged reading and trackers. Sources are installed and switched
-on in Suwayomi itself.
+Not there yet: paged reading and trackers.
 
 ## Run it
 
@@ -149,7 +155,7 @@ The image is built for x86-64. Building runs the tests.
 | `src/suwayomi/` | Every call to the Suwayomi API, by subject |
 | `src/settings.rs` | Settings of a device, kept in cookies |
 | `src/automation.rs` | Downloading ahead, cleaning up, messages |
-| `src/extensions.rs` | Updating sources |
+| `src/extensions.rs` | Finding, adding and updating sources |
 | `src/migrate.rs` | Moving a title to another source |
 | `src/duplicates.rs` | Finding titles that are probably in the library twice |
 | `src/images.rs` | Page images and preloading |

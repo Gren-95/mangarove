@@ -118,6 +118,9 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .chapter:hover { background: var(--color-surface); }
   .chapter.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--color-brand) 35%, transparent); } to { background: transparent; } }
+  /* A button whose work takes a while, such as installing an extension. */
+  button[aria-busy="true"] { animation: busy 1.2s ease-in-out infinite; }
+  @keyframes busy { 50% { opacity: .55; } }
 
   #strip { max-width: 48rem; margin-inline: auto; }
   [data-width="narrow"] #strip { max-width: 36rem; }

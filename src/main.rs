@@ -181,6 +181,7 @@ async fn main() {
         .merge(pages::title::routes())
         .merge(pages::reader::routes())
         .merge(pages::browse::routes())
+        .merge(pages::sources::routes())
         .merge(pages::moving::routes())
         .merge(pages::lists::routes())
         .merge(pages::offline::routes())

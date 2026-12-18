@@ -321,7 +321,11 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
     let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
     layout("Browse", Place::Browse, frame, &Default::default(), &["browse.js", "sources.js"], html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Browse" }
+            div class="flex flex-wrap items-center gap-x-2" {
+                h1 class="flex-1 text-2xl font-bold tracking-tight" { "Browse" }
+                a class=(BUTTON) href="/sources/add" { (icon!("plus-lg")) "Add sources" }
+                a class=(BUTTON) href="/sources" title="Switch sources on and off, change their settings, or remove them" { (icon!("sliders")) "Manage" }
+            }
             div class="mt-4 flex max-w-2xl" { (search_box("/browse", "Search all sources", search)) }
             @if search.is_empty() {
                 @if !saved.is_empty() {
@@ -334,12 +338,8 @@ pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, ans
                 @if sources.is_empty() {
                     section id="no-sources" class="mt-6 max-w-md" {
                         h2 class="text-lg font-bold" { "No sources yet" }
-                        p class="mt-2 text-muted" { "Sources are the sites titles come from. Each comes in an extension, which you install in Suwayomi's own page:" }
-                        ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted" {
-                            li { "Under Settings, Browse, add an extension repository, if Suwayomi has none." }
-                            li { "Under Extensions, install the ones you want." }
-                            li { "Come back here: their sources show up by themselves." }
-                        }
+                        p class="mt-2 text-muted" { "Sources are the sites titles come from. Each comes in an extension, and extensions come from a repository." }
+                        a class={ (PRIMARY) " mt-4" } href="/sources/add" { (icon!("plus-lg")) "Add sources" }
                     }
                 }
                 @if !sources.is_empty() {
