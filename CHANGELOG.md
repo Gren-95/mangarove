@@ -1,5 +1,13 @@
 # Changes
 
+## 0.16.0
+
+- **Discussion from AniList:** the score, reviews and latest forum threads on the page of a title.
+  Switch it on under Automation; a title is only looked up when you press Find on AniList on its
+  page. A clear match is used at once, otherwise you choose; a wrong match can be corrected, and a
+  title can be marked as not on AniList. Kept for 12 hours, and shown from what was kept when
+  AniList does not answer.
+
 ## 0.15.1
 
 - **Calendar, refined:** this week leads, with the date large and a cover for each title. A solid
