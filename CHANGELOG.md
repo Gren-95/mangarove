@@ -1,5 +1,10 @@
 # Changes
 
+## 0.16.7
+
+- **Reader:** in the chapters drawer and the side list, unread chapters are in full colour and read
+  ones muted.
+
 ## 0.16.6
 
 - **Reader:** tapping the page count opens a drawer with the chapters, newest at the top, opened at
