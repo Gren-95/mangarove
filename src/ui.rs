@@ -367,7 +367,7 @@ pub fn out_of_sight(frame: &Frame) -> Html {
             p class="mt-2 text-muted" { "This is in a private category. Show private categories to open it." }
             div class="mt-4 flex gap-2" {
                 button class=(PRIMARY) data-open="show-private" { (icon!("eye")) "Show private" }
-                a class=(BUTTON) href=(frame.settings.library.address()) { "Go to library" }
+                a class=(BUTTON) href=(frame.settings.library.address()) { (icon!("collection")) "Go to library" }
             }
         }
     })
@@ -441,7 +441,7 @@ pub fn reader_settings_dialog(frame: &Frame) -> Html {
         button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) "Keyboard shortcuts" }
         div class="mt-6 flex items-center justify-between" {
             a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
-            button class=(PRIMARY) data-close { "Done" }
+            button class=(PRIMARY) data-close { (icon!("check2")) "Done" }
         }
     })
 }
@@ -489,7 +489,12 @@ pub fn about(facts: Html) -> Html {
         p class="text-sm text-muted" { "A fast web reader for your Suwayomi library." }
         dl id="about-facts" class="facts" { (facts) }
         h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
-        dl class="facts" { @for (key, action) in SHORTCUTS { dt { (action) } dd { kbd { (key) } } } }
+        dl class="facts" {
+            @for (keys, action) in SHORTCUTS {
+                dt { (action) }
+                dd { @for (i, key) in keys.split(" or ").enumerate() { @if i > 0 { " or " } kbd { (key_cap(key)) } } }
+            }
+        }
         p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
             (link(REPOSITORY.into(), "Source code"))
             (link(format!("{REPOSITORY}/issues"), "Report a problem"))
@@ -541,8 +546,8 @@ pub fn failure(cause: &str) -> Html {
                 _ => { p class="text-muted" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." } }
             }
             div class="flex gap-2" {
-                button class=(PRIMARY) data-reload { "Try again" }
-                a class=(BUTTON) href=(View::default().address()) { "Go to library" }
+                button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) "Try again" }
+                a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) "Go to library" }
             }
         }
     })
@@ -556,11 +561,27 @@ pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surfa
 pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand";
 
-pub fn toggle(label: &str, is_on: bool, address: String) -> Html {
+/// A filter that is on or off: its own symbol when off, a tick when on.
+pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {
     html! {
         a class=(TOGGLE) href=(address) data-replace aria-current=[is_on.then_some("true")] {
-            @if is_on { (icon!("check2")) } (label)
+            @if is_on { (icon!("check2")) } @else { (symbol) } (label)
         }
+    }
+}
+
+/// A key as it is drawn in the lists of keys: arrows as symbols, with their name for screen readers.
+pub fn key_cap(key: &str) -> Html {
+    let arrow = match key {
+        "→" => Some((icon!("arrow-right"), "Right arrow")),
+        "←" => Some((icon!("arrow-left"), "Left arrow")),
+        "↓" => Some((icon!("arrow-down"), "Down arrow")),
+        "↑" => Some((icon!("arrow-up"), "Up arrow")),
+        _ => None,
+    };
+    match arrow {
+        Some((symbol, name)) => html! { span class="key-symbol" { (symbol) span class="sr-only" { (name) } } },
+        None => html! { (key) },
     }
 }
 

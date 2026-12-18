@@ -15,7 +15,14 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
     let ereader = app.api.ereader().await.ok();
-    let link = |id: &str, label: &str| html! { a class=(CHIP) href={ "#" (id) } { (label) } };
+    let link = |id: &str, label: &str| {
+        let symbol = match id {
+            "device" => icon!("phone"), "reader" => icon!("book"), "menu" => icon!("list"), "categories" => icon!("collection"),
+            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "feeds" => icon!("rss"), "ereaders" => icon!("tablet"),
+            "data" => icon!("database"), _ => icon!("info-circle"),
+        };
+        html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
+    };
     let site = if app.public_url.is_empty() {
         asked_site(&headers)
     } else {

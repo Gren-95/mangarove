@@ -42,7 +42,7 @@ pub fn moved_page(target: &str) -> Html {
         main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { "Mangarove has a new address" }
             p class="text-muted" { "Taking you there now. Chapters kept on this device stay at the old address; keep them again there." }
-            a class=(PRIMARY) href=(target) { "Go now" }
+            a class=(PRIMARY) href=(target) { (icon!("arrow-right")) "Go now" }
         }
     })
 }

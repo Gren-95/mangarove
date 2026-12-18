@@ -109,7 +109,13 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     .and_then(Result::ok)
     .flatten();
     let frame = app.frame(settings).await;
-    let link = |id: &str, label: &str| html! { a class=(CHIP) href={ "#" (id) } { (label) } };
+    let link = |id: &str, label: &str| {
+        let symbol = match id {
+            "backup" => icon!("database"), "clearing" => icon!("eraser"), "version" => icon!("info-circle"), "covers" => icon!("images"),
+            "attention" => icon!("exclamation-triangle"), _ => icon!("bug"),
+        };
+        html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
+    };
     Ok(layout("Maintenance", Place::Settings, &frame, &Default::default(), &["maintenance.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             a class={ (BUTTON) " -ml-3" } href="/settings" data-back { (icon!("arrow-left")) "Settings" }

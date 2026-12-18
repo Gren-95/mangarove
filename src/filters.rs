@@ -54,7 +54,7 @@ pub struct Named {
 
 impl Named {
     pub fn label(&self) -> String {
-        self.path.join(" › ")
+        self.path.join(": ")
     }
 }
 
@@ -221,7 +221,7 @@ mod tests {
         let chosen: Chosen = [("s1".into(), "2".into()), ("t2.1".into(), "1".into())].into();
         let named = named(&before, &chosen);
         assert_eq!(named[0].label(), "Status");
-        assert_eq!(named[1].label(), "Genres › Comedy");
+        assert_eq!(named[1].label(), "Genres: Comedy");
         // An update put a new genre first.
         let after = source(&["Adventure", "Action", "Comedy", "Drama"], true);
         let (found, lost) = find_again(&after, &named);
@@ -236,7 +236,7 @@ mod tests {
         // Status and Comedy were removed.
         let (found, lost) = find_again(&source(&["Action"], false), &named);
         assert_eq!(found, [("t1.0".to_string(), "2".to_string())].into());
-        assert_eq!(lost, vec!["Status".to_string(), "Genres › Comedy".to_string()]);
+        assert_eq!(lost, vec!["Status".to_string(), "Genres: Comedy".to_string()]);
         // A choice past the end of a shorter list is lost too.
         let shorter = list(json!([{ "__typename": "HeaderFilter", "name": "Note" }, { "__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing"], "index": 0 }]));
         assert_eq!(find_again(&shorter, &named[..1]).1, vec!["Status".to_string()]);

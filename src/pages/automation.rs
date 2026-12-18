@@ -295,7 +295,7 @@ fn telegram_setup(state: &crate::telegram::State) -> Html {
                             li {
                                 @if !bot.is_empty() {
                                     "Open the bot and press Start: "
-                                    a class={ (BUTTON) " border border-line" } id="telegram-open" href=(link) target="_blank" rel="noopener noreferrer" { "Open @" (bot) }
+                                    a class={ (BUTTON) " border border-line" } id="telegram-open" href=(link) target="_blank" rel="noopener noreferrer" { (icon!("telegram")) "Open @" (bot) }
                                     p class="mt-1 text-muted" { "For a group, add the bot to it and send " code { (code) } " there. The code works once, for ten minutes." }
                                 }
                                 @match problem {
@@ -343,13 +343,13 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
                                 }
                             }
                         }
-                        button class=(BUTTON) data-webhook="test" { "Test" }
-                        button class=(BUTTON) data-copy=(hook.secret) title="Copy the secret that signs its calls" { "Copy secret" }
+                        button class=(BUTTON) data-webhook="test" { (icon!("send")) "Test" }
+                        button class=(BUTTON) data-copy=(hook.secret) title="Copy the secret that signs its calls" { (icon!("key")) "Copy secret" }
                         button class=(BUTTON) data-webhook="remove" aria-label="Remove webhook" title="Remove" { (icon!("trash3")) }
                     }
                     @if hook.is_local() { p class="mt-1 text-xs text-muted" { "On this machine or your own network: check that this is the address you mean." } }
                     @if let Some(why) = &hook.off {
-                        p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlight" { (why) button class={ (BUTTON) " border border-line" } data-webhook="on" { "Switch on" } }
+                        p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlight" { (why) button class={ (BUTTON) " border border-line" } data-webhook="on" { (icon!("power")) "Switch on" } }
                     } @else if let Some(since) = hook.failing_since {
                         p class="mt-1 text-sm text-highlight" { "Failing since " (jiff::Timestamp::from_second(since).map(|t| t.strftime("%-d %b %H:%M UTC").to_string()).unwrap_or_default()) ". It is tried again a few times, and switched off after three days." }
                     }

@@ -344,7 +344,7 @@ pub fn queue_list(queue: &[Download], running: bool) -> Html {
                                 }
                                 progress class="mt-1 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
                             }
-                            @if item.state == "ERROR" { button class=(BUTTON) data-queue="retry" data-chapters=(item.chapter.id) { "Try again" } }
+                            @if item.state == "ERROR" { button class=(BUTTON) data-queue="retry" data-chapters=(item.chapter.id) { (icon!("arrow-clockwise")) "Try again" } }
                             button class=(BUTTON) data-queue="up" aria-label={ "Earlier: " (item.chapter.name) } disabled[*place == 0] { (icon!("arrow-up")) }
                             button class=(BUTTON) data-queue="down" aria-label={ "Later: " (item.chapter.name) } disabled[*place + 1 == queue.len()] { (icon!("arrow-down")) }
                             button class=(BUTTON) data-do="cancel" aria-label={ "Cancel " (item.chapter.name) } { (icon!("x-lg")) }

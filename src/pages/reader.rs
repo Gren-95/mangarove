@@ -296,9 +296,9 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
         div id="autoscroll" hidden role="group" aria-label="Scrolling by itself" {
             button id="auto-stop" class=(BUTTON) aria-label="Stop scrolling" title="Stop (s)" { (icon!("pause-circle")) }
-            button id="auto-slower" class=(BUTTON) aria-label="Slower" title="Slower (-)" { "−" }
+            button id="auto-slower" class=(BUTTON) aria-label="Slower" title="Slower (-)" { (icon!("dash-lg")) }
             span id="auto-speed" class="min-w-10 text-center text-sm tabular-nums" {}
-            button id="auto-faster" class=(BUTTON) aria-label="Faster" title="Faster (+)" { "+" }
+            button id="auto-faster" class=(BUTTON) aria-label="Faster" title="Faster (+)" { (icon!("plus-lg")) }
         }
         // How far into the chapter, when chosen in the settings. Stays while the bars hide.
         div id="progress" aria-hidden="true" { div {} }
@@ -319,7 +319,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                     h2 id="drawer-title" class="truncate font-bold" { (manga.title) }
                     p id="drawer-where" class="truncate text-xs text-muted" {}
                 }
-                button class=(BUTTON) data-open="page" title="Go to a page, save or share it (g)" { "Page" }
+                button class=(BUTTON) data-open="page" title="Go to a page, save or share it (g)" { (icon!("hash")) "Page" }
                 button class=(BUTTON) data-close aria-label="Close" { (icon!("x-lg")) }
             }
             nav id="drawer-toc" aria-label="Chapters" class="drawer-list text-sm" { (chapter_links) }
@@ -332,7 +332,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                     span id="jump-label" { "Go to page" }
                     input id="jump-to" type="number" min="1" inputmode="numeric" required autocomplete="off" class={ (FIELD) " w-full" };
                 }
-                button class=(PRIMARY) { "Go" }
+                button class=(PRIMARY) { (icon!("arrow-right")) "Go" }
             }
             div class="mt-5 flex flex-wrap gap-2" {
                 button id="page-save" type="button" class={ (BUTTON) " border border-line" } { (icon!("download")) "Save this page" }
@@ -343,7 +343,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         (dialog("keys", "Keyboard shortcuts", html! {
             dl class="facts" {
                 @for (keys, what) in KEYS {
-                    dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (key) } } }
+                    dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (crate::ui::key_cap(key)) } } }
                 }
             }
             p class="mt-4 text-sm text-muted" { "Zoom also with two fingers, a double tap, or Ctrl and the mouse wheel." }
@@ -359,7 +359,7 @@ const KEYS: [(&[&str], &str); 13] = [
     (&["Space", "↓"], "Scroll down"),
     (&["+", "−", "0"], "Zoom in, out, back"),
     (&["s"], "Scroll by itself, or stop"),
-    (&["+", "−"], "While scrolling by itself: faster, slower"),
+    (&["+", "-"], "While scrolling by itself: faster, slower"),
     (&["c"], "Chapters"),
     (&["g"], "Go to a page"),
     (&["f"], "Full screen"),
@@ -463,7 +463,7 @@ pub fn chapter_failure(explained: &Explained) -> Html {
                             button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) (explained.number.map_or(String::new(), |n| format!("/number/{n}"))) } { (icon!("arrow-repeat")) "Refresh the chapter list" }
                         }
                     }
-                    (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { "Open the title" } }
+                    (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { (icon!("book")) "Open the title" } }
                     _ => { button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) "Try again" } }
                 }
                 @if let Some(next) = explained.next {
@@ -474,7 +474,7 @@ pub fn chapter_failure(explained: &Explained) -> Html {
                 }
                 @match title {
                     Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-left")) "Title" } }
-                    None => { a class=(BUTTON) href=(View::default().address()) { "Go to library" } }
+                    None => { a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) "Go to library" } }
                 }
             }
         }
@@ -491,7 +491,7 @@ pub fn part_failure(explained: &Explained) -> Html {
             p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } { "Skip to the chapter after it" (icon!("arrow-right")) } }
         }
         @if let Some(manga) = explained.manga.as_ref().filter(|_| explained.why == Why::GoneAtSource) {
-            p class="mb-4" { a class=(BUTTON) href={ "/m/" (manga.id) } { "Refresh the chapter list on the title page" } }
+            p class="mb-4" { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-repeat")) "Refresh the chapter list on the title page" } }
         }
     }
 }

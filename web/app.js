@@ -87,7 +87,9 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
       row.className = "flex items-center";
       const use = Object.assign(document.createElement("button"), { type: "button", className: "min-h-10 min-w-0 flex-1 truncate px-3 text-left text-sm hover:text-highlight", textContent: text });
       use.dataset.recentUse = text;
-      const drop = Object.assign(document.createElement("button"), { type: "button", className: "min-h-10 px-3 text-muted hover:text-fg", textContent: "×" });
+      const drop = Object.assign(document.createElement("button"), { type: "button", className: "min-h-10 px-3 text-muted hover:text-fg" });
+      // The cross of the site's icons (x-lg), drawn here as the list is made by script.
+      drop.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z"/></svg>';
       drop.dataset.recentDrop = text;
       drop.setAttribute("aria-label", `Remove ${text} from recent searches`);
       row.append(use, drop);

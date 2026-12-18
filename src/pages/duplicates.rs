@@ -182,7 +182,7 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
                 input type="hidden" name="ids" value=(all);
                 label for="compare-chapter" { "Open chapter" }
                 input id="compare-chapter" name="chapter" type="number" min="0" step="any" inputmode="decimal" value=[number] class={ (FIELD) " w-24" };
-                button class=(BUTTON) { "from each" }
+                button class=(BUTTON) { (icon!("book")) "from each" }
             }
             div id="compare" class="mt-5 grid gap-6 compare-cols" {
                 @for manga in &titles { (column(manga, number, &all)) }

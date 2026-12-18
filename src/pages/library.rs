@@ -102,9 +102,9 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 }
                 nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label="Filters" {
                     button id="select-start" class=(TOGGLE) title="Choose several titles to change at once" { (icon!("check2-circle")) "Select" }
-                    (toggle("Unread", view.unread, view.with(|v| v.unread = !v.unread)))
-                    (toggle("Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
-                    (toggle("Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
+                    (toggle(icon!("circle"), "Unread", view.unread, view.with(|v| v.unread = !v.unread)))
+                    (toggle(icon!("hourglass-split"), "Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
+                    (toggle(icon!("download"), "Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
                     (menu("Status", &view.status, &menus.statuses, |value| view.with(|v| v.status = value.into())))
                     (menu("Source", &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
                     @let chosen_tags = crate::tags::parse(&view.tag);
@@ -170,7 +170,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 button class=(BUTTON) data-select="move" data-needs title="Move to other sources" { (act(icon!("shuffle"), "Move")) }
                 button class=(BUTTON) data-select="compare" data-needs title="Compare two to six titles side by side" { (act(icon!("layout-split"), "Compare")) }
                 button class=(BUTTON) data-select="remove" data-needs title="Remove from the library" { (act(icon!("x-lg"), "Remove")) }
-                button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
+                button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) "Done" }
             }
             (dialog("select-categories", "Categories", html! {
                 p class="text-sm text-muted" { "For every selected title. A half ticked box: only some have it." }

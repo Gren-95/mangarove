@@ -299,8 +299,8 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Html {
                 (moved) " moved, " (count(&|s| *s == S::Found)) " to check, " (count(&|s| matches!(s, S::NotFound(_)))) " not found, "
                 (count(&|s| matches!(s, S::Failed(_)))) " failed, " (count(&|s| *s == S::Skipped)) " skipped."
             }
-            @if sure > 0 { button class=(PRIMARY) data-moves-all="accept_sure" { "Accept " (sure) " exact matches that keep every chapter" } }
-            @if !job.is_busy() { button class=(BUTTON) data-moves-all="clear" { "Clear the list" } }
+            @if sure > 0 { button class=(PRIMARY) data-moves-all="accept_sure" { (icon!("check2-all")) "Accept " (sure) " exact matches that keep every chapter" } }
+            @if !job.is_busy() { button class=(BUTTON) data-moves-all="clear" { (icon!("x-lg")) "Clear the list" } }
         }
         ul class="mt-4" {
             @for item in &job.items {
@@ -317,7 +317,7 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Html {
                                 (S::Failed(why), _) => { p class="text-highlight" { "Did not move: " (why) } },
                                 (S::Skipped, _) => { p class="text-muted" { "Skipped" } },
                                 (state, Some(c)) => {
-                                    p { span class="text-muted" { "→ " } a class="font-semibold hover:text-highlight" href={ "/m/" (c.id) } { (c.title) } }
+                                    p class="flex items-center gap-1" { span class="text-muted" { (icon!("arrow-return-right")) } a class="font-semibold hover:text-highlight" href={ "/m/" (c.id) } { (c.title) } }
                                     p class="text-muted" {
                                         (c.source) ", " (c.chapters) " chapters"
                                         @if let Some(author) = &c.author { ", " (author) }
@@ -335,7 +335,7 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Html {
                         div class="mt-1 flex flex-wrap gap-1" {
                             @if item.state == S::Found { button class={ (BUTTON) " border border-brand" } data-move-item="accept" { (icon!("check2")) "Accept" } }
                             a class=(BUTTON) href={ "/m/" (item.old) "/move?list=1" } { (icon!("search")) @if item.state == S::Found { "Choose another" } @else { "Look by hand" } }
-                            button class=(BUTTON) data-move-item="skip" { "Skip" }
+                            button class=(BUTTON) data-move-item="skip" { (icon!("skip-forward")) "Skip" }
                         }
                     }
                 }

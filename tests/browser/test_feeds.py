@@ -19,8 +19,8 @@ def test(browser):
     g.goto(APP + "/settings#feeds")
     ok("no address until one is made", get(APP + "/feed/" + "0" * 64 + "/updates.xml")[0] == 404)
     g.click("[data-feed-key=new]")
-    g.wait_for_selector("[data-copy]")
-    feed_url = g.locator("[data-copy]").first.get_attribute("data-copy")
+    g.wait_for_selector("[data-copy*='/feed/']")  # other Copy buttons, such as the e-readers' address, are there already
+    feed_url = g.locator("[data-copy*='/feed/']").first.get_attribute("data-copy")
     key = feed_url.split("/feed/")[1].split("/")[0]
     ok("an address with a long random key", len(key) == 64)
     shot(g, "settings-feeds")

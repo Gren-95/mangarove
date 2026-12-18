@@ -405,7 +405,7 @@ pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<
                                 Some(extensions::State::Updating) => span class="text-highlight" { "Updating…" },
                                 Some(extensions::State::Failed(cause)) => {
                                     span class="truncate text-highlight" title=(cause) { "Failed" }
-                                    button class=(BUTTON) data-extensions="update" data-pkg=(extension.pkg_name) disabled[is_busy] { "Try again" }
+                                    button class=(BUTTON) data-extensions="update" data-pkg=(extension.pkg_name) disabled[is_busy] { (icon!("arrow-clockwise")) "Try again" }
                                 },
                                 None => span class="text-muted" { "Update available" },
                             }
@@ -520,7 +520,7 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
                 h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
                     (source.display_name) (source_dot(status))
-                    button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title="Ask this source now whether it answers" { "Check" }
+                    button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title="Ask this source now whether it answers" { (icon!("broadcast")) "Check" }
                     a class={ (BUTTON) " text-sm font-normal" } href={ "/move?source=" (source.id) } title="Move every title in your library from this source to others" { (icon!("shuffle")) "Move all titles" }
                 }
                 nav class="flex" aria-label="Lists" {
@@ -568,8 +568,8 @@ pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request:
                 @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
                 div id="filter-list" { p class="py-6 text-muted" { "Loading" } }
                 div class="mt-5 flex justify-between" {
-                    a class={ (BUTTON) " -ml-3" } href=(home) { "Clear" }
-                    button class=(PRIMARY) { "Show results" }
+                    a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) "Clear" }
+                    button class=(PRIMARY) { (icon!("funnel")) "Show results" }
                 }
             }
         }))

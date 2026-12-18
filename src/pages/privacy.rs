@@ -91,7 +91,7 @@ pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
                     div class="flex gap-2" {
                         input name="pin" type="password" inputmode="numeric" maxlength=(privacy::LONGEST_PIN) autocomplete="new-password" disabled[!may_change]
                             placeholder=(if privacy.has_pin { "New PIN" } else { "PIN" }) class={ (FIELD) " flex-1 font-normal" };
-                        button class=(PRIMARY) disabled[!may_change] { "Save" }
+                        button class=(PRIMARY) disabled[!may_change] { (icon!("check2")) "Save" }
                     }
                 }
                 @if privacy.has_pin {

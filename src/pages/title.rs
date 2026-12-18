@@ -243,7 +243,7 @@ fn discussion_html(state: &Discussion) -> Html {
                                         @if candidate.names.len() > 1 { ", also " (candidate.names[1..].iter().take(2).cloned().collect::<Vec<_>>().join(", ")) }
                                     }
                                 }
-                                button class={ (BUTTON) " border border-line" } data-anilist=(candidate.id) { "This one" }
+                                button class={ (BUTTON) " border border-line" } data-anilist=(candidate.id) { (icon!("check2")) "This one" }
                             }
                         }
                     }
@@ -252,7 +252,7 @@ fn discussion_html(state: &Discussion) -> Html {
                     input name="q" value=(name) aria-label="Another name to look for" autocomplete="off" class={ (FIELD) " min-w-0 flex-1" };
                     button class=(BUTTON) aria-label="Look for this name" { (icon!("search")) }
                 }
-                button class={ (BUTTON) " -ml-3" } data-anilist="0" { "It is not on AniList" }
+                button class={ (BUTTON) " -ml-3" } data-anilist="0" { (icon!("x-circle")) "It is not on AniList" }
             }
             Discussion::Found(details) => {
                 // web/title.js refreshes what the About tab shows from AniList when this changes.
@@ -289,7 +289,7 @@ fn discussion_html(state: &Discussion) -> Html {
                 @if details.reviews.is_empty() && details.threads.is_empty() { p class="mt-1 text-sm text-muted" { "No reviews or threads yet." } }
                 div class="mt-2 flex flex-wrap gap-x-3" {
                     a class={ (BUTTON) " -ml-3" } href=(details.url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on AniList" }
-                    button class=(BUTTON) data-anilist-choose { "Not this title?" }
+                    button class=(BUTTON) data-anilist-choose { (icon!("arrow-left-right")) "Not this title?" }
                 }
             }
             Discussion::NotThere => {
@@ -366,12 +366,12 @@ fn anilist_about(manga: &Manga, info: Option<&crate::anilist::Info>) -> Html {
         }
         @if !others.is_empty() {
             p id="names" class="folded mt-1 text-sm" data-fold { span class="text-muted" { "Also called " } (others.join(", ")) }
-            button class={ (BUTTON) " -ml-3" } data-unfold="names" aria-controls="names" aria-expanded="false" data-more="All names" data-less="Fewer names" hidden { "All names" }
+            button class={ (BUTTON) " -ml-3" } data-unfold="names" aria-controls="names" aria-expanded="false" data-more="All names" data-less="Fewer names" hidden { (icon!("chevron-down")) span class="fold-label" { "All names" } }
         }
         @if !facts.is_empty() { p id="anilist-facts" class="mt-1 text-sm text-muted" { (facts) } }
         @if let Some(about) = about.filter(|_| source_about.is_empty()) {
             p id="anilist-about" class="folded mt-2 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (about) }
-            button class={ (BUTTON) " -ml-3" } data-unfold="anilist-about" aria-controls="anilist-about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
+            button class={ (BUTTON) " -ml-3" } data-unfold="anilist-about" aria-controls="anilist-about" aria-expanded="false" data-more="More" data-less="Less" hidden { (icon!("chevron-down")) span class="fold-label" { "More" } }
         }
         @if has_more {
             details id="anilist-more" class="mt-1" {
@@ -700,9 +700,9 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                     // remembers the last one on this device.
                     div class="title-tabs mt-5" {
                         div class="tabs" role="tablist" aria-label="More on this title" {
-                            @for (key, label) in [("about", "About"), ("comments", "Comments"), ("other", "Other")] {
+                            @for (key, symbol, label) in [("about", icon!("info-circle"), "About"), ("comments", icon!("chat-left-text"), "Comments"), ("other", icon!("three-dots"), "Other")] {
                                 button type="button" role="tab" id={ "tab-" (key) } aria-controls={ "panel-" (key) } aria-selected=(key == "about")
-                                    tabindex=(if key == "about" { "0" } else { "-1" }) data-tab=(key) { (label) }
+                                    tabindex=(if key == "about" { "0" } else { "-1" }) data-tab=(key) { (symbol) (label) }
                             }
                         }
                         div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel" {
@@ -713,7 +713,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             div id="tags" class="folded mt-2 flex flex-wrap gap-1.5 text-sm" data-fold {
                                 @if manga.genre.is_empty() {
                                     p class="text-muted" { "No tags yet." }
-                                    @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
+                                    @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { (icon!("arrow-repeat")) "Refresh" } } }
                                 }
                                 @for tag in &manga.genre {
                                     @let key = crate::tags::key(tag);
@@ -726,11 +726,11 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                                 }
                             }
                             button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more={ "Show all " (manga.genre.len()) } data-less="Show fewer" hidden {
-                                "Show all " (manga.genre.len())
+                                (icon!("chevron-down")) span class="fold-label" { "Show all " (manga.genre.len()) }
                             }
                             @if let Some(text) = description {
                                 p id="about" class="folded mt-3 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
-                                button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
+                                button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { (icon!("chevron-down")) span class="fold-label" { "More" } }
                             } @else if from_anilist.is_none_or(|info| info.description.is_empty()) {
                                 p class="mt-3 text-sm text-muted" { "The source gives no description." }
                             }
@@ -863,7 +863,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                 p class="mt-1 text-xs text-muted" { "Kept in Suwayomi, so every device shows it. The library search looks in notes too." }
                 div class="mt-4 flex justify-end gap-2" {
                     button type="button" class=(BUTTON) data-close { "Cancel" }
-                    button class=(PRIMARY) { "Save" }
+                    button class=(PRIMARY) { (icon!("check2")) "Save" }
                 }
             }
         }))
@@ -871,7 +871,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
             img id="cover-full" data-src={ "/cover/" (manga.id) "/full" } alt={ "Cover of " (manga.title) } class="mx-auto max-h-[75dvh] w-auto rounded";
             div class="mt-4 flex justify-end gap-2" {
                 a class=(BUTTON) href={ "/cover/" (manga.id) "/full" } download={ (manga.title) " cover" } { (icon!("download")) "Save" }
-                button class=(PRIMARY) data-close { "Done" }
+                button class=(PRIMARY) data-close { (icon!("check2")) "Done" }
             }
         }))
         // Choosing several chapters: web/title.js shows this bar and does the work.
@@ -885,7 +885,7 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
             button class=(BUTTON) data-select="download" data-needs title="Download to the server" { (act(icon!("cloud-download"), "Download")) }
             button class=(BUTTON) data-select="keep" data-needs title="Keep on this device" { (act(icon!("phone"), "Keep here")) }
             button class=(BUTTON) data-select="delete" data-needs title="Delete from the server" { (act(icon!("trash3"), "Delete")) }
-            button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
+            button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) "Done" }
         }
     })
 }
@@ -907,7 +907,11 @@ pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html
                     @let state = view.state(flag);
                     a class={ (TOGGLE) @if state == Some(false) { " line-through" } } href=(address(view.cycled(flag))) data-replace
                         aria-current=[state.map(|_| "true")] title=(match state { None => "Show only these", Some(true) => "Leave these out", Some(false) => "Show all" }) {
-                        @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
+                        @match state {
+                            Some(true) => { (icon!("check2")) }
+                            Some(false) => { (icon!("x-lg")) }
+                            None => { (match flag { chapters::Flag::Unread => icon!("circle"), chapters::Flag::Bookmarked => icon!("bookmark"), chapters::Flag::Downloaded => icon!("download"), chapters::Flag::Device => icon!("phone") }) }
+                        }
                         (label)
                     }
                 }

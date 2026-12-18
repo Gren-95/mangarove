@@ -311,6 +311,11 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .stat-choice[aria-current] { background: var(--color-surface); color: var(--color-fg); font-weight: 600; }
   .stat-bars { display: flex; align-items: flex-end; gap: 2px; height: 11rem; padding-top: 1.25rem; border-bottom: 1px solid var(--color-line); }
   .stat-slot { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; outline-offset: 2px; }
+  /* An unfolding button's arrow points up once open. */
+  [data-unfold] > .bi-chevron-down { transition: transform .15s; }
+  [data-unfold][aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }
+  /* Arrow keys in the lists of keys, drawn as symbols. */
+  kbd .key-symbol { display: inline-flex; vertical-align: -0.125em; }
   /* Notes between chapters, left out (src/notes.rs): in the list, out of sight until shown. */
   #chapters:not(.notes-shown) > [data-note] { display: none !important; }
   /* Duplicates: titles side by side, as many columns as fit; on phones one under the other. */
@@ -344,7 +349,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .ranked-bar span { display: block; height: 100%; border-radius: 3px; background: var(--color-series); }
   /* About, Comments and Other on a title's page: one row of tabs, the open one underlined. */
   .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--color-line); }
-  .tabs [role="tab"] { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: .875rem; font-weight: 600; color: var(--color-muted); }
+  .tabs [role="tab"] { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: .875rem; font-weight: 600; color: var(--color-muted); }
   .tabs [role="tab"]:hover { color: var(--color-fg); }
   .tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--color-brand); color: var(--color-fg); }
   .tab-panel { padding-top: .75rem; }

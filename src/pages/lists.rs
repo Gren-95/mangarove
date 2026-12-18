@@ -245,7 +245,7 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
                 }
             }
             @if let Some(from) = older {
-                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { "Show older" } }
+                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) "Show older" } }
             }
         }
     })
@@ -306,7 +306,7 @@ pub fn check_status(status: &Check) -> Html {
                     @for manga in &status.failed {
                         li class="flex items-center" {
                             a href={ "/m/" (manga.id) } class="flex-1 truncate py-2 text-fg" { (manga.title) }
-                            a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { "Move" }
+                            a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move" }
                         }
                     }
                 }
@@ -316,7 +316,7 @@ pub fn check_status(status: &Check) -> Html {
 }
 
 pub fn unread_toggle(path: &str, is_on: bool) -> Html {
-    toggle("Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
+    toggle(icon!("circle"), "Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
 pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
@@ -325,7 +325,7 @@ pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
             h1 class="text-2xl font-bold tracking-tight" { "History" }
             @if days.is_empty() { p class=(EMPTY) { "Chapters you read show up here." } }
             (day_list(days))
-            @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { "Show older" } } }
+            @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) "Show older" } } }
         }
     })
 }

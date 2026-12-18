@@ -196,7 +196,7 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                                                 a class=(BUTTON) href={ "/sources/s/" (source.info.id) } { (icon!("sliders")) "Settings" }
                                             }
                                             @if source.info.is_enabled() {
-                                                a class=(BUTTON) href={ "/browse/" (source.info.id) } { "Browse" }
+                                                a class=(BUTTON) href={ "/browse/" (source.info.id) } { (icon!("compass")) "Browse" }
                                             }
                                         }
                                     }
@@ -211,8 +211,8 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                                     }
                                     div class="mt-3 flex flex-wrap gap-2" {
                                         a class=(PRIMARY) href={ "/move?extension=" (query_value(&extension.pkg_name)) } { (icon!("shuffle")) "Move them first" }
-                                        button class=(BUTTON) data-ext-remove-anyway="" { "Remove anyway" }
-                                        button class=(BUTTON) data-remove-cancel="" { "Cancel" }
+                                        button class=(BUTTON) data-ext-remove-anyway="" { (icon!("trash3")) "Remove anyway" }
+                                        button class=(BUTTON) data-remove-cancel="" { (icon!("x-lg")) "Cancel" }
                                     }
                                 }
                             }
@@ -368,7 +368,7 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
                 (found.len()) @if found.len() == 1 { " extension" } @else { " extensions" }
                 @if left_out > 0 { ". " (left_out) " with a content warning left out." }
             }
-            (toggle("Hide content warnings", list.hide_warned, query.address(!list.hide_warned, 1)))
+            (toggle(icon!("eye-slash"), "Hide content warnings", list.hide_warned, query.address(!list.hide_warned, 1)))
         }
         @if let Some(cause) = list.look_failed {
             p class="mt-2 text-sm text-highlight" role="status" { "The repositories did not answer just now, so this list may be old. " (cause) }
@@ -414,7 +414,7 @@ fn offered_row(extension: &Offered, stores: &[Store]) -> Html {
             div class="ext-action flex items-center gap-2" {
                 @if extension.is_installed {
                     span class="text-sm text-muted" { "Installed" }
-                    a class=(BUTTON) href=(manage_address(&extension.pkg_name)) { "Manage" }
+                    a class=(BUTTON) href=(manage_address(&extension.pkg_name)) { (icon!("gear")) "Manage" }
                 } @else {
                     button class=(PRIMARY) data-ext-install=(extension.pkg_name) { (icon!("cloud-download")) span { "Install" } }
                 }
@@ -494,9 +494,9 @@ fn ready(pkg: &str, source: Option<&SourceOf>) -> Html {
         div data-ready=(pkg) class="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
             p class="flex flex-1 basis-32 items-center gap-2 font-semibold" { (icon!("check2")) "Installed" }
             @if let Some(source) = source {
-                a class=(PRIMARY) href={ "/browse/" (source.info.id) } { "Browse popular" }
+                a class=(PRIMARY) href={ "/browse/" (source.info.id) } { (icon!("fire")) "Browse popular" }
             }
-            a class=(BUTTON) href=(manage_address(pkg)) { "Open" }
+            a class=(BUTTON) href=(manage_address(pkg)) { (icon!("arrow-right")) "Open" }
         }
     }
 }

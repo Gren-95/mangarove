@@ -141,7 +141,7 @@ document.addEventListener("click", (e) => {
   const isOpen = button.getAttribute("aria-expanded") !== "true";
   document.getElementById(button.dataset.unfold).classList.toggle("folded", !isOpen);
   button.setAttribute("aria-expanded", String(isOpen));
-  button.textContent = isOpen ? button.dataset.less : button.dataset.more;
+  (button.querySelector(".fold-label") ?? button).textContent = isOpen ? button.dataset.less : button.dataset.more;
 });
 offerMore();
 addEventListener("resize", offerMore);
