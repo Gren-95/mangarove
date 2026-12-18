@@ -186,7 +186,7 @@ def test(browser):
     g.check("#settings-form input[name='gap'][value='large']", force=True)
     shot(g, "reader-own-layout")
     g.click("#settings [data-close]")
-    ok("a title can have its own width and gap", cookie(g, "layout") == f"{MIXED}-wide-large" and cookie(g, "width") == general
+    ok("a title can have its own width and gap", cookie(g, "layout") == f"{MIXED}-wide-large-strip-rtl" and cookie(g, "width") == general
        and g.evaluate("document.documentElement.dataset.width") == "wide", cookie(g, "layout"))
     g.goto(APP + f"/r/{OTHER}")
     reader_ready(g)

@@ -124,9 +124,22 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   [data-width="wide"] #strip { max-width: 64rem; }
   [data-width="full"] #strip { max-width: none; }
   /* Wide pages would slide under the chapter list. */
-  @media (width >= 80rem) { :is([data-width="wide"], [data-width="full"]) body:has(#strip) { padding-left: 15rem; } }
+  @media (width >= 80rem) { :is([data-width="wide"], [data-width="full"], [data-mode="single"], [data-mode="double"]) body:has(#strip) { padding-left: 15rem; } }
   [data-gap="small"] .page + .page { margin-top: .5rem; }
   [data-gap="large"] .page + .page { margin-top: 2rem; }
+  /* Paged reading: each page, or pair of pages, fills the screen and snaps into place, so progress,
+     the next chapter and offline reading work as in the strip. Two pages need a wide screen. */
+  html:is([data-mode="single"], [data-mode="double"]) { scroll-snap-type: y mandatory; }
+  html:is([data-mode="single"], [data-mode="double"]) #strip { max-width: none; }
+  html:is([data-mode="single"], [data-mode="double"]) :is(.page, .page-failed) { width: 100%; height: 100dvh; margin: 0;
+    object-fit: contain; scroll-snap-align: start; scroll-snap-stop: always; }
+  html:is([data-mode="single"], [data-mode="double"]) .page-failed { aspect-ratio: auto !important; }
+  html:is([data-mode="single"], [data-mode="double"]) #auto { display: none !important; }
+  @media (width >= 48rem) {
+    html[data-mode="double"] .part { display: grid; grid-template-columns: 1fr 1fr; direction: rtl; }
+    html[data-mode="double"][data-direction="ltr"] .part { direction: ltr; }
+    html[data-mode="double"] .part > :not(.page, .page-failed), html[data-mode="double"] .part > .wide { grid-column: 1 / -1; direction: ltr; }
+  }
   /* A double tap zooms here (web/reader.js), not in the browser; two fingers still zoom the screen. */
   #strip { touch-action: manipulation; }
   /* Zoomed: wider than the screen, moved sideways like any wide page. */

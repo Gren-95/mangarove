@@ -15,6 +15,9 @@ people, run one Suwayomi and one Mangarove for each.
 
 ## Features
 
+- **Paged reading.** One page or two side by side, right to left or left to right, chosen in the
+  reader and kept per title if you like. Tap a side, swipe or use the arrow keys to turn pages;
+  progress, the next chapter and offline reading work as in the strip.
 - **Long strip reader.** The browser scrolls the original images itself, so very tall pages stay
   smooth. It resumes where you stopped and runs into the next chapter. Zoom with two fingers, a
   double tap, Ctrl and the wheel, or the keys, without losing the place; go to a page; save or share
@@ -110,7 +113,7 @@ The image is built for x86-64. Building runs the tests.
 | Key | Action |
 |---|---|
 | `/` | Search the library |
-| `n` or right arrow | Next chapter |
+| `n` or right arrow | Next chapter (in paged reading the arrows turn pages, and `n` and `p` change chapters) |
 | `p` or left arrow | Previous chapter |
 | `+`, `-`, `0` | Zoom in, out, back (faster and slower while scrolling by itself) |
 | `s` | Scroll by itself, or stop |

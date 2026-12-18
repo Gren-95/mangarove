@@ -21,6 +21,7 @@ const send = (url, body, keepalive = false) =>
 /* ---- settings: the server puts them on the root element ---- */
 const setting = (name) => root.dataset[name];
 addEventListener("setting", ({ detail }) => {
+  if (["width", "gap", "mode", "direction"].includes(detail)) keepPage();
   if (detail === "width" || detail === "gap") setZoom(1);
   if (detail !== "quality" && detail !== "trim") return locate();
   // Pages that are already loaded have the old quality, so start again from this page.
@@ -254,7 +255,9 @@ function locate() {
   }
   if (low !== page) {
     page = low;
-    $("count").textContent = `${page + 1} / ${pages.length}`;
+    // Two pages side by side: both numbers.
+    const pair = low > 0 && Math.round(pages[low - 1].getBoundingClientRect().top) === Math.round(pages[low].getBoundingClientRect().top);
+    $("count").textContent = `${pair ? `${page}–${page + 1}` : page + 1} / ${pages.length}`;
     if (moved) note(part, page, false);
   }
   if (moved) rememberSoon();
@@ -278,6 +281,7 @@ addEventListener("scroll", () => {
 for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => { moved = true; }, { passive: true });
 
 strip.addEventListener("click", (e) => {
+  if (swiped) { swiped = false; return; }
   // Another group's copy, or other sources: one step back still leaves the reader.
   const link = e.target.closest("a[href]");
   if (link) {
@@ -291,6 +295,13 @@ strip.addEventListener("click", (e) => {
   const box = e.target.closest(".page-failed");
   if (button && box) return "retryAll" in button.dataset ? retryAll() : retry(box);
   if (box) return;
+  // Paged: a tap on a side turns the page; in the middle it shows or hides the bars.
+  if (isPaged()) {
+    const box = strip.getBoundingClientRect();
+    const at = (e.clientX - box.left) / box.width;
+    if (at < 1 / 3) return turn(forward() === "left" ? 1 : -1);
+    if (at > 2 / 3) return turn(forward() === "right" ? 1 : -1);
+  }
   root.classList.toggle("immersed");
 });
 $("mark").onclick = async () => {
@@ -315,6 +326,10 @@ addEventListener("keydown", (e) => {
   const isPlus = e.key === "+" || e.key === "=";
   if (autoRunning && (e.key === "-" || isPlus)) return changeSpeed(e.key === "-" ? -1 : 1);
   if (autoRunning && e.key !== "Shift") stopAuto(); // any other key takes over
+  if (isPaged() && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    e.preventDefault();
+    return turn((e.key === "ArrowRight") === (forward() === "right") ? 1 : -1);
+  }
   if (e.key === "n" || e.key === "ArrowRight") $("next").click();
   if (e.key === "p" || e.key === "ArrowLeft") $("prev").click();
   if (e.key === "Escape") document.querySelector("#top a").click();
@@ -347,7 +362,7 @@ let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null
 const speed = () => +setting("speed") || 4;
 const showSpeed = () => { $("auto-speed").textContent = `${speed()}/min`; };
 function startAuto() {
-  if (autoRunning) return;
+  if (autoRunning || isPaged()) return;
   autoRunning = true;
   moved = true; // progress is saved as with scrolling by hand
   autoY = scrollY;
@@ -397,6 +412,38 @@ $("auto-faster").onclick = () => changeSpeed(1);
 for (const type of ["wheel", "touchstart"]) addEventListener(type, stopAuto, { passive: true });
 addEventListener("pointerdown", (e) => { if (!e.target.closest("#autoscroll, #auto")) stopAuto(); });
 addEventListener("setting", ({ detail }) => { if (detail === "speed") showSpeed(); });
+
+/* ---- turning pages, one or two at a time ---- */
+const isPaged = () => setting("mode") === "single" || setting("mode") === "double";
+/** The side the next page is on: the left when reading right to left. */
+const forward = () => (setting("direction") === "ltr" ? "right" : "left");
+/** To the next screen of pages, or the one before: each page (or pair) is one screen. */
+function turn(step) {
+  const tops = [...new Set([...strip.querySelectorAll(".page, .page-failed")].map((p) => Math.round(p.getBoundingClientRect().top)))].sort((a, b) => a - b);
+  const target = step > 0 ? tops.find((top) => top > 4) : tops.filter((top) => top < -4).pop();
+  moved = true;
+  if (target !== undefined) scrollTo(0, scrollY + target);
+  else if (step > 0) scrollTo(0, root.scrollHeight); // past the last page: the end, or the next chapter coming
+}
+// A swipe sideways turns the page: towards the side the next page comes from.
+let swipeFrom = null, swiped = false;
+strip.addEventListener("pointerdown", (e) => { swiped = false; swipeFrom = isPaged() ? { x: e.clientX, y: e.clientY } : null; });
+// Dragging a page image would start the browser's own drag, and the swipe would be lost.
+strip.addEventListener("dragstart", (e) => { if (e.target.closest(".page")) e.preventDefault(); });
+strip.addEventListener("pointerup", (e) => {
+  if (!swipeFrom) return;
+  const [dx, dy] = [e.clientX - swipeFrom.x, e.clientY - swipeFrom.y];
+  swipeFrom = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  swiped = true; // not a tap as well
+  // Dragging the page aside brings the next one in from the reading side.
+  turn((dx > 0) === (forward() === "left") ? 1 : -1);
+});
+/** Keeps the page being read in view when the layout changes. */
+function keepPage() {
+  const current = part?.querySelectorAll(".page, .page-failed")[Math.max(page, 0)];
+  if (current) requestAnimationFrame(() => scrollTo(0, scrollY + current.getBoundingClientRect().top));
+}
 
 /* ---- on phones: bookmark, keep and full screen in the settings, so the title has room ---- */
 const narrow = matchMedia("(width < 40rem)");
@@ -451,6 +498,8 @@ function pageAt(y) {
   return null;
 }
 function setZoom(next, x = innerWidth / 2, y = innerHeight / 2) {
+  // Paged pages fit the screen; two fingers still zoom it.
+  if (isPaged() && next > 1) return;
   next = Math.min(ZOOMS[ZOOMS.length - 1], Math.max(1, next));
   if (next === zoom) return;
   const target = pageAt(y);
@@ -578,12 +627,14 @@ $("page-share").onclick = () => pageAction((file) => navigator.share({ files: [f
 /* ---- width and gap of this title ---- */
 // Kept in a cookie of their own, so the server sends the reader with them already in place.
 const LAYOUTS_KEPT = 60;
+// Kept for one title, in this order (src/settings.rs PER_TITLE).
+const OWN = ["width", "gap", "mode", "direction"];
 const ownLayout = $("own-layout");
 const cookieValue = (name) => document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.split(/=(.*)/s)[1];
 function saveLayout() {
   const title = ownLayout.dataset.title;
   const kept = (cookieValue("mangarove_layout") || "").split(".").filter((entry) => entry && entry.split("-")[0] !== title);
-  if (ownLayout.checked) kept.unshift(`${title}-${root.dataset.width}-${root.dataset.gap}`);
+  if (ownLayout.checked) kept.unshift([title, ...OWN.map((name) => root.dataset[name])].join("-"));
   const value = kept.slice(0, LAYOUTS_KEPT).join(".");
   const secure = location.protocol === "https:" ? "; secure" : "";
   document.cookie = `mangarove_layout=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
@@ -598,7 +649,7 @@ document.addEventListener("change", (e) => {
     if (!ownLayout.checked) {
       // Back to the general choice.
       const defaults = ownLayout.dataset.defaults.split("-");
-      ["width", "gap"].forEach((name, i) => {
+      OWN.forEach((name, i) => {
         root.dataset[name] = cookieValue(`mangarove_${name}`) || defaults[i];
         const choice = field.form.querySelector(`[name="${name}"][value="${root.dataset[name]}"]`);
         if (choice) choice.checked = true;
@@ -606,7 +657,7 @@ document.addEventListener("change", (e) => {
     }
     saveLayout();
     dispatchEvent(new CustomEvent("setting", { detail: "width" }));
-  } else if (ownLayout.checked && (field.name === "width" || field.name === "gap")) {
+  } else if (ownLayout.checked && OWN.includes(field.name)) {
     e.stopPropagation();
     root.dataset[field.name] = field.value;
     saveLayout();
@@ -629,8 +680,9 @@ start = Math.min(start, firstPages().length - 1);
 for (const image of [...firstPages()].slice(start, start + 2)) image.classList.add("urgent");
 if (start > 0 || (isKept && kept.offset > 0)) {
   // Pages above may still change height as they load, so keep the place until the reader scrolls.
-  const anchor = isKept ? innerHeight / 2 : 0;
-  const offset = isKept ? kept.offset : 0;
+  // Paged, a page is one screen: its top.
+  const anchor = isKept && !isPaged() ? innerHeight / 2 : 0;
+  const offset = isKept && !isPaged() ? kept.offset : 0;
   const settle = () => {
     if (moved) return watcher.disconnect();
     const box = firstPages()[start].getBoundingClientRect();

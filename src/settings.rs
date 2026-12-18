@@ -14,7 +14,7 @@ pub struct Setting {
     pub reader: bool,
 }
 
-pub const ALL: [Setting; 19] = [
+pub const ALL: [Setting; 21] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
@@ -29,6 +29,16 @@ pub const ALL: [Setting; 19] = [
         key: "quality", default: "original",
         label: "Image quality",
         options: &[("original", "Original"), ("medium", "Medium"), ("low", "Low")], reader: true
+    },
+    Setting {
+        key: "mode", default: "strip",
+        label: "How pages follow each other",
+        options: &[("strip", "Long strip"), ("single", "One page"), ("double", "Two pages")], reader: true
+    },
+    Setting {
+        key: "direction", default: "rtl",
+        label: "Turning pages, one or two at a time",
+        options: &[("rtl", "Right to left"), ("ltr", "Left to right")], reader: true
     },
     Setting {
         key: "width", default: "normal",
@@ -85,7 +95,7 @@ pub const ALL: [Setting; 19] = [
 ];
 
 /// Settings that can also be chosen for one title, kept in `LAYOUT_COOKIE`.
-pub const PER_TITLE: [&str; 2] = ["width", "gap"];
+pub const PER_TITLE: [&str; 4] = ["width", "gap", "mode", "direction"];
 /// Holds width and gap of titles that have their own: `12-wide-small.40-full-none`, newest first.
 const LAYOUT_COOKIE: &str = "mangarove_layout";
 
@@ -159,8 +169,8 @@ pub struct Settings {
     /// The categories under Library are shown.
     pub tree_open: bool,
     pub start: Start,
-    /// Titles with their own width and gap: title, then a value for each of `PER_TITLE`.
-    layouts: Vec<(i64, [&'static str; PER_TITLE.len()])>,
+    /// Titles with their own layout: title, then a value for each of `PER_TITLE` (None: the general one).
+    layouts: Vec<(i64, [Option<&'static str>; PER_TITLE.len()])>,
     /// In the reader: the title being read, and whether it has its own width and gap.
     pub title: Option<(i64, bool)>,
     /// The cookie that shows private categories, still to be checked (see `privacy`).
@@ -206,15 +216,23 @@ fn option(key: &str, value: &str) -> Option<&'static str> {
     setting.options.iter().find(|(known, _)| *known == value).map(|(known, _)| *known)
 }
 
-fn layouts(value: &str) -> Vec<(i64, [&'static str; PER_TITLE.len()])> {
+/// `12-wide-small-single-rtl.40-full-none`: entries from before paged reading have no mode and
+/// direction, and use the general ones.
+fn layouts(value: &str) -> Vec<(i64, [Option<&'static str>; PER_TITLE.len()])> {
     value
         .split('.')
         .filter_map(|entry| {
             let mut parts = entry.split('-');
             let id = parts.next()?.parse().ok()?;
-            let width = option(PER_TITLE[0], parts.next()?)?;
-            let gap = option(PER_TITLE[1], parts.next()?)?;
-            Some((id, [width, gap]))
+            let mut values = [None; PER_TITLE.len()];
+            for (i, key) in PER_TITLE.iter().enumerate() {
+                match parts.next() {
+                    Some(value) => values[i] = Some(option(key, value)?),
+                    None if i >= 2 => break,
+                    None => return None,
+                }
+            }
+            Some((id, values))
         })
         .collect()
 }
@@ -276,7 +294,7 @@ impl Settings {
         let own = self.layouts.iter().find(|(title, _)| *title == id).map(|(_, values)| *values);
         if let Some(values) = own {
             for (key, value) in PER_TITLE.iter().zip(values) {
-                if let Some(index) = ALL.iter().position(|setting| setting.key == *key) {
+                if let (Some(index), Some(value)) = (ALL.iter().position(|setting| setting.key == *key), value) {
                     self.chosen[index] = value;
                 }
             }
@@ -362,6 +380,15 @@ mod tests {
         // A broken entry counts as none.
         let other = general.for_title(40);
         assert_eq!((other.get("width"), other.title), ("narrow", Some((40, false))));
+    }
+
+    #[test]
+    fn a_title_can_also_turn_its_pages_its_own_way() {
+        let settings = Settings::from_cookies("mangarove_mode=strip; mangarove_layout=12-wide-small-double-ltr.7-full-large");
+        let own = settings.clone().for_title(12);
+        assert_eq!((own.get("mode"), own.get("direction"), own.get("width")), ("double", "ltr", "wide"));
+        // An entry from before paged reading keeps the general way of turning pages.
+        assert_eq!((settings.clone().for_title(7).get("mode"), settings.for_title(7).get("gap")), ("strip", "large"));
     }
 
     #[test]

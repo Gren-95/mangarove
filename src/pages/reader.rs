@@ -382,7 +382,8 @@ pub fn part_html(
                 }
             }
             @for (page, size) in sizes.iter().enumerate() {
-                img class={ "page" @if size.is_none() { " unsized" } } alt={ "Page " (page + 1) } decoding="async"
+                // A spread (wider than tall) takes a whole row when two pages are shown.
+                img class={ "page" @if size.is_none() { " unsized" } @if size.is_some_and(|(w, h)| w > h) { " wide" } } alt={ "Page " (page + 1) } decoding="async"
                     width=[size.map(|s| s.0)] height=[size.map(|s| s.1)]
                     data-src={ "/img/" (manga.id) "/" (chapter.source_order) "/" (page) "?c=" (chapter.id) };
             }
