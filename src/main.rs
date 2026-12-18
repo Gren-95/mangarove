@@ -11,6 +11,7 @@ mod cached;
 mod calendar;
 mod chapters;
 mod decode;
+mod duplicates;
 mod extensions;
 mod failure;
 mod feeds;
@@ -117,6 +118,7 @@ async fn main() {
         webhooks: Arc::new(webhooks::Webhooks::new(data.join("webhooks.json"))),
         calendar: Mutex::default(),
         read_dates: Cached::new(),
+        not_duplicates: Cached::new(),
         anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
         places: places::Places::new(data.join("chapters.json")),
         api,
@@ -188,6 +190,7 @@ async fn main() {
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())
         .merge(pages::stats::routes())
+        .merge(pages::duplicates::routes())
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))

@@ -6,6 +6,9 @@ use super::*;
 pub struct Card {
     pub id: i64,
     pub title: String,
+    /// To tell apart different works with the same name.
+    #[serde(default)]
+    pub author: Option<String>,
     pub unread_count: i64,
     pub download_count: i64,
     pub last_read_chapter: Option<LastRead>,
@@ -238,7 +241,7 @@ impl Suwayomi {
     /// them, and without hidden groups (see `groups`).
     pub async fn library(&self) -> Res<Vec<Card>> {
         let titles = self.gql(
-            "{mangas(condition:{inLibrary:true}){nodes{id title unreadCount downloadCount \
+            "{mangas(condition:{inLibrary:true}){nodes{id title author unreadCount downloadCount \
              inLibraryAt status genre meta{key value} source{id displayName extension{pkgName}} categories{nodes{id}} lastReadChapter{lastReadAt}}}}",
             json!({}),
         );

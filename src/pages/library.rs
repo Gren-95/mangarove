@@ -50,6 +50,7 @@ pub async fn home(
         tags: tags::choices(cards.iter().filter(|card| view.admits(card))),
         statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
         sources: library::choices(&cards, &View { source: String::new(), ..view.clone() }, Card::source_name),
+        duplicates: crate::duplicates::groups(&crate::pages::duplicates::items(&cards), &crate::pages::duplicates::dismissed(&app).await).len(),
     };
     let mut shown: Vec<_> = cards.iter().filter(|card| view.admits(card)).cloned().collect();
     view.sort.apply(&mut shown);
@@ -66,6 +67,8 @@ pub struct Menus<'a> {
     pub sources: Vec<(&'a str, usize)>,
     /// Tags that give results with the other filters.
     pub tags: Vec<crate::tags::Choice>,
+    /// Groups of titles that are probably the same.
+    pub duplicates: usize,
 }
 
 pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Html {
@@ -122,6 +125,13 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             }
         }
         main class="p-3 sm:px-6 sm:pb-12" {
+            @if menus.duplicates > 0 && !view.is_filtered() && category.is_none() {
+                p id="duplicates-note" class="mb-3 text-sm text-muted" {
+                    a class="underline hover:text-fg" href="/duplicates" {
+                        (icon!("files")) " " (if menus.duplicates == 1 { "One title".to_string() } else { format!("{} titles", menus.duplicates) }) " may be in your library twice"
+                    }
+                }
+            }
             ul id="cards" class="grid-covers" {
                 @for (i, card) in cards.iter().enumerate() {
                     li class="card" data-id=(card.id) data-cats=(card.categories.nodes.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))
@@ -158,6 +168,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 button class=(BUTTON) data-select="delete_downloads" data-needs title="Delete downloaded chapters" { (act(icon!("trash3"), "Delete downloads")) }
                 button class=(BUTTON) data-select="refresh" data-needs title="Ask the sources for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
                 button class=(BUTTON) data-select="move" data-needs title="Move to other sources" { (act(icon!("shuffle"), "Move")) }
+                button class=(BUTTON) data-select="compare" data-needs title="Compare two to six titles side by side" { (act(icon!("layout-split"), "Compare")) }
                 button class=(BUTTON) data-select="remove" data-needs title="Remove from the library" { (act(icon!("x-lg"), "Remove")) }
                 button class={ (PRIMARY) " ml-auto" } data-select="done" { "Done" }
             }

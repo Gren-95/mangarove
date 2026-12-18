@@ -55,6 +55,8 @@ RHYTHMS = {15: (7, 3, 0), 19: (14, 5, 0), 23: (7, 2, 1), 16: (7, 11, 0), 24: (7,
 IN_LIBRARY = 40   # titles 1..40 are in the library, 41..55 only in the sources
 # Titles of the first source with a copy in the second one, to move them there.
 COPIES = [(60, 10, 0, None), (61, 11, 5, None), (62, 13, -2, None), (63, 14, 0, None), (64, 14, 9, "Someone Else")]
+# Titles in the library twice: (title, the one it repeats, how its name differs, its author or None for the same)
+TWICE = [(38, 26, "{}", None), (39, 27, "{} (Official)", None), (37, 29, "{}", "Someone Else")]
 
 
 def build():
@@ -66,6 +68,9 @@ def build():
         title = f"{FIRST[(mid * 7) % len(FIRST)]} {SECOND[(mid * 5) % len(SECOND)]}"
         if mid > 16:
             title += f" {['II', 'Returns', 'Stories', 'Zero', 'Remix'][mid % 5]}"
+        twice = next((t for t in TWICE if t[0] == mid), None)
+        if twice:
+            title = twice[2].format(mangas[twice[1]]["title"])
         if mid == ODD_NAME:
             title = 'Fish & Chips <Deluxe> "Edition"'  # for escaping
         count = {LONG_STRIP: 3, MIXED: 90, BIG: 1200, SPARE: 8, DUPLICATE_NUMBERS: 6}.get(mid, rng.randint(3, 40))
@@ -78,7 +83,7 @@ def build():
         in_library = mid <= IN_LIBRARY
         added = NOW - (60 - mid) * DAY * 3
         manga = {
-            "id": mid, "title": title, "author": AUTHORS[mid % len(AUTHORS)], "artist": None,
+            "id": mid, "title": title, "author": (twice and (twice[3] or mangas[twice[1]]["author"])) or AUTHORS[mid % len(AUTHORS)], "artist": None,
             "description": f"A made-up story for testing, number {mid}.\nIt has a second line, and a third.\nNothing here is real.",
             "genre": genre, "status": ["ONGOING", "COMPLETED", "ON_HIATUS", "ONGOING"][mid % 4],
             "realUrl": f"https://example.com/title/{mid}", "inLibrary": in_library, "initialized": True,

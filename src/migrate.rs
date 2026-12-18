@@ -19,6 +19,7 @@ fn is_same(a: &Chapter, b: &Chapter) -> bool {
     }
 }
 
+/// Never undoes anything on the new side: a chapter read there stays read, a page further on stays.
 pub fn plan(old: &[Chapter], new: &[Chapter]) -> Plan {
     let last_read = old.iter().filter(|c| c.is_read).map(|c| c.chapter_number).fold(-1.0, f64::max);
     let mut plan = Plan::default();
@@ -26,12 +27,14 @@ pub fn plan(old: &[Chapter], new: &[Chapter]) -> Plan {
         let twins: Vec<_> = old.iter().filter(|c| is_same(c, chapter)).collect();
         // A chapter the old source never had counts as read when later ones were read.
         let was_skipped = twins.is_empty() && chapter.chapter_number >= 0.0 && chapter.chapter_number < last_read;
-        if twins.iter().any(|c| c.is_read) || was_skipped {
+        if chapter.is_read {
+            // read already
+        } else if twins.iter().any(|c| c.is_read) || was_skipped {
             plan.read.push(chapter.id);
-        } else if let Some(page) = twins.iter().map(|c| c.last_page_read).max().filter(|page| *page > 0) {
+        } else if let Some(page) = twins.iter().map(|c| c.last_page_read).max().filter(|page| *page > chapter.last_page_read) {
             plan.started.push((chapter.id, page));
         }
-        if twins.iter().any(|c| c.is_bookmarked) {
+        if twins.iter().any(|c| c.is_bookmarked) && !chapter.is_bookmarked {
             plan.bookmarked.push(chapter.id);
         }
     }
@@ -82,6 +85,19 @@ mod tests {
         old[1].is_bookmarked = true;
         let new = [chapter(11, 1.0, "", false, 0), chapter(12, 2.0, "", false, 0), chapter(13, 2.5, "", false, 0), chapter(14, 4.0, "", false, 0), chapter(15, 5.0, "", false, 0)];
         assert_eq!(plan(&old, &new), Plan { read: vec![11, 13], bookmarked: vec![12], started: vec![(14, 7)] });
+    }
+
+    #[test]
+    fn merges_with_progress_that_is_already_there() {
+        let old = [chapter(1, 1.0, "", true, 0), chapter(2, 2.0, "", false, 4), chapter(3, 3.0, "", false, 2)];
+        let mut new = [chapter(11, 1.0, "", true, 0), chapter(12, 2.0, "", false, 9), chapter(13, 3.0, "", false, 1), chapter(14, 4.0, "", true, 0)];
+        new[0].is_bookmarked = true;
+        let mut bookmarked = old.clone();
+        bookmarked[0].is_bookmarked = true;
+        // Chapter 4 read on the new side stays read; nothing is ever marked unread.
+        assert_eq!(plan(&bookmarked, &new), Plan { read: vec![], bookmarked: vec![], started: vec![(13, 2)] });
+        new[0].is_read = false;
+        assert_eq!(plan(&old, &new).read, [11]);
     }
 
     #[test]

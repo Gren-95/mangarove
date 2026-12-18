@@ -108,6 +108,7 @@ mod tests {
         Card {
             id: 0,
             title: String::new(),
+            author: None,
             unread_count: 0,
             download_count: 0,
             last_read_chapter: None,

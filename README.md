@@ -15,6 +15,10 @@ people, run one Suwayomi and one Mangarove for each.
 
 ## Features
 
+- **Duplicates.** Titles that are probably in the library twice, usually from two sources, are
+  found by name (telling apart works by different authors) and compared side by side: chapters,
+  gaps, progress, and the same chapter opened from each. Keep one and what was read comes along;
+  nothing read becomes unread. Adding a title that is there already says so.
 - **Paged reading.** One page or two side by side, right to left or left to right, chosen in the
   reader and kept per title if you like. Tap a side, swipe or use the arrow keys to turn pages;
   progress, the next chapter and offline reading work as in the strip.
@@ -135,6 +139,7 @@ The image is built for x86-64. Building runs the tests.
 | `src/automation.rs` | Downloading ahead, cleaning up, messages |
 | `src/extensions.rs` | Updating sources |
 | `src/migrate.rs` | Moving a title to another source |
+| `src/duplicates.rs` | Finding titles that are probably in the library twice |
 | `src/images.rs` | Page images and preloading |
 | `web/reader.js` | Loading pages, progress, joining chapters, scrolling by itself |
 | `web/offline.js`, `web/sw.js` | Chapters on the device, reading without a connection |

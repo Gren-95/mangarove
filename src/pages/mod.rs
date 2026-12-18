@@ -4,6 +4,7 @@ pub mod browse;
 pub mod calendar;
 pub mod categories;
 pub mod downloads;
+pub mod duplicates;
 pub mod feeds;
 pub mod library;
 pub mod lists;

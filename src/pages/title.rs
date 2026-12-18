@@ -317,9 +317,18 @@ pub async fn manga(
         None => kept,
     };
     let source_tags = source_tag_links(&app, &manga).await;
+    // Before a title is added: whether it seems to be in the library already.
+    let same: Vec<(i64, String, String)> = if manga.in_library { Vec::new() } else {
+        let cards = app.privacy(&settings).await.cards(app.cards().await.unwrap_or_default());
+        crate::duplicates::likely(&crate::pages::duplicates::items(&cards), id, &manga.title, manga.author.as_deref())
+            .into_iter()
+            .filter_map(|(other, _)| cards.iter().find(|c| c.id == other))
+            .map(|c| (c.id, c.title.clone(), if c.source.is_some() { c.source_name().to_string() } else { "source not installed".into() }))
+            .collect()
+    };
     let plan = app.calendar.lock().unwrap().clone();
     let next = plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
-    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), app.automation.config().await.anilist, &app.frame(settings).await).into_response())
+    Ok(title_page(&manga, &categories, &view, &source_tags, &manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default(), next.as_deref(), app.automation.config().await.anilist, &same, &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -452,7 +461,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 }
 
 
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, frame: &Frame) -> Html {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, same: &[(i64, String, String)], frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::of(&manga.meta);
     let all_groups = groups::all(chapters);
@@ -500,6 +509,17 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         @if manga.in_library {
                             button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-confirm="Remove this title from your library?" title="In library" { (act(icon!("bookmark-check-fill"), "In library")) }
                         } @else {
+                            @if !same.is_empty() {
+                                div id="already-there" class="w-full rounded-md bg-surface p-3 text-sm" {
+                                    p { "This seems to be in your library already:" }
+                                    ul class="mt-1" {
+                                        @for (other, name, source) in same {
+                                            li { a class="underline hover:text-highlight" href={ "/m/" (other) } { (name) } span class="text-muted" { " from " (source) } }
+                                        }
+                                    }
+                                    a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) "Compare" }
+                                }
+                            }
                             button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) "Add to library" }
                         }
                         @if manga.source.is_some() {

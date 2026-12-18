@@ -188,6 +188,10 @@ if (bar) {
     }
     if (what === "refresh") return busy(() => refresh(list));
     if (what === "move") return location.assign(`/move?titles=${list.join(",")}`);
+    if (what === "compare") {
+      if (list.length < 2 || list.length > 6) return tell("Choose two to six titles to compare.");
+      return location.assign(`/duplicates/compare?ids=${list.join(",")}`);
+    }
     if (what === "remove") return busy(() => remove(list));
   });
 

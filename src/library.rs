@@ -222,6 +222,7 @@ mod tests {
         Card {
             id: 0,
             title: title.into(),
+            author: None,
             unread_count: unread,
             download_count: 0,
             last_read_chapter: None,

@@ -133,6 +133,7 @@ mod tests {
         Card {
             id,
             title: format!("T{id}"),
+            author: None,
             unread_count: 0,
             download_count: 0,
             last_read_chapter: None,

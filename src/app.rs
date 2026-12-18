@@ -60,6 +60,8 @@ pub struct App {
     pub anilist: crate::anilist::AniList,
     /// When each read chapter was last read, for the statistics.
     pub read_dates: Cached<Vec<(i64, i64)>>,
+    /// Groups of titles marked "not the same" (`duplicates`).
+    pub not_duplicates: Cached<std::collections::HashSet<String>>,
 }
 
 impl App {
