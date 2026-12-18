@@ -1,0 +1,23 @@
+# A card for a dashboard: edit a dashboard, add a card, choose "Manual" and paste this.
+type: vertical-stack
+cards:
+  - type: glance
+    title: Mangarove
+    columns: 4
+    entities:
+      - entity: sensor.mangarove_titles_to_read
+        name: To read
+      - entity: sensor.mangarove_new_today
+        name: New today
+      - entity: sensor.mangarove_downloads_waiting
+        name: Downloading
+      - entity: binary_sensor.suwayomi
+        name: Suwayomi
+  - type: markdown
+    title: Newest chapters
+    content: >-
+      {% for item in state_attr('sensor.mangarove_unread_chapters', 'latest') or [] %}
+      - [{{ item.title }}, {{ item.chapter }}]({{ item.url }})
+      {% else %}
+      Nothing new.
+      {% endfor %}

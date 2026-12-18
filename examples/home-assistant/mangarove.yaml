@@ -1,0 +1,108 @@
+# Mangarove for Home Assistant: sensors from the status address and automations from webhooks.
+# Copy this file to <config>/packages/mangarove.yaml, add the three lines to secrets.yaml that the
+# README names, and restart Home Assistant. Replace notify.mobile_app_my_phone and light.reading_lamp
+# with your own.
+
+rest:
+  # Read-only numbers, every five minutes. The address holds a secret key: keep it in secrets.yaml.
+  - resource: !secret mangarove_status_url
+    scan_interval: 300
+    timeout: 20
+    sensor:
+      - name: Mangarove unread chapters
+        unique_id: mangarove_unread_chapters
+        icon: mdi:book-open-page-variant
+        unit_of_measurement: chapters
+        state_class: measurement
+        value_template: "{{ value_json.unread_chapters }}"
+        json_attributes:
+          - latest
+          - categories
+          - last_check
+      - name: Mangarove titles to read
+        unique_id: mangarove_titles_to_read
+        icon: mdi:bookshelf
+        unit_of_measurement: titles
+        state_class: measurement
+        value_template: "{{ value_json.titles_with_unread }}"
+      - name: Mangarove new today
+        unique_id: mangarove_new_today
+        icon: mdi:new-box
+        unit_of_measurement: chapters
+        value_template: "{{ value_json.new_today }}"
+      - name: Mangarove downloads waiting
+        unique_id: mangarove_downloads_waiting
+        icon: mdi:download
+        unit_of_measurement: chapters
+        value_template: "{{ value_json.downloads_waiting }}"
+      - name: Mangarove failed downloads
+        unique_id: mangarove_failed_downloads
+        icon: mdi:download-off
+        unit_of_measurement: chapters
+        value_template: "{{ value_json.downloads_failed }}"
+      - name: Mangarove failing titles
+        unique_id: mangarove_failing_titles
+        icon: mdi:alert-circle-outline
+        unit_of_measurement: titles
+        value_template: "{{ value_json.failing_titles }}"
+    binary_sensor:
+      - name: Suwayomi
+        unique_id: mangarove_suwayomi
+        device_class: connectivity
+        value_template: "{{ value_json.suwayomi }}"
+
+template:
+  - binary_sensor:
+      # Mangarove answers when the status address does: the sensors above are then available.
+      - name: Mangarove
+        unique_id: mangarove_answers
+        device_class: connectivity
+        state: "{{ has_value('sensor.mangarove_unread_chapters') }}"
+
+automation:
+  # Settings > Automation > Webhooks in Mangarove: a webhook in the JSON form for "New chapters",
+  # to http://homeassistant.local:8123/api/webhook/<the id in secrets.yaml>.
+  - id: mangarove_new_chapters
+    alias: Mangarove new chapters
+    description: A phone notification with a button that opens the first new chapter.
+    mode: queued
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret mangarove_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.json is defined and trigger.json.event == 'new_chapters' }}"
+    actions:
+      - variables:
+          # Titles of private categories come only as a count, without a name or address.
+          named: "{{ trigger.json.titles | selectattr('url', 'defined') | list }}"
+          first: "{{ named[0].chapters[0].url if named and named[0].chapters else trigger.json.site ~ '/updates' }}"
+      - action: notify.mobile_app_my_phone
+        data:
+          title: Mangarove
+          message: "{{ trigger.json.text }}"
+          data:
+            url: "{{ first }}"           # iPhone: a tap opens it
+            clickAction: "{{ first }}"   # Android: the same
+            actions:
+              - action: URI
+                title: Read now
+                uri: "{{ first }}"
+
+  # A second webhook, for one category only (choose it in Mangarove), lights a lamp.
+  - id: mangarove_favourite_lamp
+    alias: Mangarove favourite has a new chapter
+    mode: single
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret mangarove_favourite_webhook_id
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.reading_lamp
+        data:
+          flash: short

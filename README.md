@@ -246,13 +246,45 @@ A receiver has 10 seconds to answer. A failed call is tried again after 1, 5 and
 webhook that fails for three days is switched off, which the page says. Redirects are only followed
 on the same host. Addresses are shown shortened and never written to the log.
 
-- **Home Assistant:** add an automation with a webhook trigger, and use
-  `http://homeassistant.local:8123/api/webhook/<id>` with the JSON form. `trigger.json.text` holds the
-  message, `trigger.json.titles` the titles.
+- **Home Assistant:** see [Home Assistant](#home-assistant) for a package to copy.
 - **Discord:** in a channel's settings, Integrations > Webhooks, copy the address and choose the
   Discord form.
 - **ntfy:** use `https://ntfy.sh/<your topic>` (or your own server) with the ntfy form. The title
   of the push names the event; a tap opens the title.
+
+## Home Assistant
+
+Mangarove on a Home Assistant dashboard and in automations, without an integration to install.
+[`examples/home-assistant/`](examples/home-assistant) holds a package, a dashboard card and the
+lines for `secrets.yaml`:
+
+- **Sensors**, from `status.json` every five minutes: unread chapters (with the newest chapters, the
+  categories and the last check as attributes), titles to read, new today, downloads waiting and
+  failed, failing titles, and whether Mangarove and Suwayomi answer.
+- **A phone notification** for new chapters, with a button that opens the first one, from a webhook.
+- **A lamp that flashes** when a title of one category gets a chapter, from a second webhook that
+  only has that category.
+
+To set it up:
+
+1. In Mangarove, Settings > Feeds: make the address, and copy the `status.json` one.
+2. In Home Assistant's `secrets.yaml`, add the lines from `secrets.example.yaml`: the status address,
+   and two long random texts as webhook IDs. The address and the IDs work like passwords, so they
+   stay out of the package.
+3. Turn on packages in `configuration.yaml` if they are not on yet
+   (`homeassistant: packages: !include_dir_named packages`), copy `mangarove.yaml` into
+   `packages/`, and change `notify.mobile_app_my_phone` and `light.reading_lamp` to your own.
+4. In Mangarove, Settings > Automation > Webhooks: add
+   `http://homeassistant.local:8123/api/webhook/<first ID>` in the JSON form for "New chapters", and
+   the second ID for the lamp, choosing its category.
+5. Restart Home Assistant, then add the card from `dashboard-card.yaml` (Edit dashboard, Add card,
+   Manual).
+
+The webhooks only accept calls from the home network (`local_only`). Home Assistant cannot check the
+signature header, so the long webhook IDs are what keeps others out. Behind a proxy that asks for a
+login, `/feed/` has to be let through for the sensors (see [Feeds and dashboards](#feeds-and-dashboards)).
+
+The package was checked with Home Assistant 2026.12's configuration check.
 
 ## Health checks
 
