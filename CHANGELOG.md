@@ -1,5 +1,16 @@
 # Changes
 
+## 0.17.0
+
+- **Statistics:** chapters read by day, week and month, the titles and sources read most, titles
+  finished, and days in a row; with a table view of each chart.
+- **Connection check:** optional, under Settings > This device. A small line says what is missing
+  (network, the server, Suwayomi, or the sign in) and what still works, only after two failed
+  looks; it goes away by itself and sends progress that waited.
+- **First start:** Suwayomi out of reach names the address asked and the usual reasons; an empty
+  library leads to Browse; no sources says how to add them; the reader explains itself once; a
+  warning when Mangarove listens openly without a proxy in front.
+
 ## 0.16.7
 
 - **Reader:** in the chapters drawer and the side list, unread chapters are in full colour and read
