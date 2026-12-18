@@ -1,5 +1,10 @@
 # Changes
 
+## 0.22.2
+
+- Settings read at a glance: each setting starts with its own symbol, and longer explanations fold
+  under "More about this". Also in the reader's settings.
+
 ## 0.22.1
 
 - Symbols on more of the interface: buttons that had only text, the title tabs (About, Comments,
