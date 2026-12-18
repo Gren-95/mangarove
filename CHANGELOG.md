@@ -1,5 +1,17 @@
 # Changes
 
+## 0.15.0
+
+- **Calendar:** what came out lately, and when the next chapter of each title is likely to come,
+  estimated from earlier releases ("every Friday", or "around 20 December"); late titles are listed
+  apart. A week grid on large screens, a list on phones, by category. Each title's page says when
+  its next chapter is expected.
+- **Calendar feed:** `calendar.ics` under the feed address, for Google Calendar, Apple Calendar or
+  Thunderbird: four weeks back, eight ahead, with event IDs that stay as estimates move.
+- **Telegram from the page:** paste a bot's token under Automation, press Start in Telegram, and it
+  is connected. The environment settings still work, and win.
+- Sizes of a terabyte and more read in TB.
+
 ## 0.14.0
 
 - **Webhooks:** Mangarove calls addresses about new chapters, downloads, checks, failing titles or
