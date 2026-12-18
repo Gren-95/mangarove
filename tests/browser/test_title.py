@@ -100,6 +100,8 @@ def test(browser):
     selected = lambda: g.evaluate("document.querySelector('[role=tab][aria-selected=true]').dataset.tab")
     panels = lambda: g.evaluate("[...document.querySelectorAll('[role=tabpanel]')].filter(p => !p.hidden).map(p => p.id)")
     ok("About is open at first, alone", selected() == "about" and panels() == ["panel-about"])
+    ok("with the status, source and tags above the description",
+       g.evaluate("['status', 'tags', 'about'].every(id => document.getElementById('panel-about').contains(document.getElementById(id)))"))
     g.click("#tab-comments")
     ok("a tab opens its part and closes the others", selected() == "comments" and panels() == ["panel-comments"])
     g.keyboard.press("ArrowRight")

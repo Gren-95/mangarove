@@ -487,31 +487,8 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                         div class="min-w-0 flex-1 lg:mt-5" {
                             h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
                             @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
-                            p class="mt-1 text-sm text-muted" {
-                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) " " (source_dot(source_status)) }
-                            }
                             @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm text-muted" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
                         }
-                    }
-                    // Visible without opening anything; a tag opens the library with it.
-                    // Two rows at first; web/title.js offers the rest when there is more.
-                    div id="tags" class="folded mt-3 flex flex-wrap gap-1.5 text-sm" data-fold {
-                        @if manga.genre.is_empty() {
-                            p class="text-muted" { "No tags yet." }
-                            @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
-                        }
-                        @for tag in &manga.genre {
-                            @let key = crate::tags::key(tag);
-                            span class="inline-flex items-center rounded-full bg-surface" {
-                                a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
-                                @if let Some(address) = source_tags.get(&key) {
-                                    a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
-                                }
-                            }
-                        }
-                    }
-                    button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more={ "Show all " (manga.genre.len()) } data-less="Show fewer" hidden {
-                        "Show all " (manga.genre.len())
                     }
                     @if let Some(chapter) = next.or(chapters.last()) {
                         a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
@@ -547,11 +524,33 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             }
                         }
                         div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel" {
+                            p id="status" class="text-sm text-muted" {
+                                (library::status(&manga.status)) @if let Some(source) = &manga.source { " on " (source.display_name) " " (source_dot(source_status)) }
+                            }
+                            // A tag opens the library with it. Two rows at first; web/title.js offers the rest.
+                            div id="tags" class="folded mt-2 flex flex-wrap gap-1.5 text-sm" data-fold {
+                                @if manga.genre.is_empty() {
+                                    p class="text-muted" { "No tags yet." }
+                                    @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { "Refresh" } } }
+                                }
+                                @for tag in &manga.genre {
+                                    @let key = crate::tags::key(tag);
+                                    span class="inline-flex items-center rounded-full bg-surface" {
+                                        a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title={ "Titles in your library tagged " (tag) } { (tag) }
+                                        @if let Some(address) = source_tags.get(&key) {
+                                            a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label={ (tag) " in this source" } title="Look for it in this source" { (icon!("search")) }
+                                        }
+                                    }
+                                }
+                            }
+                            button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more={ "Show all " (manga.genre.len()) } data-less="Show fewer" hidden {
+                                "Show all " (manga.genre.len())
+                            }
                             @if let Some(text) = description {
-                                p id="about" class="folded whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
+                                p id="about" class="folded mt-3 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
                                 button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more="More" data-less="Less" hidden { "More" }
                             } @else {
-                                p class="text-sm text-muted" { "The source gives no description." }
+                                p class="mt-3 text-sm text-muted" { "The source gives no description." }
                             }
                         }
                         div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="tab-panel" hidden {
