@@ -1,13 +1,18 @@
 //! Work the server does by itself: downloading ahead, cleaning up, and telling about new chapters.
 use crate::library::View;
 use crate::groups::Groups;
-use crate::suwayomi::{Card, Chapter, Res, Update};
+use crate::space;
+use crate::suwayomi::{Card, Chapter, Res, Stored, Update};
 use crate::App;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::{HashMap, HashSet}, path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::Mutex;
 
 pub const AHEAD_CHOICES: [usize; 5] = [0, 2, 3, 5, 10];
+/// New chapters of one title downloaded at most, per check, before telling about them.
+pub const NEW_MOST_CHOICES: [usize; 3] = [3, 10, 25];
+/// How long a message waits for new chapters to download.
+const DOWNLOAD_WAIT: i64 = 30 * 60;
 const LOOK_EVERY: Duration = Duration::from_secs(120);
 /// Telegram allows 4096 characters.
 const MAX_MESSAGE: usize = 3800;
@@ -37,6 +42,20 @@ pub struct Config {
     /// Messages name titles of private categories too; otherwise they only count them.
     #[serde(default)]
     pub private_names: bool,
+    /// Download new chapters of the chosen categories first, then tell about them.
+    #[serde(default)]
+    pub download_new: bool,
+    #[serde(default = "new_most")]
+    pub download_new_most: usize,
+    /// Chapters Mangarove may keep downloaded by itself; 0 is no limit.
+    #[serde(default)]
+    pub limit: usize,
+    #[serde(default)]
+    pub at_limit: space::AtLimit,
+}
+
+fn new_most() -> usize {
+    10
 }
 
 fn hourly() -> u32 {
@@ -49,6 +68,7 @@ impl Default for Config {
         Self {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
+            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop,
         }
     }
 }
@@ -66,6 +86,8 @@ impl Config {
 
     pub fn is_valid(&self) -> bool {
         AHEAD_CHOICES.contains(&self.ahead)
+            && NEW_MOST_CHOICES.contains(&self.download_new_most)
+            && space::LIMIT_CHOICES.contains(&self.limit)
             && crate::status::EVERY_CHOICES.contains(&self.source_checks)
             && [&self.quiet_from, &self.quiet_to].iter().all(|time| time.is_empty() || minutes(time).is_some())
     }
@@ -114,6 +136,10 @@ struct Saved {
     tried: i64,
     /// Chapters downloaded by this server on its own. Only these are ever deleted again.
     downloaded: HashSet<i64>,
+    /// New chapters asked to download before telling about them, and when.
+    fetching: HashMap<i64, i64>,
+    /// Why downloads by Mangarove were held back the last time, if they were.
+    held: Option<String>,
 }
 
 struct Telegram {
@@ -128,18 +154,34 @@ pub struct Automation {
     telegram: Option<Telegram>,
     /// Address of this site, for the link in messages.
     public_url: String,
+    /// Suwayomi's downloads, when mounted: for the free space of the disk.
+    downloads_dir: Option<PathBuf>,
 }
 
 impl Automation {
-    pub fn new(file: PathBuf, token: String, chat: String, public_url: String) -> Self {
+    pub fn new(file: PathBuf, token: String, chat: String, public_url: String, downloads_dir: Option<PathBuf>) -> Self {
         // A damaged file starts empty: then no download counts as ours, so nothing is deleted.
         let saved = Saved { version: FORMAT.version, ..crate::store::read(&file, &FORMAT) };
         let telegram = (!token.is_empty() && !chat.is_empty()).then(|| Telegram { http: reqwest::Client::new(), token, chat });
-        Self { file, saved: Mutex::new(saved), telegram, public_url }
+        Self { file, saved: Mutex::new(saved), telegram, public_url, downloads_dir }
     }
 
     pub fn has_telegram(&self) -> bool {
         self.telegram.is_some()
+    }
+
+    /// Why downloads by Mangarove were held back the last time, and how many it keeps now.
+    pub async fn held(&self) -> Option<String> {
+        self.saved.lock().await.held.clone()
+    }
+
+    pub fn downloads_dir(&self) -> Option<&std::path::Path> {
+        self.downloads_dir.as_deref()
+    }
+
+    /// Chapters Mangarove downloaded by itself.
+    pub async fn own_downloads(&self) -> HashSet<i64> {
+        self.saved.lock().await.downloaded.clone()
     }
 
     pub async fn config(&self) -> Config {
@@ -171,6 +213,7 @@ impl Automation {
             return Ok(());
         }
         let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::of(&manga.meta));
+        let wanted = self.make_room(app, &mut saved, wanted).await?;
         if !wanted.is_empty() {
             app.api.download(&wanted).await?;
             saved.downloaded.extend(&wanted);
@@ -196,8 +239,10 @@ impl Automation {
 
     async fn look(&self, app: &App) -> Res<()> {
         let mut saved = self.saved.lock().await;
+        let tells = saved.config.notify && self.telegram.is_some();
+        let fetches = saved.config.download_new;
         // One message per check, so wait until a running check is done.
-        if !saved.config.notify || self.telegram.is_none() || app.api.check().await?.is_running {
+        if !(tells || fetches) || app.api.check().await?.is_running {
             return Ok(());
         }
         let updates = app.api.updates(0).await?.0;
@@ -210,9 +255,17 @@ impl Automation {
         let cards = app.api.library().await?;
         if has_news {
             let fresh = crate::groups::once(wanted(&updates, &cards, &saved.config.categories, saved.told), &cards);
-            saved.waiting.extend(fresh);
+            if fetches {
+                self.fetch_new(app, &mut saved, &fresh).await?;
+            }
+            if tells {
+                saved.waiting.extend(fresh);
+            }
             saved.told = newest;
             self.write(&saved)?;
+        }
+        if !tells {
+            return Ok(());
         }
         // Do not disturb: the chapters wait, and go out in one message when it ends.
         if saved.config.is_quiet_at(local_minutes()) {
@@ -221,16 +274,78 @@ impl Automation {
         saved.tried = now();
         let oldest_kept = now() - GIVE_UP_AFTER;
         saved.waiting.retain(|chapter| time_of(chapter) > oldest_kept && !is_read_by_now(chapter, &updates));
-        let (ready, waiting) = split_ready(app, std::mem::take(&mut saved.waiting)).await;
+        let (ready, mut waiting) = split_ready(app, std::mem::take(&mut saved.waiting)).await;
+        // Titles whose new chapters are still downloading wait for them, a while.
+        let (ready, not_saved) = self.downloaded_yet(app, &saved, ready).await;
+        let (ready, downloading): (Vec<_>, Vec<_>) = ready.into_iter().partition(|(_, is_done)| *is_done);
+        waiting.extend(downloading.into_iter().flat_map(|(title, _)| title.into_iter().rev()));
+        let ready: Vec<Vec<Update>> = ready.into_iter().map(|(title, _)| title).collect();
         saved.waiting = ready.iter().flatten().chain(&waiting).cloned().collect();
         if !ready.is_empty() {
             // Whoever opens the message must find the chapters on this site.
             app.refresh_lists().await?;
             let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
-            self.send(&message(&ready, &self.public_url, &unnamed)).await?;
+            self.send(&message(&ready, &self.public_url, &unnamed, &not_saved)).await?;
+            for chapter in ready.iter().flatten() {
+                saved.fetching.remove(&chapter.id);
+            }
             saved.waiting = waiting;
         }
         self.write(&saved)
+    }
+
+    /// Asks for new chapters to download, a few per title, oldest first.
+    async fn fetch_new(&self, app: &App, saved: &mut Saved, fresh: &[Update]) -> Res<()> {
+        let most = saved.config.download_new_most;
+        let wanted: Vec<i64> = by_title(fresh.to_vec()).iter().flat_map(|title| title.iter().take(most).map(|c| c.id)).collect();
+        let wanted = self.make_room(app, saved, wanted).await?;
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        app.api.download(&wanted).await?;
+        saved.downloaded.extend(&wanted);
+        saved.fetching.extend(wanted.iter().map(|id| (*id, now())));
+        Ok(())
+    }
+
+    /// Each title, and whether its new chapters are done downloading: downloaded, failed, or
+    /// waited for long enough. Also the chapters that were asked for and are not downloaded.
+    async fn downloaded_yet(&self, app: &App, saved: &Saved, titles: Vec<Vec<Update>>) -> (Vec<(Vec<Update>, bool)>, HashSet<i64>) {
+        let asked = |title: &Vec<Update>| title.iter().any(|c| saved.fetching.contains_key(&c.id));
+        if !titles.iter().any(asked) {
+            return (titles.into_iter().map(|t| (t, true)).collect(), HashSet::new());
+        }
+        let ids: Vec<i64> = titles.iter().map(|t| t[0].manga.id).collect();
+        let (states, queue) = tokio::join!(app.api.chapters_of(&ids), app.api.downloads());
+        // Without an answer, nothing is held up for long: the time limit still applies.
+        let downloaded: HashSet<i64> = states.unwrap_or_default().into_iter().filter(|c| c.is_downloaded).map(|c| c.id).collect();
+        let failed: HashSet<i64> = queue.unwrap_or_default().into_iter().filter(|d| d.state == "ERROR").map(|d| d.chapter.id).collect();
+        downloads_done(titles, &saved.fetching, &downloaded, &failed, now())
+    }
+
+    /// Of the chapters Mangarove wants to download by itself, those there is room for. Removes
+    /// its own oldest read chapters first when chosen; says why when some cannot come.
+    async fn make_room(&self, app: &App, saved: &mut Saved, wanted: Vec<i64>) -> Res<Vec<i64>> {
+        if wanted.is_empty() {
+            return Ok(wanted);
+        }
+        if saved.config.limit == 0 && self.downloads_dir.is_none() {
+            saved.held = None;
+            return Ok(wanted);
+        }
+        let stored = app.api.stored().await?;
+        let ours: Vec<&Stored> = stored.iter().filter(|c| saved.downloaded.contains(&c.id)).collect();
+        let disk = self.downloads_dir.as_deref().and_then(space::disk);
+        let plan = space::plan(&wanted, &ours, saved.config.limit, saved.config.at_limit, disk.as_ref());
+        if !plan.delete.is_empty() {
+            app.api.delete_downloads(&plan.delete).await?;
+            saved.downloaded.retain(|id| !plan.delete.contains(id));
+        }
+        if let Some(why) = &plan.held {
+            eprintln!("automatic downloads held back: {why}");
+        }
+        saved.held = plan.held;
+        Ok(plan.download)
     }
 
     pub async fn send(&self, text: &str) -> Res<()> {
@@ -271,6 +386,37 @@ fn to_download(chapters: &[Chapter], current: i64, ahead: usize, groups: &Groups
 fn to_delete(chapters: &[Chapter], current: i64, ours: &HashSet<i64>) -> Vec<i64> {
     let is_done = |c: &&Chapter| c.is_read && c.is_downloaded && !c.is_bookmarked && c.id != current && ours.contains(&c.id);
     chapters.iter().filter(is_done).map(|c| c.id).collect()
+}
+
+/// Each title, and whether the new chapters asked for are done: downloaded, failed, or waited for
+/// long enough. Also those of them that are not downloaded.
+fn downloads_done(
+    titles: Vec<Vec<Update>>,
+    asked: &HashMap<i64, i64>,
+    downloaded: &HashSet<i64>,
+    failed: &HashSet<i64>,
+    now: i64,
+) -> (Vec<(Vec<Update>, bool)>, HashSet<i64>) {
+    let mut not_saved = HashSet::new();
+    let checked = titles
+        .into_iter()
+        .map(|title| {
+            let mut is_done = true;
+            for chapter in &title {
+                let Some(asked_at) = asked.get(&chapter.id) else { continue };
+                if downloaded.contains(&chapter.id) {
+                    continue;
+                }
+                if failed.contains(&chapter.id) || now - asked_at >= DOWNLOAD_WAIT {
+                    not_saved.insert(chapter.id);
+                } else {
+                    is_done = false;
+                }
+            }
+            (title, is_done)
+        })
+        .collect();
+    (checked, not_saved)
 }
 
 /// New unread chapters in the chosen categories.
@@ -321,7 +467,7 @@ async fn split_ready(app: &App, chapters: Vec<Update>) -> (Vec<Vec<Update>>, Vec
 
 /// Titles lead to the title and chapter names to the chapter.
 /// Titles in `unnamed` are only counted, at the end.
-fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>) -> String {
+fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not_saved: &HashSet<i64>) -> String {
     let (titles, private): (Vec<&Vec<Update>>, Vec<&Vec<Update>>) = titles.iter().partition(|t| !unnamed.contains(&t[0].manga.id));
     let private_count: usize = private.iter().map(|t| t.len()).sum();
     let site = public_url.trim_end_matches('/');
@@ -333,7 +479,7 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>) -> 
     let titles = titles.as_slice();
     for (i, title) in titles.iter().enumerate() {
         let manga = &title[0].manga;
-        let chapter = |c: &Update| link(format!("/r/{}", c.id), &c.name);
+        let chapter = |c: &Update| link(format!("/r/{}", c.id), &c.name) + if not_saved.contains(&c.id) { " (not saved)" } else { "" };
         let chapters = match title.as_slice() {
             [first, .., last] if title.len() > 3 => format!("{} chapters, {} to {}", title.len(), chapter(first), chapter(last)),
             few => few.iter().map(chapter).collect::<Vec<_>>().join(", "),
@@ -360,11 +506,12 @@ mod tests {
     use super::*;
 
     /// automation.json as each earlier release wrote it.
-    const EARLIER: [(&str, &str); 4] = [
+    const EARLIER: [(&str, &str); 5] = [
         ("first automation", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"downloaded":[20010,20011]}"#),
         ("waiting chapters", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"waiting":[],"tried":1765000100,"downloaded":[20010,20011]}"#),
         ("quiet hours", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":true,"quiet_from":"23:00","quiet_to":""},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
         ("source checks", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":6},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
+        ("private names", r#"{"version":1,"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":1,"private_names":false},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
     ];
 
     #[test]
@@ -374,7 +521,7 @@ mod tests {
         for (release, text) in EARLIER {
             let file = dir.join(format!("{}.json", release.replace(' ', "-")));
             std::fs::write(&file, text).unwrap();
-            let automation = Automation::new(file.clone(), String::new(), String::new(), String::new());
+            let automation = Automation::new(file.clone(), String::new(), String::new(), String::new(), None);
             let saved = automation.saved.try_lock().unwrap();
             assert_eq!((saved.config.ahead, saved.config.notify, saved.told), (3, true, 1765000000), "{release}");
             assert_eq!(saved.downloaded, HashSet::from([20010, 20011]), "{release}: which downloads are ours");
@@ -385,7 +532,7 @@ mod tests {
             assert_eq!(written["version"], FORMAT.version, "{release}: written in the current format");
         }
         assert!(!crate::store::notices().iter().any(|n| n.contains("source-checks") || n.contains("first-automation")));
-        let fresh = Automation::new(dir.join("none.json"), String::new(), String::new(), String::new());
+        let fresh = Automation::new(dir.join("none.json"), String::new(), String::new(), String::new(), None);
         assert_eq!(fresh.saved.try_lock().unwrap().config.source_checks, 1, "a new install checks sources every hour");
     }
     use crate::suwayomi::{Id, Nodes, UpdateManga};
@@ -457,27 +604,45 @@ mod tests {
     fn links_to_the_title_and_the_chapters_in_reading_order() {
         let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(1, "A <b> & \"c\"", 29, false)]);
         assert_eq!(
-            message(&titles, "https://x/", &HashSet::new()),
+            message(&titles, "https://x/", &HashSet::new(), &HashSet::new()),
             "New chapters\n\n<b><a href=\"https://x/m/1\">Title 1</a></b>\n\
              <a href=\"https://x/r/29\">A &lt;b&gt; &amp; &quot;c&quot;</a>, <a href=\"https://x/r/30\">Ch. 3</a>"
         );
-        assert_eq!(message(&titles[..1], "", &HashSet::new()).lines().nth(2), Some("<b>Title 1</b>"));
+        assert_eq!(message(&titles[..1], "", &HashSet::new(), &HashSet::new()).lines().nth(2), Some("<b>Title 1</b>"));
     }
 
     #[test]
     fn titles_of_private_categories_are_only_counted() {
         let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(2, "Secret 1", 31, false), update(2, "Secret 2", 32, false)]);
-        let text = message(&titles, "https://x", &HashSet::from([2]));
+        let text = message(&titles, "https://x", &HashSet::from([2]), &HashSet::new());
         assert!(!text.contains("Title 2") && !text.contains("Secret") && !text.contains("/m/2") && !text.contains("/r/31"), "{text}");
         assert!(text.contains("Title 1") && text.ends_with("2 new chapters in private categories"), "{text}");
-        let one = message(&titles[1..2], "", &HashSet::from([2]));
+        let one = message(&titles[1..2], "", &HashSet::from([2]), &HashSet::new());
         assert!(one.contains("new chapters in private categories"));
+    }
+
+    #[test]
+    fn a_message_waits_for_its_downloads_but_not_for_ever() {
+        let titles = by_title(vec![update(1, "a", 30, false), update(1, "b", 31, false), update(2, "c", 32, false), update(3, "d", 33, false)]);
+        let asked = HashMap::from([(30, 1000), (31, 1000), (32, 1000), (33, 1000 - DOWNLOAD_WAIT)]);
+        let (checked, not_saved) = downloads_done(titles, &asked, &HashSet::from([30]), &HashSet::from([32]), 1100);
+        let done: Vec<bool> = checked.iter().map(|(_, done)| *done).collect();
+        // Title 1 still downloads chapter 31; 32 failed; 33 waited long enough.
+        assert_eq!(done, [false, true, true]);
+        assert_eq!(not_saved, HashSet::from([32, 33]));
+    }
+
+    #[test]
+    fn chapters_that_did_not_download_say_so() {
+        let titles = by_title(vec![update(1, "Ch. 3", 30, false), update(1, "Ch. 4", 31, false)]);
+        let text = message(&titles, "", &HashSet::new(), &HashSet::from([31]));
+        assert!(text.ends_with("Ch. 3, Ch. 4 (not saved)"), "{text}");
     }
 
     #[test]
     fn long_lists_fit_in_one_message_with_whole_links() {
         let titles = by_title((0..200).map(|i| update(i, &"x&".repeat(400), 50, false)).collect());
-        let text = message(&titles, "https://x", &HashSet::new());
+        let text = message(&titles, "https://x", &HashSet::new(), &HashSet::new());
         assert!(text.chars().count() < 4096 && text.contains("more titles"));
         assert_eq!(text.matches("<a ").count(), text.matches("</a>").count());
     }

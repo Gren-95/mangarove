@@ -26,9 +26,9 @@ suite() {
   local mock=$((18295 + n)) app=$((18280 + n)) proxy=$((18290 + n))
   docker run -d --label mangarove-tests --name "mt-mock-$browser" --network host -v "$root/tests":/t:ro \
     mangarove-tests python3 /t/mock_suwayomi.py $mock >/dev/null
-  docker run -d --label mangarove-tests --name "mt-app-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
+  docker run -d --label mangarove-tests --name "mt-app-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 --tmpfs /downloads:size=16m \
     -e LISTEN=127.0.0.1:$app -e SUWAYOMI_URL=http://127.0.0.1:$mock -e PUBLIC_URL=https://new.example/ \
-    -e TELEGRAM_BOT_TOKEN=0:not-a-real-token -e TELEGRAM_CHAT_ID=0 mangarove:test >/dev/null
+    -e TELEGRAM_BOT_TOKEN=0:not-a-real-token -e TELEGRAM_CHAT_ID=0 -e DOWNLOADS_DIR=/downloads mangarove:test >/dev/null
   docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t \
     -e PYTHONDONTWRITEBYTECODE=1 -e APP=http://127.0.0.1:$app -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
     mangarove-tests sleep infinity >/dev/null

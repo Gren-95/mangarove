@@ -46,7 +46,10 @@ people, run one Suwayomi and one Mangarove for each.
   chapters or all of them, for one title or the whole library.
 - **Automation.** Keep the next chapters downloaded while reading, delete them when done, and get a
   Telegram message about new chapters, with links, once they can really be opened. Do not disturb
-  holds messages during the hours you choose.
+  holds messages during the hours you choose. New chapters can be downloaded first, so the message
+  waits for them and says which are not saved. A limit for what Mangarove downloads by itself stops
+  or removes its oldest read chapters; it also stops when the disk is nearly full. Chapters you
+  downloaded yourself or bookmarked are never removed.
 - **Works offline.** Install it as an app, keep chapters on the device and read them without a
   connection. Progress is sent when you are back. This needs HTTPS.
 
@@ -75,6 +78,7 @@ docker run -d --name mangarove \
 | `SUWAYOMI_URL` | `http://127.0.0.1:4567` | Where Suwayomi is. It must not ask for a login itself. Tested with Suwayomi v2.4 builds 2373 to 2373; About says when yours differs |
 | `LISTEN` | `unix:/run/mangarove/mangarove.sock` | `ip:port`, or `unix:/path` for a socket shared with the proxy |
 | `DATA_DIR` | `/data` | Mangarove's own data (see [Backups](#backups)). The container user has id 3000 |
+| `DOWNLOADS_DIR` | empty | Suwayomi's downloads folder, mounted read-only. Then Downloads shows the space each title uses and what is left, and Mangarove stops downloading by itself when the disk is nearly full (less than 2 GB or 5% free) |
 | `PUBLIC_URL` | empty | Address of this site, for the link in messages and for moving from an old address |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Set both to get messages about new chapters |
 | `TZ` | UTC | Time zone for the updates page and the do not disturb hours |

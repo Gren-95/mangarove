@@ -33,12 +33,30 @@ pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Respons
     stored.retain(|s| !privacy.hides(s.manga.id));
     let categories = privacy.categories(categories);
     let shelf = prune::summary(&stored);
-    let ahead = app.automation.config().await.ahead;
+    let config = app.automation.config().await;
+    let ahead = config.ahead;
+    let own = app.automation.own_downloads().await;
+    let dir = app.automation.downloads_dir().map(std::path::Path::to_path_buf);
+    // Counting a large downloads folder never holds the page up for long.
+    let measured = tokio::time::timeout(std::time::Duration::from_secs(3), tokio::task::spawn_blocking(move || {
+        dir.map(|dir| (crate::space::disk(&dir), crate::space::per_title(&dir)))
+    }))
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .flatten();
+    let space = Space {
+        own: stored.iter().filter(|c| own.contains(&c.id)).count(),
+        limit: config.limit,
+        held: app.automation.held().await,
+        disk: measured.as_ref().and_then(|(disk, _)| *disk),
+        sizes: measured.map(|(_, sizes)| sizes).unwrap_or_default(),
+    };
     let mut frame = app.frame(settings).await;
     // The queue is here already, so the menu counts it as it is now.
     let failed = queue.iter().filter(|d| d.state == "ERROR").count();
     frame.downloads = (queue.len() - failed, failed);
-    let page = downloads_page(&queue, running, &shelf, &categories, rules.auto_download_new_chapters, ahead, &frame);
+    let page = downloads_page(&queue, running, &shelf, &categories, rules.auto_download_new_chapters, ahead, &space, &frame);
     Ok(page.into_response())
 }
 
@@ -159,6 +177,23 @@ pub async fn download_list(State(app): Shared, settings: Settings) -> Result<Res
     Ok(queue_list(&queue, running).into_response())
 }
 
+/// Space used by downloads, and Mangarove's own share of them.
+pub struct Space {
+    pub own: usize,
+    pub limit: usize,
+    pub held: Option<String>,
+    pub disk: Option<crate::space::Disk>,
+    /// Per title folder, when the downloads folder is mounted.
+    pub sizes: Vec<(String, u64)>,
+}
+
+impl Space {
+    fn of(&self, title: &str) -> Option<u64> {
+        self.sizes.iter().find(|(folder, _)| crate::space::same_name(folder, title)).map(|(_, size)| *size)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn downloads_page(
     queue: &[Download],
     running: bool,
@@ -166,6 +201,7 @@ pub fn downloads_page(
     categories: &[Category],
     auto_download: bool,
     ahead: usize,
+    space: &Space,
     frame: &Frame,
 ) -> Html {
     let total: usize = stored.iter().map(|t| t.total).sum();
@@ -200,6 +236,21 @@ pub fn downloads_page(
             }
             section id="stored" class="mt-10" {
                 h2 class="border-b border-line pb-2 font-bold" { "On the server" }
+                @if let Some(why) = &space.held {
+                    p id="held" role="status" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
+                        "Mangarove stopped downloading by itself. " (why) " Change the limit under " a class="underline" href="/automation" { "Automation" } "."
+                    }
+                }
+                p id="space" class="mt-3 text-sm text-muted" {
+                    "Mangarove downloaded " (chapters(space.own)) " of these by itself"
+                    @if space.limit > 0 { ", of " (space.limit) " at most" }
+                    "."
+                    @if let Some(disk) = &space.disk {
+                        " The disk has " (crate::space::size(disk.free)) " free of " (crate::space::size(disk.total))
+                        @if disk.is_nearly_full() { span class="text-highlight" { ", nearly full" } }
+                        "."
+                    }
+                }
                 @if stored.is_empty() {
                     p class=(EMPTY) { "No chapters are downloaded." }
                 } @else {
@@ -220,7 +271,10 @@ pub fn downloads_page(
                             li class="flex items-center gap-1 border-b border-line py-1" data-id=(title.id) {
                                 div class="min-w-0 flex-1" {
                                     a class="block truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
-                                    p class="text-xs text-muted" { (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" } }
+                                    p class="text-xs text-muted" {
+                                        (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" }
+                                        @if let Some(used) = space.of(&title.title) { ", " (crate::space::size(used)) }
+                                    }
                                 }
                                 @if title.read > 0 {
                                     button class=(BUTTON) data-prune="read" data-confirm={ "Delete the read chapters of " (title.title) "?" }

@@ -66,6 +66,39 @@ pub fn automation_settings(config: &Config, categories: &[Category], has_telegra
                     div class="choices" { (choice("clean", "", "Keep", !config.clean)) (choice("clean", "1", "Delete", config.clean)) }
                     p class="mt-2 text-sm text-muted" { "Chapters you downloaded yourself or bookmarked are never deleted." }
                 }
+                fieldset class="mt-6" {
+                    legend class=(heading) { "Download new chapters before telling about them" }
+                    div class="choices" { (choice("download_new", "", "Off", !config.download_new)) (choice("download_new", "1", "On", config.download_new)) }
+                    p class="mt-2 text-sm text-muted" {
+                        "New chapters in the categories chosen under Telegram, or in the whole library. A message waits up to half an hour for them, "
+                        "then says which are not saved. Cleaning up after reading includes them."
+                    }
+                }
+                fieldset class="mt-6" {
+                    legend class=(heading) { "New chapters of one title, at most, each check" }
+                    div class="choices" {
+                        @for most in crate::automation::NEW_MOST_CHOICES {
+                            (choice("download_new_most", &most.to_string(), &most.to_string(), config.download_new_most == most))
+                        }
+                    }
+                    p class="mt-2 text-sm text-muted" { "So a title that was just moved does not download hundreds of chapters." }
+                }
+                fieldset class="mt-6" {
+                    legend class=(heading) { "Chapters Mangarove keeps downloaded by itself, at most" }
+                    div class="choices" {
+                        @for limit in crate::space::LIMIT_CHOICES {
+                            (choice("limit", &limit.to_string(), &if limit == 0 { "No limit".into() } else { limit.to_string() }, config.limit == limit))
+                        }
+                    }
+                }
+                fieldset class="mt-6" {
+                    legend class=(heading) { "When that is reached" }
+                    div class="choices" {
+                        (choice("at_limit", "stop", "Stop and say so", config.at_limit == crate::space::AtLimit::Stop))
+                        (choice("at_limit", "oldest", "Remove the oldest read ones", config.at_limit == crate::space::AtLimit::Oldest))
+                    }
+                    p class="mt-2 text-sm text-muted" { "Only its own downloads count and are removed. When the disk is nearly full it stops in any case, if it can see the disk (DOWNLOADS_DIR)." }
+                }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "Sources" }
                 fieldset class="mt-4" {
                     legend class=(heading) { "Ask each source whether it still answers" }

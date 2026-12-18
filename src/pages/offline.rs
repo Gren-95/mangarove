@@ -33,6 +33,9 @@ pub async fn offline(State(app): Shared, settings: Settings) -> Response {
     device_page(&app.frame(settings).await).into_response()
 }
 
+/// Limits for what this device keeps, in bytes; 0 is none.
+const DEVICE_LIMITS: [(u64, &str); 6] = [(0, "No limit"), (250 << 20, "250 MB"), (500 << 20, "500 MB"), (1 << 30, "1 GB"), (2 << 30, "2 GB"), (5 << 30, "5 GB")];
+
 /// The old address of the site: web/offline.js sends what it still holds, then goes on.
 pub fn moved_page(target: &str) -> Html {
     document("Mangarove has moved", &[], "", &Frame::default(), html! {
@@ -64,6 +67,28 @@ pub fn device_page(frame: &Frame) -> Html {
                 button id="device-read" class=(BUTTON) { (icon!("trash3")) "Remove read chapters" }
             }
             div id="device-list" {}
+            // web/offline.js keeps these in this browser and fills in the space.
+            section id="device-rules" class="mt-10" {
+                h2 class="border-b border-line pb-2 font-bold" { "Space on this device" }
+                p id="device-space" class="mt-3 text-sm text-muted" {}
+                label class="mt-4 grid gap-1 text-sm font-semibold" {
+                    "Keep at most"
+                    select id="device-limit" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
+                        @for (bytes, label) in DEVICE_LIMITS { option value=(bytes) { (label) } }
+                    }
+                }
+                fieldset class="mt-4" {
+                    legend class="mb-2 text-sm font-semibold" { "When that is reached" }
+                    div class="choices" {
+                        label { input type="radio" name="device-full" value="stop" autocomplete="off" checked; span { "Stop and say so" } }
+                        label { input type="radio" name="device-full" value="oldest" autocomplete="off"; span { "Remove the oldest read ones" } }
+                    }
+                }
+                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                    input id="device-drop-read" type="checkbox" class="size-5 accent-brand" autocomplete="off";
+                    "Remove a chapter from this device once it is read"
+                }
+            }
             template id="device-row" {
                 h2 class="mt-6 truncate border-b border-line pb-2 font-bold" {}
                 div class="flex items-center" {

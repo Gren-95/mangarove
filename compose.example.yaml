@@ -20,12 +20,15 @@ services:
       LISTEN: 0.0.0.0:8080
       # Address of your site, for the link in Telegram messages.
       # PUBLIC_URL: https://manga.example.com
+      DOWNLOADS_DIR: /suwayomi/downloads
     # For messages about new chapters, put these two lines in mangarove.env:
     #   TELEGRAM_BOT_TOKEN=...
     #   TELEGRAM_CHAT_ID=...
     # env_file: mangarove.env
     volumes:
       - mangarove-data:/data
+      # Suwayomi's downloads, read only: for the space they use and what is left on the disk.
+      - suwayomi-data:/suwayomi:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

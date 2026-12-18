@@ -28,6 +28,7 @@ mod saving;
 mod search;
 mod searches;
 mod settings;
+mod space;
 mod status;
 mod store;
 mod suwayomi;
@@ -68,6 +69,7 @@ async fn main() {
             setting("TELEGRAM_BOT_TOKEN", ""),
             setting("TELEGRAM_CHAT_ID", ""),
             setting("PUBLIC_URL", ""),
+            Some(setting("DOWNLOADS_DIR", "")).filter(|d| !d.is_empty()).map(PathBuf::from),
         ),
         filters: Mutex::default(),
         covers: library::Covers::new(data.join("covers")),

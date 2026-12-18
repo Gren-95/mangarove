@@ -81,12 +81,36 @@ async function keepChapter(id) {
   }
 }
 
+/* ---- room on the device: a limit, and removing what was read ---- */
+const RULES = "device-rules";
+const deviceRules = () => {
+  try { return { limit: 0, full: "stop", dropRead: false, ...JSON.parse(localStorage.getItem(RULES) || "{}") }; } catch { return { limit: 0, full: "stop", dropRead: false }; }
+};
+const keptBytes = () => Object.values(onDevice.read()).reduce((sum, c) => sum + c.bytes, 0);
+/** Whether there is room for one more chapter; removes the oldest read ones first when chosen. */
+async function makeRoom(keeping) {
+  const { limit, full } = deviceRules();
+  if (!limit || keptBytes() < limit) return true;
+  if (full !== "oldest") return false;
+  const spare = Object.entries(onDevice.read()).filter(([id, c]) => c.isRead && !keeping.includes(String(id))).sort(([, a], [, b]) => a.at - b.at);
+  for (const [id] of spare) {
+    await dropChapters([id]);
+    if (keptBytes() < limit) return true;
+  }
+  return false;
+}
+
 async function keepChapters(ids) {
   if (!("serviceWorker" in navigator)) return tell("This browser cannot keep chapters.");
   navigator.storage?.persist?.(); // ask the browser not to clear them
   let kept = 0;
   try {
-    for (const id of ids) { await keepChapter(id); kept++; showDevice(); }
+    for (const id of ids) {
+      if (!(await makeRoom(ids.map(String)))) {
+        return tell(`The limit for this device is reached${kept ? `: ${kept} of ${ids.length} chapters were saved` : ""}. Change it under On this device.`);
+      }
+      await keepChapter(id); kept++; showDevice();
+    }
     tell(kept === 1 ? "Saved on this device" : `${kept} chapters saved on this device`);
   } catch (error) {
     tell(error.name === "QuotaExceededError" ? "There is no room left on this device." : `Saving stopped. ${kept} of ${ids.length} chapters were saved.`);
@@ -113,6 +137,8 @@ const post = (body, keepalive) =>
 /** Sends progress, or keeps it until the server can be reached. */
 async function saveProgress(body, keepalive = false) {
   if (body.read) onDevice.edit((all) => { if (all[body.id]) all[body.id].isRead = true; });
+  // Removed once read, when chosen: the open page already has its pictures.
+  if (body.read && deviceRules().dropRead && onDevice.read()[body.id]) dropChapters([String(body.id)]);
   unsent.edit((all) => { all[body.id] = { ...body, read: body.read || !!all[body.id]?.read }; });
   await sendProgress(body.id, keepalive);
 }
@@ -151,11 +177,13 @@ function listDevice() {
   document.getElementById("device-total").textContent = `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}, ${size(chapters.reduce((sum, [, c]) => sum + c.bytes, 0))}`;
   document.getElementById("device-read").hidden = !chapters.some(([, c]) => c.isRead);
   const row = document.getElementById("device-row").content;
+  const perTitle = {};
+  for (const [, c] of chapters) perTitle[c.title] = (perTitle[c.title] || 0) + c.bytes;
   let title = "";
   deviceList.replaceChildren(...chapters.flatMap(([id, chapter]) => {
     const copy = row.cloneNode(true);
     const heading = copy.querySelector("h2");
-    if (chapter.title === title) heading.remove(); else heading.textContent = title = chapter.title;
+    if (chapter.title === title) heading.remove(); else heading.textContent = `${title = chapter.title} · ${size(perTitle[chapter.title])}`;
     const link = copy.querySelector("a");
     link.href = `/r/${id}`;
     link.toggleAttribute("data-read", chapter.isRead);
@@ -165,8 +193,26 @@ function listDevice() {
     return [...copy.children];
   }));
 }
+async function showSpace() {
+  const { limit } = deviceRules();
+  const estimate = await navigator.storage?.estimate?.().catch(() => null);
+  const left = estimate?.quota ? `, ${size(Math.max(0, estimate.quota - estimate.usage))} left for this site` : "";
+  document.getElementById("device-space").textContent = `${size(keptBytes())} kept${limit ? ` of ${size(limit)} at most` : ""}${left}.`;
+}
 if (deviceList) {
   addEventListener("device", listDevice);
+  addEventListener("device", showSpace);
+  const rules = deviceRules();
+  const limitField = document.getElementById("device-limit");
+  limitField.value = String(rules.limit);
+  if (limitField.selectedIndex < 0) limitField.value = "0";
+  document.querySelector(`[name="device-full"][value="${rules.full === "oldest" ? "oldest" : "stop"}"]`).checked = true;
+  document.getElementById("device-drop-read").checked = rules.dropRead;
+  document.getElementById("device-rules").addEventListener("change", () => {
+    const full = document.querySelector("[name='device-full']:checked").value;
+    localStorage.setItem(RULES, JSON.stringify({ limit: +limitField.value, full, dropRead: document.getElementById("device-drop-read").checked }));
+    showSpace();
+  });
   // Set by web/sw.js when it shows this page in place of one that could not be loaded.
   const REASONS = {
     network: "This device has no network.",
