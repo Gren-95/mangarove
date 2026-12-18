@@ -1,5 +1,11 @@
 # Changes
 
+## 0.19.1
+
+- Duplicates: two different parts of a series ("Name - Part A" and "Name - Part B") are no longer
+  offered as the same title, and words many authors share, such as "Comics", no longer make two
+  authors look alike.
+
 ## 0.19.0
 
 - **Duplicates:** the library says when titles are probably in it twice. The new Duplicates page
