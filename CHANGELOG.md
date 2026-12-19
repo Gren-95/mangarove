@@ -1,5 +1,17 @@
 # Changes
 
+## 0.32.0
+
+- **Ready for translation** (#32): every text Mangarove shows now comes from Fluent files in
+  `locales/`, English first, with plurals and dates in the form of each language. The language
+  follows the browser, or the new Language setting under Settings, This device. Messages to
+  Telegram, notifications and webhooks use their own language under Automation. Scripts get their
+  texts from the page, and the app manifest is served in the reader's language. A test fails when
+  a text is missing, no longer used, or written into the code. docs/translating.md explains how to
+  add a language. Only English so far.
+- **English fixes:** "1 title", "1 chapter" and "in 1 day" where it said "1 titles", "1 chapters"
+  and "in 1 days", and a doubled word on the Downloads page.
+
 ## 0.31.0
 
 - **Trackers** (#27): sign in to AniList, MyAnimeList and the other trackers Suwayomi has under
