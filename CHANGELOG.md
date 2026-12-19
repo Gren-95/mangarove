@@ -1,5 +1,14 @@
 # Changes
 
+## 0.31.0
+
+- **Trackers** (#27): sign in to AniList, MyAnimeList and the other trackers Suwayomi has under
+  Settings > Trackers, then link a title on its page, under Other. Reading moves the tracker
+  forward, never back; progress that did not get through is shown on the title and sent again by
+  itself. Status, score, last chapter, dates and private can be changed there, a tracker's
+  progress taken over, and a link removed. Moving a title to another source keeps its links.
+  Sign ins stay in Suwayomi.
+
 ## 0.30.0
 
 - **Chapters read in Mangarove are marked read in Komga and Kavita** (#83): with them set up for
