@@ -1,5 +1,12 @@
 # Changes
 
+## 0.24.0
+
+- **Letter keys can be switched off** (#80): a reader setting, under Screen and keys, for the keys
+  of one letter or sign (n, p, s, g, c, b, f, +, -, ? and / in the library), which speech input and
+  some keyboards can press by accident. With Off, the arrows, Space, Page Up, Page Down and Esc
+  still work, and the lists of keys strike the others through and say why.
+
 ## 0.23.2
 
 - Settings: every part (This device, Reader, Menu, Automation and the rest) is a card that starts
