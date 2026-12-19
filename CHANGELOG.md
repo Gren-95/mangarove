@@ -1,5 +1,13 @@
 # Changes
 
+## 0.27.0
+
+- **Newest chapters from MangaUpdates** (#77): switch it on under Automation, and the About tab of
+  a title shows the newest chapter MangaUpdates knows of and how far behind your source is, which
+  groups translate it, and the latest releases. A title is linked as with AniList: at once when the
+  match is clear, otherwise you choose. Only its name goes out when looking it up, and after that
+  only its MangaUpdates number, every few days.
+
 ## 0.26.0
 
 - **Run under a path** (#52): set `BASE_PATH=/manga` to run Mangarove at an address such as
