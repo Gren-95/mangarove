@@ -135,6 +135,7 @@ Mangarove keeps little of its own. In `DATA_DIR` (`/data` in the image):
 | `feed-key` | The key in the feed and status addresses | Make a new address in Settings |
 | `privacy-key` | The key that signs "Show private" for a while | Private titles hide again on every device. The PIN is kept by Suwayomi |
 | `anilist.json` | What AniList said about linked titles: score, names, details | Fetched again when needed. Which titles are linked is kept by Suwayomi |
+| `mangaupdates.json` | What MangaUpdates said about linked titles: newest chapter, groups, releases | Fetched again when needed. Which titles are linked is kept by Suwayomi |
 | `chapters.json` | Titles and numbers of chapters shown, to find renumbered ones | Old links to renumbered chapters open the title instead |
 | `covers/` | Small copies of covers, kept for good | Made again on the next visit. Maintenance makes them again on purpose, and New cover on a title's page fetches its current cover |
 | `push-key`, `push.json` | The key that signs notifications, and the devices switched on | Switch notifications on again on each device |

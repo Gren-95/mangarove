@@ -421,3 +421,49 @@ if (discussion) {
   addEventListener("tab", loadOnce);
   loadOnce();
 }
+
+/* ---- MangaUpdates: the newest chapter out anywhere, and who translates it ---- */
+const updates = document.getElementById("from-mangaupdates");
+if (updates) {
+  // A look up saves a match and sends the name to MangaUpdates, so it is a POST that only this site can make.
+  const load = async (look = null) => {
+    try {
+      const reply = await fetch(updates.dataset.src, look && {
+        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(look) });
+      if (!reply.ok) throw new Error(reply.status);
+      updates.innerHTML = await reply.text();
+    } catch {
+      updates.querySelector("p")?.replaceChildren("What MangaUpdates knows did not load.");
+    }
+  };
+  updates.addEventListener("click", async (e) => {
+    const button = e.target.closest("button");
+    if (!button) return;
+    if ("muFind" in button.dataset) return load({});
+    if ("muChoose" in button.dataset) return load({ choose: "1" });
+    if ("muRetry" in button.dataset) return load();
+    if ("mu" in button.dataset) {
+      button.disabled = true;
+      try {
+        await send(at("/api/mangaupdates"), { manga: +updates.dataset.manga, series: +button.dataset.mu });
+        load();
+      } catch {
+        button.disabled = false;
+        notice("That did not work. Please try again.");
+      }
+    }
+  });
+  updates.addEventListener("submit", (e) => {
+    e.preventDefault();
+    load({ q: new FormData(e.target).get("q") });
+  });
+  // Only while its tab is open.
+  let isLoaded = false;
+  const loadOnce = () => {
+    if (isLoaded || updates.closest("[hidden]")) return;
+    isLoaded = true;
+    load();
+  };
+  addEventListener("tab", loadOnce);
+  loadOnce();
+}

@@ -274,6 +274,39 @@ BOT_TOKENS = ("123:good", "123:hooked", "123:busy", "123:blocked")
 # three loose ones, "Correct Name" one, anything else none. GET /__anilist lists the searches,
 # and in "info" the titles whose names and details were asked for.
 ANILIST = {"searches": [], "info": [], "down": False}
+# A stand-in for MangaUpdates at /mangaupdates: the title of LONG_STRIP has one clear match (and
+# a novel of the same name, never offered), that of MIXED three loose ones, "Correct Name" one,
+# anything else none. GET /__mangaupdates lists the searches and the series fetched.
+MANGAUPDATES = {"searches": [], "fetched": [], "down": False}
+
+
+def mangaupdates_search(name):
+    MANGAUPDATES["searches"].append(name)
+    titles = {m["id"]: m["title"] for m in STATE["mangas"].values()}
+    def hit(sid, title, kind="Manga", year="2015", matched=None):
+        return {"record": {"series_id": sid, "title": title, "year": year, "type": kind, "url": f"https://www.mangaupdates.com/series/{sid}"}, "hit_title": matched or title}
+    if name == titles[LONG_STRIP]:
+        found = [hit(7000, name, "Novel"), hit(7001, name), hit(7002, name + " Side Stories", year="2017")]
+    elif name == titles[MIXED]:
+        found = [hit(7101, name + " Side Story"), hit(7102, "The " + name, "Manhwa", matched="Its English Name"), hit(7103, "Another Story")]
+    elif name == "Correct Name":
+        found = [hit(7200, "Correct Name")]
+    else:
+        found = []
+    return {"total_hits": len(found), "page": 1, "per_page": 12, "results": found}
+
+
+def mangaupdates_series(sid, part):
+    """A series, or its groups and releases. 7001 is ahead of the source (8 against its 3)."""
+    MANGAUPDATES["fetched"].append(sid)
+    latest = {7001: 8, 7102: 90, 7002: 3}.get(sid)
+    if part == "groups":
+        return {"group_list": [
+            {"group_id": 1, "name": f"Harbor Scans {sid}", "url": f"https://www.mangaupdates.com/group/{sid}1", "active": False},
+            {"group_id": 2, "name": "Lantern Team", "url": "https://elsewhere.example/lantern", "active": True}],
+            "release_list": [{"id": 1, "title": "x", "volume": None, "chapter": str(latest or 1), "groups": [{"name": "Lantern Team"}], "release_date": "2026-12-01"}]}
+    return {"series_id": sid, "title": f"Series {sid}", "url": f"https://www.mangaupdates.com/series/{sid}/series", "latest_chapter": latest,
+            "completed": sid == 7002, "year": "2015", "type": "Manga"}
 
 
 def anilist_info(mid):
@@ -949,6 +982,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__anilist":
             ANILIST["down"] = bool(self.body().get("down"))
             return self.send(200, ANILIST)
+        if self.path == "/mangaupdates/series/search":
+            request = self.body()
+            if MANGAUPDATES["down"]:
+                return self.send(503, {"status": "exception", "reason": "down"})
+            return self.send(200, mangaupdates_search(request.get("search", "")))
+        if self.path == "/__mangaupdates":
+            MANGAUPDATES["down"] = bool(self.body().get("down"))
+            return self.send(200, MANGAUPDATES)
         found = re.match(r"/telegram/bot([^/]+)/(\w+)", self.path)
         if found:
             code, reply = telegram(found.group(1), found.group(2), self.body())
@@ -986,6 +1027,7 @@ class Handler(BaseHTTPRequestHandler):
             PUSHES.clear()
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
             ANILIST.update({"searches": [], "info": [], "down": False})
+            MANGAUPDATES.update({"searches": [], "fetched": [], "down": False})
             self.body()
             with LOCK:
                 STATE = build()
@@ -1075,6 +1117,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, TELEGRAM)
         if self.path == "/__anilist":
             return self.send(200, ANILIST)
+        if self.path == "/__mangaupdates":
+            return self.send(200, MANGAUPDATES)
+        found = re.fullmatch(r"/mangaupdates/series/(\d+)(/groups)?", self.path)
+        if found:
+            if MANGAUPDATES["down"]:
+                return self.send(503, {"status": "exception", "reason": "down"})
+            return self.send(200, mangaupdates_series(int(found.group(1)), "groups" if found.group(2) else "series"))
         if self.path == "/__log":
             with LOCK:
                 return self.send(200, STATE["log"])

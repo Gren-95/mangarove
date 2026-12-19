@@ -32,6 +32,8 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/m/{id}/anilist", get(discussion).post(find_on_anilist))
         .route("/m/{id}/anilist/about", get(about_anilist))
         .route("/api/anilist", post(set_anilist))
+        .route("/m/{id}/mangaupdates", get(mangaupdates_part).post(find_on_mangaupdates))
+        .route("/api/mangaupdates", post(set_mangaupdates))
         .route("/r/{id}/source", get(chapter_at_source))
         .route("/cover/{id}/full", get(full_cover))
 }
@@ -305,6 +307,173 @@ fn discussion_html(state: &Discussion) -> Html {
     }
 }
 
+/* ---- MangaUpdates: the newest chapter out anywhere, and who translates it ---- */
+
+pub async fn mangaupdates_part(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Result<Response, Failure> {
+    mangaupdates_of(&app, &settings, id, Look { find: false, q: String::new(), choose: false }).await
+}
+
+pub async fn find_on_mangaupdates(State(app): Shared, settings: Settings, headers: HeaderMap, Path(id): Path<i64>, Json(look): Json<Look>) -> Result<Response, Failure> {
+    if !is_own_request(&headers) {
+        return Ok(StatusCode::BAD_REQUEST.into_response());
+    }
+    mangaupdates_of(&app, &settings, id, Look { find: true, ..look }).await
+}
+
+enum Updates {
+    Ask,
+    Choose(String, Vec<crate::mangaupdates::Candidate>),
+    /// What MangaUpdates knows, and the newest chapter number the source has.
+    Found(crate::mangaupdates::Info, f64),
+    NotThere,
+    Down,
+}
+
+async fn mangaupdates_of(app: &App, settings: &Settings, id: i64, look: Look) -> Result<Response, Failure> {
+    if app.privacy(settings).await.hides(id) || !app.automation.config().await.mangaupdates {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let manga = app.api.manga(id).await?;
+    let newest = manga.chapters.nodes.iter().map(|c| c.chapter_number).fold(0.0, f64::max);
+    let found = |result: Result<crate::mangaupdates::Info, String>| match result {
+        Ok(info) => Updates::Found(info, newest),
+        Err(cause) => {
+            eprintln!("mangaupdates: {cause}");
+            Updates::Down
+        }
+    };
+    let state = match (crate::mangaupdates::linked(&manga.meta), look.find) {
+        (Some(series), false) if series > 0 => found(app.mangaupdates.info(series).await),
+        (Some(0), false) => Updates::NotThere,
+        (_, true) => {
+            let name = if look.q.trim().is_empty() { manga.title.clone() } else { look.q.trim().chars().take(200).collect() };
+            match app.mangaupdates.search(&name).await {
+                // Clear enough to use at once; it can still be changed.
+                Ok(candidates) => match crate::mangaupdates::clear_match(&name, &candidates).filter(|_| look.q.trim().is_empty() && !look.choose) {
+                    Some(series) => {
+                        app.api.set_manga_meta(id, crate::mangaupdates::META, &series.to_string()).await?;
+                        found(app.mangaupdates.fetch(series).await)
+                    }
+                    None => Updates::Choose(name, candidates),
+                },
+                Err(cause) => found(Err(cause)),
+            }
+        }
+        _ => Updates::Ask,
+    };
+    Ok(mangaupdates_html(&state).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct UpdatesChoice {
+    manga: i64,
+    /// The MangaUpdates series; 0 for "not there"; none to forget the choice.
+    series: Option<i64>,
+}
+
+pub async fn set_mangaupdates(State(app): Shared, headers: HeaderMap, Json(body): Json<UpdatesChoice>) -> Response {
+    if !is_own_request(&headers) || body.series.is_some_and(|id| id < 0) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let result = match body.series {
+        Some(id) => app.api.set_manga_meta(body.manga, crate::mangaupdates::META, &id.to_string()).await,
+        None => app.api.delete_manga_meta(body.manga, crate::mangaupdates::META).await,
+    };
+    outcome(result)
+}
+
+/// A chapter number as people write it: 12, or 12.5.
+fn chapter_number(n: f64) -> String {
+    if n.fract() == 0.0 { format!("{}", n as i64) } else { format!("{n}") }
+}
+
+fn mangaupdates_html(state: &Updates) -> Html {
+    let find_again = |label: &str| html! { button class={ (BUTTON) " -ml-3" } data-mu-find { (icon!("search")) (label) } };
+    html! {
+        h3 class="text-xs text-muted" { "From MangaUpdates" }
+        @match state {
+            Updates::Ask => {
+                p class="mt-1 text-sm text-muted" { "The newest chapter out anywhere, and which groups translate this title. Looking it up sends its name to MangaUpdates." }
+                (find_again("Find on MangaUpdates"))
+            }
+            Updates::Choose(name, found) => {
+                @if found.is_empty() {
+                    p class="mt-1 text-sm text-muted" { "MangaUpdates knows no title called " q { (name) } "." }
+                } @else {
+                    p class="mt-1 text-sm text-muted" { "Which of these is it?" }
+                    ul class="mt-1" {
+                        @for candidate in found {
+                            li class="flex items-center gap-2 border-b border-line py-1" {
+                                span class="min-w-0 flex-1 text-sm" {
+                                    span class="block truncate font-medium" { (candidate.name) }
+                                    span class="block truncate text-xs text-muted" {
+                                        (candidate.kind.as_deref().unwrap_or("")) @if let Some(year) = &candidate.year { " from " (year) }
+                                        @if let Some(other) = &candidate.matched { ", also " (other) }
+                                    }
+                                }
+                                button class={ (BUTTON) " border border-line" } data-mu=(candidate.id) { (icon!("check2")) "This one" }
+                            }
+                        }
+                    }
+                }
+                form class="mt-2 flex gap-2" data-mu-search {
+                    input name="q" value=(name) aria-label="Another name to look for on MangaUpdates" autocomplete="off" class={ (FIELD) " min-w-0 flex-1" };
+                    button class=(BUTTON) aria-label="Look for this name" { (icon!("search")) }
+                }
+                button class={ (BUTTON) " -ml-3" } data-mu="0" { (icon!("x-circle")) "It is not on MangaUpdates" }
+            }
+            Updates::Found(info, newest) => {
+                p id="mu-latest" class="mt-1 text-sm" {
+                    @match info.latest {
+                        Some(latest) => {
+                            "Newest chapter out: " b { (chapter_number(latest)) }
+                            @if info.completed { ", complete" }
+                            "."
+                            @match info.behind(*newest) {
+                                Some(gap) => { " " span class="font-semibold text-highlight" { "Your source is " (chapter_number(gap)) " behind" } ", at " (chapter_number(*newest)) "." }
+                                None => { " " span class="text-muted" { "Your source has it." } }
+                            }
+                        }
+                        None => { span class="text-muted" { "MangaUpdates knows no chapter number yet." } }
+                    }
+                }
+                @if !info.groups.is_empty() {
+                    p id="mu-groups" class="mt-1 text-sm text-muted" {
+                        "Translated by "
+                        @for (i, group) in info.groups.iter().enumerate() {
+                            @if i > 0 { ", " }
+                            @let label = html! { (group.name) @if !group.active { " (no longer)" } };
+                            @if group.url.is_empty() { (label) } @else { a class="underline decoration-line underline-offset-4 hover:text-fg" href=(group.url) target="_blank" rel="noopener noreferrer" { (label) } }
+                        }
+                    }
+                }
+                @if !info.releases.is_empty() {
+                    details id="mu-releases" class="mt-1 text-sm" {
+                        summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-muted" { (icon!("clock-history")) "Latest releases" }
+                        ul class="text-muted" {
+                            @for release in &info.releases {
+                                li class="py-0.5" { "Chapter " (release.chapter) @if !release.groups.is_empty() { " by " (release.groups) } @if !release.date.is_empty() { ", " (release.date) } }
+                            }
+                        }
+                    }
+                }
+                div class="mt-1 flex flex-wrap gap-x-3" {
+                    @if !info.url.is_empty() { a class={ (BUTTON) " -ml-3" } href=(info.url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open on MangaUpdates" } }
+                    button class=(BUTTON) data-mu-choose { (icon!("arrow-left-right")) "Not this title?" }
+                }
+            }
+            Updates::NotThere => {
+                p class="mt-1 text-sm text-muted" { "Marked as not on MangaUpdates." }
+                (find_again("Look again"))
+            }
+            Updates::Down => {
+                p class="mt-1 text-sm text-muted" { "MangaUpdates did not answer. The rest of Mangarove works as usual; try again later." }
+                button class={ (BUTTON) " -ml-3" } data-mu-retry { (icon!("arrow-counterclockwise")) "Try again" }
+            }
+        }
+    }
+}
+
 /// One line of facts from AniList, such as "Manhwa from 2018, still coming out. Story by A, art by B."
 fn anilist_facts(info: &crate::anilist::Info) -> String {
     let mut first = info.kind.as_deref().map(|kind| { let mut k = kind.to_string(); k[..1].make_ascii_uppercase(); k }).unwrap_or_default();
@@ -488,7 +657,8 @@ pub async fn manga(
         app.anilist.kept_info(anilist)
     });
     let status = manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default();
-    Ok(title_page(&manga, &categories, &view, &source_tags, &status, next.as_deref(), has_anilist, from_anilist.as_ref(), &same, &app.frame(settings).await).into_response())
+    let has_updates = app.automation.config().await.mangaupdates;
+    Ok(title_page(&manga, &categories, &view, &source_tags, &status, next.as_deref(), has_anilist, has_updates, from_anilist.as_ref(), &same, &app.frame(settings).await).into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
@@ -623,7 +793,7 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
 
 
 #[allow(clippy::too_many_arguments)]
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, from_anilist: Option<&crate::anilist::Info>, same: &[(i64, String, String)], frame: &Frame) -> Html {
+pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, has_updates: bool, from_anilist: Option<&crate::anilist::Info>, same: &[(i64, String, String)], frame: &Frame) -> Html {
     let chapters = &manga.chapters.nodes;
     let choice = Groups::for_title(&manga);
     let all_groups = groups::all(chapters);
@@ -739,6 +909,12 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                             @if has_discussion {
                                 section id="from-anilist" data-src={ "/m/" (manga.id) "/anilist/about" } data-linked=[from_anilist.map(|info| info.id)] {
                                     (anilist_about(manga, from_anilist))
+                                }
+                            }
+                            // Filled in by web/title.js, so MangaUpdates never holds the page up.
+                            @if has_updates {
+                                section id="from-mangaupdates" class="mt-4" data-src={ "/m/" (manga.id) "/mangaupdates" } data-manga=(manga.id) aria-live="polite" {
+                                    p class="text-sm text-muted" { "Loading…" }
                                 }
                             }
                         }

@@ -21,6 +21,7 @@ mod groups;
 mod health;
 mod images;
 mod library;
+mod mangaupdates;
 mod migrate;
 mod notes;
 mod moves;
@@ -131,6 +132,7 @@ async fn main() {
         not_duplicates: Cached::new(),
         push: push::Push::new(data.join("push-key"), data.join("push.json"), &setting("PUBLIC_URL", ""), &setting("PUSH_ENDPOINTS", "")),
         anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
+        mangaupdates: mangaupdates::MangaUpdates::new(data.join("mangaupdates.json"), setting("MANGAUPDATES_API", "https://api.mangaupdates.com/v1")),
         places: places::Places::new(data.join("chapters.json")),
         api,
     });
@@ -142,6 +144,7 @@ async fn main() {
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
     tokio::spawn(anilist::AniList::watch(app.clone()));
+    tokio::spawn(mangaupdates::MangaUpdates::watch(app.clone()));
     // The calendar's estimates, worked out again every hour.
     tokio::spawn({
         let app = app.clone();

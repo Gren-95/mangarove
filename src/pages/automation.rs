@@ -206,6 +206,14 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         "When you look a title up there, its name is sent to AniList, another company; after that only its AniList number. No account is needed."
                     } }
                 }
+                fieldset class="mt-4" {
+                    legend class=(heading) { (icon!("broadcast")) "Newest chapters and groups from MangaUpdates" }
+                    div class="choices" { (choice("mangaupdates", "", "Off", !config.mangaupdates)) (choice("mangaupdates", "1", "On", config.mangaupdates)) }
+                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
+                        "Shows on the page of a title the newest chapter MangaUpdates knows of, so you see when your source is behind, and which groups translate it. "
+                        "When you look a title up there, its name is sent to MangaUpdates, another company; after that only its MangaUpdates number, every few days. No account is needed."
+                    } }
+                }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
                     fieldset class="mt-4" {
                         legend class=(heading) { (icon!("bell")) "Tell me about new chapters" }

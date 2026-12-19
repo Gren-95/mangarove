@@ -23,7 +23,7 @@ def title_names(g):
 
 
 def status(g, path):
-    return g.evaluate("(path) => fetch(path, {redirect: 'manual'}).then(r => r.status)", at(path))
+    return g.evaluate("(path) => fetch(path, {redirect: 'manual', cache: 'no-store'}).then(r => r.status)", at(path))
 
 
 def test(browser):

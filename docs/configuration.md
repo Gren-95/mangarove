@@ -91,6 +91,7 @@ These exist mostly for the tests. Leave them unset unless you know you need them
 | Variable | Default | Example | Meaning |
 |---|---|---|---|
 | `ANILIST_API` | `https://graphql.anilist.co` | `http://127.0.0.1:18295/anilist` | Where AniList's API is |
+| `MANGAUPDATES_API` | `https://api.mangaupdates.com/v1` | `http://127.0.0.1:18295/mangaupdates` | Where MangaUpdates' API is |
 | `PUSH_ENDPOINTS` | empty | `http://127.0.0.1:18295/push/` | More address beginnings that notifications may be sent to, comma separated, besides the push services of the browser makers |
 | `NEW_CHAPTERS_EVERY` | `120` | `2` | Seconds between looks for new chapters that Suwayomi found, for messages, notifications and webhooks |
 

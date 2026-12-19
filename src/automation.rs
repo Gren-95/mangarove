@@ -60,6 +60,10 @@ pub struct Config {
     /// Discussion, other names and details from AniList on the page of a title. It sends names of titles to AniList.
     #[serde(default)]
     pub anilist: bool,
+    /// The newest chapter and translating groups from MangaUpdates on the page of a title. It sends
+    /// names of titles to MangaUpdates.
+    #[serde(default)]
+    pub mangaupdates: bool,
     /// Leave out notes between chapters, and chapter 0, once something follows (`notes`).
     #[serde(default)]
     pub notes: crate::notes::Rule,
@@ -79,7 +83,7 @@ impl Default for Config {
         Self {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
-            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false,
+            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false, mangaupdates: false,
             notes: crate::notes::Rule::Off,
         }
     }

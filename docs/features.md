@@ -74,6 +74,13 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
   title that another one is called on AniList. Names and details are kept for weeks and fetched
   again in the background, one title every few seconds, sending only AniList numbers. Without
   AniList everything else works as before.
+- **Newest chapters from MangaUpdates.** On the About tab: the newest chapter MangaUpdates knows
+  of, and how far behind your source is; which groups translate the title, the ones still at it
+  first; and the latest releases. Off until switched on under Automation, as it sends names of
+  titles to MangaUpdates. A title is linked the same way as on AniList: at once when one match is
+  clear, otherwise you choose, look for another name or mark it as not there, and can change it
+  later. Novels are never offered. What it says is kept and fetched again every few days in the
+  background, sending only MangaUpdates numbers; when MangaUpdates is down, what is kept still shows.
 - **Calendar.** When the next chapter is likely to come, as on the [Calendar](#calendar) page.
 
 ## Reader

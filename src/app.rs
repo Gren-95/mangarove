@@ -58,6 +58,7 @@ pub struct App {
     pub calendar: Mutex<Option<Arc<crate::calendar::Plan>>>,
     /// Discussion of titles, when switched on.
     pub anilist: crate::anilist::AniList,
+    pub mangaupdates: crate::mangaupdates::MangaUpdates,
     /// When each read chapter was last read, for the statistics.
     pub read_dates: Cached<Vec<(i64, i64)>>,
     /// Groups of titles marked "not the same" (`duplicates`).
