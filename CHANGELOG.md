@@ -1,5 +1,14 @@
 # Changes
 
+## 0.28.0
+
+- **E-reader support removed:** Settings > E-readers (Suwayomi's catalogue address and KOReader
+  sync), KOReader progress in the reader, the E-ink screen setting and `SUWAYOMI_PUBLIC_URL`.
+  Suwayomi's own catalogue for e-readers and KOReader sync still work in Suwayomi itself. The
+  "Grey, screen size" image quality stays, as the smallest pages.
+- **Komga and Kavita:** a new page, docs/komga-kavita.md, says how to read the same downloads there
+  (#41).
+
 ## 0.27.0
 
 - **Newest chapters from MangaUpdates** (#77): switch it on under Automation, and the About tab of
