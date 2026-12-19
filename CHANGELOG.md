@@ -1,5 +1,12 @@
 # Changes
 
+## 0.26.0
+
+- **Run under a path** (#52): set `BASE_PATH=/manga` to run Mangarove at an address such as
+  `https://example.com/manga`, behind a proxy that keeps the path or takes it off. Links, scripts,
+  redirects, cookies, the service worker and the app manifest all follow it. Unset, nothing
+  changes. See [Install](docs/install.md#under-a-path).
+
 ## 0.25.0
 
 - **The long strip keeps only a few chapters** (#79): chapters far behind leave the page while
