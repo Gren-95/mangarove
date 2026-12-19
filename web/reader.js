@@ -13,6 +13,13 @@ const RETRY_PAUSES = [2000, 6000];
 // The exact place is kept for this many chapters.
 const PLACES_KEPT = 200;
 const PLACE_DELAY = 400;
+// Long strip: chapters kept before the one being read. Further back, a chapter leaves the page once
+// it is this many screens above the view, and comes back when the reader scrolls to within this
+// many screens of the oldest chapter left. Apart, so one does not undo the other.
+const KEEP_BEHIND = 1;
+const BEHIND = { add: 2, drop: 5 };
+// The page is changed above the view only once scrolling rests, so a fling is never cut short.
+const TIDY_DELAY = 250;
 
 const send = (url, body, keepalive = false) =>
   fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) })
@@ -33,14 +40,15 @@ addEventListener("setting", ({ detail }) => {
 
 /* ---- loading pages: one after another, so the page being read always comes first ---- */
 const withQuality = (src) => `${src}${pageQuery()}`; // web/offline.js
-let loading = false;
+let loading = false, loadingPage = null;
 function pump() {
   if (loading) return;
   const page = strip.querySelector("img[data-src].urgent") || strip.querySelector("img[data-src]");
   if (!page) return;
   loading = true;
+  loadingPage = page;
   const src = page.dataset.src;
-  const done = () => { loading = false; pump(); };
+  const done = () => { loading = false; loadingPage = null; pump(); };
   page.onload = () => { page.classList.remove("unsized", "urgent"); done(); };
   page.onerror = () => { page.classList.remove("urgent"); broken(page, src); done(); };
   page.src = withQuality(src);
@@ -145,6 +153,94 @@ async function addNext() {
     }
   }
 }
+
+/* ---- only a few chapters in the page ---- */
+// Chapters far behind leave the page, so the scrollbar describes a few chapters and the images of
+// a long session do not pile up. Scrolling back brings them again, the same way the next one comes.
+const dropped = new Map(); // chapter id -> whether it was read, for chapters taken out in front
+let isAddingPrevious = false, previousAgainAt = 0, tidyTimer = 0;
+/** Changes the page above the view, and puts the view back where it was before the next frame. */
+function keepView(change) {
+  const anchor = part || parts()[0];
+  const before = anchor.getBoundingClientRect().top;
+  // The browser's own anchoring would correct as well, at a moment of its choosing.
+  root.style.overflowAnchor = document.body.style.overflowAnchor = "none";
+  change();
+  const shift = anchor.getBoundingClientRect().top - before;
+  if (Math.abs(shift) >= 0.5) {
+    scrollBy(0, shift);
+    lastY += shift; // not scrolling up: the bars stay as they are
+    if (autoRunning) autoY += shift;
+  }
+  requestAnimationFrame(() => { root.style.overflowAnchor = document.body.style.overflowAnchor = ""; });
+}
+/** Takes a chapter out of the page, with everything still waiting on its pages. */
+function drop(gone) {
+  for (const img of gone.querySelectorAll("img")) {
+    near.unobserve(img);
+    img.onload = img.onerror = null;
+    img.removeAttribute("src"); // its picture can be let go at once
+  }
+  if (loadingPage && gone.contains(loadingPage)) { loading = false; loadingPage = null; }
+  for (const [box, entry] of failed) if (gone.contains(box)) { entry.img.onload = entry.img.onerror = null; failed.delete(box); }
+  gone.remove();
+}
+function tidy() {
+  clearTimeout(tidyTimer);
+  if (!part || !part.isConnected) return;
+  const list = [...parts()];
+  const at = list.indexOf(part);
+  // Behind: the oldest chapters first, while they are far enough above.
+  const behind = [];
+  for (const candidate of list.slice(0, Math.max(0, at - KEEP_BEHIND))) {
+    if (candidate.getBoundingClientRect().bottom > -innerHeight * BEHIND.drop) break;
+    behind.push(candidate);
+  }
+  if (behind.length && !isAddingPrevious) {
+    keepView(() => { for (const gone of behind) { dropped.set(gone.dataset.id, "read" in gone.dataset); drop(gone); } });
+  }
+  // Ahead, after scrolling back: chapters past the next one, well below the view.
+  if (!busy) {
+    const ahead = [];
+    for (const candidate of list.slice(at + 2).reverse()) {
+      if (candidate.getBoundingClientRect().top - innerHeight < innerHeight * (LOAD_AHEAD.early + 2)) break;
+      ahead.push(candidate);
+    }
+    if (ahead.length) {
+      keepView(() => ahead.forEach(drop));
+      $("end").hidden = true; // the chapter now last has a next one
+    }
+  }
+  pump();
+  // Back at the oldest chapter in the page: the one before it, if it was taken out.
+  const oldest = parts()[0];
+  const previous = oldest.dataset.prev;
+  if (previous && dropped.has(previous) && !isAddingPrevious && Date.now() >= previousAgainAt
+      && oldest.getBoundingClientRect().top > -innerHeight * BEHIND.add) addPrevious(oldest, previous);
+}
+const tidySoon = () => { clearTimeout(tidyTimer); tidyTimer = setTimeout(tidy, TIDY_DELAY); };
+async function addPrevious(oldest, id) {
+  isAddingPrevious = true;
+  try {
+    const reply = await fetch(`/part/${id}`);
+    if (!reply.ok) throw new Error(reply.status);
+    const holder = document.createElement("template");
+    holder.innerHTML = await reply.text();
+    const earlier = holder.content.firstElementChild;
+    // Only where it belongs: the page may have changed while it came.
+    if (!earlier?.classList.contains("part") || parts()[0] !== oldest) return;
+    if (dropped.get(id)) earlier.dataset.read = ""; // read here, even if the server has not heard yet
+    dropped.delete(id);
+    keepView(() => strip.prepend(earlier));
+    adopt(earlier);
+    showDevice();
+  } catch {
+    previousAgainAt = Date.now() + 5000; // no connection, or not kept on this device: later
+  } finally {
+    isAddingPrevious = false;
+  }
+}
+
 function tryNextAgain() {
   isOfflineEnd = false;
   $("end").hidden = true;
@@ -266,6 +362,8 @@ function locate() {
   }
   if (moved) rememberSoon();
   if (root.scrollHeight - scrollY - innerHeight < innerHeight * LOAD_AHEAD[setting("ahead")]) addNext();
+  // Scrolling by itself never flings, so the page can change at once.
+  if (autoRunning) tidy(); else tidySoon();
 }
 
 let queued = false, moved = false, lastY = 0;
@@ -721,7 +819,7 @@ if (start > 0 || (isKept && kept.offset > 0)) {
   const anchor = isKept && !isPaged() ? innerHeight / 2 : 0;
   const offset = isKept && !isPaged() ? kept.offset : 0;
   const settle = () => {
-    if (moved) return watcher.disconnect();
+    if (moved || !first.isConnected) return watcher.disconnect();
     const box = firstPages()[start].getBoundingClientRect();
     scrollTo(0, scrollY + box.top + offset * box.height - anchor);
   };
