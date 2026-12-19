@@ -134,7 +134,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -377,7 +377,7 @@ pub fn out_of_sight(frame: &Frame) -> Html {
 /// The symbol of each setting of `settings::ALL`, so the list reads at a glance.
 pub fn setting_icon(key: &str) -> Html {
     match key {
-        "theme" => icon!("circle-half"), "eink" => icon!("tablet"), "readerbg" => icon!("palette"), "quality" => icon!("image"),
+        "theme" => icon!("circle-half"), "readerbg" => icon!("palette"), "quality" => icon!("image"),
         "mode" => icon!("files"), "direction" => icon!("arrow-left-right"), "width" => icon!("arrows"), "gap" => icon!("distribute-vertical"),
         "ahead" => icon!("skip-forward"), "bars" => icon!("window"), "covers" => icon!("grid"), "chapters" => icon!("sort-down"),
         "speed" => icon!("speedometer2"), "autostop" => icon!("stopwatch"), "check" => icon!("wifi"), "blur" => icon!("eye-slash"),

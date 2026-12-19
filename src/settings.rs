@@ -17,16 +17,11 @@ pub struct Setting {
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 23] = [
+pub const ALL: [Setting; 22] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
         options: &[("system", "System"), ("light", "Light"), ("dark", "Dark"), ("black", "Black"), ("paper", "Paper")], reader: false
-    },
-    Setting {
-        key: "eink", default: "off",
-        label: "E-ink screen",
-        options: &[("off", "Off"), ("on", "On")], reader: false
     },
     Setting {
         key: "readerbg", default: "theme",
@@ -108,10 +103,6 @@ pub const ALL: [Setting; 23] = [
         options: &[("on", "On"), ("off", "Off")], reader: true
     },
 ];
-
-/// What an e-ink screen changes, unless chosen on purpose: black on white, turning pages instead
-/// of scrolling, and grey pages as wide as the screen.
-pub const EINK: [(&str, &str); 3] = [("theme", "paper"), ("mode", "single"), ("quality", "grey")];
 
 /// Settings that can also be chosen for one title, kept in `LAYOUT_COOKIE`.
 pub const PER_TITLE: [&str; 4] = ["width", "gap", "mode", "direction"];
@@ -282,8 +273,6 @@ impl Settings {
     /// Unknown names and values are ignored: cookies can hold anything.
     fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
-        // Settings chosen on purpose, which the e-ink screen leaves alone.
-        let mut chosen = [false; ALL.len()];
         let pairs = header.split(';').filter_map(|cookie| cookie.trim().split_once('='));
         // Old names first, so a cookie of the new name wins over one left from before.
         let (mut legacy, mut current): (Vec<_>, Vec<_>) = pairs.partition(|(name, _)| name.starts_with(LEGACY_PREFIX));
@@ -314,14 +303,6 @@ impl Settings {
             let Some(index) = ALL.iter().position(|setting| setting.key == key) else { continue };
             if let Some((known, _)) = ALL[index].options.iter().find(|(option, _)| *option == value) {
                 settings.chosen[index] = known;
-                chosen[index] = true;
-            }
-        }
-        if settings.get("eink") == "on" {
-            for (key, value) in EINK {
-                if let Some(index) = ALL.iter().position(|setting| setting.key == key).filter(|i| !chosen[*i]) {
-                    settings.chosen[index] = option(key, value).unwrap_or(ALL[index].default);
-                }
             }
         }
         settings
@@ -449,19 +430,5 @@ mod tests {
         let settings = Settings::from_cookies("");
         assert!(ALL.iter().all(|s| settings.get(s.key) == s.default));
         assert!(ALL.iter().all(|s| s.options.iter().any(|(value, _)| *value == s.default)));
-    }
-
-    #[test]
-    fn an_e_ink_screen_changes_only_what_was_not_chosen() {
-        let plain = Settings::from_cookies("mangarove_eink=off");
-        assert_eq!((plain.get("theme"), plain.get("mode"), plain.get("quality")), ("system", "strip", "original"));
-        let eink = Settings::from_cookies("mangarove_eink=on");
-        assert_eq!((eink.get("theme"), eink.get("mode"), eink.get("quality")), ("paper", "single", "grey"));
-        let chosen = Settings::from_cookies("mangarove_eink=on; mangarove_mode=strip; mangarove_theme=dark");
-        assert_eq!((chosen.get("theme"), chosen.get("mode"), chosen.get("quality")), ("dark", "strip", "grey"));
-        // A title with its own way of turning pages keeps it.
-        let own = Settings::from_cookies("mangarove_eink=on; mangarove_layout=12-wide-small-double-ltr").for_title(12);
-        assert_eq!(own.get("mode"), "double");
-        assert!(EINK.iter().all(|(key, value)| option(key, value).is_some()));
     }
 }

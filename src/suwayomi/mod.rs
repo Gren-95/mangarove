@@ -1,7 +1,6 @@
 //! Every call to the Suwayomi API lives here, by subject, so an API change is fixed in one place.
 mod chapters;
 mod downloads;
-mod ereader;
 mod extensions;
 mod library;
 pub mod login;
@@ -11,7 +10,6 @@ mod upkeep;
 
 pub use chapters::*;
 pub use downloads::*;
-pub use ereader::*;
 pub use extensions::*;
 pub use library::*;
 pub use server::*;

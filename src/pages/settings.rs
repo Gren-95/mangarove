@@ -14,11 +14,10 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let (config, categories) = (app.automation.config().await, app.api.categories().await?);
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
-    let ereader = app.api.ereader().await.ok();
     let link = |id: &str, label: &str| {
         let symbol = match id {
             "device" => icon!("phone"), "reader" => icon!("book"), "menu" => icon!("list"), "categories" => icon!("collection"),
-            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "feeds" => icon!("rss"), "ereaders" => icon!("tablet"),
+            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "feeds" => icon!("rss"),
             "data" => icon!("database"), _ => icon!("info-circle"),
         };
         html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
@@ -47,7 +46,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("ereaders", "E-readers")) (link("data", "Saved data")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             details id="menu" class="settings-section" {
@@ -89,7 +88,6 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     button class={ (BUTTON) " mt-4 border border-line" } data-feed-key="new" { (icon!("plus-lg")) "Make an address" }
                 }
             }
-            (crate::pages::ereader::ereader_section(&site, ereader.as_ref()))
             details id="data" class="settings-section" {
                 (section_head(icon!("database"), "Saved data"))
                 @for text in crate::store::notices() {

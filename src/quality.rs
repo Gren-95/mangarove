@@ -1,4 +1,4 @@
-//! Smaller versions of pages for slow connections, grey pages for e-ink screens, and pages
+//! Smaller versions of pages for slow connections, grey pages as small as can be, and pages
 //! without their empty borders.
 use axum::body::Bytes;
 use image::codecs::jpeg::JpegEncoder;
@@ -11,7 +11,7 @@ pub enum Quality {
     Original,
     Medium,
     Low,
-    /// Grey and as wide as the screen, for e-ink.
+    /// Grey and as wide as the screen: the smallest files.
     Grey,
 }
 
@@ -67,7 +67,7 @@ pub fn prepare(original: &Bytes, quality: Quality, trim: bool, screen: Option<u3
     };
     let mut out = Vec::new();
     if quality == Quality::Grey {
-        // One channel instead of three: e-ink shows no colour, and the file is smaller. Always
+        // One channel instead of three, so the file is smaller. Always
         // sent, even when larger than a small original, so every page looks the same.
         JpegEncoder::new_with_quality(&mut out, jpeg_quality).encode_image(&image::imageops::grayscale(&page)).ok()?;
         return Some(out);
