@@ -197,6 +197,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     if !is_own_request(&headers) || body.page < 0 {
         return StatusCode::BAD_REQUEST.into_response();
     }
+    let mut read = vec![body.id];
     let result = {
         let _turn = app.saving.start();
         let mut result = app.api.save_progress(body.id, body.page, body.read).await;
@@ -205,6 +206,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
             let copies: Vec<i64> = app.api.with_copies(&[body.id]).await.unwrap_or_default().into_iter().filter(|id| *id != body.id).collect();
             if !copies.is_empty() {
                 result = app.api.set_read(&copies, true).await;
+                read.extend(copies);
             }
         }
         app.forget();
@@ -215,6 +217,7 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     };
     if body.read && result.is_ok() {
         app.mark_updates(&[body.id], true);
+        app.read_elsewhere(&read).await;
     }
     if result.is_ok() && (body.read || app.is_new_chapter(body.id)) {
         tokio::spawn(async move {

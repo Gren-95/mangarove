@@ -19,7 +19,7 @@ if (automation) {
       quiet: !!form.get("quiet"), quiet_from: form.get("quiet_from") ?? "", quiet_to: form.get("quiet_to") ?? "",
       source_checks: +(form.get("source_checks") ?? 1), private_names: !!form.get("private_names"),
       download_new: !!form.get("download_new"), download_new_most: +(form.get("download_new_most") ?? 10),
-      limit: +(form.get("limit") ?? 0), at_limit: form.get("at_limit") ?? "stop", anilist: !!form.get("anilist"), mangaupdates: !!form.get("mangaupdates"), notes: form.get("notes") ?? "off",
+      limit: +(form.get("limit") ?? 0), at_limit: form.get("at_limit") ?? "stop", anilist: !!form.get("anilist"), mangaupdates: !!form.get("mangaupdates"), read_sync: !!form.get("read_sync"), notes: form.get("notes") ?? "off",
     }), "Saved");
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send(at("/api/automation/test"), {}), "Sent. Check Telegram."));

@@ -64,6 +64,9 @@ pub struct Config {
     /// names of titles to MangaUpdates.
     #[serde(default)]
     pub mangaupdates: bool,
+    /// Chapters read in Mangarove marked read in Komga and Kavita too, when they are set up.
+    #[serde(default)]
+    pub read_sync: bool,
     /// Leave out notes between chapters, and chapter 0, once something follows (`notes`).
     #[serde(default)]
     pub notes: crate::notes::Rule,
@@ -84,7 +87,7 @@ impl Default for Config {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
             download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false, mangaupdates: false,
-            notes: crate::notes::Rule::Off,
+            read_sync: false, notes: crate::notes::Rule::Off,
         }
     }
 }

@@ -781,6 +781,9 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     if result.is_ok() && matches!(body.action, Action::Read | Action::Unread) {
         app.mark_updates(ids, matches!(body.action, Action::Read));
     }
+    if result.is_ok() && matches!(body.action, Action::Read) {
+        app.read_elsewhere(ids).await;
+    }
     if result.is_ok() {
         app.saving.mark_changed();
     }

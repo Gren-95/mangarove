@@ -177,6 +177,15 @@ impl Suwayomi {
         .map(drop)
     }
 
+    /// What makes up each chapter's file name in the downloads folder, for Komga and Kavita: its
+    /// title, name and group, and whether it is read and downloaded. Gone chapters are left out.
+    pub async fn chapter_files(&self, ids: &[i64]) -> Res<Vec<Value>> {
+        let data = self
+            .gql("query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{id name scanlator isRead isDownloaded manga{title}}}}", json!({ "ids": ids }))
+            .await?;
+        Ok(data["chapters"]["nodes"].as_array().cloned().unwrap_or_default())
+    }
+
     pub async fn set_bookmarked(&self, ids: &[i64], is_on: bool) -> Res<()> {
         self.gql(
             "mutation($ids:[Int!]!,$on:Boolean!){updateChapters(input:{ids:$ids,patch:{isBookmarked:$on}}){chapters{id}}}",

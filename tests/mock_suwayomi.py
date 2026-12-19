@@ -36,7 +36,7 @@ Test hooks (not part of Suwayomi):
     POST /__extensions [..]  replace the installed extensions (what the repository offers stays)
     GET  /__log              the changes made since the last reset, oldest first
 """
-import gzip, json, random, re, struct, sys, threading, time, zlib
+import gzip, json, random, re, struct, sys, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NOW = int(time.time())
@@ -271,7 +271,11 @@ ANILIST = {"searches": [], "info": [], "down": False}
 MANGAUPDATES = {"searches": [], "fetched": [], "down": False}
 # Stand-ins for Komga at /komga (API key "komga-key") and Kavita at /kavita (API key "kavita-key"):
 # GET /__others lists the scans asked for; POST /__others {"down": true} makes both fail.
-OTHERS = {"scans": [], "down": False}
+# Komga and Kavita: scans asked for, chapters marked read there (by Suwayomi's chapter id), the
+# files they know of as of their last scan (None until the first look), and whether a scan
+# leaves those files as they were ("frozen") or the servers do not answer ("down").
+OTHERS = {"scans": [], "read": [], "files": None, "frozen": False, "down": False}
+KAVITA_CHAPTER = 500000  # Kavita's chapter ids differ from Suwayomi's
 KOMGA_LIBRARIES = [{"id": "0A1", "name": "Manga", "root": "/data/mangas"}, {"id": "0B2", "name": "Comics", "root": "/data/comics"}]
 KAVITA_LIBRARIES = [{"id": 1, "name": "Manga"}, {"id": 2, "name": "Books"}]
 
@@ -663,6 +667,9 @@ def answer(query, v):
     if "mangaId:{in:" in q:
         wanted = set(v["ids"])
         return {"chapters": {"nodes": [{k: c[k] for k in ("id", "mangaId", "sourceOrder", "isRead", "isDownloaded", "chapterNumber")} for c in s["chapters"].values() if c["mangaId"] in wanted]}}, None
+    if "id:{in:" in q and "chapters(" in q and "scanlator" in q:
+        return {"chapters": {"nodes": [{k: s["chapters"][i][k] for k in ("id", "name", "scanlator", "isRead", "isDownloaded")}
+                                       | {"manga": {"title": s["mangas"][s["chapters"][i]["mangaId"]]["title"]}} for i in v["ids"] if i in s["chapters"]]}}, None
     if "id:{in:" in q and "chapters(" in q:
         return {"chapters": {"nodes": [{"mangaId": s["chapters"][i]["mangaId"]} for i in v["ids"] if i in s["chapters"]]}}, None
     if "isRead:{equalTo:false}" in q and "inLibrary:{equalTo:true}" in q:
@@ -923,6 +930,32 @@ def downloader():
                     STATE["downloads"].remove(first)
 
 
+def file_of(c):
+    """Where Suwayomi keeps a chapter's CBZ, as Komga and Kavita see it: characters a file name
+    cannot hold replaced, the group first when there is one."""
+    safe = lambda name: re.sub(r'[\\/:*?"<>|]', "_", name)
+    name = f"{c['scanlator']}_{c['name']}" if c.get("scanlator") else c["name"]
+    return f"/data/mangas/Mock Source (EN)/{safe(STATE['mangas'][c['mangaId']]['title'])}/{safe(name)}.cbz"
+
+
+def rescan():
+    if not OTHERS["frozen"]:
+        OTHERS["files"] = {c["id"]: file_of(c) for c in STATE["chapters"].values() if c["isDownloaded"]}
+
+
+def known_files():
+    if OTHERS["files"] is None:
+        rescan()
+    return OTHERS["files"] or {}
+
+
+def series_named(search, files):
+    """Series with files, by their folder's name, as a search finds them."""
+    plain = lambda text: "".join(ch for ch in text.lower() if ch.isalnum())
+    titles = {STATE["chapters"][cid]["mangaId"]: where.split("/")[-2] for cid, where in files.items()}
+    return [(mid, name) for mid, name in sorted(titles.items()) if plain(search) and plain(search) in plain(name)]
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -942,12 +975,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def others(self, method):
-        """Komga and Kavita: their libraries and scans, behind their API keys."""
+        """Komga and Kavita: their libraries, scans, and books found by name and marked read,
+        behind their API keys."""
         path, _, query = self.path.partition("?")
-        args = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        args = {k: urllib.parse.unquote_plus(v) for k, v in (p.split("=", 1) for p in query.split("&") if "=" in p)}
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if OTHERS["down"]:
             return self.send(503, {"error": "down"})
+        files = known_files()
         if path.startswith("/komga/"):
             if self.headers.get("X-API-Key") != "komga-key":
                 return self.send(401, {"error": "Unauthorized"})
@@ -956,7 +991,19 @@ class Handler(BaseHTTPRequestHandler):
             found = re.fullmatch(r"/komga/api/v1/libraries/(\w+)/scan", path)
             if method == "POST" and found:
                 OTHERS["scans"].append(["komga", found.group(1)])
+                rescan()
                 return self.send(202, b"")
+            if method == "GET" and path == "/komga/api/v1/series":
+                return self.send(200, {"content": [{"id": f"S{mid}", "name": name} for mid, name in series_named(args.get("search", ""), files)]})
+            found = re.fullmatch(r"/komga/api/v1/series/S(\d+)/books", path)
+            if method == "GET" and found:
+                done = {cid for kind, cid in OTHERS["read"] if kind == "komga"}
+                return self.send(200, {"content": [{"id": f"B{cid}", "url": where, "readProgress": {"completed": True} if cid in done else None}
+                                                   for cid, where in files.items() if STATE["chapters"][cid]["mangaId"] == int(found.group(1))]})
+            found = re.fullmatch(r"/komga/api/v1/books/B(\d+)/read-progress", path)
+            if method == "PATCH" and found and int(found.group(1)) in files and json.loads(raw or b"{}").get("completed"):
+                OTHERS["read"].append(["komga", int(found.group(1))])
+                return self.send(204, b"")
             return self.send(404, {"error": "Not found"})
         if method == "POST" and path == "/kavita/api/Plugin/authenticate":
             if args.get("apiKey") != "kavita-key":
@@ -968,9 +1015,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, KAVITA_LIBRARIES)
         if method == "POST" and path == "/kavita/api/Library/scan":
             OTHERS["scans"].append(["kavita", args.get("libraryId")])
+            rescan()
             return self.send(200, b"")
         if method == "POST" and path == "/kavita/api/Library/scan-all":
             OTHERS["scans"].append(["kavita", "all"])
+            rescan()
+            return self.send(200, b"")
+        if method == "GET" and path == "/kavita/api/Search/search":
+            return self.send(200, {"series": [{"seriesId": mid, "name": name, "libraryId": 1} for mid, name in series_named(args.get("queryString", ""), files)]})
+        if method == "GET" and path == "/kavita/api/Series/volumes":
+            mine = [(cid, where) for cid, where in files.items() if STATE["chapters"][cid]["mangaId"] == int(args.get("seriesId", 0))]
+            return self.send(200, [{"id": 1, "chapters": [{"id": KAVITA_CHAPTER + cid, "files": [{"id": cid, "filePath": where}]} for cid, where in mine]}])
+        if method == "POST" and path == "/kavita/api/Reader/mark-multiple-read":
+            body = json.loads(raw or b"{}")
+            for kid in body.get("chapterIds", []):
+                if kid - KAVITA_CHAPTER in files and STATE["chapters"][kid - KAVITA_CHAPTER]["mangaId"] == body.get("seriesId"):
+                    OTHERS["read"].append(["kavita", kid - KAVITA_CHAPTER])
             return self.send(200, b"")
         return self.send(404, {"error": "Not found"})
 
@@ -988,7 +1048,10 @@ class Handler(BaseHTTPRequestHandler):
             ANILIST["down"] = bool(self.body().get("down"))
             return self.send(200, ANILIST)
         if self.path == "/__others":
-            OTHERS["down"] = bool(self.body().get("down"))
+            change = self.body()
+            for key in ("down", "frozen"):
+                if key in change:
+                    OTHERS[key] = bool(change[key])
             return self.send(200, OTHERS)
         if self.path.startswith(("/komga/", "/kavita/")):
             return self.others("POST")
@@ -1038,7 +1101,7 @@ class Handler(BaseHTTPRequestHandler):
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
             ANILIST.update({"searches": [], "info": [], "down": False})
             MANGAUPDATES.update({"searches": [], "fetched": [], "down": False})
-            OTHERS.update({"scans": [], "down": False})
+            OTHERS.update({"scans": [], "read": [], "files": None, "frozen": False, "down": False})
             self.body()
             with LOCK:
                 STATE = build()
@@ -1118,6 +1181,12 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             with BUSY_LOCK:
                 BUSY["now"] -= 1
+
+    def do_PATCH(self):
+        if self.path.startswith(("/komga/", "/kavita/")):
+            return self.others("PATCH")
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        return self.send(404, {"error": "Not found"})
 
     def do_GET(self):
         if self.path == "/__hooks":

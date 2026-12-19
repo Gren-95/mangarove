@@ -94,7 +94,10 @@ server; the tests point it at a stand-in.
 With an address and an API key, Mangarove asks Komga or Kavita to scan as soon as chapters are
 downloaded or deleted, once for a batch. `*_LIBRARIES` names the libraries to scan, by name or id,
 comma separated. Keep the keys in an env file, as with other secrets. Settings > Automation shows
-how the last scan went and has a Scan now button. See [Komga and Kavita](komga-kavita.md).
+how the last scan went and has a Scan now button. There too, "Mark chapters read there too"
+marks chapters you read in Mangarove read in Komga and Kavita as well; it is off until you switch
+it on. The API key's account is the one they are marked read for. See
+[Komga and Kavita](komga-kavita.md).
 
 ## Rarely needed
 

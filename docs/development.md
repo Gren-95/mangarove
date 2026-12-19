@@ -136,7 +136,7 @@ runs in background tasks started in `src/main.rs`.
 | `src/stats.rs` | Reading statistics |
 | `src/anilist.rs` | Score, reviews, threads, other names and details from AniList |
 | `src/mangaupdates.rs` | The newest chapter out, translating groups and releases from MangaUpdates |
-| `src/scanners.rs` | Asking Komga and Kavita to scan after downloads |
+| `src/scanners.rs` | Asking Komga and Kavita to scan after downloads, and marking chapters read there |
 | `src/privacy.rs` | Private categories |
 | `src/images.rs`, `src/decode.rs`, `src/quality.rs` | Page images, preloading, smaller pages and cutting off empty borders |
 | `src/space.rs`, `src/prune.rs` | The limit for downloads, the disk, and freeing space |

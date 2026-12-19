@@ -133,7 +133,11 @@ async fn main() {
         not_duplicates: Cached::new(),
         push: push::Push::new(data.join("push-key"), data.join("push.json"), &setting("PUBLIC_URL", ""), &setting("PUSH_ENDPOINTS", "")),
         anilist: anilist::AniList::new(data.join("anilist.json"), setting("ANILIST_API", "https://graphql.anilist.co")),
-        scanners: scanners::Scanners::new(|name| setting(name, ""), std::time::Duration::from_secs(setting("SCAN_CHECK_EVERY", "120").parse::<u64>().unwrap_or(120).max(1))),
+        scanners: scanners::Scanners::new(
+            |name| setting(name, ""),
+            std::time::Duration::from_secs(setting("SCAN_CHECK_EVERY", "120").parse::<u64>().unwrap_or(120).max(1)),
+            data.join("read-sync.json"),
+        ),
         mangaupdates: mangaupdates::MangaUpdates::new(data.join("mangaupdates.json"), setting("MANGAUPDATES_API", "https://api.mangaupdates.com/v1")),
         places: places::Places::new(data.join("chapters.json")),
         api,
@@ -148,6 +152,7 @@ async fn main() {
     tokio::spawn(anilist::AniList::watch(app.clone()));
     tokio::spawn(mangaupdates::MangaUpdates::watch(app.clone()));
     tokio::spawn(scanners::Scanners::watch(app.clone()));
+    tokio::spawn(scanners::Scanners::send(app.clone()));
     // The calendar's estimates, worked out again every hour.
     tokio::spawn({
         let app = app.clone();

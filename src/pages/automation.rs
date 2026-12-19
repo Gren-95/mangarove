@@ -129,7 +129,7 @@ fn ago(at: i64) -> String {
 }
 
 /// Komga and Kavita, set on the server: whether they are, and how the last scan went.
-fn scanners_part(scanners: &crate::scanners::Scanners) -> Html {
+fn scanners_part(scanners: &crate::scanners::Scanners, config: &Config) -> Html {
     html! {
         h2 class="mt-10 border-b border-line pb-2 font-bold" { "Komga and Kavita" }
         div class="mt-4" data-unit {
@@ -156,6 +156,39 @@ fn scanners_part(scanners: &crate::scanners::Scanners) -> Html {
                     }
                 }
                 button type="button" class={ (BUTTON) " -ml-3" } id="scan-now" { (icon!("arrow-repeat")) "Scan now" }
+            }
+        }
+        @if !scanners.servers.is_empty() {
+            fieldset class="mt-6" {
+                legend class="setting-legend" { (icon!("check2-all")) "Mark chapters read there too" }
+                div class="choices" {
+                    label { input type="radio" name="read_sync" value="" autocomplete="off" checked[!config.read_sync]; span { "Off" } }
+                    label { input type="radio" name="read_sync" value="1" autocomplete="off" checked[config.read_sync]; span { "On" } }
+                }
+                @if config.read_sync {
+                    ul id="read-sync" class="mt-2 text-sm" {
+                        @for server in &scanners.servers {
+                            @let waiting = scanners.waiting(server);
+                            li class="py-1" {
+                                span class="font-medium" { (server.kind.name()) }
+                                span class="text-muted" { ": " }
+                                @match scanners.marked(server) {
+                                    None => span class="text-muted" { "nothing sent yet." },
+                                    Some((at, Ok(_))) => span class="text-muted" { "last sent " (ago(at)) "." },
+                                    Some((at, Err(cause))) => span class="text-highlight" role="alert" { (cause) " (" (ago(at)) ")." },
+                                }
+                                @if waiting > 0 {
+                                    span class="text-muted" { " " (waiting) (if waiting == 1 { " chapter waits." } else { " chapters wait." }) }
+                                }
+                            }
+                        }
+                    }
+                }
+                details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
+                    "A chapter you read in Mangarove is marked read in Komga and Kavita as well. They are found by their files, so only chapters downloaded as CBZ count. "
+                    "One that a server does not show yet waits for its next scan, a week at most, and nothing is lost while a server is away. "
+                    "Reading in Komga or Kavita does not change Mangarove."
+                } }
             }
         }
     }
@@ -267,7 +300,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         "When you look a title up there, its name is sent to MangaUpdates, another company; after that only its MangaUpdates number, every few days. No account is needed."
                     } }
                 }
-                (scanners_part(scanners))
+                (scanners_part(scanners, config))
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
                     fieldset class="mt-4" {
                         legend class=(heading) { (icon!("bell")) "Tell me about new chapters" }

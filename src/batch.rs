@@ -103,7 +103,11 @@ async fn chapter_change(app: &App, batch: &Batch, chapters: &[OfTitle]) -> Resul
         return Ok(());
     }
     match batch {
-        Batch::Read { .. } => app.api.set_read(&ids, true).await,
+        Batch::Read { .. } => {
+            app.api.set_read(&ids, true).await?;
+            app.read_elsewhere(&ids).await;
+            Ok(())
+        }
         Batch::Unread { .. } => app.api.set_read(&ids, false).await,
         Batch::Download { .. } => app.api.download(&ids).await,
         Batch::DeleteDownloads { .. } => app.api.delete_downloads(&ids).await,

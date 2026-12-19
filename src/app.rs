@@ -215,6 +215,13 @@ impl App {
         self.reading.swap(id, Ordering::Relaxed) != id
     }
 
+    /// Chapters read in Mangarove, to be marked read in Komga and Kavita too when that is on.
+    pub async fn read_elsewhere(&self, ids: &[i64]) {
+        if !self.scanners.servers.is_empty() && self.automation.config().await.read_sync {
+            self.scanners.read(ids);
+        }
+    }
+
     pub fn mark_updates(&self, ids: &[i64], is_read: bool) {
         self.updates.edit(|(updates, _)| {
             for update in updates.iter_mut().filter(|u| ids.contains(&u.id)) {

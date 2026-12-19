@@ -58,6 +58,24 @@ number of downloaded chapters every two minutes, and asks once that number holds
 batch of downloads makes one scan. Settings > Automation shows how the last scan went and has a
 Scan now button. Without them set, nothing is asked.
 
+## Marking chapters read there too
+
+With an address and an API key set, Settings > Automation has "Mark chapters read there too". Once
+it is on, a chapter you finish in the reader, or mark read on a title's page or for many titles at
+once, is marked read in Komga and Kavita as well, for the account the API key belongs to.
+
+- **Found by its file:** the title's folder and the chapter's file name, as Suwayomi writes them.
+  So only chapters downloaded as CBZ count; others are left out.
+- **Not there yet:** a chapter downloaded but not yet scanned waits for the next scan, a week at
+  most. Scanning after downloads (above) keeps that short.
+- **Nothing is lost** while Komga or Kavita is away: what waits is kept in `read-sync.json` in the
+  data folder and sent when they answer. Settings shows when chapters were last sent, why not if
+  it failed, and how many wait.
+- **One way only:** reading in Komga or Kavita does not change Mangarove. Marking a chapter unread
+  in Mangarove leaves it read there.
+- **The same title in two sources** makes two series there, with files of the same names. A
+  chapter read in one is marked read in both.
+
 ## Things to know
 
 - **Mangarove can delete chapters by itself.** With "Delete those chapters after reading" or a
@@ -66,11 +84,8 @@ Scan now button. Without them set, nothing is asked.
   Suwayomi yourself: chapters you download yourself are never deleted by Mangarove.
 - **Moving a title to another source** in Mangarove starts a new folder under the new source,
   so Komga and Kavita show a new series. The old one empties as its chapters are deleted.
-- **Not shared:** what you have read, bookmarks and categories stay separate. Each app keeps its
-  own.
+- **Not shared:** bookmarks and categories stay separate, and so does what you read in Komga or
+  Kavita. What you read in Mangarove can be marked read there (above).
 - **Notes between chapters** that Mangarove leaves out (see
   [Features](features.md)) are still files, so Komga and Kavita show them if they were
   downloaded.
-
-Marking a chapter read on both sides may come later: see
-[issue 83](https://github.com/Gren-95/mangarove/issues/83).

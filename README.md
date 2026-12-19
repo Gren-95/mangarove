@@ -57,7 +57,7 @@ backups.
 | [Reverse proxy](docs/reverse-proxy.md) | Why a login in front is needed, and how: Caddy, nginx, Traefik, Authelia, Authentik |
 | [Configuration](docs/configuration.md) | Every environment variable, its default and an example |
 | [Features](docs/features.md) | Each part of the site, with screenshots, and the reader's keys |
-| [Komga and Kavita](docs/komga-kavita.md) | Reading the same downloads in Komga or Kavita: what to set, what works, what is not shared |
+| [Komga and Kavita](docs/komga-kavita.md) | Reading the same downloads in Komga or Kavita: what to set, scans and chapters marked read there |
 | [Offline reading](docs/offline.md) | Installing the app, keeping chapters, notifications, and what browsers limit |
 | [Automation](docs/automation.md) | Downloading ahead, cleaning up, Telegram, notifications, webhooks, feeds, Home Assistant |
 | [Troubleshooting](docs/troubleshooting.md) | Suwayomi not answering, failing sources, missing covers, an app that does not update |
