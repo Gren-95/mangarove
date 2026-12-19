@@ -122,3 +122,57 @@ document.getElementById("scan-now")?.addEventListener("click", async (e) => {
   try { await send(at("/api/library-scan"), {}); } catch { /* the line above the button says what went wrong */ }
   location.reload();
 });
+
+/* ---- Trackers: signing in and out; Suwayomi keeps the sign ins ---- */
+const signTracker = async (body) => {
+  const reply = await fetch(at("/api/trackers"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  if (!reply.ok) throw new Error(reply.status === 502 ? await reply.text() : "That did not work. Please try again.");
+};
+const trackers = document.getElementById("trackers-list");
+trackers?.addEventListener("click", async (e) => {
+  const row = e.target.closest("li[data-tracker]");
+  const button = e.target.closest("button[data-tracker-auth], button[data-tracker-logout]");
+  if (!row || !button) return;
+  const tracker = +row.dataset.tracker;
+  if ("trackerAuth" in button.dataset) {
+    // As Suwayomi's own web interface does: the tracker's site sends the browser back through
+    // Suwayomi's page to the address in `state`, with the sign in.
+    const state = { redirectUrl: location.origin + at("/trackers/signed-in"), clientName: "Mangarove", trackerId: tracker, trackerName: row.dataset.name };
+    location.href = `${button.dataset.trackerAuth}&state=${encodeURIComponent(JSON.stringify(state))}`;
+    return;
+  }
+  button.disabled = true;
+  try { await signTracker({ op: "logout", tracker }); location.reload(); }
+  catch (error) { button.disabled = false; notice(error.message); }
+});
+trackers?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const row = e.target.closest("li[data-tracker]"), form = new FormData(e.target);
+  const button = e.target.querySelector("button");
+  button.disabled = true;
+  try {
+    await signTracker({ op: "login", tracker: +row.dataset.tracker, username: form.get("username"), password: form.get("password") });
+    location.reload();
+  } catch (error) {
+    button.disabled = false;
+    notice(error.message);
+  }
+});
+// Back from a tracker's site: the address holds the sign in, for Suwayomi only.
+const callback = document.getElementById("tracker-callback");
+if (callback) {
+  (async () => {
+    const { trackerId } = JSON.parse(new URL(location.href).searchParams.get("state") || "{}");
+    try {
+      await signTracker({ op: "oauth", tracker: +trackerId, callback: location.href });
+      location.replace(at("/settings#trackers"));
+    } catch (error) {
+      callback.textContent = `${error.message} `;
+      const back = document.createElement("a");
+      back.href = at("/settings#trackers");
+      back.className = "underline";
+      back.textContent = "Back to Settings";
+      callback.append(back);
+    }
+  })();
+}

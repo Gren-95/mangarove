@@ -205,7 +205,164 @@ def build():
             "global_meta": {},
             # Backups: files made (name -> bytes), files sent in requests, restores under way, and
             # how often each title's cover changed at its source.
-            "backups": {}, "files": {}, "restores": {}, "covers": {}}
+            "backups": {}, "files": {}, "restores": {}, "covers": {},
+            # Made-up trackers (tests/browser/test_tracking.py): their sign ins, the titles' links
+            # here, what each has on its list ("<tracker>:<remote id>"), progress sent, and those
+            # that do not answer.
+            "trackers": made_up_trackers(), "tracks": {}, "remote": {}, "sent": [], "trackers_down": []}
+
+
+def made_up_trackers():
+    statuses = lambda names: [{"value": i + 1, "name": n} for i, n in enumerate(names)]
+    common = {"isLoggedIn": False, "isTokenExpired": False}
+    return [
+        common | {"id": 1, "name": "Tracklist", "authUrl": "https://tracklist.example/oauth/authorize?client_id=mock&response_type=token",
+                  "supportsTrackDeletion": True, "supportsReadingDates": True, "supportsPrivateTracking": True,
+                  "statuses": statuses(["Reading", "Completed", "On hold", "Dropped", "Plan to read", "Rereading"]),
+                  "scores": [""] + [str(n) for n in range(1, 11)]},
+        common | {"id": 2, "name": "Readlog", "authUrl": None,
+                  "supportsTrackDeletion": False, "supportsReadingDates": False, "supportsPrivateTracking": False,
+                  "statuses": statuses(["Reading", "Complete", "Paused"]), "scores": [str(n) for n in range(0, 6)]},
+    ]
+
+
+def tracker_of(tid):
+    return next((t for t in STATE["trackers"] if t["id"] == tid), None)
+
+
+def remote_of(tid, rid):
+    """What a tracker has on its list for a title, made when first asked."""
+    key = f"{tid}:{rid}"
+    if key not in STATE["remote"]:
+        mid = int(rid) % 1000
+        m = STATE["mangas"].get(mid, {"title": "Unknown"})
+        novel = int(rid) // 1000 in (5, 6)
+        STATE["remote"][key] = {"title": m["title"] + (" (Novel)" if novel else ""), "lastChapterRead": 0.0, "status": 5, "score": "",
+                                "startDate": "0", "finishDate": "0", "private": False, "total": len(chapters_of(mid)) if mid in STATE["mangas"] else 0}
+    return STATE["remote"][key]
+
+
+def record_obj(r):
+    tracker = tracker_of(r["trackerId"])
+    shown = r["score"] or ("0" if tracker["scores"][0] == "0" else "")
+    return {k: r[k] for k in ("id", "mangaId", "trackerId", "remoteId", "title", "lastChapterRead", "status", "startDate", "finishDate", "private")} | {
+        "totalChapters": r["total"], "displayScore": shown, "remoteUrl": f"https://{tracker['name'].lower()}.example/manga/{r['remoteId']}"}
+
+
+def last_read_here(mid):
+    return max((c["chapterNumber"] for c in chapters_of(mid) if c["isRead"] and c["chapterNumber"] > 0), default=0.0)
+
+
+def take_remote(r):
+    """A link as its tracker has it."""
+    remote = remote_of(r["trackerId"], r["remoteId"])
+    r.update({k: remote[k] for k in ("title", "lastChapterRead", "status", "score", "startDate", "finishDate", "private", "total")})
+
+
+def send_remote(r):
+    remote = remote_of(r["trackerId"], r["remoteId"])
+    remote.update({k: r[k] for k in ("lastChapterRead", "status", "score", "startDate", "finishDate", "private")})
+    STATE["sent"].append([r["trackerId"], r["remoteId"], r["lastChapterRead"]])
+
+
+def tracker_answer(q, v):
+    """Suwayomi's trackers, with made-up ones; None for any other question."""
+    s = STATE
+    down = lambda tid: tid in s["trackers_down"]
+    if "trackers{nodes{" in q:
+        return {"trackers": {"nodes": s["trackers"]}}, None
+    if "trackRecords{nodes{" in q and "manga(id:" in q:
+        return {"manga": {"trackRecords": {"nodes": [record_obj(r) for r in s["tracks"].values() if r["mangaId"] == v["id"]]}}}, None
+    if "isRead:{equalTo:true}" in q and "mangaId:{equalTo:$m}" in q:
+        return {"chapters": {"nodes": [{"chapterNumber": c["chapterNumber"]} for c in chapters_of(v["m"]) if c["isRead"]]}}, None
+    if "loginTrackerOAuth(" in q:
+        tracker = tracker_of(v["t"])
+        if not tracker or "access_token=good" not in v["u"]:
+            return None, "cannot find token"
+        tracker.update(isLoggedIn=True, isTokenExpired=False)
+        return {"loginTrackerOAuth": {"isLoggedIn": True}}, None
+    if "loginTrackerCredentials(" in q:
+        tracker = tracker_of(v["t"])
+        if not tracker or (v["n"], v["p"]) != ("reader", "secret"):
+            return None, "Login failed"
+        tracker.update(isLoggedIn=True, isTokenExpired=False)
+        return {"loginTrackerCredentials": {"isLoggedIn": True}}, None
+    if "logoutTracker(" in q:
+        tracker_of(v["t"]).update(isLoggedIn=False, isTokenExpired=False)
+        return {"logoutTracker": {"isLoggedIn": False}}, None
+    if "searchTracker(" in q:
+        if down(v["t"]):
+            return None, "timeout"
+        plain = lambda text: "".join(ch for ch in text.lower() if ch.isalnum())
+        wanted = plain(v["q"])
+        found = [m for m in s["mangas"].values() if wanted and (wanted in plain(m["title"]) or plain(m["title"]) in wanted)][:3]
+        results = []
+        for m in found:
+            # A novel of the same name comes first, so the best match is not simply the first.
+            for rid in (v["t"] * 1000 + 4000 + m["id"], v["t"] * 1000 + m["id"]):
+                remote = remote_of(v["t"], rid)
+                results.append({"remoteId": str(rid), "title": remote["title"], "totalChapters": remote["total"],
+                                "trackingUrl": f"https://{tracker_of(v['t'])['name'].lower()}.example/manga/{rid}",
+                                "summary": f"The story of {m['title']}.", "publishingStatus": "Publishing",
+                                "publishingType": "Novel" if "(Novel)" in remote["title"] else "Manga", "startDate": "2019-04-01"})
+        return {"searchTracker": {"trackSearches": results}}, None
+    if "bindTrack(" in q and "unbindTrack(" not in q:
+        if down(v["t"]):
+            return None, "timeout"
+        rid = str(v["r"])
+        rec_id = max(s["tracks"], default=0) + 1
+        r = {"id": rec_id, "mangaId": v["m"], "trackerId": v["t"], "remoteId": rid}
+        take_remote(r)
+        r["private"] = bool(v.get("p"))
+        last = last_read_here(v["m"])
+        if r["status"] == 5:
+            r["status"] = 1
+        if last > r["lastChapterRead"]:
+            r["lastChapterRead"] = last
+        send_remote(r)
+        s["tracks"][rec_id] = r
+        return {"bindTrack": {"trackRecord": {"id": rec_id}}}, None
+    if "bindTrackRecord(" in q:
+        old = s["tracks"][v["r"]]
+        rec_id = max(s["tracks"]) + 1
+        s["tracks"][rec_id] = dict(old, id=rec_id, mangaId=v["m"])
+        return {"bindTrackRecord": {"trackRecord": {"id": rec_id}}}, None
+    if "unbindTrack(" in q:
+        r = s["tracks"].pop(v["r"])
+        if v.get("d") and tracker_of(r["trackerId"])["supportsTrackDeletion"]:
+            s["remote"].pop(f"{r['trackerId']}:{r['remoteId']}", None)
+        return {"unbindTrack": {"trackRecord": None}}, None
+    if "updateTrack(" in q:
+        i = v["i"]
+        r = s["tracks"][i["recordId"]]
+        if down(r["trackerId"]):
+            return None, "timeout"
+        for key, field in (("status", "status"), ("lastChapterRead", "lastChapterRead"), ("scoreString", "score"),
+                           ("startDate", "startDate"), ("finishDate", "finishDate"), ("private", "private")):
+            if key in i:
+                r[field] = i[key]
+        send_remote(r)
+        return {"updateTrack": {"trackRecord": {"id": r["id"]}}}, None
+    if "fetchTrack(" in q:
+        r = s["tracks"][v["r"]]
+        if down(r["trackerId"]):
+            return None, "timeout"
+        take_remote(r)
+        return {"fetchTrack": {"trackRecord": {"id": r["id"]}}}, None
+    if "trackProgress(" in q:
+        # As Suwayomi: nothing when the last read chapter is what the link has; the tracker read
+        # first; only ever forward; a failing tracker leaves the link as it was.
+        last = last_read_here(v["m"])
+        for r in [r for r in s["tracks"].values() if r["mangaId"] == v["m"]]:
+            tracker = tracker_of(r["trackerId"])
+            if last <= 0 or last == r["lastChapterRead"] or not tracker["isLoggedIn"] or tracker["isTokenExpired"] or down(r["trackerId"]):
+                continue
+            take_remote(r)
+            if last > r["lastChapterRead"]:
+                r["lastChapterRead"] = last
+                send_remote(r)
+        return {"trackProgress": {"trackRecords": [record_obj(r) for r in s["tracks"].values() if r["mangaId"] == v["m"]]}}, None
+    return None
 
 
 STATE = build()
@@ -492,6 +649,10 @@ def answer(query, v):
         s["log"].append({"at": time.time(), "name": name, "variables": v})
         if faults.get("slow_writes") and name in ("updateChapter", "updateChapters"):
             time.sleep(faults["slow_writes"])
+
+    tracked = tracker_answer(q, v)
+    if tracked:
+        return tracked
 
     # ---- upkeep: backups, caches, versions
     if "createBackup" in q:
@@ -930,6 +1091,10 @@ def downloader():
                     STATE["downloads"].remove(first)
 
 
+def trackers_state():
+    return {k: STATE[k] for k in ("trackers", "remote", "sent", "trackers_down")} | {"tracks": list(STATE["tracks"].values())}
+
+
 def file_of(c):
     """Where Suwayomi keeps a chapter's CBZ, as Komga and Kavita see it: characters a file name
     cannot hold replaced, the group first when there is one."""
@@ -1047,6 +1212,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__anilist":
             ANILIST["down"] = bool(self.body().get("down"))
             return self.send(200, ANILIST)
+        if self.path == "/__trackers":
+            change = self.body()
+            with LOCK:
+                if "down" in change:
+                    STATE["trackers_down"] = change["down"]
+                if "expire" in change:
+                    tracker_of(change["expire"]).update(isLoggedIn=True, isTokenExpired=True)
+                if "login" in change:
+                    tracker_of(change["login"]).update(isLoggedIn=True, isTokenExpired=False)
+                for key, fields in change.get("remote", {}).items():
+                    tid, rid = key.split(":")
+                    remote_of(int(tid), rid).update(fields)
+            return self.send(200, trackers_state())
         if self.path == "/__others":
             change = self.body()
             for key in ("down", "frozen"):
@@ -1197,6 +1375,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, TELEGRAM)
         if self.path == "/__anilist":
             return self.send(200, ANILIST)
+        if self.path == "/__trackers":
+            return self.send(200, trackers_state())
+        icon = re.fullmatch(r"/api/v1/track/(\d+)/thumbnail", self.path)
+        if icon:
+            return self.send(200, picture(("tracker", icon.group(1)), 64, 64, color_of(int(icon.group(1)) * 7)), "image/png")
         if self.path == "/__mangaupdates":
             return self.send(200, MANGAUPDATES)
         if self.path == "/__others":

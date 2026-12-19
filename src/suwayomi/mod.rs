@@ -6,6 +6,7 @@ mod library;
 pub mod login;
 mod server;
 mod sources;
+mod tracking;
 mod upkeep;
 
 pub use chapters::*;
@@ -14,6 +15,7 @@ pub use extensions::*;
 pub use library::*;
 pub use server::*;
 pub use sources::*;
+pub use tracking::*;
 pub use upkeep::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

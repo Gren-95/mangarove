@@ -54,6 +54,10 @@ pub async fn run(api: &Suwayomi, old: &Manga, new: &Manga) -> Res<()> {
         api.save_progress(chapter, page, false).await?;
     }
     api.set_in_library(new.id, true).await?;
+    // Links to trackers come along.
+    for record in api.track_records(old.id).await? {
+        api.bind_track_record(new.id, record.id).await?;
+    }
     for category in old.categories.nodes.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY) {
         api.assign_category(new.id, category.id, true).await?;
     }

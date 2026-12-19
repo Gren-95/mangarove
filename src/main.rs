@@ -33,6 +33,7 @@ mod prune;
 mod quality;
 mod saving;
 mod scanners;
+mod tracking;
 mod search;
 mod searches;
 mod settings;
@@ -140,6 +141,7 @@ async fn main() {
         ),
         mangaupdates: mangaupdates::MangaUpdates::new(data.join("mangaupdates.json"), setting("MANGAUPDATES_API", "https://api.mangaupdates.com/v1")),
         places: places::Places::new(data.join("chapters.json")),
+        tracking: Arc::new(tracking::Tracking::new(std::time::Duration::from_secs(setting("TRACK_RETRY_EVERY", "600").parse::<u64>().unwrap_or(600).max(1)))),
         api,
     });
     // Ready before the first visit.
@@ -153,6 +155,7 @@ async fn main() {
     tokio::spawn(mangaupdates::MangaUpdates::watch(app.clone()));
     tokio::spawn(scanners::Scanners::watch(app.clone()));
     tokio::spawn(scanners::Scanners::send(app.clone()));
+    tokio::spawn(tracking::Tracking::watch(app.tracking.clone(), app.api.clone()));
     // The calendar's estimates, worked out again every hour.
     tokio::spawn({
         let app = app.clone();
@@ -199,6 +202,7 @@ async fn main() {
     let router = Router::new()
         .merge(pages::library::routes())
         .merge(pages::title::routes())
+        .merge(pages::tracking::routes())
         .merge(pages::reader::routes())
         .merge(pages::browse::routes())
         .merge(pages::sources::routes())

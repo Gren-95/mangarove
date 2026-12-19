@@ -467,3 +467,65 @@ if (updates) {
   addEventListener("tab", loadOnce);
   loadOnce();
 }
+
+/* ---- Trackers: this title's links, found and changed here; Suwayomi sends the progress ---- */
+const tracking = document.getElementById("tracking");
+if (tracking) {
+  // Every change answers with the section as it is after.
+  const load = async (change = null) => {
+    tracking.setAttribute("aria-busy", "true");
+    try {
+      const reply = await fetch(tracking.dataset.src, change && {
+        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(change) });
+      if (!reply.ok) throw new Error(reply.status);
+      tracking.innerHTML = await reply.text();
+      if (change && change.op !== "search") markChanged();
+    } catch {
+      notice("That did not work. Please try again.");
+    } finally {
+      tracking.removeAttribute("aria-busy");
+    }
+  };
+  tracking.addEventListener("click", async (e) => {
+    const button = e.target.closest("button[data-track-op]");
+    if (!button) return;
+    const record = +button.closest("[data-record]")?.dataset.record;
+    const name = button.closest("[data-record]")?.dataset.trackerName;
+    const op = button.dataset.trackOp;
+    let change = { op };
+    if (op === "search") change = { op, tracker: +button.dataset.tracker, q: button.dataset.q };
+    if (op === "bind") change = { op, tracker: +button.dataset.tracker, remote: button.dataset.remote, private: !!tracking.querySelector("[data-track-private]")?.checked };
+    if (op === "refresh") change = { op, record };
+    if (op === "take") {
+      if (!await sure(button.dataset.what, "Mark them read")) return;
+      change = { op, upto: +button.dataset.upto };
+    }
+    if (op === "unbind") {
+      const question = `Unlink this title from ${name}? Progress is no longer sent there.`;
+      if (!await sure(question, "Unlink")) return;
+      const remove = "canRemove" in button.dataset && await askSite(`Also remove it from your list on ${name}?`, { yes: "Remove it there too", no: "Keep it there", safe: true });
+      change = { op, record, remove };
+    }
+    button.disabled = true;
+    await load(change);
+  });
+  tracking.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    if ("trackSearch" in e.target.dataset) return load({ op: "search", tracker: +e.target.dataset.trackSearch, q: form.get("q") });
+    const change = { op: "update", record: +e.target.dataset.trackUpdate, status: +form.get("status"), chapter: +form.get("chapter") };
+    if (form.has("score")) change.score = form.get("score");
+    if (form.has("start")) { change.start = form.get("start"); change.finish = form.get("finish"); }
+    if (e.target.querySelector("[name=private]")) change.private = form.has("private");
+    load(change);
+  });
+  // Only while its tab is open.
+  let isLoaded = false;
+  const loadOnce = () => {
+    if (isLoaded || tracking.closest("[hidden]")) return;
+    isLoaded = true;
+    load();
+  };
+  addEventListener("tab", loadOnce);
+  loadOnce();
+}

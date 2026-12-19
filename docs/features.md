@@ -222,6 +222,27 @@ leads to [Maintenance](#maintenance).
 no sources or no titles yet, the first time the reader opens, and a warning when Mangarove can tell
 that no login is in front of it.
 
+## Trackers
+
+Reading lists on AniList, MyAnimeList, Kitsu, MangaUpdates and the other trackers Suwayomi has,
+kept up to date as you read. Suwayomi does the work and keeps the sign ins; names, passwords and
+tokens go to it, never into Mangarove's files or log.
+
+- **Sign in** under Settings, Trackers: through the tracker's own site, or with a name and password
+  for those that take one. An expired sign in shows there and on the titles it concerns.
+- **Link a title** on its page, under Other: "Find on" a tracker searches it by the title's name and
+  marks the likeliest result as the best match. Nothing is linked until you pick one. The chapters
+  read so far go along.
+- **Reading moves it forward:** finishing a chapter, or marking chapters read, sends the last one
+  read. A tracker never moves back, so rereading an old chapter changes nothing there.
+- **When a tracker is away,** reading goes on as usual. The title's page says what did not get
+  there, with Send now, and Mangarove tries again by itself every ten minutes.
+- **Change** status, score, last chapter, dates and private on the title's page; read a link again
+  from its tracker; unlink it, and remove it from the list there too where the tracker allows.
+- **Take over** a tracker's progress when it is further: the page says which chapters it marks
+  read before it does.
+- **Moving a title** to another source keeps its links.
+
 ## Private categories
 
 For a shared screen: titles in a private category stay out of every page, list, feed and message
@@ -267,4 +288,5 @@ The same site, laid out for a phone, with a bottom bar instead of the sidebar.
 
 ## Not there yet
 
-Trackers.
+Reading in Komga or Kavita does not change Mangarove, and what is read on a tracker is only taken
+over when you ask.

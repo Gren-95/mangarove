@@ -33,7 +33,7 @@ suite() {
     -e LISTEN=127.0.0.1:$app -e SUWAYOMI_URL=http://127.0.0.1:$mock -e PUBLIC_URL=https://new.example/ \
     -e TELEGRAM_API=http://127.0.0.1:$mock/telegram -e ANILIST_API=http://127.0.0.1:$mock/anilist -e MANGAUPDATES_API=http://127.0.0.1:$mock/mangaupdates \
     -e KOMGA_URL=http://127.0.0.1:$mock/komga -e KOMGA_API_KEY=komga-key -e KAVITA_URL=http://127.0.0.1:$mock/kavita -e KAVITA_API_KEY=kavita-key \
-    -e KAVITA_LIBRARIES=Manga -e SCAN_CHECK_EVERY=2 -e DOWNLOADS_DIR=/downloads \
+    -e KAVITA_LIBRARIES=Manga -e SCAN_CHECK_EVERY=2 -e TRACK_RETRY_EVERY=2 -e DOWNLOADS_DIR=/downloads \
     -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e BASE_PATH="${BASE_PATH:-}" mangarove:test >/dev/null
   docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t -v "$root/docs/screenshots":/screenshots \
     -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \

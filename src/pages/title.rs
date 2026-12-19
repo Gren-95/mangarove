@@ -962,6 +962,10 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                                     }
                                 }
                             }
+                            // Filled in by web/title.js when the tab opens, so trackers never hold the page up.
+                            section id="tracking" class="mb-4" data-src={ "/m/" (manga.id) "/tracking" } data-manga=(manga.id) aria-live="polite" {
+                                p class="text-sm text-muted" { "Loading…" }
+                            }
                             // A note of one's own; Suwayomi keeps it, so every device shows it.
                             section id="note" data-manga=(manga.id) {
                                 div class="flex items-center justify-between gap-2" {

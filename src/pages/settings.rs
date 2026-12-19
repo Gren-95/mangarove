@@ -14,10 +14,11 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let (config, categories) = (app.automation.config().await, app.api.categories().await?);
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
+    let trackers = app.api.trackers().await;
     let link = |id: &str, label: &str| {
         let symbol = match id {
             "device" => icon!("phone"), "reader" => icon!("book"), "menu" => icon!("list"), "categories" => icon!("collection"),
-            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "feeds" => icon!("rss"),
+            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "trackers" => icon!("bookmark-check-fill"), "feeds" => icon!("rss"),
             "data" => icon!("database"), _ => icon!("info-circle"),
         };
         html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
@@ -46,7 +47,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             p id="settings-none" hidden class=(EMPTY) { "No settings match. Try another word." }
             nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
+                (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("trackers", "Trackers")) (link("feeds", "Feeds")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
             details id="menu" class="settings-section" {
@@ -56,6 +57,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             (crate::pages::categories::categories_editor(&categories, &frame.privacy))
             (crate::pages::privacy::privacy_section(&frame.privacy))
             (crate::pages::automation::automation_settings(&config, &categories, &app.automation.telegram, &app.push, &app.webhooks.list(), &frame.privacy, &app.scanners))
+            (crate::pages::tracking::trackers_settings(&trackers))
             details id="feeds" class="settings-section" {
                 (section_head(icon!("rss"), "Feeds and dashboards"))
                 p class="text-sm text-muted" {

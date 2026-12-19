@@ -60,6 +60,7 @@ pub struct App {
     pub anilist: crate::anilist::AniList,
     pub mangaupdates: crate::mangaupdates::MangaUpdates,
     pub scanners: crate::scanners::Scanners,
+    pub tracking: Arc<crate::tracking::Tracking>,
     /// When each read chapter was last read, for the statistics.
     pub read_dates: Cached<Vec<(i64, i64)>>,
     /// Groups of titles marked "not the same" (`duplicates`).
@@ -215,8 +216,10 @@ impl App {
         self.reading.swap(id, Ordering::Relaxed) != id
     }
 
-    /// Chapters read in Mangarove, to be marked read in Komga and Kavita too when that is on.
+    /// Chapters read in Mangarove: their progress goes to the trackers, and to Komga and Kavita
+    /// when that is on.
     pub async fn read_elsewhere(&self, ids: &[i64]) {
+        self.tracking.after_read(&self.api, ids);
         if !self.scanners.servers.is_empty() && self.automation.config().await.read_sync {
             self.scanners.read(ids);
         }
