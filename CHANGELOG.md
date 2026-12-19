@@ -1,5 +1,17 @@
 # Changes
 
+## 0.25.0
+
+- **The long strip keeps only a few chapters** (#79): chapters far behind leave the page while
+  reading, without the view moving, and come back when scrolling back to them. The scrollbar
+  stays useful for the chapter being read, and phones no longer keep the images of a whole
+  session.
+- **axe-core in the tests** (#81): the main pages and some dialogs are checked with axe-core's
+  WCAG 2.2 A and AA rules in every theme, at desktop and phone width. Fixed what it found: the
+  cover button, the page counter and Bookmark this chapter have names that match what they show,
+  previous and next say when there is no chapter to go to, and the reading chart's bars have a
+  role.
+
 ## 0.24.0
 
 - **Letter keys can be switched off** (#80): a reader setting, under Screen and keys, for the keys
