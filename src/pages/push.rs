@@ -58,9 +58,12 @@ pub async fn test(State(app): Shared, headers: HeaderMap, Json(body): Json<Which
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let note = crate::push::Note { title: "Mangarove".into(), body: "Notifications work on this device.".into(), url: "/settings#automation".into(), count: 0 };
+    // What the notification says is in the language of messages.
+    let language = app.automation.config().await.language;
+    let text = crate::i18n::within(&language, async { tr!("message-push-test") }).await;
+    let note = crate::push::Note { title: "Mangarove".into(), body: text, url: "/settings#automation".into(), count: 0 };
     match app.push.send(note, Some(&body.device), now()).await {
-        Ok(0) => (StatusCode::NOT_FOUND, "This device is not switched on").into_response(),
+        Ok(0) => (StatusCode::NOT_FOUND, tr!("automation-push-not-on")).into_response(),
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(cause) => (StatusCode::BAD_GATEWAY, cause).into_response(),
     }
@@ -73,7 +76,7 @@ pub async fn latest(State(app): Shared) -> Response {
 
 /// "18 December 2026".
 fn day(seconds: i64) -> String {
-    jiff::Timestamp::from_second(seconds).map_or_else(|_| "some time".into(), |t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %B %Y").to_string())
+    jiff::Timestamp::from_second(seconds).map_or_else(|_| tr!("automation-push-some-time"), |t| crate::i18n::date_at("day-month-year", t))
 }
 
 /// The switch for this device and the list of devices. Part of the automation settings, but not
@@ -81,27 +84,23 @@ fn day(seconds: i64) -> String {
 pub fn push_settings(push: &crate::push::Push) -> Html {
     let devices = push.devices();
     html! {
-        h3 class="mt-8 font-semibold" { "Notifications on this device" }
+        h3 class="mt-8 font-semibold" { (tr!("automation-push")) }
         @match push.public_key() {
-            None => p class="mt-2 text-sm text-highlight" { "The server could not make its key for notifications. Its log says why." },
+            None => p class="mt-2 text-sm text-highlight" { (tr!("automation-push-no-key")) },
             Some(key) => div id="push" class="mt-2 text-sm" data-key=(key) {
-                p id="push-state" role="status" { "Looking…" }
+                p id="push-state" role="status" { (tr!("automation-push-looking")) }
                 div class="mt-2 flex flex-wrap gap-2" {
-                    button type="button" id="push-switch" class={ (BUTTON) " border border-line" } hidden { "Switch on" }
-                    button type="button" id="push-test" class=(BUTTON) hidden { "Send a test notification" }
+                    button type="button" id="push-switch" class={ (BUTTON) " border border-line" } hidden { (tr!("automation-push-switch-on")) }
+                    button type="button" id="push-test" class=(BUTTON) hidden { (tr!("automation-push-test")) }
                 }
-                p class="mt-2 text-muted" {
-                    "New chapters, as set above, also when Mangarove is closed. On an iPhone or iPad, add Mangarove to the home screen first. "
-                    "Notifications go through the push service of your browser's maker (Google, Mozilla, Apple or Microsoft), but carry no titles: "
-                    "when one arrives, the app asks Mangarove what is new."
-                }
+                p class="mt-2 text-muted" { (tr!("automation-push-help")) }
                 @if !devices.is_empty() {
-                    p class="mt-4 font-semibold" { "Devices" }
+                    p class="mt-4 font-semibold" { (tr!("automation-push-devices")) }
                     ul id="push-devices" class="mt-1" {
                         @for device in &devices {
                             li class="flex min-h-11 items-center gap-3" data-device=(device.id()) {
-                                span class="flex-1" { (device.name) span class="text-muted" { ", since " (day(device.added)) } }
-                                button type="button" class=(BUTTON) data-push-remove=(device.id()) aria-label={ "Remove " (device.name) } { (icon!("x-lg")) "Remove" }
+                                span class="flex-1" { (device.name) span class="text-muted" { (tr!("automation-push-since", day = day(device.added))) } }
+                                button type="button" class=(BUTTON) data-push-remove=(device.id()) aria-label=(tr!("automation-push-remove-label", device = &device.name)) { (icon!("x-lg")) (tr!("automation-push-remove")) }
                             }
                         }
                     }

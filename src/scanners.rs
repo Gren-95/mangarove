@@ -164,23 +164,23 @@ impl Scanners {
 
     /// What a reply means, without the key or the address in it.
     async fn check(name: &str, reply: Result<reqwest::Response, reqwest::Error>) -> Res<reqwest::Response> {
-        let reply = reply.map_err(|e| format!("{name} did not answer: {}", e.without_url()))?;
+        let reply = reply.map_err(|e| tr!("message-scanner-no-answer", server = name, why = e.without_url().to_string()))?;
         match reply.status().as_u16() {
             200..=299 => Ok(reply),
-            401 | 403 => Err(format!("{name} did not accept the API key")),
-            code => Err(format!("{name} answered with status {code}")),
+            401 | 403 => Err(tr!("message-scanner-key-refused", server = name)),
+            code => Err(tr!("message-scanner-status", server = name, status = code.to_string())),
         }
     }
 
     async fn komga(&self, server: &Server) -> Res<()> {
         let get = self.http.get(format!("{}/api/v1/libraries", server.url)).header("X-API-Key", &server.key).send().await;
-        let libraries: Value = Self::check("Komga", get).await?.json().await.map_err(|_| "Komga did not answer as expected".to_string())?;
+        let libraries: Value = Self::check("Komga", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Komga"))?;
         let ids: Vec<String> = libraries.as_array().into_iter().flatten()
             .filter(|l| chosen(&server.only, l["id"].as_str().unwrap_or(""), l["name"].as_str().unwrap_or("")))
             .filter_map(|l| l["id"].as_str().map(str::to_string))
             .collect();
         if ids.is_empty() {
-            return Err("Komga has no library of those names".into());
+            return Err(tr!("message-scanner-no-library", server = "Komga"));
         }
         for id in ids {
             let scan = self.http.post(format!("{}/api/v1/libraries/{id}/scan", server.url)).header("X-API-Key", &server.key).send().await;
@@ -193,8 +193,8 @@ impl Scanners {
         let address = reqwest::Url::parse_with_params(&format!("{}/api/Plugin/authenticate", server.url), &[("apiKey", server.key.as_str()), ("pluginName", "Mangarove")])
             .map_err(|_| "KAVITA_URL is not an address".to_string())?;
         let login = self.http.post(address).send().await;
-        let user: Value = Self::check("Kavita", login).await?.json().await.map_err(|_| "Kavita did not answer as expected".to_string())?;
-        Ok(user["token"].as_str().filter(|t| !t.is_empty()).ok_or("Kavita did not answer as expected")?.to_string())
+        let user: Value = Self::check("Kavita", login).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
+        Ok(user["token"].as_str().filter(|t| !t.is_empty()).ok_or_else(|| tr!("message-scanner-unexpected", server = "Kavita"))?.to_string())
     }
 
     async fn kavita(&self, server: &Server) -> Res<()> {
@@ -204,14 +204,14 @@ impl Scanners {
             return Self::check("Kavita", scan).await.map(drop);
         }
         let get = self.http.get(format!("{}/api/Library/libraries", server.url)).bearer_auth(&token).send().await;
-        let libraries: Value = Self::check("Kavita", get).await?.json().await.map_err(|_| "Kavita did not answer as expected".to_string())?;
+        let libraries: Value = Self::check("Kavita", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
         let ids: Vec<i64> = libraries.as_array().into_iter().flatten()
             .filter_map(|l| Some((l["id"].as_i64()?, l["name"].as_str().unwrap_or(""))))
             .filter(|(id, name)| chosen(&server.only, &id.to_string(), name))
             .map(|(id, _)| id)
             .collect();
         if ids.is_empty() {
-            return Err("Kavita has no library of those names".into());
+            return Err(tr!("message-scanner-no-library", server = "Kavita"));
         }
         for id in ids {
             let scan = self.http.post(format!("{}/api/Library/scan?libraryId={id}", server.url)).bearer_auth(&token).send().await;
@@ -329,7 +329,7 @@ impl Scanners {
     /// Marks chapters read in Komga: each title's series found by name, its books by file.
     /// Gives the chapters marked, or already read there.
     async fn komga_read(&self, server: &Server, chapters: &[&Wanted]) -> Res<Vec<i64>> {
-        let json = |e: reqwest::Error| format!("Komga did not answer as expected: {}", e.without_url());
+        let json = |e: reqwest::Error| tr!("message-scanner-unexpected-because", server = "Komga", why = e.without_url().to_string());
         let mut marked = Vec::new();
         for title in Self::titles(chapters) {
             let search = reqwest::Url::parse_with_params(&format!("{}/api/v1/series", server.url), &[("search", title), ("unpaged", "true")])
@@ -356,7 +356,7 @@ impl Scanners {
 
     /// Marks chapters read in Kavita: each title's series found by a search, its chapters by file.
     async fn kavita_read(&self, server: &Server, chapters: &[&Wanted]) -> Res<Vec<i64>> {
-        let json = |e: reqwest::Error| format!("Kavita did not answer as expected: {}", e.without_url());
+        let json = |e: reqwest::Error| tr!("message-scanner-unexpected-because", server = "Kavita", why = e.without_url().to_string());
         let token = self.kavita_token(server).await?;
         let mut marked = Vec::new();
         for title in Self::titles(chapters) {

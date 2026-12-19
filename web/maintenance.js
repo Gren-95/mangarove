@@ -13,7 +13,7 @@ const say = (id, text, isBad = false) => {
 actions.backupMake = async () => {
   const flags = {};
   for (const box of document.querySelectorAll("[data-flag]")) flags[box.dataset.flag] = box.checked;
-  say("backup-state", "Making the backup. With a large library this can take a minute.");
+  say("backup-state", tx("js-maintenance-backup-making"));
   let reply;
   try {
     reply = await fetch(at("/api/maintenance/backup"), { method: "POST", cache: "no-store", headers: { ...OWN, "content-type": "application/json" }, body: JSON.stringify(flags) });
@@ -21,7 +21,7 @@ actions.backupMake = async () => {
     reply = null;
   }
   if (!reply?.ok) {
-    say("backup-state", "The backup could not be made. Suwayomi may be busy or down. Please try again.", true);
+    say("backup-state", tx("js-maintenance-backup-failed"), true);
     return;
   }
   const name = (reply.headers.get("content-disposition") ?? "").match(/filename="([^"]+)"/)?.[1] ?? "suwayomi-backup.tachibk";
@@ -32,7 +32,7 @@ actions.backupMake = async () => {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-  say("backup-state", `Backup made: ${name}, ${size(file.size)}. Keep it somewhere safe.`);
+  say("backup-state", tx("js-maintenance-backup-made", { name, size: size(file.size) }));
 };
 
 /* ---- checking a backup file, then restoring it after a warning ---- */
@@ -55,34 +55,34 @@ picker?.addEventListener("change", async () => {
     checked.hidden = false;
   };
   if (file.size > +picker.dataset.most) {
-    show([`${file.name} is ${size(file.size)}, more than a backup may be.`], true);
+    show([tx("js-maintenance-file-too-big", { name: file.name, size: size(file.size) })], true);
     return;
   }
-  show([`Checking ${file.name}…`]);
+  show([tx("js-maintenance-checking", { name: file.name })]);
   let reply;
   try {
     reply = await upload(at("/api/maintenance/check"), file);
   } catch {
     reply = null;
   }
-  if (!reply) return show(["The file could not be sent. Please try again."], true);
-  if (reply.status === 413) return show(["This file is too large to be a backup."], true);
+  if (!reply) return show([tx("js-maintenance-not-sent")], true);
+  if (reply.status === 413) return show([tx("js-maintenance-too-large")], true);
   const answer = await reply.json().catch(() => ({}));
-  if (!reply.ok) return show([answer.error ?? "Suwayomi did not answer. Please try again."], true);
-  const lines = [`${file.name} is a backup Suwayomi can read.`];
-  if (answer.missing_sources.length) lines.push(`Sources it uses that are not installed: ${answer.missing_sources.join(", ")}. Their titles come back, but get no new chapters until the source is installed.`);
-  if (answer.missing_trackers.length) lines.push(`Trackers it uses that are not signed in: ${answer.missing_trackers.join(", ")}.`);
+  if (!reply.ok) return show([answer.error ?? tx("js-maintenance-no-answer")], true);
+  const lines = [tx("js-maintenance-readable", { name: file.name })];
+  if (answer.missing_sources.length) lines.push(tx("js-maintenance-missing-sources", { list: answer.missing_sources.join(", ") }));
+  if (answer.missing_trackers.length) lines.push(tx("js-maintenance-missing-trackers", { list: answer.missing_trackers.join(", ") }));
   show(lines);
   chosenFile = file;
   restoreStart.hidden = false;
 });
 
 const RESTORE_STEPS = {
-  IDLE: "Waiting to start",
-  RESTORING_CATEGORIES: "Restoring categories",
-  RESTORING_MANGA: "Restoring titles",
-  RESTORING_META: "Restoring the data of apps",
-  RESTORING_SETTINGS: "Restoring settings",
+  IDLE: tx("js-maintenance-step-idle"),
+  RESTORING_CATEGORIES: tx("js-maintenance-step-categories"),
+  RESTORING_MANGA: tx("js-maintenance-step-manga"),
+  RESTORING_META: tx("js-maintenance-step-meta"),
+  RESTORING_SETTINGS: tx("js-maintenance-step-settings"),
 };
 const follow = async (id) => {
   for (;;) {
@@ -90,10 +90,12 @@ const follow = async (id) => {
     const reply = await fetch(at(`/api/maintenance/restore/${encodeURIComponent(id)}`), { cache: "no-store" }).catch(() => null);
     if (!reply?.ok) continue; // Suwayomi can be slow while it restores
     const status = await reply.json();
-    if (status.state === "SUCCESS") return say("restore-state", "The backup is restored.");
-    if (status.state === "FAILURE") return say("restore-state", "Restoring failed partway. What was restored so far stays.", true);
-    const count = status.state === "RESTORING_MANGA" && status.totalManga ? `: ${status.mangaProgress} of ${status.totalManga}` : "";
-    say("restore-state", `${RESTORE_STEPS[status.state] ?? "Restoring"}${count}…`);
+    if (status.state === "SUCCESS") return say("restore-state", tx("js-maintenance-restored"));
+    if (status.state === "FAILURE") return say("restore-state", tx("js-maintenance-restore-failed"), true);
+    const step = RESTORE_STEPS[status.state] ?? tx("js-maintenance-step-other");
+    say("restore-state", status.state === "RESTORING_MANGA" && status.totalManga
+      ? tx("js-maintenance-step-count", { step, done: status.mangaProgress, total: status.totalManga })
+      : tx("js-maintenance-step", { step }));
   }
 };
 
@@ -103,10 +105,10 @@ document.getElementById("restore-confirm")?.addEventListener("click", async (e) 
   const file = chosenFile;
   chosenFile = null;
   restoreStart.hidden = true;
-  say("restore-state", "Sending the backup…");
+  say("restore-state", tx("js-maintenance-sending"));
   const reply = await upload(at("/api/maintenance/restore"), file).catch(() => null);
   const answer = await reply?.json().catch(() => ({}));
-  if (!reply?.ok) return say("restore-state", answer?.error ?? "Restoring could not start. Please try again.", true);
+  if (!reply?.ok) return say("restore-state", answer?.error ?? tx("js-maintenance-restore-not-started"), true);
   markChanged();
   await follow(answer.id);
 });
@@ -115,20 +117,20 @@ document.getElementById("restore-confirm")?.addEventListener("click", async (e) 
 actions.clear = async (button) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send(at("/api/maintenance/clear"), { what: button.dataset.clear });
-  say("clear-state", button.dataset.clear === "images" ? "Cached images are cleared." : "Cookies and cache of the built-in browser are cleared.");
+  say("clear-state", button.dataset.clear === "images" ? tx("js-maintenance-cleared-images") : tx("js-maintenance-cleared-browser"));
 };
 
 /* ---- the version ---- */
 actions.checkVersion = async () => {
-  say("version-state", "Looking…");
+  say("version-state", tx("js-maintenance-looking"));
   const reply = await fetch(at("/api/maintenance/version"), { cache: "no-store" }).catch(() => null);
-  if (!reply?.ok) return say("version-state", "Could not look for a newer version. Suwayomi may have no connection to the internet.", true);
+  if (!reply?.ok) return say("version-state", tx("js-maintenance-version-failed"), true);
   const { newer } = await reply.json();
   const line = document.getElementById("version-state");
-  if (!newer) return say("version-state", "This is the newest version.");
-  say("version-state", `A newer version is out: ${newer.tag}. `);
+  if (!newer) return say("version-state", tx("js-maintenance-newest"));
+  say("version-state", tx("js-maintenance-newer", { tag: newer.tag }));
   if (/^https:\/\//.test(newer.url)) {
-    const link = Object.assign(document.createElement("a"), { href: newer.url, target: "_blank", rel: "noopener noreferrer", textContent: "What is new", className: "underline hover:text-fg" });
+    const link = Object.assign(document.createElement("a"), { href: newer.url, target: "_blank", rel: "noopener noreferrer", textContent: tx("js-maintenance-what-is-new"), className: "underline hover:text-fg" });
     line.append(link);
   }
 };
@@ -137,6 +139,6 @@ actions.checkVersion = async () => {
 actions.coversAll = async (button) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send(at("/api/covers"), {});
-  document.getElementById("covers-space").textContent = "Covers are made again as you browse.";
+  document.getElementById("covers-space").textContent = tx("js-maintenance-covers-again");
   return "keep";
 };

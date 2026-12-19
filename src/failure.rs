@@ -3,13 +3,13 @@
 use std::{collections::VecDeque, sync::Mutex};
 
 /// Errors where Suwayomi itself did not answer start with this; the rest came from it or a source.
-pub const UNREACHABLE: &str = "Suwayomi did not answer: ";
+pub const UNREACHABLE: &str = "Suwayomi did not answer: "; // not text
 
 /// What a source said, without Suwayomi's wrapping and the Java stack trace that can follow.
 pub fn short(cause: &str) -> String {
     let first = cause.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("");
     let plain = match first.split_once(") : ") {
-        Some((wrapper, rest)) if wrapper.starts_with("Exception while fetching data") => rest,
+        Some((wrapper, rest)) if wrapper.starts_with("Exception while fetching data") => rest, // not text
         _ => first,
     };
     plain.chars().take(200).collect()
@@ -146,7 +146,7 @@ impl Why {
             Self::SuwayomiDown
         } else if cause.starts_with(crate::suwayomi::login::REFUSED) {
             Self::SuwayomiLogin
-        } else if cause == "No such chapter" {
+        } else if cause == "No such chapter" { // not text
             Self::Unknown
         } else if GONE.iter().any(|words| lower.contains(words)) {
             Self::GoneAtSource
@@ -156,24 +156,37 @@ impl Why {
     }
 
     pub fn title(self) -> &'static str {
-        match self {
-            Self::SuwayomiDown => "Suwayomi did not answer",
-            Self::SuwayomiLogin => "Suwayomi refused the login",
-            Self::Unknown => "This chapter no longer exists",
-            Self::GoneAtSource => "This chapter is gone at the source",
-            Self::SourceFailed => "The source did not answer",
-        }
+        kept(match self {
+            Self::SuwayomiDown => tr!("common-why-down"),
+            Self::SuwayomiLogin => tr!("common-why-login"),
+            Self::Unknown => tr!("common-why-unknown"),
+            Self::GoneAtSource => tr!("common-why-gone"),
+            Self::SourceFailed => tr!("common-why-source"),
+        })
     }
 
     pub fn advice(self) -> &'static str {
-        match self {
-            Self::SuwayomiDown => "Mangarove reads everything through Suwayomi, which may be restarting. Try again in a moment.",
-            Self::SuwayomiLogin => "Suwayomi asks for a login, and did not accept the one Mangarove has. Check SUWAYOMI_AUTH, SUWAYOMI_USER and SUWAYOMI_PASSWORD on the server, then restart Mangarove.",
-            Self::Unknown => "The chapter list of this title changed since this link was made. Open the title to find the chapter again.",
-            Self::GoneAtSource => "The source removed or renumbered it. Refreshing the chapter list usually finds it again, under a new number.",
-            Self::SourceFailed => "The site may be down, slow, or have changed. Try again later, or move the title to another source.",
-        }
+        kept(match self {
+            Self::SuwayomiDown => tr!("common-why-down-advice"),
+            Self::SuwayomiLogin => tr!("common-why-login-advice"),
+            Self::Unknown => tr!("common-why-unknown-advice"),
+            Self::GoneAtSource => tr!("common-why-gone-advice"),
+            Self::SourceFailed => tr!("common-why-source-advice"),
+        })
     }
+}
+
+/// A text kept for as long as the server runs, so `title` and `advice` can stay `&'static str`.
+/// Each text is kept once: a few per language.
+fn kept(text: String) -> &'static str {
+    static KEPT: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+    let mut all = KEPT.lock().unwrap();
+    if let Some(known) = all.iter().copied().find(|known| *known == text) {
+        return known;
+    }
+    let text: &'static str = Box::leak(text.into_boxed_str());
+    all.push(text);
+    text
 }
 
 #[cfg(test)]

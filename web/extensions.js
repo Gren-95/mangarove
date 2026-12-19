@@ -5,7 +5,7 @@
 const ask = async (url, body) => {
   const reply = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
   const text = await reply.text();
-  if (!reply.ok) throw new Error(text || "That did not work. Please try again.");
+  if (!reply.ok) throw new Error(text || tx("js-browse-failed"));
   markChanged();
   return text;
 };
@@ -23,12 +23,12 @@ document.addEventListener("click", async (e) => {
   const label = button.querySelector("span");
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
-  label.textContent = "Installing…";
+  label.textContent = tx("js-browse-installing");
   say(result, "");
   try {
     result.innerHTML = await ask(at("/api/sources/install"), { pkg: button.dataset.extInstall });
     result.hidden = false;
-    row.querySelector(".ext-action").innerHTML = '<span class="text-sm text-muted">Installed</span>';
+    row.querySelector(".ext-action").replaceChildren(Object.assign(document.createElement("span"), { className: "text-sm text-muted", textContent: tx("js-browse-installed") }));
     result.querySelector("input, a")?.focus();
   } catch (error) {
     const reason = Object.assign(document.createElement("p"), { className: "text-sm text-highlight", textContent: error.message });
@@ -37,7 +37,7 @@ document.addEventListener("click", async (e) => {
     result.hidden = false;
     button.disabled = false;
     button.removeAttribute("aria-busy");
-    label.textContent = "Try again";
+    label.textContent = tx("js-browse-try-again");
   }
 });
 
@@ -48,7 +48,7 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const on = [...form.querySelectorAll("input[name=source]:checked")].map((input) => input.value);
   const error = form.querySelector("[role=alert]");
-  if (!on.length) return say(error, "Choose at least one language.");
+  if (!on.length) return say(error, tx("js-browse-choose-language"));
   const button = form.querySelector("button");
   button.disabled = true;
   try {
@@ -88,7 +88,7 @@ document.addEventListener("click", async (e) => {
     warning.querySelector("a").focus();
     return;
   }
-  if (!force && !(await sure(`Remove ${button.dataset.name}?`, "Remove"))) return;
+  if (!force && !(await sure(tx("js-browse-remove-extension", { name: button.dataset.name }), tx("js-browse-remove")))) return;
   button.disabled = true;
   try {
     await ask(at("/api/sources/remove"), { pkg: item.dataset.pkg, force });
@@ -111,10 +111,10 @@ if (settingsForm) {
     const value = kind === "switch" || kind === "checkbox" ? target.checked
       : kind === "multi" ? [...field.querySelectorAll("input:checked")].map((input) => input.value)
       : target.value;
-    state.textContent = "Saving…";
+    state.textContent = tx("js-browse-saving");
     try {
       await ask(at("/api/sources/preference"), { source: settingsForm.dataset.source, position: +field.dataset.position, kind, value });
-      state.textContent = "Saved";
+      state.textContent = tx("js-browse-saved");
     } catch (error) {
       state.textContent = error.message;
     }
@@ -130,7 +130,7 @@ if (repoForm) {
     const button = repoForm.querySelector("button");
     const label = button.querySelector("span");
     button.disabled = true;
-    label.textContent = "Adding…";
+    label.textContent = tx("js-browse-adding");
     say(error, "");
     try {
       await ask(at("/api/sources/repos"), { op: "add", url: repoForm.elements.url.value });
@@ -138,7 +138,7 @@ if (repoForm) {
     } catch (failure) {
       say(error, failure.message);
       button.disabled = false;
-      label.textContent = "Add";
+      label.textContent = tx("js-browse-add");
     }
   });
 }
@@ -146,10 +146,8 @@ document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-repo-remove]");
   if (!button) return;
   const installed = +button.dataset.installed;
-  const question = installed
-    ? `Remove this repository? ${installed === 1 ? "The extension that came from it stays, but gets" : `The ${installed} extensions that came from it stay, but get`} no more updates.`
-    : "Remove this repository?";
-  if (!(await sure(question, "Remove"))) return;
+  const question = installed ? tx("js-browse-remove-repo-used", { count: installed }) : tx("js-browse-remove-repo");
+  if (!(await sure(question, tx("js-browse-remove")))) return;
   button.disabled = true;
   try {
     await ask(at("/api/sources/repos"), { op: "remove", url: button.dataset.repoRemove });

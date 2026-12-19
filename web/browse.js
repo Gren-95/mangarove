@@ -8,8 +8,8 @@ if (found) {
   const total = waiting.length;
   let done = 0, withResults = 0, failed = 0, hidden = 0;
   const report = () => {
-    const state = done < total ? `Searched ${done} of ${total} sources` : withResults ? `Found in ${withResults} of ${total} sources` : hidden ? "No exact match" : "Nothing found. Try fewer words.";
-    const extra = [hidden && `${hidden} looser ${hidden === 1 ? "result is" : "results are"} under All results`, failed && `${failed} did not answer`].filter(Boolean);
+    const state = done < total ? tx("js-browse-searched", { done, total }) : withResults ? tx("js-browse-found-in", { count: withResults, total }) : hidden ? tx("js-browse-no-exact") : tx("js-browse-nothing");
+    const extra = [hidden && tx("js-browse-looser", { count: hidden }), failed && tx("js-browse-no-answer", { count: failed })].filter(Boolean);
     document.getElementById("search-state").textContent = done === total ? [state, ...extra].join(". ") : state;
   };
   const work = async () => {
@@ -39,10 +39,10 @@ if (filterForm) {
     try {
       const reply = await fetch(filterForm.dataset.source + location.search);
       if (!reply.ok) throw new Error(reply.status);
-      list.innerHTML = (await reply.text()) || "<p>This source has no filters.</p>";
+      list.innerHTML = (await reply.text()) || `<p>${tx("js-browse-no-filters")}</p>`;
       isLoaded = true;
     } catch {
-      list.textContent = "The filters did not load. Close this and try again.";
+      list.textContent = tx("js-browse-filters-failed");
     }
   });
   list.addEventListener("click", (e) => {
@@ -63,7 +63,7 @@ document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-sources-check]");
   if (!button) return;
   button.disabled = true;
-  button.textContent = "Checking…";
+  button.textContent = tx("js-browse-checking");
   try {
     await send(at("/api/sources/check"), { source: button.dataset.sourcesCheck || null });
     // Wait for the round, then show the new dots.
@@ -73,14 +73,14 @@ document.addEventListener("click", async (e) => {
       if (reply.ok && (await reply.text()) === "0") return location.reload();
     }
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-browse-failed"));
     button.disabled = false;
   }
 });
 
 /* ---- saved searches: kept in Suwayomi, for every device ---- */
 actions.searchSave = async (button) => {
-  const name = await typed("Save this search as:", button.dataset.name || document.title, "Save");
+  const name = await typed(tx("js-browse-save-as"), button.dataset.name || document.title, tx("js-browse-save"));
   if (!name?.trim()) return;
   await send(at("/api/searches"), { action: "save", source: button.dataset.searchSave, name: name.trim(), query: location.search });
   location.reload();

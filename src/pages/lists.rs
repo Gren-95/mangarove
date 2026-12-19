@@ -122,21 +122,21 @@ const INTERVALS: [u32; 6] = [0, 6, 12, 24, 48, 168];
 
 /// Why the last check left a title out, as far as the rules tell.
 fn why_skipped(id: i64, cards: &[Card], categories: &[Category], rules: &CheckSettings) -> String {
-    let Some(card) = cards.iter().find(|c| c.id == id) else { return "Not in the library".into() };
+    let Some(card) = cards.iter().find(|c| c.id == id) else { return tr!("lists-skipped-not-in-library") };
     let mut why = Vec::new();
     for category in categories.iter().filter(|c| c.include_in_update == "EXCLUDE" && card.is_in(c.id)) {
-        why.push(format!("in {}, which is never checked", category.name));
+        why.push(tr!("lists-skipped-in-category", category = category.name.as_str()));
     }
-    if rules.exclude_completed && library::status(&card.status) == "Completed" {
-        why.push("completed".into());
+    if rules.exclude_completed && matches!(card.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") {
+        why.push(tr!("lists-skipped-completed"));
     }
     if rules.exclude_not_started && card.last_read_chapter.is_none() {
-        why.push("not started".into());
+        why.push(tr!("lists-skipped-not-started"));
     }
     if rules.exclude_entry_with_unread_chapters && card.unread_count > 0 {
-        why.push("has unread chapters".into());
+        why.push(tr!("lists-skipped-unread"));
     }
-    if why.is_empty() { "Left out by Suwayomi".into() } else { capitalize(&why.join(", ")) }
+    if why.is_empty() { tr!("lists-skipped-by-suwayomi") } else { capitalize(&why.join(", ")) }
 }
 
 fn capitalize(text: &str) -> String {
@@ -156,36 +156,42 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
     html! {
         details id="what-is-checked" class="mt-4 rounded-md bg-surface px-4 text-sm" {
             summary class="cursor-pointer py-3 font-semibold" {
-                "What is checked, and how often"
+                (tr!("lists-checked-what"))
                 span class="font-normal text-muted" {
-                    @if hours == 0 { " · never by itself" } @else { " · every " (hours) " hours" }
-                    @if let Some(next) = next { ", next about " (next.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M")) }
+                    " · "
+                    @if hours == 0 {
+                        (tr!("lists-checked-never"))
+                    } @else if let Some(next) = next {
+                        (tr!("lists-checked-every-next", hours = hours, date = crate::i18n::date_at("day-mon-time", next)))
+                    } @else {
+                        (tr!("lists-checked-every", hours = hours))
+                    }
                 }
             }
             div class="pb-4" {
-                p class="text-muted" { "These are Suwayomi's settings, so they count there too." }
+                p class="text-muted" { (tr!("lists-checked-in-suwayomi")) }
                 label class="mt-3 flex items-center gap-3" {
-                    span class="flex-1" { "Check by itself" }
+                    span class="flex-1" { (tr!("lists-check-by-itself")) }
                     select class=(MENU) data-rule="globalUpdateInterval" autocomplete="off" {
-                        @for h in INTERVALS { option value=(h) selected[h == hours] { (match h { 0 => "Never".to_string(), 24 => "Daily".into(), 168 => "Weekly".into(), h => format!("Every {h} hours") }) } }
+                        @for h in INTERVALS { option value=(h) selected[h == hours] { (match h { 0 => tr!("lists-check-never"), 24 => tr!("lists-check-daily"), 168 => tr!("lists-check-weekly"), h => tr!("lists-check-every", hours = h) }) } }
                     }
                 }
-                h3 class="mt-4 font-semibold" { "Leave out titles that are" }
-                (rule("excludeCompleted", "Completed", rules.exclude_completed))
-                (rule("excludeNotStarted", "Not started", rules.exclude_not_started))
-                (rule("excludeEntryWithUnreadChapters", "Still with unread chapters", rules.exclude_entry_with_unread_chapters))
-                h3 class="mt-4 font-semibold" { "Categories" }
+                h3 class="mt-4 font-semibold" { (tr!("lists-leave-out")) }
+                (rule("excludeCompleted", &tr!("lists-leave-out-completed"), rules.exclude_completed))
+                (rule("excludeNotStarted", &tr!("lists-leave-out-not-started"), rules.exclude_not_started))
+                (rule("excludeEntryWithUnreadChapters", &tr!("lists-leave-out-unread"), rules.exclude_entry_with_unread_chapters))
+                h3 class="mt-4 font-semibold" { (tr!("lists-categories")) }
                 ul {
                     @for category in categories {
                         li class="flex min-h-11 items-center gap-2" {
                             span class="flex-1" { (category.name) }
                             (crate::pages::downloads::include_choice(category, "update"))
-                            button class=(BUTTON) data-check-category=(category.id) title={ "Check only " (category.name) " now" } { (icon!("arrow-repeat")) "Check" }
+                            button class=(BUTTON) data-check-category=(category.id) title=(tr!("lists-check-only", category = category.name.as_str())) { (icon!("arrow-repeat")) (tr!("lists-check-category")) }
                         }
                     }
                 }
                 @if !skipped.is_empty() {
-                    h3 class="mt-4 font-semibold" { "Left out of the last check" }
+                    h3 class="mt-4 font-semibold" { (tr!("lists-skipped")) }
                     ul {
                         @for (title, why) in skipped {
                             li class="flex items-baseline gap-3 py-1" {
@@ -227,14 +233,14 @@ pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Respons
 }
 
 pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Html, frame: &Frame) -> Html {
-    layout("Updates", Place::Updates, frame, &View::default(), &["updates.js"], html! {
+    layout(&tr!("lists-updates"), Place::Updates, frame, &View::default(), &["updates.js"], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Updates" }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
             div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
             (what)
             div class="mt-3" { (unread_toggle("/updates", only_unread)) }
             @if days.is_empty() {
-                p class=(EMPTY) { @if only_unread { "No unread chapters here." } @else { "No new chapters yet. Use Check now to look for some." } }
+                p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
             }
             @for day in days {
                 section class="mt-8" {
@@ -245,7 +251,7 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
                 }
             }
             @if let Some(from) = older {
-                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) "Show older" } }
+                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) (tr!("lists-show-older")) } }
             }
         }
     })
@@ -268,11 +274,11 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
                     @for chapter in shown {
                         a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
                             span class="truncate" { (chapter.name) }
-                            @if chapter.is_read { span class="sr-only" { " (read)" } }
+                            @if chapter.is_read { span class="sr-only" { " " (tr!("lists-chapter-read")) } }
                         }
                     }
                     @if group.len() > CHAPTERS_PER_UPDATE {
-                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-muted hover:text-fg" { (group.len() - CHAPTERS_PER_UPDATE) " more" }
+                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-muted hover:text-fg" { (tr!("lists-more", count = group.len() - CHAPTERS_PER_UPDATE)) }
                     }
                 }
             }
@@ -286,27 +292,27 @@ pub fn check_status(status: &Check) -> Html {
         div class="flex items-center gap-3" data-running[status.is_running] {
             div class="min-w-0 flex-1 text-sm text-muted" {
                 @if status.is_running {
-                    p { "Checking " (status.finished) " of " (status.total) }
+                    p { (tr!("lists-checking", finished = status.finished, total = status.total)) }
                     progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
                 } @else if let Some(last) = last {
-                    p { "Last checked " (last.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string()) }
-                } @else { p { "Not checked yet" } }
+                    p { (tr!("lists-last-checked", date = crate::i18n::date_at("day-mon-time", last))) }
+                } @else { p { (tr!("lists-not-checked")) } }
             }
             @if status.is_running {
-                button class=(BUTTON) data-check="stop" title="Stop" { (act(icon!("stop-fill"), "Stop")) }
+                button class=(BUTTON) data-check="stop" title=(tr!("lists-check-stop")) { (act(icon!("stop-fill"), &tr!("lists-check-stop"))) }
             } @else {
-                button class=(BUTTON) data-check="run" title="Check now" { (act(icon!("arrow-repeat"), "Check now")) }
+                button class=(BUTTON) data-check="run" title=(tr!("lists-check-now")) { (act(icon!("arrow-repeat"), &tr!("lists-check-now"))) }
             }
         }
         @if !status.is_running && !status.failed.is_empty() {
             details class="text-sm text-muted" {
-                summary class="cursor-pointer py-2" { (status.failed.len()) " titles could not be checked" }
-                p { a class=(BUTTON) href={ "/move?titles=" (status.failed.iter().map(|m| m.id.to_string()).collect::<Vec<_>>().join(",")) } { (icon!("shuffle")) "Move all of them" } }
+                summary class="cursor-pointer py-2" { (tr!("lists-failed", count = status.failed.len())) }
+                p { a class=(BUTTON) href={ "/move?titles=" (status.failed.iter().map(|m| m.id.to_string()).collect::<Vec<_>>().join(",")) } { (icon!("shuffle")) (tr!("lists-failed-move-all")) } }
                 ul class="pb-2" {
                     @for manga in &status.failed {
                         li class="flex items-center" {
                             a href={ "/m/" (manga.id) } class="flex-1 truncate py-2 text-fg" { (manga.title) }
-                            a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) "Move" }
+                            a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("lists-failed-move")) }
                         }
                     }
                 }
@@ -316,25 +322,25 @@ pub fn check_status(status: &Check) -> Html {
 }
 
 pub fn unread_toggle(path: &str, is_on: bool) -> Html {
-    toggle(icon!("circle"), "Unread only", is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
+    toggle(icon!("circle"), &tr!("lists-unread-only"), is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
 pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
-    layout("History", Place::History, frame, &Default::default(), &[], html! {
+    layout(&tr!("lists-history"), Place::History, frame, &Default::default(), &[], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "History" }
-            @if days.is_empty() { p class=(EMPTY) { "Chapters you read show up here." } }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-history")) }
+            @if days.is_empty() { p class=(EMPTY) { (tr!("lists-history-none")) } }
             (day_list(days))
-            @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) "Show older" } } }
+            @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) (tr!("lists-show-older")) } } }
         }
     })
 }
 
 pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Html {
-    layout("Bookmarks", Place::Bookmarks, frame, &Default::default(), &[], html! {
+    layout(&tr!("lists-bookmarks"), Place::Bookmarks, frame, &Default::default(), &[], html! {
         main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Bookmarks" }
-            @if days.is_empty() { p class=(EMPTY) { "Bookmark a chapter from its menu or from the reader to find it here." } }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-bookmarks")) }
+            @if days.is_empty() { p class=(EMPTY) { (tr!("lists-bookmarks-none")) } }
             (day_list(days))
         }
     })
@@ -365,10 +371,10 @@ pub fn title_row(group: &[Update]) -> Html {
                 div class="mt-1 flex flex-wrap gap-2 text-sm" {
                     @for chapter in group.iter().take(CHAPTERS_PER_TITLE) {
                         a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
-                            span class="truncate" { (chapter.name) @if !chapter.is_read && chapter.last_page_read > 0 { ", page " (chapter.last_page_read + 1) } }
+                            span class="truncate" { @if !chapter.is_read && chapter.last_page_read > 0 { (tr!("lists-chapter-at-page", chapter = chapter.name.as_str(), page = chapter.last_page_read + 1)) } @else { (chapter.name) } }
                         }
                     }
-                    @if group.len() > CHAPTERS_PER_TITLE { span class="inline-flex min-h-11 items-center px-2 text-muted" { (group.len() - CHAPTERS_PER_TITLE) " more" } }
+                    @if group.len() > CHAPTERS_PER_TITLE { span class="inline-flex min-h-11 items-center px-2 text-muted" { (tr!("lists-more", count = group.len() - CHAPTERS_PER_TITLE)) } }
                 }
             }
         }

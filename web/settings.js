@@ -80,13 +80,13 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
   if (!chosen) return;
   let file;
   try { file = JSON.parse(await chosen.text()); } catch { file = null; }
-  if (file?.mangarove !== "settings" || typeof file.automation !== "object") return notice("This is not a settings file of Mangarove.");
-  if (file.format > EXPORT_FORMAT) return notice("This file comes from a newer Mangarove. Update this one first.");
-  if (!(await sure("Replace the settings of this device and of automation with the ones in this file?", "Replace"))) return;
+  if (file?.mangarove !== "settings" || typeof file.automation !== "object") return notice(tx("js-settings-import-not-settings"));
+  if (file.format > EXPORT_FORMAT) return notice(tx("js-settings-import-newer"));
+  if (!(await sure(tx("js-settings-import-confirm"), tx("js-settings-import-replace")))) return;
   try {
     await send(at("/api/automation"), file.automation);
   } catch {
-    return notice("The automation settings in this file were not accepted, so nothing was changed.");
+    return notice(tx("js-settings-import-refused"));
   }
   // Only settings of Mangarove, with values that cannot break the cookie.
   const secure = location.protocol === "https:" ? "; secure" : "";
@@ -104,7 +104,7 @@ const savePin = async (pin) => {
     await send(at("/api/privacy"), { op: "pin", pin });
     location.reload();
   } catch {
-    notice("That did not work. Show private categories first, then try again.");
+    notice(tx("js-settings-pin-failed"));
   }
 };
 document.getElementById("pin-form")?.addEventListener("submit", (e) => {
@@ -113,7 +113,7 @@ document.getElementById("pin-form")?.addEventListener("submit", (e) => {
   if (pin) savePin(pin);
 });
 document.getElementById("pin-remove")?.addEventListener("click", async () => {
-  if (await sure("Show private categories without a PIN from now on?", "Remove PIN")) savePin("");
+  if (await sure(tx("js-settings-pin-remove-confirm"), tx("js-settings-pin-remove"))) savePin("");
 });
 
 /* ---- Komga and Kavita: scan now ---- */
@@ -126,7 +126,7 @@ document.getElementById("scan-now")?.addEventListener("click", async (e) => {
 /* ---- Trackers: signing in and out; Suwayomi keeps the sign ins ---- */
 const signTracker = async (body) => {
   const reply = await fetch(at("/api/trackers"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
-  if (!reply.ok) throw new Error(reply.status === 502 ? await reply.text() : "That did not work. Please try again.");
+  if (!reply.ok) throw new Error(reply.status === 502 ? await reply.text() : tx("js-common-failed"));
 };
 const trackers = document.getElementById("trackers-list");
 trackers?.addEventListener("click", async (e) => {
@@ -171,7 +171,7 @@ if (callback) {
       const back = document.createElement("a");
       back.href = at("/settings#trackers");
       back.className = "underline";
-      back.textContent = "Back to Settings";
+      back.textContent = tx("js-settings-back");
       callback.append(back);
     }
   })();

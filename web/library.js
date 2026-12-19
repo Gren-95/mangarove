@@ -44,7 +44,6 @@ if (bar) {
   const cards = () => [...grid.querySelectorAll(".card")];
   const chosen = () => cards().filter((card) => card.classList.contains("selected"));
   const ids = () => chosen().map((card) => +card.dataset.id);
-  const titles = (n) => (n === 1 ? "1 title" : `${n} titles`);
   let selecting = false, last = null, hold = 0, held = false;
 
   const mark = (card, on) => {
@@ -53,7 +52,7 @@ if (bar) {
   };
   const show = () => {
     const n = chosen().length;
-    document.getElementById("selection-count").textContent = `${n} selected`;
+    document.getElementById("selection-count").textContent = tx("js-library-selected", { n });
     for (const button of bar.querySelectorAll("[data-needs]")) button.disabled = n === 0;
   };
   function start(first) {
@@ -142,8 +141,8 @@ if (bar) {
     if (undo) {
       const button = document.createElement("button");
       button.className = "ml-3 font-semibold text-highlight underline";
-      button.textContent = "Undo";
-      button.onclick = () => { toast.replaceChildren(); undo().catch(() => tell("Undo did not work.")); };
+      button.textContent = tx("js-library-undo");
+      button.onclick = () => { toast.replaceChildren(); undo().catch(() => tell(tx("js-library-undo-failed"))); };
       toast.append(button);
     }
     clearToast(undo ? 10000 : 5000);
@@ -153,7 +152,14 @@ if (bar) {
     if (!outcome.failed.length) return false;
     for (const card of cards()) mark(card, outcome.failed.includes(+card.dataset.id));
     show();
-    tell(`${titles(outcome.failed.length)} could not be ${verb}: ${outcome.reasons[0]}`);
+    const values = { count: outcome.failed.length, reason: outcome.reasons[0] };
+    const said = {
+      changed: () => tx("js-library-not-changed", values),
+      refreshed: () => tx("js-library-not-refreshed", values),
+      removed: () => tx("js-library-not-removed", values),
+      queued: () => tx("js-library-not-queued", values),
+    };
+    tell(said[verb]());
     return true;
   }
   async function busy(work) {
@@ -161,7 +167,7 @@ if (bar) {
     try {
       await work();
     } catch {
-      tell("That did not work. Please try again.");
+      tell(tx("js-library-failed"));
     }
     for (const button of bar.querySelectorAll("button")) button.disabled = false;
     show();
@@ -178,15 +184,18 @@ if (bar) {
     if (what === "categories") return openCategories();
     if (what === "download") return document.getElementById("select-download").showModal();
     if (what === "read" || what === "unread") {
-      return sure(`Mark every chapter of ${titles(list.length)} as ${what}?`, `Mark as ${what}`).then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
+      const [question, answer] = what === "read"
+        ? [tx("js-library-mark-read-question", { count: list.length }), tx("js-library-mark-read")]
+        : [tx("js-library-mark-unread-question", { count: list.length }), tx("js-library-mark-unread")];
+      return sure(question, answer).then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
     }
     if (what === "delete_downloads") {
-      return sure(`Delete the downloaded chapters of ${titles(list.length)} from the server?`, "Delete").then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
+      return sure(tx("js-library-delete-question", { count: list.length }), tx("js-library-delete")).then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
     }
     if (what === "refresh") return busy(() => refresh(list));
     if (what === "move") return location.assign(at(`/move?titles=${list.join(",")}`));
     if (what === "compare") {
-      if (list.length < 2 || list.length > 6) return tell("Choose two to six titles to compare.");
+      if (list.length < 2 || list.length > 6) return tell(tx("js-library-compare-count"));
       return location.assign(at(`/duplicates/compare?ids=${list.join(",")}`));
     }
     if (what === "remove") return busy(() => remove(list));
@@ -196,7 +205,7 @@ if (bar) {
   async function refresh(list) {
     const failed = [], reasons = [];
     for (let i = 0; i < list.length; i += 3) {
-      tell(`Asking the sources: ${Math.min(i + 3, list.length)} of ${list.length}`);
+      tell(tx("js-library-asking", { done: Math.min(i + 3, list.length), total: list.length }));
       const outcome = await change({ action: "refresh", ids: list.slice(i, i + 3) });
       failed.push(...outcome.failed);
       reasons.push(...outcome.reasons);
@@ -210,7 +219,7 @@ if (bar) {
     const gone = chosen();
     for (const card of gone) { mark(card, false); card.hidden = true; }
     show();
-    tell(`Removed ${titles(list.length)} from the library.`, async () => {
+    tell(tx("js-library-removed", { count: list.length }), async () => {
       await change({ action: "add", ids: list });
       for (const card of gone) card.hidden = false;
     });
@@ -247,14 +256,15 @@ if (bar) {
       if (!failures(outcome, "changed")) {
         setCategory(changing, category, on);
         const name = target.closest("label").textContent.trim();
-        tell(`${on ? "Added" : "Removed"} ${titles(list.length)} ${on ? "to" : "from"} ${name}.`, async () => {
+        const values = { count: list.length, name };
+        tell(on ? tx("js-library-added-to", values) : tx("js-library-removed-from", values), async () => {
           await change({ action: on ? "remove_from_category" : "add_to_category", ids: list, category });
           setCategory(changing, category, !on);
         });
       }
     } catch {
       target.checked = !on;
-      tell("That did not work. Please try again.");
+      tell(tx("js-library-failed"));
     }
     target.disabled = false;
   });
@@ -263,7 +273,7 @@ if (bar) {
     const limit = +new FormData(document.getElementById("select-download-form")).get("limit");
     const list = ids();
     busy(async () => {
-      if (!failures(await change({ action: "download", ids: list, limit }), "queued")) tell(`Downloading for ${titles(list.length)}. See Downloads.`);
+      if (!failures(await change({ action: "download", ids: list, limit }), "queued")) tell(tx("js-library-downloading", { count: list.length }));
     });
   });
 }

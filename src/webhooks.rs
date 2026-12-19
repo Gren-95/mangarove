@@ -10,15 +10,21 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Events, with what the page calls them.
-pub const EVENTS: [(&str, &str); 6] = [
-    ("new_chapters", "New chapters"),
-    ("download_failed", "A download failed"),
-    ("downloads_done", "Downloads finished"),
-    ("check_done", "A check for new chapters finished"),
-    ("failing", "A title or source keeps failing"),
-    ("title_finished", "A title was read to its end"),
-];
+/// The events a webhook can be called for.
+pub const EVENTS: [&str; 6] = ["new_chapters", "download_failed", "downloads_done", "check_done", "failing", "title_finished"];
+
+/// What the page, and the title of a notification, call an event.
+pub fn event_label(kind: &str) -> String {
+    match kind {
+        "new_chapters" => tr!("message-event-new-chapters"),
+        "download_failed" => tr!("message-event-download-failed"),
+        "downloads_done" => tr!("message-event-downloads-finished"),
+        "check_done" => tr!("message-event-check-finished"),
+        "failing" => tr!("message-event-failing"),
+        "title_finished" => tr!("message-event-read-to-end"),
+        _ => tr!("message-event-test"),
+    }
+}
 pub const MOST_HOOKS: usize = 20;
 const LONGEST_URL: usize = 2000;
 /// A receiver has this long to answer.
@@ -154,13 +160,13 @@ impl Webhooks {
     pub fn add(&self, url: &str, format: Format, events: Vec<String>, categories: Vec<i64>) -> Res<Hook> {
         let url = url.trim();
         check_url(url)?;
-        if events.is_empty() || !events.iter().all(|e| EVENTS.iter().any(|(known, _)| known == e)) {
-            return Err("Choose at least one event".into());
+        if events.is_empty() || !events.iter().all(|e| EVENTS.contains(&e.as_str())) {
+            return Err(tr!("automation-webhook-choose-event"));
         }
         let hook = Hook { id: random(8)?, url: url.into(), format, events, categories, secret: random(32)?, failing_since: None, off: None };
         self.edit(|hooks| {
             if hooks.len() >= MOST_HOOKS {
-                return Err(format!("At most {MOST_HOOKS} webhooks"));
+                return Err(tr!("automation-webhook-most", count = MOST_HOOKS));
             }
             hooks.push(hook.clone());
             Ok(hook)
@@ -176,7 +182,7 @@ impl Webhooks {
 
     pub fn turn_on(&self, id: &str) -> Res<()> {
         self.edit(|hooks| {
-            let hook = hooks.iter_mut().find(|h| h.id == id).ok_or("No such webhook")?;
+            let hook = hooks.iter_mut().find(|h| h.id == id).ok_or_else(|| tr!("automation-webhook-none"))?;
             hook.off = None;
             hook.failing_since = None;
             Ok(())
@@ -194,19 +200,21 @@ impl Webhooks {
 
     /// Sends a test event to one webhook now, and says how it went.
     pub async fn test(&self, id: &str, context: &Context) -> Res<()> {
-        let hook = self.list().into_iter().find(|h| h.id == id).ok_or("No such webhook")?;
-        let event = Event::new("test", "Mangarove can reach this address.");
+        let hook = self.list().into_iter().find(|h| h.id == id).ok_or_else(|| tr!("automation-webhook-none"))?;
+        let event = Event::new("test", tr!("message-event-test-summary"));
         let result = deliver(&self.http, &hook, &event, context, now()).await;
         self.note(id, &result, now());
         result
     }
 
     /// Sends an event to every webhook that wants it, in the background, trying again a few times.
+    /// The texts are in the language this is called in.
     pub fn emit(self: &Arc<Self>, event: Event, context: Context) {
+        let language = crate::i18n::current().code;
         for hook in self.list().into_iter().filter(|h| h.off.is_none() && h.events.iter().any(|e| e == event.kind)) {
             let Some(event) = for_hook(&hook, &event, &context) else { continue };
             let (webhooks, context) = (self.clone(), context.clone());
-            tokio::spawn(async move {
+            tokio::spawn(crate::i18n::within(language, async move {
                 let mut result = deliver(&webhooks.http, &hook, &event, &context, now()).await;
                 for pause in RETRIES {
                     if result.is_ok() {
@@ -219,7 +227,7 @@ impl Webhooks {
                     eprintln!("webhook {} ({}): {why}", hook.id, hook.short_url());
                 }
                 webhooks.note(&hook.id, &result, now());
-            });
+            }));
         }
     }
 }
@@ -248,7 +256,7 @@ pub fn check_url(url: &str) -> Res<()> {
     let has_host = |rest: &str| !rest.split(['/', '?', '#']).next().unwrap_or("").is_empty();
     match url.split_once("://") {
         Some(("http" | "https", rest)) if has_host(rest) && url.len() <= LONGEST_URL && !url.chars().any(char::is_whitespace) => Ok(()),
-        _ => Err("Use an address that starts with http:// or https://".into()),
+        _ => Err(tr!("automation-webhook-not-address")),
     }
 }
 
@@ -282,7 +290,7 @@ fn after(mut hook: Hook, result: &Result<(), String>, now: i64) -> Hook {
         Err(why) => {
             let since = *hook.failing_since.get_or_insert(now);
             if now - since >= SWITCH_OFF_AFTER && hook.off.is_none() {
-                hook.off = Some(format!("Switched off after failing for three days: {why}"));
+                hook.off = Some(tr!("automation-webhook-switched-off", why = why));
             }
         }
     }
@@ -313,13 +321,16 @@ fn text(event: &Event, context: &Context, markdown: bool) -> String {
     for title in named {
         let chapters: Vec<String> = title.chapters.iter().take(5).map(|(id, name)| link(format!("/r/{id}"), name)).collect();
         let more = title.chapters.len().saturating_sub(5);
-        let tail = if more > 0 { format!(" and {more} more") } else { String::new() };
         let head = link(format!("/m/{}", title.id), &title.title);
-        lines.push(if chapters.is_empty() { head } else { format!("{head}: {}{tail}", chapters.join(", ")) });
+        lines.push(match (chapters.is_empty(), more) {
+            (true, _) => head,
+            (false, 0) => tr!("message-webhook-title", title = head, chapters = chapters.join(", ")),
+            (false, more) => tr!("message-webhook-title-more", title = head, chapters = chapters.join(", "), count = more),
+        });
     }
     let hidden: usize = private.iter().map(|t| t.chapters.len().max(1)).sum();
     if hidden > 0 {
-        lines.push(format!("{hidden} in private categories"));
+        lines.push(tr!("message-webhook-private", count = hidden));
     }
     lines.join("\n")
 }
@@ -375,20 +386,19 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
         .header("x-mangarove-timestamp", at.to_string())
         .header("x-mangarove-signature", signature(&hook.secret, at, &body));
     if hook.format == Format::Ntfy {
-        let label = EVENTS.iter().find(|(k, _)| *k == event.kind).map_or("Test", |(_, label)| label);
-        request = request.header("title", format!("Mangarove: {label}"));
+        request = request.header("title", tr!("message-webhook-ntfy-title", event = event_label(event.kind)));
         let site = context.site.trim_end_matches('/');
         if let Some(title) = event.titles.iter().find(|t| !context.unnamed.contains(&t.id)).filter(|_| !site.is_empty()) {
             request = request.header("click", format!("{site}/m/{}", title.id));
         }
     }
     let reply = request.body(body).send().await.map_err(|e| {
-        if e.is_timeout() { "no answer within 10 seconds".to_string() } else { e.without_url().to_string() }
+        if e.is_timeout() { tr!("automation-webhook-no-answer") } else { e.without_url().to_string() }
     })?;
     match reply.status() {
         status if status.is_success() => Ok(()),
-        status if status.is_redirection() => Err(format!("{status}: a redirect to another address was not followed")),
-        status => Err(format!("the receiver answered {status}")),
+        status if status.is_redirection() => Err(tr!("automation-webhook-redirect", status = status.to_string())),
+        status => Err(tr!("automation-webhook-status", status = status.to_string())),
     }
 }
 

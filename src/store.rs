@@ -48,10 +48,7 @@ pub fn read<T: DeserializeOwned + Default>(file: &Path, format: &Format) -> T {
             if !copy.exists() {
                 let _ = std::fs::copy(file, &copy);
             }
-            notice(format!(
-                "{} was written by a newer Mangarove (format {found}, this one knows {}). What this version understands is used; the file as it was is kept as {}.",
-                name(file), format.version, name(&copy)
-            ));
+            notice(tr!("maintenance-file-newer", file = name(file), found = found, known = format.version, copy = name(&copy)));
         }
         for from in found..format.version {
             (format.upgrade)(from, &mut value);
@@ -64,11 +61,11 @@ pub fn read<T: DeserializeOwned + Default>(file: &Path, format: &Format) -> T {
             let stamp = jiff::ZonedDateTime::now().strftime("%Y%m%d-%H%M%S").to_string();
             let copy = beside(file, &format!(".damaged-{stamp}"));
             let kept = std::fs::rename(file, &copy).is_ok();
-            notice(format!(
-                "{} could not be read ({cause}), so Mangarove started without it.{}",
-                name(file),
-                if kept { format!(" The file is kept as {}.", name(&copy)) } else { String::new() }
-            ));
+            notice(if kept {
+                tr!("maintenance-file-damaged-kept", file = name(file), cause = cause, copy = name(&copy))
+            } else {
+                tr!("maintenance-file-damaged", file = name(file), cause = cause)
+            });
             T::default()
         }
     }

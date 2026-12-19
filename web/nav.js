@@ -10,6 +10,21 @@ const COOKIE_PATH = BASE || "/";
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library";
 
+// Texts in the page's language, from the page itself (src/i18n.rs). tx(key, { n: 3 }) fills
+// in {n}; a text that depends on a number comes for sample numbers, and the one of the same plural
+// kind as n is used.
+const TEXTS = JSON.parse(document.getElementById("texts")?.textContent || "{}");
+const PLURALS = new Intl.PluralRules(document.documentElement.lang || "en");
+function tx(key, values = {}) {
+  let text = TEXTS[key] ?? key;
+  if (typeof text === "object") {
+    const n = Object.values(values).find((v) => typeof v === "number") ?? 0;
+    const kind = PLURALS.select(n);
+    text = text[Object.keys(text).find((sample) => PLURALS.select(Number(sample)) === kind) ?? "100"] ?? key;
+  }
+  return text.replace(/\{([\w-]+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
+}
+
 /** Reading or marking chapters makes the pages behind this one out of date. */
 function markChanged() { store.setItem(CHANGED, Date.now()); }
 
@@ -153,7 +168,7 @@ document.querySelector("[data-skip]")?.addEventListener("click", (e) => {
 
 /* ---- the site's own questions, in place of the browser's alert, confirm and prompt ---- */
 /** Asks in the dialog #ask. Resolves with true or false; with `field`, the text typed or null. */
-function askSite(text, { yes = "OK", no = "Cancel", field = null, safe = false } = {}) {
+function askSite(text, { yes = tx("js-common-ok"), no = tx("js-common-cancel"), field = null, safe = false } = {}) {
   const box = document.getElementById("ask");
   const input = document.getElementById("ask-field"), yesButton = document.getElementById("ask-yes"), noButton = document.getElementById("ask-no");
   document.getElementById("ask-text").textContent = text;
@@ -173,14 +188,15 @@ function askSite(text, { yes = "OK", no = "Cancel", field = null, safe = false }
   }, { once: true }));
 }
 /** In place of the browser's confirm. `yes` names what happens, for example "Delete". */
-const sure = (text, yes = "OK") => askSite(text, { yes, safe: true });
+const sure = (text, yes = tx("js-common-ok")) => askSite(text, { yes, safe: true });
 /** In place of the browser's prompt. */
-const typed = (text, value = "", yes = "OK") => askSite(text, { yes, field: value });
+const typed = (text, value = "", yes = tx("js-common-ok")) => askSite(text, { yes, field: value });
 /** In place of the browser's alert. */
 const notice = (text) => askSite(text, { no: null });
 
 document.getElementById("settings-form")?.addEventListener("change", ({ target }) => {
   saveSetting(target.name, target.value);
+  if (target.name === "lang") return location.reload(); // the server sends pages in the language
   dispatchEvent(new CustomEvent("setting", { detail: target.name }));
   summarizeGroups();
 });
@@ -260,7 +276,7 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-privacy='hide']")) {
     const reply = await privacy({ op: "hide" }).catch(() => null);
-    if (!reply?.ok) return notice("That did not work. Please try again.");
+    if (!reply?.ok) return notice(tx("js-common-failed"));
     markChanged();
     location.reload();
   }
@@ -274,7 +290,7 @@ document.getElementById("show-private-form")?.addEventListener("submit", async (
     markChanged();
     return location.reload();
   }
-  error.textContent = reply?.status === 403 ? "That PIN is not right." : reply?.status === 429 ? "Too many wrong tries. Please wait a few minutes." : "That did not work. Please try again.";
+  error.textContent = reply?.status === 403 ? tx("js-common-pin-wrong") : reply?.status === 429 ? tx("js-common-pin-too-many") : tx("js-common-failed");
   error.hidden = false;
 });
 

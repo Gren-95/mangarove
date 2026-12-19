@@ -124,6 +124,7 @@ runs in background tasks started in `src/main.rs`.
 | `src/app.rs`, `src/ui.rs` | What the pages share: the server's state, and the frame of every page |
 | `src/suwayomi/` | Every call to the Suwayomi API, by subject, including signing in to it |
 | `src/settings.rs` | Settings of a device, kept in cookies |
+| `src/i18n.rs`, `locales/` | Texts in each language, the language of a request, dates, texts for the scripts (see [Translating](translating.md)) |
 | `src/automation.rs` | Downloading ahead, cleaning up, telling about new chapters |
 | `src/telegram.rs`, `src/push.rs`, `src/webhooks.rs` | Telegram messages, notifications on devices, webhooks |
 | `src/feeds.rs` | The feed, calendar and status addresses for readers and dashboards |

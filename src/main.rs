@@ -2,6 +2,9 @@
 //! parts of the site are in pages/, what they share in app.rs and ui.rs.
 #[macro_use]
 mod icons;
+// Before the other modules, so all of them have tr! and tr_html!.
+#[macro_use]
+mod i18n;
 mod anilist;
 mod app;
 mod automation;
@@ -235,7 +238,8 @@ async fn main() {
     } else {
         Router::new().fallback_service(router).layer(axum::middleware::from_fn(base::serve))
     };
-    let router = router.layer(CompressionLayer::new());
+    // Every answer in its reader's language (src/i18n.rs).
+    let router = router.layer(axum::middleware::from_fn(i18n::serve)).layer(CompressionLayer::new());
 
     let stop = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");

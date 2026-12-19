@@ -6,7 +6,7 @@ if (automation) {
   const state = document.getElementById("automation-state");
   const attempt = async (request, done) => {
     state.textContent = "";
-    try { await request; state.textContent = done; } catch { state.textContent = "That did not work. Please try again."; }
+    try { await request; state.textContent = done; } catch { state.textContent = tx("js-automation-failed"); }
   };
   automation.addEventListener("submit", (e) => e.preventDefault());
   automation.addEventListener("change", (e) => {
@@ -20,9 +20,10 @@ if (automation) {
       source_checks: +(form.get("source_checks") ?? 1), private_names: !!form.get("private_names"),
       download_new: !!form.get("download_new"), download_new_most: +(form.get("download_new_most") ?? 10),
       limit: +(form.get("limit") ?? 0), at_limit: form.get("at_limit") ?? "stop", anilist: !!form.get("anilist"), mangaupdates: !!form.get("mangaupdates"), read_sync: !!form.get("read_sync"), notes: form.get("notes") ?? "off",
-    }), "Saved");
+      language: form.get("language") ?? "",
+    }), tx("js-automation-saved"));
   });
-  document.getElementById("test-message")?.addEventListener("click", () => attempt(send(at("/api/automation/test"), {}), "Sent. Check Telegram."));
+  document.getElementById("test-message")?.addEventListener("click", () => attempt(send(at("/api/automation/test"), {}), tx("js-automation-sent-telegram")));
 }
 
 /* ---- notifications on this device (Web Push) ---- */
@@ -41,18 +42,18 @@ if (push) {
   };
   const post = (url, body) => fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
   async function show() {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-      return say(isIos && !isInstalled ? "On an iPhone or iPad, add Mangarove to the home screen, then switch notifications on there." : "This browser cannot get notifications.");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { // not text
+      return say(isIos && !isInstalled ? tx("js-automation-push-ios") : tx("js-automation-push-none"));
     }
     const current = await subscription();
     if (Notification.permission === "denied") {
       toggle.hidden = !current;
-      return say("Notifications are blocked for this site. Allow them in the browser's settings for this site, then come back.");
+      return say(tx("js-automation-push-blocked"));
     }
     toggle.hidden = false;
-    toggle.textContent = current ? "Switch off" : "Switch on";
+    toggle.textContent = current ? tx("js-automation-push-switch-off") : tx("js-automation-push-switch-on");
     test.hidden = !current;
-    say(current ? "On for this device." : "Off for this device.");
+    say(current ? tx("js-automation-push-on") : tx("js-automation-push-off"));
   }
   toggle.addEventListener("click", async () => {
     toggle.disabled = true;
@@ -80,7 +81,7 @@ if (push) {
       }
       location.reload(); // the list of devices
     } catch (error) {
-      say(`That did not work: ${error.message}`);
+      say(tx("js-automation-failed-because", { why: error.message }));
     } finally {
       toggle.disabled = false;
     }
@@ -90,9 +91,9 @@ if (push) {
     try {
       const current = await subscription();
       await reply(post(at("/api/push/test"), { device: current.endpoint }));
-      say("Sent. It should show in a moment.");
+      say(tx("js-automation-push-sent"));
     } catch (error) {
-      say(`That did not work: ${error.message}`);
+      say(tx("js-automation-failed-because", { why: error.message }));
     }
     test.disabled = false;
   });
@@ -107,14 +108,14 @@ if (push) {
       button.disabled = false;
     }
   });
-  show().catch(() => say("This browser cannot get notifications."));
+  show().catch(() => say(tx("js-automation-push-none")));
 }
 
 /* ---- the secret address of feeds and dashboards ---- */
 document.addEventListener("click", async (e) => {
   const copy = e.target.closest("[data-copy]");
   if (copy) {
-    try { await navigator.clipboard.writeText(copy.dataset.copy); copy.lastChild.textContent = "Copied"; } catch { copy.previousElementSibling.select(); }
+    try { await navigator.clipboard.writeText(copy.dataset.copy); copy.lastChild.textContent = tx("js-automation-copied"); } catch { copy.previousElementSibling.select(); }
     return;
   }
   const button = e.target.closest("[data-feed-key]");
@@ -123,14 +124,14 @@ document.addEventListener("click", async (e) => {
     await send(at("/api/feeds"), { op: button.dataset.feedKey });
     location.reload();
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-automation-failed"));
   }
 });
 
 /* ---- webhooks ---- */
 const hookAnswer = async (body) => {
   const reply = await fetch(at("/api/webhooks"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
-  if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
+  if (!reply.ok) throw new Error((await reply.text()) || tx("js-automation-failed"));
 };
 document.getElementById("new-webhook")?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -149,15 +150,15 @@ document.getElementById("webhooks")?.addEventListener("click", async (e) => {
   if (!button) return;
   const row = button.closest("li");
   const op = button.dataset.webhook;
-  if (op === "remove" && !(await sure("Remove this webhook?", "Remove"))) return;
+  if (op === "remove" && !(await sure(tx("js-automation-webhook-remove"), tx("js-automation-webhook-remove-yes")))) return;
   const result = row.querySelector(".webhook-result");
   button.disabled = true;
   try {
     await hookAnswer({ op, id: row.dataset.id });
     if (op !== "test") return location.reload();
-    result.textContent = "Sent. The receiver answered.";
+    result.textContent = tx("js-automation-webhook-sent");
   } catch (failure) {
-    result.textContent = `It did not arrive: ${failure.message}`;
+    result.textContent = tx("js-automation-webhook-failed", { why: failure.message });
   } finally {
     button.disabled = false;
   }
@@ -169,7 +170,7 @@ const telegramSetup = document.getElementById("telegram-setup");
 if (telegramSetup) {
   const telegram = async (body) => {
     const reply = await fetch(at("/api/telegram"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
-    if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
+    if (!reply.ok) throw new Error((await reply.text()) || tx("js-automation-failed"));
   };
   const showError = (failure) => {
     const error = document.getElementById("telegram-error");
@@ -180,7 +181,7 @@ if (telegramSetup) {
   document.getElementById("telegram-check")?.addEventListener("click", () => act({ op: "token", token: document.getElementById("telegram-token").value }));
   document.getElementById("telegram-chat-save")?.addEventListener("click", () => act({ op: "chat", chat: document.getElementById("telegram-chat").value }));
   document.getElementById("telegram-disconnect")?.addEventListener("click", async () => {
-    if (await sure("Stop sending messages to Telegram? The bot itself stays as it is.", "Stop")) act({ op: "disconnect" });
+    if (await sure(tx("js-automation-telegram-stop"), tx("js-automation-telegram-stop-yes"))) act({ op: "disconnect" });
   });
   // While waiting for Start: look again until it is connected or something went wrong.
   if (telegramSetup.dataset.state === "waiting") {

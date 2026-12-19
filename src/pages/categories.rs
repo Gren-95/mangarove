@@ -86,36 +86,36 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
         details id="categories" class="settings-section" {
-            (section_head(icon!("collection"), "Categories"))
-            p class="text-sm text-muted" { "Kept in Suwayomi, for every device." }
+            (section_head(icon!("collection"), &tr!("categories-title")))
+            p class="text-sm text-muted" { (tr!("categories-kept-in-suwayomi")) }
             form id="new-category" class="mt-4 flex gap-2" data-unit {
-                input name="name" required maxlength="60" autocomplete="off" aria-label="New category" placeholder="New category" class={ (FIELD) " flex-1" };
-                button class=(PRIMARY) { (icon!("plus-lg")) "Add" }
+                input name="name" required maxlength="60" autocomplete="off" aria-label=(tr!("categories-new")) placeholder=(tr!("categories-new")) class={ (FIELD) " flex-1" };
+                button class=(PRIMARY) { (icon!("plus-lg")) (tr!("categories-add")) }
             }
-            @if own.is_empty() { p class=(EMPTY) { "Add a category to sort your library." } }
+            @if own.is_empty() { p class=(EMPTY) { (tr!("categories-none")) } }
             ul class="mt-4" {
                 // Hidden ones keep their place in the count, so moving the others lands right.
                 @for (i, category) in own.iter().enumerate().filter(|(_, c)| !privacy.hides_category(c.id)) {
                     li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
-                        button class=(BUTTON) data-pick-icon aria-label={ "Icon of " (category.name) } title="Choose an icon" {
+                        button class=(BUTTON) data-pick-icon aria-label=(tr!("categories-icon-of", category = category.name.as_str())) title=(tr!("categories-choose-icon")) {
                             @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
                         }
                         span class="min-w-0 flex-1 truncate" { (category.name) }
                         @let is_private = privacy.categories.contains(&category.id);
                         button class={ (BUTTON) @if is_private { " text-highlight" } } data-private aria-pressed=(is_private)
-                            disabled[is_private && !privacy.is_shown] aria-label={ "Private: " (category.name) }
-                            title=(if is_private { "Private: its titles stay out of sight until shown" } else { "Make private" }) {
+                            disabled[is_private && !privacy.is_shown] aria-label=(tr!("categories-private-label", category = category.name.as_str()))
+                            title=(if is_private { tr!("categories-is-private") } else { tr!("categories-make-private") }) {
                             @if is_private { (icon!("lock")) } @else { (icon!("unlock")) }
                         }
-                        button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label="Move up" { (icon!("arrow-up")) }
-                        button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label="Move down" { (icon!("arrow-down")) }
-                        button class=(BUTTON) data-rename aria-label="Rename" { (icon!("pencil")) }
-                        button class=(BUTTON) data-remove aria-label="Delete" { (icon!("trash3")) }
+                        button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label=(tr!("categories-move-up")) { (icon!("arrow-up")) }
+                        button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label=(tr!("categories-move-down")) { (icon!("arrow-down")) }
+                        button class=(BUTTON) data-rename aria-label=(tr!("categories-rename")) { (icon!("pencil")) }
+                        button class=(BUTTON) data-remove aria-label=(tr!("categories-delete")) { (icon!("trash3")) }
                     }
                 }
             }
-            (dialog("icon-picker", "Icon", html! {
-                p class="text-sm text-muted" { "Shown next to the category in the menu." }
+            (dialog("icon-picker", &tr!("categories-icon"), html! {
+                p class="text-sm text-muted" { (tr!("categories-icon-where")) }
                 div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {
                     @for name in CATEGORY_ICONS {
                         button class={ (BUTTON) " text-lg aria-pressed:bg-brand aria-pressed:text-on-brand" } data-icon=(name) aria-label=(name.replace('-', " ")) title=(name.replace('-', " ")) {
@@ -123,7 +123,7 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
                         }
                     }
                 }
-                button class={ (BUTTON) " -ml-3 mt-4" } data-icon="" { (icon!("x-lg")) "No icon" }
+                button class={ (BUTTON) " -ml-3 mt-4" } data-icon="" { (icon!("x-lg")) (tr!("categories-no-icon")) }
             }))
         }
     }

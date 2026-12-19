@@ -153,7 +153,7 @@ impl Suwayomi {
                 json!({ "t": tracker, "u": callback }),
             )
             .await
-            .map_err(|_| "The tracker did not accept the sign in".to_string())?;
+            .map_err(|_| tr!("tracking-sign-in-refused"))?;
         Ok(data["loginTrackerOAuth"]["isLoggedIn"].as_bool().unwrap_or(false))
     }
 
@@ -165,7 +165,7 @@ impl Suwayomi {
                 json!({ "t": tracker, "n": username, "p": password }),
             )
             .await
-            .map_err(|_| "The tracker did not accept the name or password".to_string())?;
+            .map_err(|_| tr!("tracking-password-refused"))?;
         Ok(data["loginTrackerCredentials"]["isLoggedIn"].as_bool().unwrap_or(false))
     }
 

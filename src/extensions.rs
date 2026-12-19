@@ -109,7 +109,7 @@ async fn wait_until_free(app: &App, id: &str) -> Res<()> {
             return Ok(());
         }
         if started.elapsed() > WAIT_AT_MOST {
-            return Err("Suwayomi stayed busy with this source; try again later".into());
+            return Err(tr!("browse-update-busy"));
         }
         tokio::time::sleep(LOOK_AGAIN).await;
     }
@@ -211,32 +211,31 @@ pub fn languages(offered: &[Offered]) -> Vec<(String, usize)> {
 
 /// The name of a language code as extensions use them; unknown codes as they are.
 pub fn language_name(code: &str) -> String {
-    let name = match code {
-        "all" | "multi" => "Many languages",
-        "en" => "English",
-        "es" => "Spanish",
-        "es-419" => "Spanish (Latin America)",
-        "fr" => "French",
-        "de" => "German",
-        "it" => "Italian",
-        "pt" => "Portuguese",
-        "pt-BR" => "Portuguese (Brazil)",
-        "ru" => "Russian",
-        "uk" => "Ukrainian",
-        "pl" => "Polish",
-        "tr" => "Turkish",
-        "ar" => "Arabic",
-        "ja" => "Japanese",
-        "ko" => "Korean",
-        "zh" => "Chinese",
-        "zh-Hans" => "Chinese (simplified)",
-        "zh-Hant" => "Chinese (traditional)",
-        "id" => "Indonesian",
-        "vi" => "Vietnamese",
-        "th" => "Thai",
-        _ => return code.to_string(),
-    };
-    name.to_string()
+    match code {
+        "all" | "multi" => tr!("sources-lang-many"),
+        "en" => tr!("sources-lang-en"),
+        "es" => tr!("sources-lang-es"),
+        "es-419" => tr!("sources-lang-es-419"),
+        "fr" => tr!("sources-lang-fr"),
+        "de" => tr!("sources-lang-de"),
+        "it" => tr!("sources-lang-it"),
+        "pt" => tr!("sources-lang-pt"),
+        "pt-BR" => tr!("sources-lang-pt-br"),
+        "ru" => tr!("sources-lang-ru"),
+        "uk" => tr!("sources-lang-uk"),
+        "pl" => tr!("sources-lang-pl"),
+        "tr" => tr!("sources-lang-tr"),
+        "ar" => tr!("sources-lang-ar"),
+        "ja" => tr!("sources-lang-ja"),
+        "ko" => tr!("sources-lang-ko"),
+        "zh" => tr!("sources-lang-zh"),
+        "zh-Hans" => tr!("sources-lang-zh-hans"),
+        "zh-Hant" => tr!("sources-lang-zh-hant"),
+        "id" => tr!("sources-lang-id"),
+        "vi" => tr!("sources-lang-vi"),
+        "th" => tr!("sources-lang-th"),
+        _ => code.to_string(),
+    }
 }
 
 /// A repository's address, short enough to show next to an extension.
@@ -248,11 +247,11 @@ pub fn repo_label(address: &str) -> String {
 }
 
 /// A repository address worth sending to Suwayomi, or why not.
-pub fn check_address(text: &str) -> Result<String, &'static str> {
+pub fn check_address(text: &str) -> Result<String, String> {
     let text = text.trim();
     match reqwest::Url::parse(text) {
         Ok(url) if matches!(url.scheme(), "https" | "http") && url.host_str().is_some_and(|h| !h.is_empty()) => Ok(text.to_string()),
-        _ => Err("That is not a web address. A repository address starts with https://"),
+        _ => Err(tr!("sources-repo-not-address")),
     }
 }
 

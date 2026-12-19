@@ -63,7 +63,7 @@ pub async fn status(State(app): Shared) -> Response {
 /// making small images once ran out of a 512 MB container.
 fn memory_peak_mb() -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?; // not text
     line.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kb| kb / 1024)
 }
 
@@ -81,13 +81,27 @@ pub async fn asset(Path(name): Path<String>) -> Response {
     if let Some((_, script)) = SCRIPTS.iter().find(|(file, _)| *file == name) {
         return ([(header::CONTENT_TYPE, "text/javascript"), (header::CACHE_CONTROL, FOREVER)], *script).into_response();
     }
+    // In the reader's language, so it is read again rather than kept.
+    if name == "manifest.json" {
+        return ([(header::CONTENT_TYPE, "application/manifest+json"), (header::CACHE_CONTROL, "private, no-cache")], manifest()).into_response();
+    }
     let (mime, body) = match name.as_str() {
         "app.css" => ("text/css", CSS),
-        "manifest.json" => ("application/manifest+json", MANIFEST),
         "icon.svg" => ("image/svg+xml", ICON),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, FOREVER)], body).into_response()
+}
+
+/// The app's manifest, its words in the reader's language.
+fn manifest() -> String {
+    let mut manifest: serde_json::Value = serde_json::from_str(MANIFEST).expect("web/manifest.json");
+    manifest["lang"] = crate::i18n::current().code.into();
+    manifest["description"] = tr!("common-manifest-description").into();
+    for (shortcut, place) in manifest["shortcuts"].as_array_mut().into_iter().flatten().zip(["updates", "device"]) {
+        shortcut["name"] = crate::i18n::text_of(&format!("place-{place}")).into();
+    }
+    manifest.to_string()
 }
 
 pub async fn cover(State(app): Shared, settings: crate::settings::Settings, Path(id): Path<i64>) -> Response {

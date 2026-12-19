@@ -136,9 +136,9 @@ pub fn include_choice(category: &Category, what: &str) -> Html {
     let current = if what == "update" { &category.include_in_update } else { &category.include_in_download };
     html! {
         select class=(MENU) data-include=(what) data-category=(category.id) aria-label={ (category.name) } autocomplete="off" {
-            option value="UNSET" selected[current == "UNSET"] { "As usual" }
-            option value="INCLUDE" selected[current == "INCLUDE"] { "Always" }
-            option value="EXCLUDE" selected[current == "EXCLUDE"] { "Never" }
+            option value="UNSET" selected[current == "UNSET"] { (tr!("downloads-include-unset")) }
+            option value="INCLUDE" selected[current == "INCLUDE"] { (tr!("downloads-include-always")) }
+            option value="EXCLUDE" selected[current == "EXCLUDE"] { (tr!("downloads-include-never")) }
         }
     }
 }
@@ -206,41 +206,43 @@ pub fn downloads_page(
 ) -> Html {
     let total: usize = stored.iter().map(|t| t.total).sum();
     let read: usize = stored.iter().map(|t| t.read).sum();
-    let chapters = |n: usize| if n == 1 { "1 chapter".to_string() } else { format!("{n} chapters") };
-    layout("Downloads", Place::Downloads, frame, &View::default(), &["downloads.js"], html! {
+    let automation = || html! { a class="underline" href="/automation" { (tr!("downloads-automation")) } };
+    layout(&tr!("downloads-title"), Place::Downloads, frame, &View::default(), &["downloads.js"], html! {
         main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Downloads" }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("downloads-title")) }
             div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
             section id="stored" class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { "On the server" }
+                h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-stored-heading")) }
                 @if let Some(why) = &space.held {
                     p id="held" role="status" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
-                        "Mangarove stopped downloading by itself. " (why) " Change the limit under " a class="underline" href="/automation" { "Automation" } "."
+                        (tr_html!("downloads-held", link = automation(); why = why))
                     }
                 }
                 p id="space" class="mt-3 text-sm text-muted" {
-                    "Mangarove downloaded " (chapters(space.own)) " of these by itself"
-                    @if space.limit > 0 { ", of " (space.limit) " at most" }
-                    "."
+                    @if space.limit > 0 { (tr!("downloads-own-limit", count = space.own, limit = space.limit)) }
+                    @else { (tr!("downloads-own", count = space.own)) }
                     @if let Some(disk) = &space.disk {
-                        " The disk has " (crate::space::size(disk.free)) " free of " (crate::space::size(disk.total))
-                        @if disk.is_nearly_full() { span class="text-highlight" { ", nearly full" } }
-                        "."
+                        " "
+                        @if disk.is_nearly_full() {
+                            (tr_html!("downloads-disk-full", warning = html! { span class="text-highlight" { (tr!("downloads-disk-nearly-full")) } };
+                                free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+                        } @else {
+                            (tr!("downloads-disk", free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+                        }
                     }
                 }
                 @if stored.is_empty() {
-                    p class=(EMPTY) { "No chapters are downloaded." }
+                    p class=(EMPTY) { (tr!("downloads-stored-none")) }
                 } @else {
                     div class="flex flex-wrap items-center gap-2 py-3" {
-                        p class="flex-1 text-sm text-muted" {
-                            (chapters(total)) " of " (stored.len()) @if stored.len() == 1 { " title" } @else { " titles" } ", " (read) " of them read."
-                        }
+                        p class="flex-1 text-sm text-muted" { (tr!("downloads-stored-summary", count = total, titles = stored.len(), read = read)) }
                         button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
-                            data-yes="Delete" data-confirm={ "Delete " (chapters(read)) " that you have read? Bookmarked ones stay." } title="Delete read chapters" {
-                            (act(icon!("trash3"), "Delete read"))
+                            data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-read-confirm", count = read)) title=(tr!("downloads-delete-read-title")) {
+                            (act(icon!("trash3"), &tr!("downloads-delete-read")))
                         }
-                        button class=(BUTTON) data-prune="all" data-yes="Delete" data-confirm={ "Delete all " (chapters(total)) " from the server?" } title="Delete all downloads" {
-                            (act(icon!("trash3"), "Delete all"))
+                        button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-all-confirm", count = total))
+                            title=(tr!("downloads-delete-all-title")) {
+                            (act(icon!("trash3"), &tr!("downloads-delete-all")))
                         }
                     }
                     ul {
@@ -249,36 +251,39 @@ pub fn downloads_page(
                                 div class="min-w-0 flex-1" {
                                     a class="block truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
                                     p class="text-xs text-muted" {
-                                        (chapters(title.total)) @if title.read > 0 { ", " (title.read) " read" }
-                                        @if let Some(used) = space.of(&title.title) { ", " (crate::space::size(used)) }
+                                        @let facts = tr!("downloads-title-chapters", count = title.total, read = title.read);
+                                        @if let Some(used) = space.of(&title.title) { (tr!("downloads-title-size", facts = facts, size = crate::space::size(used))) }
+                                        @else { (facts) }
                                     }
                                 }
                                 @if title.read > 0 {
-                                    button class=(BUTTON) data-prune="read" data-yes="Delete" data-confirm={ "Delete the read chapters of " (title.title) "?" }
-                                        aria-label={ "Delete read chapters of " (title.title) } title="Delete read" { (act(icon!("trash3"), "Read")) }
+                                    button class=(BUTTON) data-prune="read" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-read-confirm", title = &title.title))
+                                        aria-label=(tr!("downloads-title-delete-read-label", title = &title.title)) title=(tr!("downloads-delete-read")) {
+                                        (act(icon!("trash3"), &tr!("downloads-title-delete-read")))
+                                    }
                                 }
-                                button class=(BUTTON) data-prune="all" data-yes="Delete" data-confirm={ "Delete every downloaded chapter of " (title.title) "?" }
-                                    aria-label={ "Delete all downloads of " (title.title) } title="Delete all" { (act(icon!("trash3"), "All")) }
+                                button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-all-confirm", title = &title.title))
+                                    aria-label=(tr!("downloads-title-delete-all-label", title = &title.title)) title=(tr!("downloads-delete-all")) {
+                                    (act(icon!("trash3"), &tr!("downloads-title-delete-all")))
+                                }
                             }
                         }
                     }
                 }
             }
             section class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { "New chapters" }
+                h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-new-heading")) }
                 details class="mt-3 text-sm text-muted" {
-                    summary class="cursor-pointer py-2 text-fg" { "Who downloads new chapters by themselves" }
+                    summary class="cursor-pointer py-2 text-fg" { (tr!("downloads-new-who")) }
                     p {
-                    "Two things download chapters by themselves. "
-                    b class="text-fg" { "Suwayomi" } " can download new chapters as a check finds them, for the categories chosen here. These are Suwayomi's settings, so they count there too. "
-                    b class="text-fg" { "Mangarove" } " keeps the next "
-                    @if ahead == 0 { "chapters" } @else { (ahead) }
-                    " chapters downloaded while you read, under " a class="underline" href="/automation" { "Automation" } @if ahead == 0 { " (now off)" } "."
-                }
+                        (tr_html!("downloads-new-explain",
+                            suwayomi = html! { b class="text-fg" { "Suwayomi" } }, mangarove = html! { b class="text-fg" { "Mangarove" } }, link = automation();
+                            ahead = ahead))
+                    }
                 }
                 label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
                     input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
-                    "Suwayomi downloads new chapters"
+                    (tr!("downloads-new-suwayomi"))
                 }
                 @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
                 ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
@@ -304,34 +309,41 @@ pub fn queue_list(queue: &[Download], running: bool) -> Html {
             None => titles.push((item.manga.id, &item.manga.title, vec![(place, item)])),
         }
     }
+    let waiting = if failed.is_empty() {
+        html! { (tr!("downloads-queue-waiting", count = queue.len())) }
+    } else {
+        let marked = html! { span class="text-highlight" { (tr!("downloads-queue-failed", count = failed.len())) } };
+        tr_html!("downloads-queue-waiting-failed", failed = marked; count = queue.len() - failed.len())
+    };
     html! {
         div class="flex flex-wrap items-center gap-2 text-sm" data-running[running] {
             p class="min-w-0 flex-1 text-muted" {
-                @if queue.is_empty() { "Nothing is waiting." }
-                @else {
-                    (queue.len() - failed.len()) " waiting"
-                    @if !failed.is_empty() { ", " span class="text-highlight" { (failed.len()) " failed" } }
-                    @if !running { ". Paused." }
-                }
+                @if queue.is_empty() { (tr!("downloads-queue-empty")) }
+                @else if running { (waiting) }
+                @else { (tr_html!("downloads-queue-paused", waiting = waiting)) }
             }
             @if !queue.is_empty() {
-                @if running { button class=(BUTTON) data-queue="stop" { (icon!("pause-circle")) "Pause" } }
-                @else { button class={ (BUTTON) " border border-brand" } data-queue="start" { (icon!("play-fill")) "Go on" } }
+                @if running { button class=(BUTTON) data-queue="stop" { (icon!("pause-circle")) (tr!("downloads-queue-pause")) } }
+                @else { button class={ (BUTTON) " border border-brand" } data-queue="start" { (icon!("play-fill")) (tr!("downloads-queue-resume")) } }
                 @if !failed.is_empty() {
                     button class=(BUTTON) data-queue="retry" data-chapters=(failed.iter().map(|d| d.chapter.id.to_string()).collect::<Vec<_>>().join(",")) {
-                        (icon!("arrow-repeat")) "Try all again"
+                        (icon!("arrow-repeat")) (tr!("downloads-queue-retry-all"))
                     }
                 }
-                button class=(BUTTON) data-queue="clear" data-yes="Clear" data-confirm={ "Take all " (queue.len()) " chapters out of the queue?" } { (icon!("x-lg")) "Clear" }
+                button class=(BUTTON) data-queue="clear" data-yes=(tr!("downloads-queue-clear-yes")) data-confirm=(tr!("downloads-queue-clear-confirm", count = queue.len())) {
+                    (icon!("x-lg")) (tr!("downloads-queue-clear"))
+                }
             }
         }
-        @if queue.is_empty() { p class=(EMPTY) { "Open a title to save chapters to the server." } }
+        @if queue.is_empty() { p class=(EMPTY) { (tr!("downloads-queue-hint")) } }
         @for (manga, title, items) in &titles {
             section class="mt-4" data-manga=(manga) {
                 div class="flex items-center gap-1 border-b border-line pb-1" {
                     a class="min-w-0 flex-1 truncate font-semibold hover:text-highlight" href={ "/m/" (manga) } { (title) }
-                    @if items[0].0 > 0 { button class=(BUTTON) data-queue="first" title="Download these first" { (icon!("arrow-up")) "First" } }
-                    button class=(BUTTON) data-queue="cancel_title" title="Cancel all of this title" aria-label={ "Cancel all of " (title) } { (icon!("x-lg")) }
+                    @if items[0].0 > 0 { button class=(BUTTON) data-queue="first" title=(tr!("downloads-queue-first-title")) { (icon!("arrow-up")) (tr!("downloads-queue-first")) } }
+                    button class=(BUTTON) data-queue="cancel_title" title=(tr!("downloads-queue-cancel-title")) aria-label=(tr!("downloads-queue-cancel-label", title = *title)) {
+                        (icon!("x-lg"))
+                    }
                 }
                 ul {
                     @for (place, item) in items {
@@ -340,14 +352,21 @@ pub fn queue_list(queue: &[Download], running: bool) -> Html {
                             div class="min-w-0 flex-1" {
                                 p class="truncate text-sm" {
                                     (item.chapter.name)
-                                    @if item.state == "ERROR" { span class="text-highlight" { " · failed" @if item.tries > 0 { " after " (item.tries) @if item.tries == 1 { " try" } @else { " tries" } } } }
+                                    @if item.state == "ERROR" {
+                                        span class="text-highlight" {
+                                            " "
+                                            @if item.tries > 0 { (tr!("downloads-item-failed-after", tries = item.tries)) } @else { (tr!("downloads-item-failed")) }
+                                        }
+                                    }
                                 }
                                 progress class="mt-1 block h-1 w-full" max="100" value=((item.progress * 100.0).round() as i64) {}
                             }
-                            @if item.state == "ERROR" { button class=(BUTTON) data-queue="retry" data-chapters=(item.chapter.id) { (icon!("arrow-clockwise")) "Try again" } }
-                            button class=(BUTTON) data-queue="up" aria-label={ "Earlier: " (item.chapter.name) } disabled[*place == 0] { (icon!("arrow-up")) }
-                            button class=(BUTTON) data-queue="down" aria-label={ "Later: " (item.chapter.name) } disabled[*place + 1 == queue.len()] { (icon!("arrow-down")) }
-                            button class=(BUTTON) data-do="cancel" aria-label={ "Cancel " (item.chapter.name) } { (icon!("x-lg")) }
+                            @if item.state == "ERROR" { button class=(BUTTON) data-queue="retry" data-chapters=(item.chapter.id) { (icon!("arrow-clockwise")) (tr!("downloads-item-retry")) } }
+                            button class=(BUTTON) data-queue="up" aria-label=(tr!("downloads-item-earlier", chapter = &item.chapter.name)) disabled[*place == 0] { (icon!("arrow-up")) }
+                            button class=(BUTTON) data-queue="down" aria-label=(tr!("downloads-item-later", chapter = &item.chapter.name)) disabled[*place + 1 == queue.len()] {
+                                (icon!("arrow-down"))
+                            }
+                            button class=(BUTTON) data-do="cancel" aria-label=(tr!("downloads-item-cancel", chapter = &item.chapter.name)) { (icon!("x-lg")) }
                         }
                     }
                 }

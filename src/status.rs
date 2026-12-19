@@ -89,7 +89,9 @@ impl Statuses {
             return;
         }
         tokio::spawn(async move {
-            if let Err(cause) = round(&app, only.as_deref()).await {
+            // What it tells webhooks is in the language of messages.
+            let language = app.automation.config().await.language;
+            if let Err(cause) = crate::i18n::within(&language, round(&app, only.as_deref())).await {
                 eprintln!("source status: {cause}");
             }
             app.source_status.running.store(false, Ordering::SeqCst);
@@ -121,11 +123,11 @@ async fn round(app: &App, only: Option<&str>) -> Result<(), String> {
         let result = match tokio::time::timeout(LIMIT, app.api.browse(&request)).await {
             Ok(Ok(_)) => Ok(started.elapsed()),
             Ok(Err(cause)) => Err(cause),
-            Err(_) => Err(format!("No answer within {} s", LIMIT.as_secs())),
+            Err(_) => Err(tr!("message-source-no-answer", seconds = LIMIT.as_secs())),
         };
         let why = result.as_ref().err().map(|e| crate::failure::short(e));
         if app.source_status.record(&source.id, result) {
-            let event = crate::webhooks::Event::new("failing", format!("The source {} keeps failing: {}", source.display_name, why.unwrap_or_default()))
+            let event = crate::webhooks::Event::new("failing", tr!("message-source-failing", source = &source.display_name, why = why.unwrap_or_default()))
                 .with(serde_json::json!({ "source": { "id": source.id, "name": source.display_name } }));
             app.emit(event).await;
         }

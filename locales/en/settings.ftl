@@ -1,0 +1,273 @@
+# Settings: the page, the settings of this device and the reader, the menu, feeds, saved data.
+
+## The page
+
+settings-search = Search settings
+settings-search-none = No settings match. Try another word.
+# Names the row of links to the parts of the page, for screen readers.
+settings-sections = Sections
+# Parts of the page. Their heads also serve as links at the top.
+settings-section-device = This device
+settings-section-reader = Reader
+settings-section-menu = Menu
+settings-section-feeds = Feeds and dashboards
+settings-section-data = Saved data
+settings-section-about = About Mangarove
+# Links at the top to parts named in full further down.
+settings-chip-categories = Categories
+settings-chip-private = Private
+settings-chip-automation = Automation
+settings-chip-trackers = Trackers
+settings-chip-feeds = Feeds
+
+## This device and the reader
+
+settings-device-note = Kept on this device only, in its cookies.
+settings-reader-note = Also on this device only.
+settings-start = Open the app on
+settings-start-library = Library, as last left
+# $name is the category's name.
+settings-start-category = Library: { $name }
+# A category that is out of sight or gone.
+settings-start-a-category = A category
+# In the reader: a box that keeps how the pages look for the title being read.
+settings-own-layout = Keep these for this title only
+# A language that is not fully translated yet. $language is its name.
+settings-language-unfinished = { $language } (unfinished)
+
+# Each setting, then its choices.
+setting-lang = Language
+# Follows the languages set in the browser.
+setting-lang-auto = Automatic
+# Each language by its name in that language.
+setting-lang-en = English
+setting-theme = Theme
+setting-theme-system = System
+setting-theme-light = Light
+setting-theme-dark = Dark
+setting-theme-black = Black
+setting-theme-paper = Paper
+# Behind the pages, in the reader.
+setting-readerbg = Background
+setting-readerbg-theme = Theme
+setting-readerbg-black = Black
+setting-readerbg-grey = Grey
+setting-readerbg-white = White
+setting-quality = Image quality
+setting-quality-original = Original
+setting-quality-medium = Medium
+setting-quality-low = Low
+setting-quality-grey = Grey, screen size
+setting-mode = Reading mode
+setting-mode-strip = Long strip
+setting-mode-single = One page
+setting-mode-double = Two pages
+setting-direction = Direction
+setting-direction-rtl = Right to left
+setting-direction-ltr = Left to right
+setting-width = Page width
+setting-width-narrow = Narrow
+setting-width-normal = Normal
+setting-width-wide = Wide
+setting-width-full = Full
+setting-gap = Gap between pages
+setting-gap-none = None
+setting-gap-small = Small
+setting-gap-large = Large
+setting-ahead = Load the next chapter
+setting-ahead-early = Early
+setting-ahead-late = Near the end
+setting-bars = Bars at the top and bottom
+setting-bars-hide = Hide while scrolling
+setting-bars-keep = Always show
+setting-covers = Cover size
+setting-covers-small = Small
+setting-covers-medium = Medium
+setting-covers-large = Large
+# The order of the chapters on a title's page.
+setting-chapters = Chapter list of a title
+setting-chapters-new = Newest first
+setting-chapters-old = Oldest first
+# Scrolling by itself in the reader. The choices are numbers of screens.
+setting-speed = Speed, in screens a minute
+setting-speed-2 = 2
+setting-speed-4 = 4
+setting-speed-6 = 6
+setting-speed-10 = 10
+setting-speed-16 = 16
+# Scrolling by itself, at the end of a chapter.
+setting-autostop = At the end of a chapter
+setting-autostop-never = Go on
+setting-autostop-chapter = Stop
+# Whether Mangarove and Suwayomi can be reached.
+setting-check = Check the connection
+setting-check-off = Off
+setting-check-30 = Every 30 seconds
+setting-check-60 = Every minute
+setting-check-300 = Every 5 minutes
+setting-blur = Blur covers
+setting-blur-off = Off
+setting-blur-on = On
+setting-blur-manual = Switch in the menu
+# How buttons look.
+setting-labels = Buttons
+setting-labels-both = Icon and text
+setting-labels-icons = Icon only
+setting-progress = Progress bar
+setting-progress-off = Off
+setting-progress-on = On
+setting-brightness = Brightness
+setting-brightness-100 = Full
+setting-brightness-80 = 80%
+setting-brightness-60 = 60%
+setting-brightness-40 = 40%
+setting-warm = Warm filter
+setting-warm-off = Off
+setting-warm-low = Light
+setting-warm-high = Strong
+setting-trim = Cut off empty borders
+setting-trim-off = Off
+setting-trim-on = On
+setting-awake = Keep the screen on
+setting-awake-on = On
+setting-awake-off = Off
+setting-letters = Keys with one letter or sign, such as n and ?
+setting-letters-on = On
+setting-letters-off = Off
+
+# The reader's settings in groups that fold.
+group-pages = Pages
+group-light = Light
+group-images = Image quality and loading
+group-scroll = Scrolling by itself
+group-screen = Screen and keys
+
+## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
+## $value is the value of the setting, as in the code: the variants name every one.
+
+settings-summary-width = { $value ->
+    [narrow] Narrow width
+    [wide] Wide width
+    [full] Full width
+   *[normal] Normal width
+}
+settings-summary-gap = { $value ->
+    [small] Small gap
+    [large] Large gap
+   *[none] No gap
+}
+# $value is a number: 100 is full.
+settings-summary-brightness = { $value ->
+    [100] Full brightness
+   *[other] { $value }% brightness
+}
+settings-summary-warm = { $value ->
+    [low] Light warm filter
+    [high] Strong warm filter
+   *[off] No warm filter
+}
+settings-summary-readerbg = { $value ->
+    [black] Black background
+    [grey] Grey background
+    [white] White background
+   *[theme] Theme background
+}
+settings-summary-quality = { $value ->
+    [medium] Medium quality
+    [low] Low quality
+    [grey] Grey, screen size quality
+   *[original] Original quality
+}
+settings-summary-trim = { $value ->
+    [on] Borders cut off
+   *[off] Borders kept
+}
+settings-summary-ahead = { $value ->
+    [late] Next chapter near the end
+   *[early] Next chapter early
+}
+settings-summary-speed = { $count ->
+    [one] { $count } screen a minute
+   *[other] { $count } screens a minute
+}
+settings-summary-autostop = { $value ->
+    [chapter] Stops at the end
+   *[never] Goes on at the end
+}
+settings-summary-bars = { $value ->
+    [keep] Bars always shown
+   *[hide] Bars hide while scrolling
+}
+settings-summary-progress = { $value ->
+    [on] Progress bar
+   *[off] No progress bar
+}
+settings-summary-awake = { $value ->
+    [off] Screen may sleep
+   *[on] Screen stays on
+}
+settings-summary-letters = { $value ->
+    [off] Letter keys off
+   *[on] Letter keys on
+}
+
+## The reader's short settings, in a dialog
+
+settings-reader-dialog = Reader settings
+settings-reader-dialog-note = Saved on this device.
+settings-reader-at-source = Open this chapter on the source's site
+settings-reader-keys = Keyboard shortcuts
+settings-reader-all = All settings
+
+## The menu
+
+settings-menu-note = Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar.
+# For screen readers. $place is a place in the menu.
+settings-menu-up = Move { $place } up
+settings-menu-down = Move { $place } down
+settings-menu-reset = Reset
+settings-menu-save = Save
+
+## Feeds and dashboards
+
+settings-feeds-note = Feed readers and dashboards cannot sign in, so they get an address with a long secret key in it. It only opens the feed, the status and covers, only for reading.
+settings-feeds-address = Address
+settings-feeds-copy = Copy
+settings-feeds-updates = New chapters, as an Atom feed
+# $group and $category are bits of an address, as code.
+settings-feeds-updates-options = Add { $group } for one entry per title, or { $category } for one category:
+settings-feeds-calendar = Expected and released chapters, as a calendar
+settings-feeds-calendar-note = Subscribe to it in Google Calendar, Apple Calendar or Thunderbird. { $category } works here too.
+settings-feeds-status = Status for dashboards, as JSON
+settings-feeds-renew = Make a new one
+settings-feeds-renew-confirm = Make a new address? The old one stops working.
+settings-feeds-remove = Remove
+settings-feeds-remove-confirm = Remove the address? Feeds and dashboards stop working.
+settings-feeds-make = Make an address
+
+## Saved data
+
+settings-data-note = The settings of this device and of automation, in one file: to keep, or to carry to another device or another Mangarove.
+settings-data-export = Export
+settings-data-import = Import
+settings-data-backups = Backups
+settings-data-backups-note = Mangarove keeps its own data in its data folder: automation, which downloads it made itself, titles being moved, the feed key and small covers. Copy that folder to back it up. Reading progress, categories, notes and the library itself are kept by Suwayomi, so back up Suwayomi too.
+settings-data-maintenance = Back up Suwayomi, and other maintenance
+
+## About
+
+# $link is the link to Maintenance below.
+settings-about-maintenance = The Suwayomi version, newer ones, clearing caches and the last errors are on { $link }.
+settings-about-maintenance-link = Maintenance
+
+## Texts for scripts
+
+js-settings-import-not-settings = This is not a settings file of Mangarove.
+js-settings-import-newer = This file comes from a newer Mangarove. Update this one first.
+js-settings-import-confirm = Replace the settings of this device and of automation with the ones in this file?
+js-settings-import-replace = Replace
+js-settings-import-refused = The automation settings in this file were not accepted, so nothing was changed.
+js-settings-pin-failed = That did not work. Show private categories first, then try again.
+js-settings-pin-remove-confirm = Show private categories without a PIN from now on?
+js-settings-pin-remove = Remove PIN
+js-settings-back = Back to Settings

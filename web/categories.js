@@ -6,7 +6,7 @@ document.getElementById("new-category")?.addEventListener("submit", async (e) =>
     await category({ op: "create", name: e.target.elements.name.value });
     location.reload();
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-lists-failed"));
   }
 });
 
@@ -16,7 +16,7 @@ actions.move = async (button, row) => {
   return "keep";
 };
 actions.rename = async (button, row) => {
-  const name = (await typed(`New name for ${row.dataset.name}`, row.dataset.name, "Rename"))?.trim();
+  const name = (await typed(tx("js-lists-category-new-name", { name: row.dataset.name }), row.dataset.name, tx("js-lists-category-rename")))?.trim();
   if (!name || name === row.dataset.name) return;
   await category({ op: "rename", id: +row.dataset.id, name });
   location.reload();
@@ -29,7 +29,7 @@ actions.private = async (button, row) => {
   return "keep";
 };
 actions.remove = async (button, row) => {
-  if (!(await sure(`Delete "${row.dataset.name}"? Its titles stay in your library.`, "Delete"))) return;
+  if (!(await sure(tx("js-lists-category-delete-sure", { name: row.dataset.name }), tx("js-lists-category-delete")))) return;
   await category({ op: "delete", id: +row.dataset.id });
   location.reload();
   return "keep";
@@ -42,7 +42,7 @@ document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-pick-icon]");
   if (!opener) return;
   iconRow = opener.closest("[data-id]");
-  document.getElementById("icon-picker-title").textContent = `Icon for ${iconRow.dataset.name}`;
+  document.getElementById("icon-picker-title").textContent = tx("js-lists-category-icon-for", { name: iconRow.dataset.name });
   for (const choice of iconPicker.querySelectorAll("[data-icon]")) {
     choice.setAttribute("aria-pressed", choice.dataset.icon !== "" && choice.dataset.icon === iconRow.dataset.icon);
   }
@@ -56,6 +56,6 @@ iconPicker?.addEventListener("click", async (e) => {
     await category({ op: "icon", id: +iconRow.dataset.id, icon: choice.dataset.icon });
     location.reload();
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-lists-failed"));
   }
 });

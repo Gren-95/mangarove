@@ -1,4 +1,5 @@
-// The server puts `const VERSION = "...";` above this line, so every release installs anew.
+// The server puts `const VERSION = "...";` above this line, so every release installs anew, and
+// `const NEW_CHAPTERS`, the title of a push in the reader's language.
 "use strict";
 const SHELL = `shell-${VERSION}`;
 const PATIENCE = 4000; // ms to wait for the network when a saved copy exists
@@ -96,7 +97,7 @@ self.addEventListener("fetch", (e) => {
 /* ---- notifications (Web Push) ---- */
 // A push carries nothing: what is new comes from Mangarove itself, over this site's connection.
 self.addEventListener("push", (e) => e.waitUntil((async () => {
-  let note = { title: "New chapters", body: "", url: "/updates", count: 0 }; // addresses within Mangarove
+  let note = { title: NEW_CHAPTERS, body: "", url: "/updates", count: 0 }; // addresses within Mangarove
   try {
     const reply = await fetch(at("/api/push/latest"), { cache: "no-store", redirect: "error" });
     if (reply.ok) note = { ...note, ...(await reply.json()) };

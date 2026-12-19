@@ -73,9 +73,11 @@ pub fn made() -> String {
     format!("{}-{}", crate::saving::now_ms(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
 }
 
-/// With the version inside, browsers notice a new release.
+/// With the version inside, browsers notice a new release; with the title of a push, in the
+/// language of the one who opened it.
 pub fn service_worker_js() -> String {
-    format!("const VERSION = \"{}\";\n{SW_JS}", *VERSION)
+    let title = serde_json::Value::from(tr!("common-push-new-chapters"));
+    format!("const VERSION = \"{}\";\nconst NEW_CHAPTERS = {title};\n{SW_JS}", *VERSION)
 }
 
 /// The icon of a category, if it has one Mangarove knows.
@@ -130,7 +132,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
     let settings = &frame.settings;
     html! {
         (DOCTYPE)
-        html lang="en" data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
+        html lang=(crate::i18n::current().code) data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
@@ -155,6 +157,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials";
                 link rel="icon" href="/static/icon.svg";
                 link rel="apple-touch-icon" href="/static/icon-180.png";
+                // Texts for the scripts, in the page's language (web/nav.js reads them).
+                script type="application/json" id="texts" { (maud::Html::from_already_escaped(crate::i18n::texts_json())) }
                 script defer src={ "/static/nav.js?v=" (*VERSION) } {}
                 script defer src={ "/static/offline.js?v=" (*VERSION) } {}
                 @for script in scripts { script defer src={ "/static/" (script) "?v=" (*VERSION) } {} }
@@ -168,8 +172,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 // Only when Mangarove can tell: an open address, and a request that came without a proxy.
                 @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
                     div id="open-warning" role="alert" {
-                        p { b { "Anyone who can reach this address can use Mangarove." } " It has no login of its own: put a proxy that asks for one in front of it. docs/reverse-proxy.md in Mangarove's repository says how." }
-                        button type="button" class=(BUTTON) data-open-ok { "I know" }
+                        p { (tr_html!("common-open-warning", first = html! { b { (tr!("common-open-warning-first")) } })) }
+                        button type="button" class=(BUTTON) data-open-ok { (tr!("common-open-warning-ok")) }
                     }
                 }
                 // The optional connection check (web/offline.js): says once what is missing, and what still works.
@@ -180,8 +184,9 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
 }
 
 /// Address, icon and place of each entry in `settings::PLACES`.
-pub fn place_link(key: &str) -> (&'static str, &'static str, Html, Place) {
-    let (_, label, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
+pub fn place_link(key: &str) -> (String, &'static str, Html, Place) {
+    let (key, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
+    let label = crate::i18n::text_of(&format!("place-{key}"));
     let (icon, place) = match key {
         "browse" => (icon!("compass"), Place::Browse),
         "updates" => (icon!("bell"), Place::Updates),
@@ -209,19 +214,19 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
     let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
     document(title, &[&["app.js"], scripts].concat(), "pb-20 md:pb-0 md:pl-60", frame, html! {
         // web/nav.js moves the focus to the page's main part.
-        a class="skip" href="#main" data-skip { "Skip to content" }
+        a class="skip" href="#main" data-skip { (tr!("common-skip")) }
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
                 span class="text-highlight" { (icon!("book-half")) } "Mangarove"
             }
-            nav aria-label="Main" class="text-sm" {
+            nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                 div class="flex items-center" {
                     a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
-                        (icon!("collection")) span class="flex-1" { "Library" } span class="tabular-nums" { (frame.total) }
+                        (icon!("collection")) span class="flex-1" { (tr!("common-library")) } span class="tabular-nums" { (frame.total) }
                     }
                     @if !frame.tabs.is_empty() {
                         button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
-                            aria-label="Show categories" title="Show or hide the categories" { (icon!("chevron-down")) }
+                            aria-label=(tr!("common-show-categories")) title=(tr!("common-show-categories-title")) { (icon!("chevron-down")) }
                     }
                 }
                 div id="shelves" class="tree" hidden[!tree_open] {
@@ -238,8 +243,8 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                         a class="side-link" href=(path) aria-current=[is_here(*target)] {
                             (icon) span class="flex-1" { (label) }
                             @if *target == Place::Downloads && frame.downloads != (0, 0) {
-                                span class="tabular-nums" title={ (frame.downloads.0) " waiting, " (frame.downloads.1) " failed" } {
-                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (frame.downloads.1) " failed" } }
+                                span class="tabular-nums" title=(tr!("common-downloads-waiting-failed", waiting = frame.downloads.0, failed = frame.downloads.1)) {
+                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (tr!("common-downloads-failed", count = frame.downloads.1)) } }
                                 }
                             }
                         }
@@ -248,28 +253,28 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
             }
             div class="mt-auto pt-6 text-sm" {
                 (privacy_switches(frame))
-                a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) "Settings" }
-                a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
+                a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) (tr!("common-settings")) }
+                a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
             }
         }
         (body)
-        nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
-            (tab(&view.address(), "Library", icon!("collection"), is_here(Place::Library)))
+        nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+            (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library)))
             @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
                 (tab(path, label, icon.clone(), is_here(*target)))
             }
             @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
-            button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } "More" }
+            button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } (tr!("common-more")) }
         }
         // The places that do not fit in the bottom bar.
-        (dialog("more", "More", html! {
-            nav aria-label="More" class="-mx-2" {
+        (dialog("more", &tr!("common-more"), html! {
+            nav aria-label=(tr!("common-more")) class="-mx-2" {
                 @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
                     a class="side-link" href=(path) { (icon) (label) }
                 }
                 (privacy_switches(frame))
-                a class="side-link" href="/settings" { (icon!("gear")) "Settings" }
-                a class="side-link" href="/settings#about" { (icon!("info-circle")) "About" }
+                a class="side-link" href="/settings" { (icon!("gear")) (tr!("common-settings")) }
+                a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
             }
         }))
         @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
@@ -282,21 +287,21 @@ fn privacy_switches(frame: &Frame) -> Html {
     html! {
         @if frame.privacy.exists() {
             @if frame.privacy.is_shown {
-                button class=(item) data-privacy="hide" title="Put private categories out of sight again" { (icon!("eye-slash")) "Hide private" }
+                button class=(item) data-privacy="hide" title=(tr!("common-hide-private-title")) { (icon!("eye-slash")) (tr!("common-hide-private")) }
             } @else {
-                button class=(item) data-open="show-private" title="Show private categories" { (icon!("eye")) "Show private" }
+                button class=(item) data-open="show-private" title=(tr!("common-show-private-title")) { (icon!("eye")) (tr!("common-show-private")) }
             }
         }
         // Only when blurring is set to be done by hand (Settings, Blur covers).
-        button class=(item) data-blur-switch aria-pressed=(frame.settings.blur_now) hidden[frame.settings.get("blur") != "manual"] title="Blur every cover, or show them again" {
-            span class="blur-mark" { (icon!("eye-slash")) } "Blur covers"
+        button class=(item) data-blur-switch aria-pressed=(frame.settings.blur_now) hidden[frame.settings.get("blur") != "manual"] title=(tr!("common-blur-switch-title")) {
+            span class="blur-mark" { (icon!("eye-slash")) } (tr!("common-blur-switch"))
         }
     }
 }
 
 /// Shows private categories again, with the PIN when one is set.
 fn show_private_dialog(frame: &Frame) -> Html {
-    dialog("show-private", "Show private", html! {
+    dialog("show-private", &tr!("common-show-private"), html! {
         form id="show-private-form" {
             @if frame.privacy.has_pin {
                 label class="grid gap-1 text-sm" {
@@ -305,17 +310,17 @@ fn show_private_dialog(frame: &Frame) -> Html {
                 }
             }
             fieldset class="mt-4" {
-                legend class="mb-2 text-sm font-semibold" { "For" }
+                legend class="mb-2 text-sm font-semibold" { (tr!("common-show-private-for")) }
                 div class="choices" {
                     @for (i, minutes) in crate::privacy::DURATIONS.iter().enumerate() {
-                        label { input type="radio" name="minutes" value=(minutes) checked[i == 0]; span { @match minutes { 0 => "This visit", m => { (m) " minutes" } } } }
+                        label { input type="radio" name="minutes" value=(minutes) checked[i == 0]; span { @match minutes { 0 => (tr!("common-show-private-visit")), m => (tr!("common-minutes", count = *m)) } } }
                     }
                 }
             }
             p id="show-private-error" role="alert" hidden class="mt-3 text-sm text-highlight" {}
             div class="mt-5 flex justify-end gap-2" {
-                button type="button" class=(BUTTON) data-close { "Cancel" }
-                button class=(PRIMARY) { (icon!("eye")) "Show" }
+                button type="button" class=(BUTTON) data-close { (tr!("common-cancel")) }
+                button class=(PRIMARY) { (icon!("eye")) (tr!("common-show")) }
             }
         }
     })
@@ -336,7 +341,7 @@ pub fn dialog(id: &str, title: &str, body: Html) -> Html {
         dialog id=(id) aria-labelledby={ (id) "-title" } {
             div class="flex items-center justify-between pl-5 pr-2 pt-2" {
                 h2 id={ (id) "-title" } class="text-lg font-bold" { (title) }
-                button class=(BUTTON) data-close aria-label="Close" { (icon!("x-lg")) }
+                button class=(BUTTON) data-close aria-label=(tr!("common-close")) { (icon!("x-lg")) }
             }
             div class="px-5 pb-5" { (body) }
         }
@@ -352,8 +357,8 @@ fn ask_dialog() -> Html {
                 p id="ask-text" class="whitespace-pre-line" {}
                 input id="ask-field" hidden aria-labelledby="ask-text" autocomplete="off" class={ (FIELD) " mt-3 w-full" };
                 div class="mt-5 flex flex-wrap justify-end gap-2" {
-                    button id="ask-no" type="button" class={ (BUTTON) " border border-line" } data-close { "Cancel" }
-                    button id="ask-yes" value="yes" class=(PRIMARY) { "OK" }
+                    button id="ask-no" type="button" class={ (BUTTON) " border border-line" } data-close { (tr!("common-cancel")) }
+                    button id="ask-yes" value="yes" class=(PRIMARY) { (tr!("common-ok")) }
                 }
             }
         }
@@ -362,13 +367,13 @@ fn ask_dialog() -> Html {
 
 /// A title from a private category, while those are out of sight. Says nothing about the title.
 pub fn out_of_sight(frame: &Frame) -> Html {
-    layout("Out of sight", Place::Manga, frame, &crate::library::View::default(), &[], html! {
+    layout(&tr!("common-out-of-sight"), Place::Manga, frame, &crate::library::View::default(), &[], html! {
         main class="max-w-xl px-3 pt-6 sm:px-6" {
-            h1 class="text-xl font-bold" { "Out of sight" }
-            p class="mt-2 text-muted" { "This is in a private category. Show private categories to open it." }
+            h1 class="text-xl font-bold" { (tr!("common-out-of-sight")) }
+            p class="mt-2 text-muted" { (tr!("common-out-of-sight-text")) }
             div class="mt-4 flex gap-2" {
-                button class=(PRIMARY) data-open="show-private" { (icon!("eye")) "Show private" }
-                a class=(BUTTON) href=(frame.settings.library.address()) { (icon!("collection")) "Go to library" }
+                button class=(PRIMARY) data-open="show-private" { (icon!("eye")) (tr!("common-show-private")) }
+                a class=(BUTTON) href=(frame.settings.library.address()) { (icon!("collection")) (tr!("common-go-to-library")) }
             }
         }
     })
@@ -382,50 +387,42 @@ pub fn setting_icon(key: &str) -> Html {
         "ahead" => icon!("skip-forward"), "bars" => icon!("window"), "covers" => icon!("grid"), "chapters" => icon!("sort-down"),
         "speed" => icon!("speedometer2"), "autostop" => icon!("stopwatch"), "check" => icon!("wifi"), "blur" => icon!("eye-slash"),
         "labels" => icon!("type"), "progress" => icon!("align-bottom"), "brightness" => icon!("brightness-high"), "warm" => icon!("thermometer-sun"),
-        "trim" => icon!("crop"), "awake" => icon!("display"), "letters" => icon!("keyboard"),
+        "trim" => icon!("crop"), "awake" => icon!("display"), "letters" => icon!("keyboard"), "lang" => icon!("globe"),
         _ => icon!("sliders"),
     }
 }
 
 /// The reader's settings in groups, each in a box of its own, folded until opened; a folded box
 /// says what is chosen in it. Settings that do not apply to the reading mode are hidden by
-/// web/tailwind.css (`data-setting`, `data-group`).
-const READER_GROUPS: [(&str, &str, &[&str]); 5] = [
-    ("pages", "Pages", &["mode", "direction", "width", "gap"]),
-    ("light", "Light", &["brightness", "warm", "readerbg"]),
-    ("images", "Image quality and loading", &["quality", "trim", "ahead"]),
-    ("scroll", "Scrolling by itself", &["speed", "autostop"]),
-    ("screen", "Screen and keys", &["bars", "progress", "awake", "letters"]),
+/// web/tailwind.css (`data-setting`, `data-group`). The page names each `group-<key>`
+/// (locales/en/settings.ftl).
+const READER_GROUPS: [(&str, &[&str]); 5] = [
+    ("pages", &["mode", "direction", "width", "gap"]),
+    ("light", &["brightness", "warm", "readerbg"]),
+    ("images", &["quality", "trim", "ahead"]),
+    ("scroll", &["speed", "autostop"]),
+    ("screen", &["bars", "progress", "awake", "letters"]),
 ];
 
 /// A choice as a folded box names it: "Normal width", "No gap", "Full brightness".
-fn summary_part(key: &str, value: &str, label: &str) -> String {
-    let lower = label.to_lowercase();
-    match (key, value) {
-        ("width", _) => format!("{label} width"),
-        ("gap", "none") => "No gap".into(),
-        ("gap", _) => format!("{label} gap"),
-        ("brightness", "100") => "Full brightness".into(),
-        ("brightness", _) => format!("{label} brightness"),
-        ("warm", "off") => "No warm filter".into(),
-        ("warm", _) => format!("{label} warm filter"),
-        ("readerbg", _) => format!("{label} background"),
-        ("quality", _) => format!("{label} quality"),
-        ("trim", "on") => "Borders cut off".into(),
-        ("trim", _) => "Borders kept".into(),
-        ("ahead", _) => format!("Next chapter {}", if value == "early" { "early" } else { "near the end" }),
-        ("speed", _) => format!("{label} screens a minute"),
-        ("autostop", "chapter") => "Stops at the end".into(),
-        ("autostop", _) => "Goes on at the end".into(),
-        ("bars", "keep") => "Bars always shown".into(),
-        ("bars", _) => "Bars hide while scrolling".into(),
-        ("progress", "on") => "Progress bar".into(),
-        ("progress", _) => "No progress bar".into(),
-        ("awake", "on") => "Screen stays on".into(),
-        ("awake", _) => "Screen may sleep".into(),
-        ("letters", "on") => "Letter keys on".into(),
-        ("letters", _) => "Letter keys off".into(),
-        _ => if lower.is_empty() { String::new() } else { label.to_string() },
+fn summary_part(setting: &settings::Setting, value: &str) -> String {
+    let number = value.parse::<f64>().unwrap_or(0.0);
+    match setting.key {
+        "width" => tr!("settings-summary-width", value = value),
+        "gap" => tr!("settings-summary-gap", value = value),
+        "brightness" => tr!("settings-summary-brightness", value = number),
+        "warm" => tr!("settings-summary-warm", value = value),
+        "readerbg" => tr!("settings-summary-readerbg", value = value),
+        "quality" => tr!("settings-summary-quality", value = value),
+        "trim" => tr!("settings-summary-trim", value = value),
+        "ahead" => tr!("settings-summary-ahead", value = value),
+        "speed" => tr!("settings-summary-speed", count = number),
+        "autostop" => tr!("settings-summary-autostop", value = value),
+        "bars" => tr!("settings-summary-bars", value = value),
+        "progress" => tr!("settings-summary-progress", value = value),
+        "awake" => tr!("settings-summary-awake", value = value),
+        "letters" => tr!("settings-summary-letters", value = value),
+        _ => setting.option_label(value),
     }
 }
 
@@ -435,7 +432,7 @@ fn group_summary(chosen: &settings::Settings, keys: &[&str]) -> String {
     keys.iter()
         .filter(|key| !(**key == "direction" && is_strip) && !(**key == "gap" && !is_strip))
         .filter_map(|key| settings::ALL.iter().find(|s| s.key == *key))
-        .filter_map(|setting| setting.options.iter().find(|(value, _)| *value == chosen.get(setting.key)).map(|(value, label)| summary_part(setting.key, value, label)))
+        .filter_map(|setting| setting.options.iter().find(|(value, _)| *value == chosen.get(setting.key)).map(|(value, _)| summary_part(setting, value)))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -453,11 +450,11 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let start = chosen.start.value();
     let field = |setting: &settings::Setting| html! {
         fieldset class="mt-4" data-setting=(setting.key) {
-            legend class="setting-legend" { (setting_icon(setting.key)) (setting.label) }
+            legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
             div class="choices" {
-                @for (value, label) in setting.options {
+                @for (value, _) in setting.options {
                     label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
-                        data-summary=(summary_part(setting.key, value, label)); span { (label) } }
+                        data-summary=(summary_part(setting, value)); span { (setting.option_label(value)) } }
                 }
             }
         }
@@ -466,7 +463,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
         @if !reader {
             @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
         } @else {
-            @for (key, title, keys) in READER_GROUPS {
+            @for (key, keys) in READER_GROUPS {
                 @let body = html! {
                     @for setting in keys.iter().filter_map(|k| settings::ALL.iter().find(|s| s.key == *k)) { (field(setting)) }
                     // In the reader, how the pages of this title look can be kept for it alone.
@@ -474,7 +471,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                         label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
                             input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
                                 data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
-                            span { "Keep these for this title only" }
+                            span { (tr!("settings-own-layout")) }
                         }
                     }
                 };
@@ -482,7 +479,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                     summary {
                         (group_icon(key))
                         span class="min-w-0 flex-1" {
-                            span class="block" { (title) }
+                            span class="block" { (crate::i18n::text_of(&format!("group-{key}"))) }
                             span class="group-summary block truncate text-xs font-normal text-muted" { (group_summary(chosen, keys)) }
                         }
                         (icon!("chevron-down"))
@@ -496,17 +493,17 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
         form id="settings-form" {
             @if !reader_only {
                 details id="device" class="settings-section" {
-                    (section_head(icon!("phone"), "This device"))
-                    p class="text-sm text-muted" { "Kept on this device only, in its cookies." }
+                    (section_head(icon!("phone"), &tr!("settings-section-device")))
+                    p class="text-sm text-muted" { (tr!("settings-device-note")) }
                     fieldset class="mt-5" {
-                        legend class="setting-legend" { (icon!("house")) "Open the app on" }
-                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" aria-label="Open the app on" {
-                            option value="library" selected[chosen.start == Start::Library] { "Library, as last left" }
+                        legend class="setting-legend" { (icon!("house")) (tr!("settings-start")) }
+                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" aria-label=(tr!("settings-start")) {
+                            option value="library" selected[chosen.start == Start::Library] { (tr!("settings-start-library")) }
                             @for (_, shelf) in &frame.tabs {
-                                option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { "Library: " (shelf.name) }
+                                option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { (tr!("settings-start-category", name = &shelf.name)) }
                             }
                             @if let Start::Category(id) = chosen.start {
-                                @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { "A category" } }
+                                @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { (tr!("settings-start-a-category")) } }
                             }
                             @for key in settings::START_PLACES {
                                 option value=(key) selected[start == key] { (place_link(key).0) }
@@ -520,8 +517,8 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                 section id="reader" { (choices(true)) }
             } @else {
                 details id="reader" class="settings-section" {
-                    (section_head(icon!("book"), "Reader"))
-                    p class="text-sm text-muted" { "Also on this device only." }
+                    (section_head(icon!("book"), &tr!("settings-section-reader")))
+                    p class="text-sm text-muted" { (tr!("settings-reader-note")) }
                     (choices(true))
                 }
             }
@@ -537,17 +534,17 @@ pub fn section_head(symbol: Html, title: &str) -> Html {
 
 /// The reader's short settings, so changing one does not leave the chapter.
 pub fn reader_settings_dialog(frame: &Frame) -> Html {
-    dialog("settings", "Reader settings", html! {
+    dialog("settings", &tr!("settings-reader-dialog"), html! {
         // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
         div id="reader-actions" class="-ml-3 mb-4 grid justify-items-start" {}
-        p class="text-sm text-muted" { "Saved on this device." }
+        p class="text-sm text-muted" { (tr!("settings-reader-dialog-note")) }
         (device_settings(frame, true))
         // web/reader.js points it at the chapter being read.
-        a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) "Open this chapter on the source's site" }
-        button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) "Keyboard shortcuts" }
+        a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("settings-reader-at-source")) }
+        button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) (tr!("settings-reader-keys")) }
         div class="mt-6 flex items-center justify-between" {
-            a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) "All settings" }
-            button class=(PRIMARY) data-close { (icon!("check2")) "Done" }
+            a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) (tr!("settings-reader-all")) }
+            button class=(PRIMARY) data-close { (icon!("check2")) (tr!("common-done")) }
         }
     })
 }
@@ -555,7 +552,7 @@ pub fn reader_settings_dialog(frame: &Frame) -> Html {
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
 pub fn menu_editor(settings: &Settings) -> Html {
     html! {
-        p class="text-sm text-muted" { "Order the places in the menu, and hide the ones you do not use. On phones the first three are in the bottom bar." }
+        p class="text-sm text-muted" { (tr!("settings-menu-note")) }
         ol id="sidebar-order" class="mt-4" {
             @for (key, is_shown) in &settings.sidebar {
                 @let (label, _, icon, _) = place_link(key);
@@ -564,14 +561,14 @@ pub fn menu_editor(settings: &Settings) -> Html {
                         input type="checkbox" class="size-5 accent-brand" autocomplete="off" checked[*is_shown];
                         span class="text-muted" { (icon) } (label)
                     }
-                    button type="button" class=(BUTTON) data-step="-1" aria-label={ "Move " (label) " up" } { (icon!("arrow-up")) }
-                    button type="button" class=(BUTTON) data-step="1" aria-label={ "Move " (label) " down" } { (icon!("arrow-down")) }
+                    button type="button" class=(BUTTON) data-step="-1" aria-label=(tr!("settings-menu-up", place = &label)) { (icon!("arrow-up")) }
+                    button type="button" class=(BUTTON) data-step="1" aria-label=(tr!("settings-menu-down", place = &label)) { (icon!("arrow-down")) }
                 }
             }
         }
         div class="mt-6 flex items-center justify-between" {
-            button type="button" class={ (BUTTON) " -ml-3" } id="sidebar-reset" { "Reset" }
-            button type="button" class=(PRIMARY) id="sidebar-save" { "Save" }
+            button type="button" class={ (BUTTON) " -ml-3" } id="sidebar-reset" { (tr!("settings-menu-reset")) }
+            button type="button" class=(PRIMARY) id="sidebar-save" { (tr!("settings-menu-save")) }
         }
     }
 }
@@ -580,81 +577,83 @@ pub const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
 
 pub const DONATE: &str = "https://paypal.me/gren9559";
 
-pub const SHORTCUTS: [(&str, &str); 6] = [
-    ("/", "Search the library"),
-    ("n or →", "Next chapter"),
-    ("p or ←", "Previous chapter"),
-    ("s", "Scroll by itself, or stop"),
-    ("- and +", "Slower and faster while it scrolls"),
-    ("Esc", "Leave the reader"),
-];
+/// The keys About lists, each with what it does.
+fn shortcuts() -> [(Html, String); 6] {
+    let one = |key: &str| html! { kbd { (key_cap(key)) } };
+    let either = |first: &str, second: &str| tr_html!("common-key-either", first = one(first), second = one(second));
+    [
+        (one("/"), tr!("common-shortcut-search")),
+        (either("n", "→"), tr!("common-shortcut-next")),
+        (either("p", "←"), tr!("common-shortcut-previous")),
+        (one("s"), tr!("common-shortcut-scroll")),
+        (one(&tr!("common-key-minus-and-plus")), tr!("common-shortcut-speed")),
+        (one(&tr!("common-key-esc")), tr!("common-shortcut-leave")),
+    ]
+}
 
 pub fn about(facts: Html) -> Html {
     let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-highlight" href=(href) target="_blank" rel="noopener" { (label) } };
     html! {
-        p class="text-sm text-muted" { "A fast web reader for your Suwayomi library." }
+        p class="text-sm text-muted" { (tr!("common-about-text")) }
         dl id="about-facts" class="facts" { (facts) }
-        h3 class="mt-5 text-sm font-semibold" { "Keyboard" }
+        h3 class="mt-5 text-sm font-semibold" { (tr!("common-about-keyboard")) }
         dl class="facts" {
-            @for (keys, action) in SHORTCUTS {
+            @for (keys, action) in shortcuts() {
                 dt { (action) }
-                dd { @for (i, key) in keys.split(" or ").enumerate() { @if i > 0 { " or " } kbd { (key_cap(key)) } } }
+                dd { (keys) }
             }
         }
         (letters_off_note())
         p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
-            (link(REPOSITORY.into(), "Source code"))
-            (link(format!("{REPOSITORY}/issues"), "Report a problem"))
-            (link(DONATE.into(), "Support Mangarove"))
+            (link(REPOSITORY.into(), &tr!("common-about-source")))
+            (link(format!("{REPOSITORY}/issues"), &tr!("common-about-report")))
+            (link(DONATE.into(), &tr!("common-about-donate")))
         }
-        p class="mt-2 text-xs text-muted" { "Free software under the GPL-3.0 license." }
+        p class="mt-2 text-xs text-muted" { (tr!("common-about-license")) }
     }
 }
 
 pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
     html! {
         dt { "Mangarove" } dd { (env!("CARGO_PKG_VERSION")) }
-        dt { "Suwayomi" } dd { (server.unwrap_or("Not answering")) }
+        dt { "Suwayomi" } dd { (server.map_or_else(|| tr!("common-about-not-answering"), str::to_string)) }
         @if let Some(version) = server.filter(|v| !crate::suwayomi::is_tested(v)) {
             dd class="col-span-2 text-left text-highlight" {
-                "Mangarove was tested with Suwayomi builds " (crate::suwayomi::TESTED.0) " to " (crate::suwayomi::TESTED.1)
-                ", not " (version) ". Most things should work; if something fails, please report it."
+                (tr!("common-about-untested", oldest = crate::suwayomi::TESTED.0.to_string(), newest = crate::suwayomi::TESTED.1.to_string(), version = version))
             }
         }
         @let missing = crate::suwayomi::NOT_UNDERSTOOD.lock().unwrap().clone();
         @if !missing.is_empty() {
-            dd class="col-span-2 text-left text-highlight" { "Suwayomi did not understand: " (missing.join(", ")) ". Its API changed; please report it." }
+            dd class="col-span-2 text-left text-highlight" { (tr!("common-about-not-understood", fields = missing.join(", "))) }
         }
-        dt { "Library" } dd { (frame.total) @if frame.total == 1 { " title" } @else { " titles" } }
+        dt { (tr!("common-library")) } dd { (tr!("common-titles", count = frame.total)) }
     }
 }
 
 pub fn failure(cause: &str) -> Html {
     use crate::failure::Why;
     let why = Why::of(cause);
-    let title = match why { Why::SuwayomiLogin => why.title(), Why::SuwayomiDown => "Mangarove cannot reach Suwayomi", _ => "This page did not load" };
-    document(title, &["app.js"], "", &Frame::default(), html! {
+    let title = match why { Why::SuwayomiLogin => why.title().to_string(), Why::SuwayomiDown => tr!("common-failure-unreachable"), _ => tr!("common-failure-title") };
+    document(&title, &["app.js"], "", &Frame::default(), html! {
         main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
             h1 class="text-2xl font-bold" { (title) }
             @match why {
                 Why::SuwayomiLogin => { p class="text-muted" { (why.advice()) } }
                 Why::SuwayomiDown => {
                     p class="text-muted" {
-                        "Mangarove reads everything through Suwayomi, and asked it at "
-                        code class="break-all text-fg" { (crate::app::suwayomi_address_shown()) }
-                        " without an answer. Usually:"
+                        (tr_html!("common-failure-down", address = html! { code class="break-all text-fg" { (crate::app::suwayomi_address_shown()) } }))
                     }
                     ul class="list-disc space-y-1 pl-5 text-sm text-muted" {
-                        li { "Suwayomi is not running, or still starting: that can take a minute." }
-                        li { "SUWAYOMI_URL points somewhere else. Inside a container, localhost is the container itself: use the name or address of Suwayomi's." }
-                        li { "Suwayomi asks for a login: set SUWAYOMI_AUTH, SUWAYOMI_USER and SUWAYOMI_PASSWORD." }
+                        li { (tr!("common-failure-down-starting")) }
+                        li { (tr!("common-failure-down-address")) }
+                        li { (tr!("common-failure-down-login")) }
                     }
                 }
-                _ => { p class="text-muted" { "Suwayomi or the manga source did not answer. The chapter may also have been removed at its source." } }
+                _ => { p class="text-muted" { (tr!("common-failure-text")) } }
             }
             div class="flex gap-2" {
-                button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) "Try again" }
-                a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) "Go to library" }
+                button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) (tr!("common-try-again")) }
+                a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("common-go-to-library")) }
             }
         }
     })
@@ -680,15 +679,15 @@ pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {
 /// A key as it is drawn in the lists of keys: arrows as symbols, with their name for screen readers.
 /// Shown with the keys while keys of one letter or sign are switched off.
 pub fn letters_off_note() -> Html {
-    html! { p class="letters-off-note mt-3 text-sm text-muted" { "Keys with one letter or sign are off in the settings. The arrows, Space, Page Up, Page Down and Esc still work." } }
+    html! { p class="letters-off-note mt-3 text-sm text-muted" { (tr!("common-letters-off")) } }
 }
 
 pub fn key_cap(key: &str) -> Html {
     let arrow = match key {
-        "→" => Some((icon!("arrow-right"), "Right arrow")),
-        "←" => Some((icon!("arrow-left"), "Left arrow")),
-        "↓" => Some((icon!("arrow-down"), "Down arrow")),
-        "↑" => Some((icon!("arrow-up"), "Up arrow")),
+        "→" => Some((icon!("arrow-right"), tr!("common-key-right"))),
+        "←" => Some((icon!("arrow-left"), tr!("common-key-left"))),
+        "↓" => Some((icon!("arrow-down"), tr!("common-key-down"))),
+        "↑" => Some((icon!("arrow-up"), tr!("common-key-up"))),
         _ => None,
     };
     match arrow {
@@ -703,7 +702,7 @@ pub fn key_cap(key: &str) -> Html {
 pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Html {
     html! {
         select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-brand! text-fg!" } } data-go aria-label=(label) autocomplete="off" {
-            option value=(address("")) { (label) ": any" }
+            option value=(address("")) { (tr!("common-menu-any", menu = label)) }
             // Another filter can rule the chosen value out; still show what is chosen.
             @if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) { option value=(address(chosen)) selected { (chosen) } }
             @for (value, count) in values { option value=(address(value)) selected[*value == chosen] { (value) " (" (count) ")" } }
@@ -714,26 +713,25 @@ pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl F
 /// A dot for how a source answered when it was last asked, with the details as its tooltip.
 pub fn source_dot(status: &crate::status::Status) -> Html {
     use crate::status::Health;
-    let (class, word) = match status.health {
-        Health::Unknown => ("dot-unknown", "Not checked yet"),
-        Health::Answering => ("dot-answering", "Answers"),
-        Health::Slow => ("dot-slow", "Answers slowly"),
-        Health::Unsure => ("dot-slow", "Did not answer once"),
-        Health::Failing => ("dot-failing", "Does not answer"),
+    let (class, mut details) = match status.health {
+        Health::Unknown => ("dot-unknown", tr!("common-dot-unknown")),
+        Health::Answering => ("dot-answering", tr!("common-dot-answering")),
+        Health::Slow => ("dot-slow", tr!("common-dot-slow")),
+        Health::Unsure => ("dot-slow", tr!("common-dot-unsure")),
+        Health::Failing => ("dot-failing", tr!("common-dot-failing")),
     };
-    let mut details = word.to_string();
     if let Some(took) = status.took {
-        details += &format!(", in {:.1} s", took.as_secs_f64());
+        details = tr!("common-dot-took", state = details, seconds = format!("{:.1}", took.as_secs_f64()));
     }
     if let Some(error) = &status.error {
-        details += &format!(": {}", error.chars().take(160).collect::<String>());
+        details = tr!("common-dot-error", state = details, error = error.chars().take(160).collect::<String>());
     }
     if let Some(at) = status.checked.and_then(|s| jiff::Timestamp::from_second(s).ok()) {
-        details += &format!(". Checked {}", at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M"));
+        details = tr!("common-dot-checked", state = details, date = crate::i18n::date_at("day-mon-time", at));
     }
     html! { span class={ "dot " (class) } role="img" aria-label=(details) title=(details) {} }
 }
 
 pub fn obi(unread: i64) -> Html {
-    html! { @if unread > 0 { span class="obi" { b { (unread) } " unread" } } }
+    html! { @if unread > 0 { span class="obi" { (tr_html!("common-unread", count = html! { b { (unread) } }; number = unread)) } } }
 }

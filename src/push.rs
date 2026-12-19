@@ -53,7 +53,7 @@ pub struct Note {
 
 impl Default for Note {
     fn default() -> Self {
-        Note { title: "New chapters".into(), body: String::new(), url: "/updates".into(), count: 0 }
+        Note { title: tr!("message-push-new-chapters"), body: String::new(), url: "/updates".into(), count: 0 }
     }
 }
 
@@ -116,7 +116,7 @@ impl Push {
     /// Adds a device, or names it again when it is known.
     pub fn add(&self, endpoint: &str, name: &str, now: i64) -> Res<()> {
         if !self.is_allowed(endpoint) || endpoint.len() > 1000 {
-            return Err("This browser's push service is not one Mangarove knows".into());
+            return Err(tr!("automation-push-unknown"));
         }
         let mut devices = self.devices.lock().unwrap();
         devices.retain(|d| d.endpoint != endpoint);
@@ -191,7 +191,7 @@ impl Push {
 pub fn note(titles: &[Vec<Update>], unnamed: &HashSet<i64>) -> Note {
     let count: usize = titles.iter().map(Vec::len).sum();
     let named: Vec<&Vec<Update>> = titles.iter().filter(|t| !unnamed.contains(&t[0].manga.id)).collect();
-    let chapters = |n: usize| if n == 1 { "1 new chapter".to_string() } else { format!("{n} new chapters") };
+    let chapters = |n: usize| tr!("message-new-chapters-count", count = n);
     match (titles, named.as_slice()) {
         ([one], [_]) => Note {
             title: one[0].manga.title.clone(),
@@ -203,12 +203,12 @@ pub fn note(titles: &[Vec<Update>], unnamed: &HashSet<i64>) -> Note {
             let mut names: Vec<&str> = named.iter().take(3).map(|t| t[0].manga.title.as_str()).collect();
             let rest = titles.len() - names.len();
             let body = match (names.len(), rest) {
-                (0, _) => "In private categories".to_string(),
+                (0, _) => tr!("message-push-private"),
                 (_, 0) => {
                     let last = names.pop().unwrap_or_default();
-                    if names.is_empty() { last.to_string() } else { format!("{} and {last}", names.join(", ")) }
+                    if names.is_empty() { last.to_string() } else { tr!("message-push-and", titles = names.join(", "), last = last) }
                 }
-                (_, rest) => format!("{} and {rest} more", names.join(", ")),
+                (_, rest) => tr!("message-push-and-more", titles = names.join(", "), count = rest),
             };
             Note { title: chapters(count), body, url: "/updates".into(), count }
         }
@@ -217,12 +217,13 @@ pub fn note(titles: &[Vec<Update>], unnamed: &HashSet<i64>) -> Note {
 
 /// The browser and system of a device, from what it calls itself.
 pub fn device_name(agent: &str) -> String {
-    let browser = if agent.contains("Edg/") { "Edge" } else if agent.contains("Firefox/") || agent.contains("FxiOS") { "Firefox" }
-        else if agent.contains("Chrome/") || agent.contains("CriOS") { "Chrome" } else if agent.contains("Safari/") { "Safari" } else { "A browser" };
-    let system = if agent.contains("iPhone") { "iPhone" } else if agent.contains("iPad") { "iPad" } else if agent.contains("Android") { "Android" }
-        else if agent.contains("Windows") { "Windows" } else if agent.contains("Mac OS") { "Mac" } else if agent.contains("CrOS") { "ChromeOS" }
-        else if agent.contains("Linux") { "Linux" } else { "" };
-    if system.is_empty() { browser.into() } else { format!("{browser} on {system}") }
+    let browser = if agent.contains("Edg/") { "Edge" } else if agent.contains("Firefox/") || agent.contains("FxiOS") { "Firefox" } // not text
+        else if agent.contains("Chrome/") || agent.contains("CriOS") { "Chrome" } else if agent.contains("Safari/") { "Safari" } else { "" }; // not text
+    let system = if agent.contains("iPhone") { "iPhone" } else if agent.contains("iPad") { "iPad" } else if agent.contains("Android") { "Android" } // not text
+        else if agent.contains("Windows") { "Windows" } else if agent.contains("Mac OS") { "Mac" } else if agent.contains("CrOS") { "ChromeOS" } // not text
+        else if agent.contains("Linux") { "Linux" } else { "" }; // not text
+    let browser = if browser.is_empty() { tr!("automation-push-device-unknown") } else { browser.to_string() };
+    if system.is_empty() { browser } else { tr!("automation-push-device", browser = browser, system = system) }
 }
 
 /// Base64 for addresses, without padding (RFC 4648, section 5).

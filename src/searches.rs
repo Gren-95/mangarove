@@ -43,7 +43,7 @@ pub async fn edit<T>(api: &Suwayomi, change: impl FnOnce(&mut Vec<Saved>) -> Res
 pub fn add(all: &mut Vec<Saved>, mut search: Saved) -> Result<u64, String> {
     search.name = search.name.trim().chars().take(LONGEST_NAME).collect();
     if search.name.is_empty() {
-        return Err("A saved search needs a name".into());
+        return Err(tr!("other-search-needs-name"));
     }
     if let Some(same) = all.iter_mut().find(|s| s.source == search.source && s.name == search.name) {
         search.id = same.id;
@@ -51,7 +51,7 @@ pub fn add(all: &mut Vec<Saved>, mut search: Saved) -> Result<u64, String> {
         return Ok(same.id);
     }
     if all.len() >= MOST {
-        return Err(format!("At most {MOST} searches can be saved"));
+        return Err(tr!("other-searches-at-most", most = MOST));
     }
     search.id = all.iter().map(|s| s.id).max().unwrap_or(0) + 1;
     let id = search.id;

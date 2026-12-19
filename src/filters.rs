@@ -172,9 +172,9 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Html {
         }
         FilterKind::Sort { values, default } => {
             let key = |index: usize, up: bool| format!("{index}-{}", if up { "up" } else { "down" });
-            let options = values.iter().enumerate().flat_map(|(i, v)| [(key(i, false), format!("{v}, descending")), (key(i, true), format!("{v}, ascending"))]);
+            let options = values.iter().enumerate().flat_map(|(i, v)| [(key(i, false), tr!("common-filter-descending", name = v)), (key(i, true), tr!("common-filter-ascending", name = v))]);
             let start = default.as_ref().map(|d| key(d.index, d.ascending));
-            let none = start.is_none().then(|| (String::new(), "Default".to_string()));
+            let none = start.is_none().then(|| (String::new(), tr!("common-filter-default")));
             pick(none.into_iter().chain(options).collect(), value(start.unwrap_or_default()))
         }
         FilterKind::Text { default } => {

@@ -29,7 +29,7 @@ document.addEventListener("click", async (e) => {
   try {
     if ((await actions[name](button, button.closest("[data-id]"))) === "keep") return;
   } catch {
-    await notice("That did not work. Please try again.");
+    await notice(tx("js-common-failed"));
   }
   button.disabled = false;
   if (hadFocus && focusLost()) button.focus();
@@ -51,7 +51,7 @@ document.addEventListener("change", async ({ target }) => {
   try {
     await send(at("/api/categories/include"), { id: +target.dataset.category, what: target.dataset.include, value: target.value });
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-common-failed"));
   }
   target.disabled = false;
 });
@@ -80,7 +80,9 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
     box.replaceChildren();
     const head = document.createElement("div");
     head.className = "flex items-center justify-between pl-3 text-xs text-muted";
-    head.innerHTML = '<span>Recent searches</span><button type="button" class="min-h-9 px-3 hover:text-fg" data-recent-clear>Clear</button>';
+    head.innerHTML = '<span></span><button type="button" class="min-h-9 px-3 hover:text-fg" data-recent-clear></button>';
+    head.firstChild.textContent = tx("js-common-recent");
+    head.lastChild.textContent = tx("js-common-recent-clear");
     box.append(head);
     for (const text of list) {
       const row = document.createElement("div");
@@ -91,7 +93,7 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
       // The cross of the site's icons (x-lg), drawn here as the list is made by script.
       drop.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z"/></svg>';
       drop.dataset.recentDrop = text;
-      drop.setAttribute("aria-label", `Remove ${text} from recent searches`);
+      drop.setAttribute("aria-label", tx("js-common-recent-remove", { search: text }));
       row.append(use, drop);
       box.append(row);
     }

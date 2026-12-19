@@ -73,8 +73,10 @@ pub async fn change_webhooks(State(app): Shared, headers: HeaderMap, Json(change
         WebhookChange::Remove { id } => app.webhooks.remove(&id),
         WebhookChange::On { id } => app.webhooks.turn_on(&id),
         WebhookChange::Test { id } => {
-            let context = app.webhook_context(app.automation.config().await.private_names).await;
-            app.webhooks.test(&id, &context).await
+            let config = app.automation.config().await;
+            let context = app.webhook_context(config.private_names).await;
+            // Sent out, so in the language of messages.
+            crate::i18n::within(&config.language, app.webhooks.test(&id, &context)).await
         }
     };
     // Says why, so the page can show it: nothing here holds a secret.
@@ -105,7 +107,8 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
     if !is_own_request(&headers) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    outcome(app.automation.send("Mangarove can reach you here. New chapters will be listed in this chat.").await)
+    let language = app.automation.config().await.language;
+    outcome(crate::i18n::within(&language, async { app.automation.send(&tr!("message-telegram-test")).await }).await)
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
@@ -121,24 +124,24 @@ async fn scan_libraries(State(app): Shared, headers: HeaderMap) -> Response {
 /// "3 minutes ago", for when a scan was asked for.
 fn ago(at: i64) -> String {
     match (jiff::Timestamp::now().as_second() - at).max(0) {
-        s if s < 60 => "just now".into(),
-        s if s < 3600 => format!("{} min ago", s / 60),
-        s if s < 86400 => format!("{} h ago", s / 3600),
-        s => format!("{} days ago", s / 86400),
+        s if s < 60 => tr!("automation-ago-now"),
+        s if s < 3600 => tr!("automation-ago-minutes", count = s / 60),
+        s if s < 86400 => tr!("automation-ago-hours", count = s / 3600),
+        s => tr!("automation-ago-days", count = s / 86400),
     }
 }
 
 /// Komga and Kavita, set on the server: whether they are, and how the last scan went.
 fn scanners_part(scanners: &crate::scanners::Scanners, config: &Config) -> Html {
     html! {
-        h2 class="mt-10 border-b border-line pb-2 font-bold" { "Komga and Kavita" }
+        h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-scanners")) }
         div class="mt-4" data-unit {
-            h3 class="setting-legend" { (icon!("arrow-repeat")) "Scan after downloads" }
+            h3 class="setting-legend" { (icon!("arrow-repeat")) (tr!("automation-scan-after")) }
             @if scanners.servers.is_empty() {
                 p class="mt-1 text-sm text-muted" {
-                    "When Komga or Kavita reads Suwayomi's downloads too, Mangarove can ask it to scan as soon as chapters are downloaded or deleted. "
-                    "Set it up on the server: "
-                    a class="underline hover:text-fg" href={ (REPOSITORY) "/blob/main/docs/komga-kavita.md" } target="_blank" rel="noopener noreferrer" { "Komga and Kavita" } "."
+                    (tr_html!("automation-scan-help", link = html! {
+                        a class="underline hover:text-fg" href={ (REPOSITORY) "/blob/main/docs/komga-kavita.md" } target="_blank" rel="noopener noreferrer" { (tr!("automation-scanners")) }
+                    }))
                 }
             } @else {
                 ul id="scanners" class="mt-1 text-sm" {
@@ -148,22 +151,22 @@ fn scanners_part(scanners: &crate::scanners::Scanners, config: &Config) -> Html 
                             @if !server.only.is_empty() { span class="text-muted" { ", " (server.only.join(", ")) } }
                             span class="text-muted" { ": " }
                             @match scanners.last(server) {
-                                None => span class="text-muted" { "scans after the next downloads." },
-                                Some((at, Ok(()))) => span class="text-muted" { "last scan asked for " (ago(at)) "." },
+                                None => span class="text-muted" { (tr!("automation-scan-none")) },
+                                Some((at, Ok(()))) => span class="text-muted" { (tr!("automation-scan-last", ago = ago(at))) },
                                 Some((at, Err(cause))) => span class="text-highlight" role="alert" { (cause) " (" (ago(at)) ")." },
                             }
                         }
                     }
                 }
-                button type="button" class={ (BUTTON) " -ml-3" } id="scan-now" { (icon!("arrow-repeat")) "Scan now" }
+                button type="button" class={ (BUTTON) " -ml-3" } id="scan-now" { (icon!("arrow-repeat")) (tr!("automation-scan-now")) }
             }
         }
         @if !scanners.servers.is_empty() {
             fieldset class="mt-6" {
-                legend class="setting-legend" { (icon!("check2-all")) "Mark chapters read there too" }
+                legend class="setting-legend" { (icon!("check2-all")) (tr!("automation-read-sync")) }
                 div class="choices" {
-                    label { input type="radio" name="read_sync" value="" autocomplete="off" checked[!config.read_sync]; span { "Off" } }
-                    label { input type="radio" name="read_sync" value="1" autocomplete="off" checked[config.read_sync]; span { "On" } }
+                    label { input type="radio" name="read_sync" value="" autocomplete="off" checked[!config.read_sync]; span { (tr!("automation-off")) } }
+                    label { input type="radio" name="read_sync" value="1" autocomplete="off" checked[config.read_sync]; span { (tr!("automation-on")) } }
                 }
                 @if config.read_sync {
                     ul id="read-sync" class="mt-2 text-sm" {
@@ -173,22 +176,18 @@ fn scanners_part(scanners: &crate::scanners::Scanners, config: &Config) -> Html 
                                 span class="font-medium" { (server.kind.name()) }
                                 span class="text-muted" { ": " }
                                 @match scanners.marked(server) {
-                                    None => span class="text-muted" { "nothing sent yet." },
-                                    Some((at, Ok(_))) => span class="text-muted" { "last sent " (ago(at)) "." },
+                                    None => span class="text-muted" { (tr!("automation-read-sync-none")) },
+                                    Some((at, Ok(_))) => span class="text-muted" { (tr!("automation-read-sync-last", ago = ago(at))) },
                                     Some((at, Err(cause))) => span class="text-highlight" role="alert" { (cause) " (" (ago(at)) ")." },
                                 }
                                 @if waiting > 0 {
-                                    span class="text-muted" { " " (waiting) (if waiting == 1 { " chapter waits." } else { " chapters wait." }) }
+                                    span class="text-muted" { " " (tr!("automation-read-sync-waiting", count = waiting)) }
                                 }
                             }
                         }
                     }
                 }
-                details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
-                    "A chapter you read in Mangarove is marked read in Komga and Kavita as well. They are found by their files, so only chapters downloaded as CBZ count. "
-                    "One that a server does not show yet waits for its next scan, a week at most, and nothing is lost while a server is away. "
-                    "Reading in Komga or Kavita does not change Mangarove."
-                } }
+                details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-read-sync-help")) } }
             }
         }
     }
@@ -207,108 +206,94 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
     let heading = "setting-legend";
     html! {
         details id="automation" class="settings-section" {
-            (section_head(icon!("lightning-charge"), "Automation"))
-            p class="text-sm text-muted" { "Kept on the server, for every device: what it does by itself." }
+            (section_head(icon!("lightning-charge"), &tr!("automation-title")))
+            p class="text-sm text-muted" { (tr!("automation-intro")) }
             form id="automation-form" {
-                h2 class="mt-8 border-b border-line pb-2 font-bold" { "Downloads" }
+                h2 class="mt-8 border-b border-line pb-2 font-bold" { (tr!("automation-downloads")) }
                 fieldset class="mt-4" {
-                    legend class=(heading) { (icon!("cloud-download")) "While reading, keep the next chapters downloaded" }
+                    legend class=(heading) { (icon!("cloud-download")) (tr!("automation-ahead")) }
                     div class="choices" {
                         @for count in AHEAD_CHOICES {
-                            (choice("ahead", &count.to_string(), &if count == 0 { "Off".into() } else { count.to_string() }, config.ahead == count))
+                            (choice("ahead", &count.to_string(), &if count == 0 { tr!("automation-off") } else { count.to_string() }, config.ahead == count))
                         }
                     }
-                    p class="mt-2 text-sm text-muted" { "Works for titles in your library." }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-ahead-help")) }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { (icon!("trash3")) "Delete those chapters after reading" }
-                    div class="choices" { (choice("clean", "", "Keep", !config.clean)) (choice("clean", "1", "Delete", config.clean)) }
-                    p class="mt-2 text-sm text-muted" { "Chapters you downloaded yourself or bookmarked are never deleted." }
+                    legend class=(heading) { (icon!("trash3")) (tr!("automation-clean")) }
+                    div class="choices" { (choice("clean", "", &tr!("automation-keep"), !config.clean)) (choice("clean", "1", &tr!("automation-delete"), config.clean)) }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-clean-help")) }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { (icon!("download")) "Download new chapters before telling about them" }
-                    div class="choices" { (choice("download_new", "", "Off", !config.download_new)) (choice("download_new", "1", "On", config.download_new)) }
-                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
-                        "New chapters in the categories chosen under New chapters, or in the whole library. A message waits up to half an hour for them, "
-                        "then says which are not saved. Cleaning up after reading includes them."
-                    } }
+                    legend class=(heading) { (icon!("download")) (tr!("automation-download-new")) }
+                    div class="choices" { (choice("download_new", "", &tr!("automation-off"), !config.download_new)) (choice("download_new", "1", &tr!("automation-on"), config.download_new)) }
+                    details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-download-new-help")) } }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { (icon!("stack")) "New chapters of one title, at most, each check" }
+                    legend class=(heading) { (icon!("stack")) (tr!("automation-new-most")) }
                     div class="choices" {
                         @for most in crate::automation::NEW_MOST_CHOICES {
                             (choice("download_new_most", &most.to_string(), &most.to_string(), config.download_new_most == most))
                         }
                     }
-                    p class="mt-2 text-sm text-muted" { "So a title that was just moved does not download hundreds of chapters." }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-new-most-help")) }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { (icon!("hdd")) "Chapters Mangarove keeps downloaded by itself, at most" }
+                    legend class=(heading) { (icon!("hdd")) (tr!("automation-limit")) }
                     div class="choices" {
                         @for limit in crate::space::LIMIT_CHOICES {
-                            (choice("limit", &limit.to_string(), &if limit == 0 { "No limit".into() } else { limit.to_string() }, config.limit == limit))
+                            (choice("limit", &limit.to_string(), &if limit == 0 { tr!("automation-no-limit") } else { limit.to_string() }, config.limit == limit))
                         }
                     }
                 }
                 fieldset class="mt-6" {
-                    legend class=(heading) { (icon!("exclamation-octagon")) "When that is reached" }
+                    legend class=(heading) { (icon!("exclamation-octagon")) (tr!("automation-at-limit")) }
                     div class="choices" {
-                        (choice("at_limit", "stop", "Stop and say so", config.at_limit == crate::space::AtLimit::Stop))
-                        (choice("at_limit", "oldest", "Remove the oldest read ones", config.at_limit == crate::space::AtLimit::Oldest))
+                        (choice("at_limit", "stop", &tr!("automation-at-limit-stop"), config.at_limit == crate::space::AtLimit::Stop))
+                        (choice("at_limit", "oldest", &tr!("automation-at-limit-oldest"), config.at_limit == crate::space::AtLimit::Oldest))
                     }
-                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "Only its own downloads count and are removed. When the disk is nearly full it stops in any case, if it can see the disk (DOWNLOADS_DIR)." } }
+                    details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-at-limit-help")) } }
                 }
-                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Chapters" }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-chapters")) }
                 fieldset class="mt-4" {
-                    legend class=(heading) { (icon!("file-earmark-minus")) "Leave out notes between chapters" }
+                    legend class=(heading) { (icon!("file-earmark-minus")) (tr!("automation-notes")) }
                     div class="choices" {
-                        (choice("notes", "off", "Off", config.notes == crate::notes::Rule::Off))
-                        (choice("notes", "notes", "Only notes", config.notes == crate::notes::Rule::Notes))
-                        (choice("notes", "all", "All of them", config.notes == crate::notes::Rule::All))
+                        (choice("notes", "off", &tr!("automation-off"), config.notes == crate::notes::Rule::Off))
+                        (choice("notes", "notes", &tr!("automation-notes-only"), config.notes == crate::notes::Rule::Notes))
+                        (choice("notes", "all", &tr!("automation-notes-all"), config.notes == crate::notes::Rule::All))
                     }
-                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
-                        "Chapters such as 45.5, and chapter 0, are often only a note: a break, a delay, a teaser. Once a later chapter is out, or the title is finished, "
-                        "they stop counting as unread and are skipped when reading on. Only notes leaves out the short ones and those named as such, and keeps side stories. "
-                        "Nothing is marked read, and each title can keep them."
-                    } }
+                    details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-notes-help")) } }
                 }
-                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Sources" }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-sources")) }
                 fieldset class="mt-4" {
-                    legend class=(heading) { (icon!("broadcast")) "Ask each source whether it still answers" }
+                    legend class=(heading) { (icon!("broadcast")) (tr!("automation-source-checks")) }
                     div class="choices" {
                         @for hours in crate::status::EVERY_CHOICES {
-                            (choice("source_checks", &hours.to_string(), &match hours { 0 => "Off".to_string(), 1 => "Every hour".into(), 24 => "Daily".into(), h => format!("Every {h} hours") }, config.source_checks == hours))
+                            (choice("source_checks", &hours.to_string(), &match hours { 0 => tr!("automation-off"), 24 => tr!("automation-daily"), h => tr!("automation-every-hours", count = h) }, config.source_checks == hours))
                         }
                     }
-                    p class="mt-2 text-sm text-muted" { "One source at a time, for the first page of its popular list. The result shows as a dot next to each source." }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-source-checks-help")) }
                 }
-                h2 class="mt-10 border-b border-line pb-2 font-bold" { "Other sites" }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-other-sites")) }
                 fieldset class="mt-4" {
-                    legend class=(heading) { (icon!("globe")) "More about titles from AniList" }
-                    div class="choices" { (choice("anilist", "", "Off", !config.anilist)) (choice("anilist", "1", "On", config.anilist)) }
-                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
-                        "Shows the score, reviews and forum threads from AniList, and for a title linked there its other names, details and related titles. "
-                        "Other names also help to find a title in other sources and in your library twice. "
-                        "When you look a title up there, its name is sent to AniList, another company; after that only its AniList number. No account is needed."
-                    } }
+                    legend class=(heading) { (icon!("globe")) (tr!("automation-anilist")) }
+                    div class="choices" { (choice("anilist", "", &tr!("automation-off"), !config.anilist)) (choice("anilist", "1", &tr!("automation-on"), config.anilist)) }
+                    details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-anilist-help")) } }
                 }
                 fieldset class="mt-4" {
-                    legend class=(heading) { (icon!("broadcast")) "Newest chapters and groups from MangaUpdates" }
-                    div class="choices" { (choice("mangaupdates", "", "Off", !config.mangaupdates)) (choice("mangaupdates", "1", "On", config.mangaupdates)) }
-                    details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p {
-                        "Shows on the page of a title the newest chapter MangaUpdates knows of, so you see when your source is behind, and which groups translate it. "
-                        "When you look a title up there, its name is sent to MangaUpdates, another company; after that only its MangaUpdates number, every few days. No account is needed."
-                    } }
+                    legend class=(heading) { (icon!("broadcast")) (tr!("automation-mangaupdates")) }
+                    div class="choices" { (choice("mangaupdates", "", &tr!("automation-off"), !config.mangaupdates)) (choice("mangaupdates", "1", &tr!("automation-on"), config.mangaupdates)) }
+                    details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-mangaupdates-help")) } }
                 }
                 (scanners_part(scanners, config))
-                h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-new-chapters")) }
                     fieldset class="mt-4" {
-                        legend class=(heading) { (icon!("bell")) "Tell me about new chapters" }
-                        div class="choices" { (choice("notify", "", "Off", !config.notify)) (choice("notify", "1", "On", config.notify)) }
-                        details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "As notifications on the devices switched on below, and in Telegram when it is connected. One message per check, once the chapters really open." } }
+                        legend class=(heading) { (icon!("bell")) (tr!("automation-notify")) }
+                        div class="choices" { (choice("notify", "", &tr!("automation-off"), !config.notify)) (choice("notify", "1", &tr!("automation-on"), config.notify)) }
+                        details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-notify-help")) } }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { (icon!("collection")) "Only for these categories" }
+                        legend class=(heading) { (icon!("collection")) (tr!("automation-categories")) }
                         div class="flex flex-wrap gap-x-6" {
                             @for category in categories {
                                 label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
@@ -320,35 +305,47 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                                 input type="hidden" name="categories" value=(id);
                             }
                         }
-                        p class="text-sm text-muted" { "Tick none to hear about the whole library." }
+                        p class="text-sm text-muted" { (tr!("automation-categories-help")) }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { (icon!("moon")) "Do not disturb" }
-                        div class="choices" { (choice("quiet", "", "Off", !config.quiet)) (choice("quiet", "1", "On", config.quiet)) }
+                        legend class=(heading) { (icon!("moon")) (tr!("automation-quiet")) }
+                        div class="choices" { (choice("quiet", "", &tr!("automation-off"), !config.quiet)) (choice("quiet", "1", &tr!("automation-on"), config.quiet)) }
                         @let (from, to) = config.quiet_hours();
                         div class="mt-3 flex flex-wrap items-center gap-3 text-sm" {
-                            label class="flex items-center gap-2" { "From" input type="time" name="quiet_from" value=(from) required autocomplete="off" class=(FIELD); }
-                            label class="flex items-center gap-2" { "to" input type="time" name="quiet_to" value=(to) required autocomplete="off" class=(FIELD); }
+                            label class="flex items-center gap-2" { (tr!("automation-quiet-from")) input type="time" name="quiet_from" value=(from) required autocomplete="off" class=(FIELD); }
+                            label class="flex items-center gap-2" { (tr!("automation-quiet-to")) input type="time" name="quiet_to" value=(to) required autocomplete="off" class=(FIELD); }
                         }
-                        details class="setting-help" { summary { (icon!("info-circle")) "More about this" } p { "Messages wait until then, and the chapters that came in the meantime arrive in one message. Times are the server's." } }
+                        details class="setting-help" { summary { (icon!("info-circle")) (tr!("automation-more")) } p { (tr!("automation-quiet-help")) } }
                     }
                     fieldset class="mt-6" {
-                        legend class=(heading) { (icon!("lock")) "Private categories" }
-                        div class="choices" { (choice("private_names", "", "Count only", !config.private_names)) (choice("private_names", "1", "Name the titles", config.private_names)) }
-                        p class="mt-2 text-sm text-muted" { "Without names a message says \"1 new chapter in private categories\"." }
+                        legend class=(heading) { (icon!("lock")) (tr!("automation-private")) }
+                        div class="choices" { (choice("private_names", "", &tr!("automation-private-count"), !config.private_names)) (choice("private_names", "1", &tr!("automation-private-names"), config.private_names)) }
+                        p class="mt-2 text-sm text-muted" { (tr!("automation-private-help")) }
+                    }
+                    fieldset class="mt-6" {
+                        legend class=(heading) { (icon!("chat-left-text")) (tr!("automation-language")) }
+                        select name="language" autocomplete="off" aria-label=(tr!("automation-language")) class=(FIELD) {
+                            option value="" selected[config.language.is_empty()] { (tr!("automation-language-default")) }
+                            @for language in crate::i18n::LANGUAGES {
+                                option value=(language.code) selected[config.language == language.code] {
+                                    @if language.finished { (language.name) } @else { (tr!("automation-language-unfinished", name = language.name)) }
+                                }
+                            }
+                        }
+                        p class="mt-2 text-sm text-muted" { (tr!("automation-language-help")) }
                     }
                 (crate::pages::push::push_settings(push))
                 h3 class="mt-8 font-semibold" { "Telegram" }
                 @if let Some(why) = telegram.refused() {
                     p id="telegram-refused" role="alert" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
-                        "Telegram refused the last message for good: " (why) ". The bot may have been blocked, or its token replaced."
+                        (tr!("automation-telegram-refused", why = why))
                     }
                 }
                 (telegram_setup(&state))
                 @if has_telegram {
-                    button type="button" id="test-message" class={ (BUTTON) " mt-4 border border-line" } { "Send a test message" }
+                    button type="button" id="test-message" class={ (BUTTON) " mt-4 border border-line" } { (tr!("automation-telegram-test")) }
                 } @else {
-                    p class="mt-4 text-sm text-muted" { "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to get messages about new chapters." }
+                    p class="mt-4 text-sm text-muted" { (tr!("automation-telegram-unset")) }
                 }
             }
             p id="automation-state" role="status" class="mt-6 text-sm text-muted" {}
@@ -363,43 +360,44 @@ fn telegram_setup(state: &crate::telegram::State) -> Html {
     html! {
         div id="telegram-setup" class="mt-3 text-sm" data-telegram data-state=(match state { Bot::Server => "server", Bot::Connected { .. } => "connected", Bot::Connecting { problem: None, .. } => "waiting", Bot::Connecting { .. } => "problem", Bot::None => "none" }) {
             @match state {
-                Bot::Server => { p class="text-muted" { "Set on the server with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, so it cannot be changed here." } }
+                Bot::Server => { p class="text-muted" { (tr!("automation-telegram-server")) } }
                 Bot::Connected { bot, chat, token_end } => {
                     div class="flex flex-wrap items-center gap-2" {
                         p id="telegram-connected" class="min-w-0 flex-1" {
-                            "Connected: " b { "@" (bot) } " sends messages to " b { (chat) } ". " span class="text-muted" { "Token ending in …" (token_end) }
+                            (tr_html!("automation-telegram-connected", bot = html! { b { "@" (bot) } }, chat = html! { b { (chat) } })) " " span class="text-muted" { (tr!("automation-telegram-token-end", end = token_end)) }
                         }
-                        button type="button" class={ (BUTTON) " border border-line" } id="telegram-disconnect" { "Disconnect" }
+                        button type="button" class={ (BUTTON) " border border-line" } id="telegram-disconnect" { (tr!("automation-telegram-disconnect")) }
                     }
                 }
                 _ => {
                     ol class="list-decimal space-y-3 pl-5" {
                         li {
-                            "Make a bot: in Telegram, open "
-                            a class="underline" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" { "@BotFather" }
-                            ", send " code { "/newbot" } ", and choose a name and a user name ending in bot. It answers with a token."
+                            (tr_html!("automation-telegram-step-bot",
+                                botfather = html! { a class="underline" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" { "@BotFather" } },
+                                command = html! { code { "/newbot" } }))
                         }
                         li {
-                            "Paste the token here. It stays on the server, and only its last four characters are shown."
+                            (tr!("automation-telegram-step-token"))
                             div class="mt-2 flex gap-2" {
-                                input id="telegram-token" type="password" autocomplete="off" placeholder="123456:ABC-DEF…" aria-label="Bot token" class={ (FIELD) " min-w-0 flex-1" };
-                                button type="button" class=(PRIMARY) id="telegram-check" { "Check" }
+                                input id="telegram-token" type="password" autocomplete="off" placeholder="123456:ABC-DEF…" aria-label=(tr!("automation-telegram-token-label")) class={ (FIELD) " min-w-0 flex-1" };
+                                button type="button" class=(PRIMARY) id="telegram-check" { (tr!("automation-telegram-check")) }
                             }
                         }
                         @if let Bot::Connecting { bot, link, code, problem } = state {
                             li {
                                 @if !bot.is_empty() {
-                                    "Open the bot and press Start: "
-                                    a class={ (BUTTON) " border border-line" } id="telegram-open" href=(link) target="_blank" rel="noopener noreferrer" { (icon!("telegram")) "Open @" (bot) }
-                                    p class="mt-1 text-muted" { "For a group, add the bot to it and send " code { (code) } " there. The code works once, for ten minutes." }
+                                    (tr_html!("automation-telegram-step-start", open = html! {
+                                        a class={ (BUTTON) " border border-line" } id="telegram-open" href=(link) target="_blank" rel="noopener noreferrer" { (icon!("telegram")) (tr!("automation-telegram-open", bot = bot)) }
+                                    }))
+                                    p class="mt-1 text-muted" { (tr_html!("automation-telegram-group", code = html! { code { (code) } })) }
                                 }
                                 @match problem {
-                                    None => { p id="telegram-waiting" class="mt-2 text-muted" role="status" { "Waiting for you to press Start…" } }
+                                    None => { p id="telegram-waiting" class="mt-2 text-muted" role="status" { (tr!("automation-telegram-waiting")) } }
                                     Some(why) => {
                                         p id="telegram-problem" class="mt-2 text-highlight" role="alert" { (why) }
                                         div class="mt-2 flex gap-2" {
-                                            input id="telegram-chat" autocomplete="off" placeholder="Chat ID, such as 123456789" aria-label="Chat ID" class={ (FIELD) " min-w-0 flex-1" };
-                                            button type="button" class=(PRIMARY) id="telegram-chat-save" { "Connect" }
+                                            input id="telegram-chat" autocomplete="off" placeholder=(tr!("automation-telegram-chat-example")) aria-label=(tr!("automation-telegram-chat-label")) class={ (FIELD) " min-w-0 flex-1" };
+                                            button type="button" class=(PRIMARY) id="telegram-chat-save" { (tr!("automation-telegram-connect")) }
                                         }
                                     }
                                 }
@@ -416,14 +414,13 @@ fn telegram_setup(state: &crate::telegram::State) -> Html {
 /// Webhooks: a list, and a form to add one. Outside the automation form, which saves on change.
 fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -> Html {
     use crate::webhooks::{Format, EVENTS};
-    let label = |kind: &str| EVENTS.iter().find(|(k, _)| *k == kind).map_or(kind.to_string(), |(_, l)| l.to_string());
-    let format = |f: Format| match f { Format::Json => "JSON", Format::Discord => "Discord", Format::Ntfy => "ntfy" };
+    let label = crate::webhooks::event_label;
+    let format = |f: Format| match f { Format::Json => "JSON", Format::Discord => "Discord", Format::Ntfy => "ntfy" }; // not text
     let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
-        h2 class="mt-10 border-b border-line pb-2 font-bold" { "Webhooks" }
+        h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-webhooks")) }
         p class="mt-3 text-sm text-muted" data-unit {
-            "Mangarove calls these addresses when something happens: for Home Assistant, ntfy, Discord, n8n and others. "
-            "Each call is signed with the webhook's secret; docs/automation.md in Mangarove's repository shows how to check it. Titles of private categories are only counted, as in messages."
+            (tr!("automation-webhooks-intro"))
         }
         ul id="webhooks" class="mt-3" {
             @for hook in hooks {
@@ -438,15 +435,15 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
                                 }
                             }
                         }
-                        button class=(BUTTON) data-webhook="test" { (icon!("send")) "Test" }
-                        button class=(BUTTON) data-copy=(hook.secret) title="Copy the secret that signs its calls" { (icon!("key")) "Copy secret" }
-                        button class=(BUTTON) data-webhook="remove" aria-label="Remove webhook" title="Remove" { (icon!("trash3")) }
+                        button class=(BUTTON) data-webhook="test" { (icon!("send")) (tr!("automation-webhook-test")) }
+                        button class=(BUTTON) data-copy=(hook.secret) title=(tr!("automation-webhook-copy-title")) { (icon!("key")) (tr!("automation-webhook-copy")) }
+                        button class=(BUTTON) data-webhook="remove" aria-label=(tr!("automation-webhook-remove-label")) title=(tr!("automation-webhook-remove")) { (icon!("trash3")) }
                     }
-                    @if hook.is_local() { p class="mt-1 text-xs text-muted" { "On this machine or your own network: check that this is the address you mean." } }
+                    @if hook.is_local() { p class="mt-1 text-xs text-muted" { (tr!("automation-webhook-local")) } }
                     @if let Some(why) = &hook.off {
-                        p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlight" { (why) button class={ (BUTTON) " border border-line" } data-webhook="on" { (icon!("power")) "Switch on" } }
+                        p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-highlight" { (why) button class={ (BUTTON) " border border-line" } data-webhook="on" { (icon!("power")) (tr!("automation-webhook-switch-on")) } }
                     } @else if let Some(since) = hook.failing_since {
-                        p class="mt-1 text-sm text-highlight" { "Failing since " (jiff::Timestamp::from_second(since).map(|t| t.strftime("%-d %b %H:%M UTC").to_string()).unwrap_or_default()) ". It is tried again a few times, and switched off after three days." }
+                        p class="mt-1 text-sm text-highlight" { (tr!("automation-webhook-failing", since = jiff::Timestamp::from_second(since).map(|t| crate::i18n::date("day-mon-time-utc", &t.to_zoned_datetime(jiff::tz::TimeZone::UTC))).unwrap_or_default())) }
                     }
                     p class="webhook-result mt-1 text-sm" role="status" hidden {}
                 }
@@ -455,28 +452,28 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
         @if hooks.len() < crate::webhooks::MOST_HOOKS {
             form id="new-webhook" class="mt-4 rounded-md bg-canvas p-3" data-unit {
                 label class="grid gap-1 text-sm font-semibold" {
-                    "Address"
+                    (tr!("automation-webhook-address"))
                     input name="url" type="url" required placeholder="https://ntfy.sh/your-topic" autocomplete="off" class={ (FIELD) " w-full font-normal" };
                 }
                 label class="mt-3 grid gap-1 text-sm font-semibold" {
-                    "Form"
+                    (tr!("automation-webhook-form"))
                     select name="format" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
-                        option value="json" { "JSON (Home Assistant, n8n and others)" }
-                        option value="discord" { "Discord" }
+                        option value="json" { (tr!("automation-webhook-json")) }
+                        option value="discord" { "Discord" } // not text
                         option value="ntfy" { "ntfy" }
                     }
                 }
                 fieldset class="mt-3" {
-                    legend class="mb-1 text-sm font-semibold" { "When" }
-                    @for (kind, text) in EVENTS {
+                    legend class="mb-1 text-sm font-semibold" { (tr!("automation-webhook-when")) }
+                    @for kind in EVENTS {
                         label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                            input type="checkbox" name="events" value=(kind) checked[kind == "new_chapters"] class="size-5 accent-brand" autocomplete="off"; (text)
+                            input type="checkbox" name="events" value=(kind) checked[kind == "new_chapters"] class="size-5 accent-brand" autocomplete="off"; (label(kind))
                         }
                     }
                 }
                 @if !own.is_empty() {
                     fieldset class="mt-3" {
-                        legend class="mb-1 text-sm font-semibold" { "Only titles in" }
+                        legend class="mb-1 text-sm font-semibold" { (tr!("automation-webhook-categories")) }
                         div class="flex flex-wrap gap-x-5" {
                             @for category in &own {
                                 label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
@@ -484,11 +481,11 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
                                 }
                             }
                         }
-                        p class="text-xs text-muted" { "Tick none for the whole library." }
+                        p class="text-xs text-muted" { (tr!("automation-webhook-categories-help")) }
                     }
                 }
                 p id="new-webhook-error" role="alert" hidden class="mt-2 text-sm text-highlight" {}
-                button class={ (PRIMARY) " mt-3" } { (icon!("plus-lg")) "Add webhook" }
+                button class={ (PRIMARY) " mt-3" } { (icon!("plus-lg")) (tr!("automation-webhook-add")) }
             }
         }
     }

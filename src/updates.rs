@@ -38,14 +38,15 @@ pub fn by_title(chapters: Vec<Update>) -> Vec<Day> {
 }
 
 fn label(date: Date, today: Date) -> String {
+    let on = |form: &str| date.to_zoned_datetime(TimeZone::UTC).map(|day| crate::i18n::date(form, &day)).unwrap_or_default();
     if date == today {
-        "Today".into()
+        tr!("lists-today")
     } else if today.yesterday().is_ok_and(|y| y == date) {
-        "Yesterday".into()
+        tr!("lists-yesterday")
     } else if date.year() == today.year() {
-        date.strftime("%A, %-d %B").to_string()
+        on("weekday-day-month")
     } else {
-        date.strftime("%-d %B %Y").to_string()
+        on("day-month-year")
     }
 }
 

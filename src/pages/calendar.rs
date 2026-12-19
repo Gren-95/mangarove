@@ -83,9 +83,14 @@ fn add(day: Date, days: i64) -> Date {
 /// "Chapter 44" when the number is known.
 fn expected(last: f64) -> String {
     match next_number(last) {
-        Some(number) => format!("Chapter {number}"),
-        None => "Next chapter".into(),
+        Some(number) => tr!("calendar-chapter", number = number.to_string()),
+        None => tr!("calendar-next-chapter"),
     }
+}
+
+/// A day in one of the `date-` forms.
+fn on(form: &str, day: Date) -> String {
+    day.to_zoned_datetime(jiff::tz::TimeZone::UTC).map(|day| crate::i18n::date(form, &day)).unwrap_or_default()
 }
 
 fn arrange<'a>(plan: &'a crate::calendar::Plan, titles: &HashMap<i64, &'a Card>, today: Date) -> Shown<'a> {
@@ -103,7 +108,7 @@ fn arrange<'a>(plan: &'a crate::calendar::Plan, titles: &HashMap<i64, &'a Card>,
         }
     }
     for (day, manga, names) in out {
-        let what = if names.len() == 1 { names[0].to_string() } else { format!("{} chapters", names.len()) };
+        let what = if names.len() == 1 { names[0].to_string() } else { tr!("calendar-chapters", count = names.len()) };
         days.entry(day).or_default().push(Item { card: titles[&manga], what, estimate: None });
     }
     let mut late = Vec::new();
@@ -146,7 +151,7 @@ fn cover(item: &Item, size: &str) -> Html {
 /// How sure, in words, for screen readers and the lists.
 fn how(item: &Item) -> String {
     match item.estimate {
-        None => "out".into(),
+        None => tr!("calendar-out"),
         Some(e) => e.rhythm(),
     }
 }
@@ -154,31 +159,31 @@ fn how(item: &Item) -> String {
 fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, today: Date, made: Option<&str>, frame: &Frame) -> Html {
     let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY || categories.len() == 1).collect();
     let nothing = shown.week.iter().all(|(_, items)| items.is_empty()) && shown.coming.is_empty() && shown.late.is_empty();
-    layout("Calendar", Place::Calendar, frame, &Default::default(), &[], html! {
+    layout(&tr!("calendar-title"), Place::Calendar, frame, &Default::default(), &[], html! {
         main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
             div class="flex flex-wrap items-center gap-3" {
-                h1 class="flex-1 text-2xl font-bold tracking-tight" { "Calendar" }
-                select class=(MENU) data-go aria-label="Which titles" autocomplete="off" {
-                    option value="/calendar?" selected[category.is_none()] { "Whole library" }
+                h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("calendar-title")) }
+                select class=(MENU) data-go aria-label=(tr!("calendar-which-titles")) autocomplete="off" {
+                    option value="/calendar?" selected[category.is_none()] { (tr!("calendar-whole-library")) }
                     @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
                 }
             }
             p class="mt-1 max-w-prose text-sm text-muted" {
-                "Sources publish no dates, so coming chapters are estimated from earlier ones."
-                @if let Some(made) = made { " Worked out at " (made) "." }
+                (tr!("calendar-estimated"))
+                @if let Some(made) = made { " " (tr!("calendar-worked-out", time = made)) }
             }
-            ul class="cal-legend" aria-label="How to read the covers" {
-                li { span class="cal-swatch sure" {} "keeps to its day" }
-                li { span class="cal-swatch rough" {} "around then" }
-                li { span class="cal-swatch out" { (icon!("check2")) } "out" }
+            ul class="cal-legend" aria-label=(tr!("calendar-legend")) {
+                li { span class="cal-swatch sure" {} (tr!("calendar-legend-sure")) }
+                li { span class="cal-swatch rough" {} (tr!("calendar-legend-rough")) }
+                li { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
             }
 
-            section id="week" class="cal-week" aria-label="This week" {
+            section id="week" class="cal-week" aria-label=(tr!("calendar-this-week")) {
                 // Phones start at today; earlier days of the week open with this.
                 @if shown.week.iter().any(|(day, items)| *day < today && !items.is_empty()) {
                     label class="cal-earlier" {
                         input id="cal-earlier" type="checkbox" autocomplete="off" class="size-5 accent-brand";
-                        "Earlier this week"
+                        (tr!("calendar-earlier-this-week"))
                     }
                 }
                 @for (day, items) in &shown.week {
@@ -186,10 +191,10 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                         data-day=(day.to_string()) {
                         h2 class="cal-date" {
                             span class="cal-number" { (day.day()) }
-                            span class="cal-weekday" { @if *day == today { "Today" } @else { (day.strftime("%a").to_string()) } }
+                            span class="cal-weekday" { @if *day == today { (tr!("calendar-today-heading")) } @else { (crate::i18n::weekday(i64::from(day.weekday().to_monday_one_offset()), true)) } }
                         }
                         @if items.is_empty() {
-                            p class="cal-none" { @if *day == today { "Nothing due" } }
+                            p class="cal-none" { @if *day == today { (tr!("calendar-nothing-due")) } }
                         }
                         ul {
                             @for item in items {
@@ -209,18 +214,18 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
             }
 
             @if nothing {
-                p class=(EMPTY) { "No title comes out regularly enough to estimate yet. Titles need a few releases first." }
+                p class=(EMPTY) { (tr!("calendar-nothing")) }
             }
 
             div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" {
                 section id="coming" aria-labelledby="coming-title" {
-                    h2 id="coming-title" class="cal-heading" { "Coming up" }
-                    @if shown.coming.is_empty() { p class="mt-2 text-sm text-muted" { "Nothing estimated after this week yet." } }
+                    h2 id="coming-title" class="cal-heading" { (tr!("calendar-coming")) }
+                    @if shown.coming.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("calendar-coming-none")) } }
                     @for (day, items) in &shown.coming {
                         div class="cal-row-day" data-day=(day.to_string()) {
                             h3 class="cal-row-date" {
-                                (day.strftime("%a %-d %b").to_string())
-                                span class="text-muted font-normal" { "in " ((*day - today).get_days()) " days" }
+                                (on("wd-day-mon", *day))
+                                span class="text-muted font-normal" { (tr!("calendar-in-days", count = (*day - today).get_days())) }
                             }
                             ul {
                                 @for item in items {
@@ -239,14 +244,14 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                 aside class="grid content-start gap-10" {
                     @if !shown.late.is_empty() {
                         section id="late" aria-labelledby="late-title" {
-                            h2 id="late-title" class="cal-heading" { "Expected earlier" }
+                            h2 id="late-title" class="cal-heading" { (tr!("calendar-late")) }
                             ul class="mt-2" {
                                 @for (card, estimate) in &shown.late {
                                     @let behind = (today - estimate.next).get_days();
                                     li {
                                         a class="cal-row" href={ "/m/" (card.id) } {
                                             span class="min-w-0 flex-1 cal-title" { (card.title) }
-                                            span class="cal-how text-highlight" { (behind) @if behind == 1 { " day late" } @else { " days late" } }
+                                            span class="cal-how text-highlight" { (tr!("calendar-days-late", count = behind)) }
                                         }
                                     }
                                 }
@@ -255,10 +260,10 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                     }
                     @if !shown.past.is_empty() {
                         details id="past" class="group" {
-                            summary class="cal-heading cursor-pointer" { "Out in the weeks before" }
+                            summary class="cal-heading cursor-pointer" { (tr!("calendar-past")) }
                             @for (day, items) in &shown.past {
                                 div class="cal-row-day" data-day=(day.to_string()) {
-                                    h3 class="cal-row-date" { (day.strftime("%a %-d %b").to_string()) }
+                                    h3 class="cal-row-date" { (on("wd-day-mon", *day)) }
                                     ul {
                                         @for item in items {
                                             li class="item released" {
@@ -282,8 +287,8 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
 /// "Next chapter: every Friday" for the page of a title, when there is an estimate.
 pub fn next_line(estimate: &Estimate, today: Date) -> String {
     if estimate.is_late {
-        format!("Next chapter: expected earlier, {}", day_label(estimate.next, today))
+        tr!("calendar-next-late", day = day_label(estimate.next, today))
     } else {
-        format!("Next chapter: {}", estimate.label(today))
+        tr!("calendar-next", when = estimate.label(today))
     }
 }

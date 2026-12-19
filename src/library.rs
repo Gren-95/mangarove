@@ -19,15 +19,20 @@ pub enum Sort {
 }
 
 impl Sort {
-    pub const ALL: [(Sort, &'static str, &'static str); 4] = [
-        (Sort::Recent, "recent", "Last read"),
-        (Sort::Unread, "unread", "Most unread"),
-        (Sort::Added, "added", "Added"),
-        (Sort::Title, "title", "Title"),
-    ];
+    pub const ALL: [(Sort, &'static str); 4] = [(Sort::Recent, "recent"), (Sort::Unread, "unread"), (Sort::Added, "added"), (Sort::Title, "title")];
 
     fn key(self) -> &'static str {
-        Self::ALL.iter().find(|(sort, ..)| *sort == self).map_or("recent", |(_, key, _)| key)
+        Self::ALL.iter().find(|(sort, _)| *sort == self).map_or("recent", |(_, key)| key)
+    }
+
+    /// As the sort menu offers it: "Sort: Last read".
+    pub fn choice(self) -> String {
+        match self {
+            Sort::Recent => tr!("library-sort-recent"),
+            Sort::Unread => tr!("library-sort-unread"),
+            Sort::Added => tr!("library-sort-added"),
+            Sort::Title => tr!("library-sort-title"),
+        }
     }
 
     pub fn apply(self, cards: &mut [Card]) {
@@ -137,23 +142,24 @@ impl View {
     }
 }
 
-pub fn status(raw: &str) -> &'static str {
-    match raw {
-        "ONGOING" => "Ongoing",
-        "COMPLETED" | "PUBLISHING_FINISHED" => "Completed",
-        "ON_HIATUS" => "On hiatus",
-        "CANCELLED" => "Cancelled",
-        "LICENSED" => "Licensed",
-        _ => "Unknown status",
-    }
+/// A title's publishing status in the reader's language: as shown, and as the status filter holds it.
+pub fn status(raw: &str) -> String {
+    crate::i18n::text_of(match raw {
+        "ONGOING" => "status-ongoing", // not text
+        "COMPLETED" | "PUBLISHING_FINISHED" => "status-completed", // not text
+        "ON_HIATUS" => "status-hiatus", // not text
+        "CANCELLED" => "status-cancelled", // not text
+        "LICENSED" => "status-licensed", // not text
+        _ => "status-unknown",
+    })
 }
 
 /// Values for a filter menu, with how many titles have each. `others` is the view without that
 /// filter, so every choice finds something.
-pub fn choices<'a>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) -> &'a str) -> Vec<(&'a str, usize)> {
-    let mut values: Vec<_> = cards.iter().filter(|card| others.admits(card)).map(value).filter(|v| !v.is_empty()).collect();
-    values.sort_unstable_by_key(|v| v.to_lowercase());
-    let mut counted: Vec<(&str, usize)> = Vec::new();
+pub fn choices<'a, T: AsRef<str> + PartialEq>(cards: &'a [Card], others: &View, value: impl Fn(&'a Card) -> T) -> Vec<(T, usize)> {
+    let mut values: Vec<T> = cards.iter().filter(|card| others.admits(card)).map(value).filter(|v| !v.as_ref().is_empty()).collect();
+    values.sort_unstable_by_key(|v| v.as_ref().to_lowercase());
+    let mut counted: Vec<(T, usize)> = Vec::new();
     for value in values {
         match counted.last_mut() {
             Some((last, count)) if *last == value => *count += 1,
@@ -312,8 +318,8 @@ mod tests {
         done.status = "COMPLETED".into();
         let cards = [card("a", 1), card("b", 2), done];
         let statuses = |view: View| choices(&cards, &view, |c| status(&c.status));
-        assert_eq!(statuses(View::default()), [("Completed", 1), ("Ongoing", 2)]);
-        assert_eq!(statuses(View { unread: true, ..View::default() }), [("Ongoing", 2)]);
+        assert_eq!(statuses(View::default()), [("Completed".to_string(), 1), ("Ongoing".to_string(), 2)]);
+        assert_eq!(statuses(View { unread: true, ..View::default() }), [("Ongoing".to_string(), 2)]);
     }
 
     #[tokio::test]

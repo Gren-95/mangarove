@@ -70,6 +70,10 @@ pub struct Config {
     /// Leave out notes between chapters, and chapter 0, once something follows (`notes`).
     #[serde(default)]
     pub notes: crate::notes::Rule,
+    /// The language of messages, notifications and webhooks, as a code of `i18n::LANGUAGES`;
+    /// empty is English. They go out without a device to take it from.
+    #[serde(default)]
+    pub language: String,
 }
 
 fn new_most() -> usize {
@@ -87,7 +91,7 @@ impl Default for Config {
             ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
             quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
             download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false, mangaupdates: false,
-            read_sync: false, notes: crate::notes::Rule::Off,
+            read_sync: false, notes: crate::notes::Rule::Off, language: String::new(),
         }
     }
 }
@@ -109,6 +113,7 @@ impl Config {
             && space::LIMIT_CHOICES.contains(&self.limit)
             && crate::status::EVERY_CHOICES.contains(&self.source_checks)
             && [&self.quiet_from, &self.quiet_to].iter().all(|time| time.is_empty() || minutes(time).is_some())
+            && (self.language.is_empty() || crate::i18n::LANGUAGES.iter().any(|l| l.code == self.language))
     }
 
     /// True while messages should wait.
@@ -230,8 +235,12 @@ impl Automation {
         let is_complete = matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED");
         if tells_finished && is_complete && Groups::for_title(&manga).unread(&manga.chapters.nodes) == 0 {
             let title = crate::webhooks::Title { id: manga.id, title: manga.title.clone(), chapters: vec![] };
-            let event = crate::webhooks::Event::new("title_finished", "A title was read to its end").with_titles(vec![title]);
-            app.emit_as(event, saved.config.private_names).await;
+            // In the language of messages, not of the reader's device.
+            crate::i18n::within(&saved.config.language, async {
+                let event = crate::webhooks::Event::new("title_finished", tr!("message-event-read-to-end")).with_titles(vec![title]);
+                app.emit_as(event, saved.config.private_names).await;
+            })
+            .await;
         }
         let wanted = to_download(&manga.chapters.nodes, chapter, ahead, &Groups::for_title(&manga));
         let wanted = self.make_room(app, &mut saved, wanted).await?;
@@ -257,7 +266,8 @@ impl Automation {
                 let mut seen = Seen::default();
                 loop {
                     tokio::time::sleep(NOTICE_EVERY).await;
-                    if let Err(cause) = notice(&app, &mut seen).await {
+                    let language = app.automation.config().await.language;
+                    if let Err(cause) = crate::i18n::within(&language, notice(&app, &mut seen)).await {
                         eprintln!("webhook events: {cause}");
                     }
                 }
@@ -265,7 +275,9 @@ impl Automation {
         });
         loop {
             tokio::time::sleep(look_every()).await;
-            if let Err(cause) = app.automation.look(&app).await {
+            // Messages, notifications and webhooks in the language set for them.
+            let language = app.automation.config().await.language;
+            if let Err(cause) = crate::i18n::within(&language, app.automation.look(&app)).await {
                 eprintln!("new chapters: {cause}");
             }
         }
@@ -479,11 +491,11 @@ fn new_chapters(ready: &[Vec<Update>], not_saved: &HashSet<i64>) -> crate::webho
         .map(|title| crate::webhooks::Title {
             id: title[0].manga.id,
             title: title[0].manga.title.clone(),
-            chapters: title.iter().map(|c| (c.id, if not_saved.contains(&c.id) { format!("{} (not saved)", c.name) } else { c.name.clone() })).collect(),
+            chapters: title.iter().map(|c| (c.id, if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = &c.name) } else { c.name.clone() })).collect(),
         })
         .collect();
     let count: usize = ready.iter().map(Vec::len).sum();
-    let summary = if count == 1 { "1 new chapter".to_string() } else { format!("{count} new chapters") };
+    let summary = tr!("message-new-chapters-count", count = count);
     crate::webhooks::Event::new("new_chapters", summary).with_titles(titles).with(serde_json::json!({ "not_saved": not_saved }))
 }
 
@@ -513,11 +525,11 @@ async fn notice(app: &App, seen: &mut Seen) -> Res<()> {
     // The first look only learns how things are.
     if seen.started {
         if seen.was_checking && !check.is_running {
-            let summary = format!("The check for new chapters finished: {} titles, {} could not be checked", check.total, check.failed.len());
+            let summary = tr!("message-event-check-done", titles = check.total, failed = check.failed.len());
             app.emit(Event::new("check_done", summary).with(serde_json::json!({ "titles_checked": check.total, "titles_failed": check.failed.len() }))).await;
             if !check.failed.is_empty() {
                 let titles = check.failed.iter().map(|t| Title { id: t.id, title: t.title.clone(), chapters: vec![] }).collect();
-                app.emit(Event::new("failing", "These titles could not be checked").with_titles(titles)).await;
+                app.emit(Event::new("failing", tr!("message-event-titles-failing")).with_titles(titles)).await;
             }
         }
         let fresh: Vec<_> = queue.iter().filter(|d| d.state == "ERROR" && !seen.failed_downloads.contains(&d.chapter.id)).collect();
@@ -529,11 +541,11 @@ async fn notice(app: &App, seen: &mut Seen) -> Res<()> {
                     None => titles.push(Title { id: item.manga.id, title: item.manga.title.clone(), chapters: vec![(item.chapter.id, item.chapter.name.clone())] }),
                 }
             }
-            let summary = if fresh.len() == 1 { "A download failed".to_string() } else { format!("{} downloads failed", fresh.len()) };
+            let summary = tr!("message-event-downloads-failed", count = fresh.len());
             app.emit(Event::new("download_failed", summary).with_titles(titles)).await;
         }
         if seen.downloading > 0 && downloading == 0 {
-            app.emit(Event::new("downloads_done", "Downloads finished").with(serde_json::json!({ "failed": failed.len() }))).await;
+            app.emit(Event::new("downloads_done", tr!("message-event-downloads-finished")).with(serde_json::json!({ "failed": failed.len() }))).await;
         }
     }
     *seen = Seen { started: true, was_checking: check.is_running, failed_downloads: failed, downloading };
@@ -586,24 +598,27 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not
         let short: String = label.chars().take(MAX_LABEL).collect();
         if site.is_empty() { escape(&short) } else { format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short)) }
     };
-    let mut text = String::from("New chapters\n");
+    let mut text = tr!("message-telegram-heading") + "\n";
     let titles = titles.as_slice();
     for (i, title) in titles.iter().enumerate() {
         let manga = &title[0].manga;
-        let chapter = |c: &Update| link(format!("/r/{}", c.id), &c.name) + if not_saved.contains(&c.id) { " (not saved)" } else { "" };
+        let chapter = |c: &Update| {
+            let name = link(format!("/r/{}", c.id), &c.name);
+            if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = name) } else { name }
+        };
         let chapters = match title.as_slice() {
-            [first, .., last] if title.len() > 3 => format!("{} chapters, {} to {}", title.len(), chapter(first), chapter(last)),
+            [first, .., last] if title.len() > 3 => tr!("message-telegram-chapters", count = title.len(), first = chapter(first), last = chapter(last)),
             few => few.iter().map(chapter).collect::<Vec<_>>().join(", "),
         };
         let line = format!("\n<b>{}</b>\n{chapters}\n", link(format!("/m/{}", manga.id), &manga.title));
         if text.chars().count() + line.chars().count() > MAX_MESSAGE {
-            text += &format!("\nand {} more titles: {}", titles.len() - i, link("/updates?unread=1".into(), "Updates"));
+            text += &format!("\n{}", tr!("message-telegram-more-titles", count = titles.len() - i, link = link("/updates?unread=1".into(), &tr!("message-telegram-updates"))));
             break;
         }
         text += &line;
     }
     if private_count > 0 {
-        text += &format!("\n{private_count} new {} in private categories\n", if private_count == 1 { "chapter" } else { "chapters" });
+        text += &format!("\n{}\n", tr!("message-telegram-private", count = private_count));
     }
     text.trim_end().into()
 }

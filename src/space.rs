@@ -35,7 +35,7 @@ pub fn plan(wanted: &[i64], ours: &[&Stored], limit: usize, at_limit: AtLimit, d
         return Plan::default();
     }
     if let Some(disk) = disk.filter(|d| d.is_nearly_full()) {
-        return Plan { held: Some(format!("The disk is nearly full: {} free.", size(disk.free))), ..Plan::default() };
+        return Plan { held: Some(tr!("message-disk-full", free = size(disk.free))), ..Plan::default() };
     }
     let room = if limit == 0 { usize::MAX } else { limit.saturating_sub(ours.len()) };
     if wanted.len() <= room {
@@ -49,7 +49,7 @@ pub fn plan(wanted: &[i64], ours: &[&Stored], limit: usize, at_limit: AtLimit, d
         delete = spare.into_iter().take(wanted.len() - room).collect();
     }
     let fits = room + delete.len();
-    let held = (fits < wanted.len()).then(|| format!("The limit of {limit} chapters downloaded by Mangarove is reached."));
+    let held = (fits < wanted.len()).then(|| tr!("message-limit-reached", limit = limit));
     Plan { download: wanted[..fits].to_vec(), delete, held }
 }
 

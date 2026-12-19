@@ -42,7 +42,7 @@ queue?.addEventListener("drop", async (e) => {
   try {
     await queueChange({ op: "move", chapter: +moving.dataset.id, to: +target.dataset.place });
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-downloads-not-done"));
   }
 });
 queue?.addEventListener("dragend", () => {
@@ -58,7 +58,7 @@ document.getElementById("auto-download")?.addEventListener("change", async ({ ta
     document.getElementById("auto-download-categories").hidden = !target.checked;
   } catch {
     target.checked = !target.checked;
-    notice("That did not work. Please try again.");
+    notice(tx("js-downloads-not-done"));
   }
   target.disabled = false;
 });

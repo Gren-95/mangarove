@@ -63,7 +63,7 @@ pub async fn home(
 
 /// Values in use in the library.
 pub struct Menus<'a> {
-    pub statuses: Vec<(&'a str, usize)>,
+    pub statuses: Vec<(String, usize)>,
     pub sources: Vec<(&'a str, usize)>,
     /// Tags that give results with the other filters.
     pub tags: Vec<crate::tags::Choice>,
@@ -74,51 +74,52 @@ pub struct Menus<'a> {
 pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Html {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(card));
-    let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or("Library", |(_, c)| c.name.as_str());
-    layout(name, Place::Library, frame, view, &["library.js"], html! {
+    let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or_else(|| tr!("library-title"), |(_, c)| c.name.clone());
+    let statuses: Vec<(&str, usize)> = menus.statuses.iter().map(|(value, count)| (value.as_str(), *count)).collect();
+    layout(&name, Place::Library, frame, view, &["library.js"], html! {
         // On phones the filters open from one button, so the covers come first.
         header id="library-tools" class="tools z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
             div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
                 h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
                 div class="relative flex-1 basis-56" {
                     span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
-                    input id="filter" type="search" placeholder={ "Search " (cards.len()) " titles" } aria-label="Search titles"
+                    input id="filter" type="search" placeholder=(tr!("library-search", count = cards.len())) aria-label=(tr!("library-search-label"))
                         autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
                 }
                 @let active = [view.unread, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
                     + crate::tags::parse(&view.tag).len();
                 button type="button" class={ (TOGGLE) " md:hidden" @if active > 0 { " border-brand! text-fg!" } } data-phone-fold="library-tools"
                     aria-controls="library-filters" aria-expanded="false" {
-                    (icon!("sliders")) "Filters" @if active > 0 { span class="tabular-nums" { (active) } }
+                    (icon!("sliders")) (tr!("library-filters")) @if active > 0 { span class="tabular-nums" { (active) } }
                 }
-                nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label="Categories" {
-                    a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { "All" }
+                nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label=(tr!("library-categories")) {
+                    a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { (tr!("library-all")) }
                     @for (count, shelf) in &frame.tabs {
                         a href=(view.with(|v| v.category = Some(shelf.id))) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
                             @if let Some(icon) = shelf_icon(shelf) { (icon) } (shelf.name) span class="text-xs tabular-nums" { (count) }
                         }
                     }
-                    a href="/settings#categories" class=(CHIP) aria-label="Edit categories" { (icon!("pencil")) }
+                    a href="/settings#categories" class=(CHIP) aria-label=(tr!("library-edit-categories")) { (icon!("pencil")) }
                 }
-                nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label="Filters" {
-                    button id="select-start" class=(TOGGLE) title="Choose several titles to change at once" { (icon!("check2-circle")) "Select" }
-                    (toggle(icon!("circle"), "Unread", view.unread, view.with(|v| v.unread = !v.unread)))
-                    (toggle(icon!("hourglass-split"), "Not started", view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
-                    (toggle(icon!("download"), "Downloaded", view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
-                    (menu("Status", &view.status, &menus.statuses, |value| view.with(|v| v.status = value.into())))
-                    (menu("Source", &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
+                nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label=(tr!("library-filters")) {
+                    button id="select-start" class=(TOGGLE) title=(tr!("library-select-hint")) { (icon!("check2-circle")) (tr!("library-select")) }
+                    (toggle(icon!("circle"), &tr!("library-unread"), view.unread, view.with(|v| v.unread = !v.unread)))
+                    (toggle(icon!("hourglass-split"), &tr!("library-not-started"), view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
+                    (toggle(icon!("download"), &tr!("library-downloaded"), view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
+                    (menu(&tr!("library-status"), &view.status, &statuses, |value| view.with(|v| v.status = value.into())))
+                    (menu(&tr!("library-source"), &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
                     @let chosen_tags = crate::tags::parse(&view.tag);
                     @if !menus.tags.is_empty() || !chosen_tags.is_empty() {
                         button class={ (TOGGLE) @if !chosen_tags.is_empty() { " border-brand! text-fg!" } } data-open="tags" {
-                            (icon!("tag")) "Tags" @if !chosen_tags.is_empty() { span class="tabular-nums" { (chosen_tags.len()) } }
+                            (icon!("tag")) (tr!("library-tags")) @if !chosen_tags.is_empty() { span class="tabular-nums" { (chosen_tags.len()) } }
                         }
                     }
                     @if view.is_filtered() {
-                        a class=(CHIP) href=(view.with(View::clear_filters)) { (icon!("x-lg")) "Clear filters" }
+                        a class=(CHIP) href=(view.with(View::clear_filters)) { (icon!("x-lg")) (tr!("library-clear-filters")) }
                     }
-                    select class={ (MENU) " md:ml-auto" } data-go aria-label="Sort by" autocomplete="off" {
-                        @for (value, _, label) in Sort::ALL {
-                            option value=(view.with(|v| v.sort = value)) selected[value == sort] { "Sort: " (label) }
+                    select class={ (MENU) " md:ml-auto" } data-go aria-label=(tr!("library-sort-by")) autocomplete="off" {
+                        @for (value, _) in Sort::ALL {
+                            option value=(view.with(|v| v.sort = value)) selected[value == sort] { (value.choice()) }
                         }
                     }
                 }
@@ -128,7 +129,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             @if menus.duplicates > 0 && !view.is_filtered() && category.is_none() {
                 p id="duplicates-note" class="mb-3 text-sm text-muted" {
                     a class="underline hover:text-fg" href="/duplicates" {
-                        (icon!("files")) " " (if menus.duplicates == 1 { "One title".to_string() } else { format!("{} titles", menus.duplicates) }) " may be in your library twice"
+                        (icon!("files")) " " (tr!("library-duplicates", count = menus.duplicates))
                     }
                 }
             }
@@ -142,13 +143,13 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                                 (obi(card.unread_count))
                             }
                             p class="mt-2 line-clamp-2 text-sm leading-snug" { (card.title) }
-                            @if card.download_count > 0 { p class="text-xs text-muted" { (card.download_count) " downloaded" } }
+                            @if card.download_count > 0 { p class="text-xs text-muted" { (tr!("library-download-count", count = card.download_count)) } }
                         }
                     }
                 }
             }
-            (dialog("tags", "Tags", html! {
-                p class="text-sm text-muted" { "Tap once for titles with a tag, again for titles without it." }
+            (dialog("tags", &tr!("library-tags"), html! {
+                p class="text-sm text-muted" { (tr!("library-tags-hint")) }
                 div class="mt-3 flex flex-wrap gap-2" {
                     // A chosen tag stays on offer even when other filters leave no title with it.
                     @for (tag, _) in crate::tags::parse(&view.tag).iter().filter(|(t, _)| !menus.tags.iter().any(|c| c.key == *t)) {
@@ -158,22 +159,22 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 }
             }))
             // Choosing several titles: web/library.js shows this bar and does the work.
-            div id="selection" hidden role="toolbar" aria-label="Selected titles" {
+            div id="selection" hidden role="toolbar" aria-label=(tr!("library-selected")) {
                 span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
-                button class=(BUTTON) data-select="all" title="Select every title shown" { (act(icon!("check2-circle"), "All shown")) }
-                button class=(BUTTON) data-select="categories" data-needs title="Categories" { (act(icon!("collection"), "Categories")) }
-                button class=(BUTTON) data-select="read" data-needs title="Mark every chapter read" { (act(icon!("check2"), "Read")) }
-                button class=(BUTTON) data-select="unread" data-needs title="Mark every chapter unread" { (act(icon!("arrow-counterclockwise"), "Unread")) }
-                button class=(BUTTON) data-select="download" data-needs title="Download unread chapters" { (act(icon!("cloud-download"), "Download")) }
-                button class=(BUTTON) data-select="delete_downloads" data-needs title="Delete downloaded chapters" { (act(icon!("trash3"), "Delete downloads")) }
-                button class=(BUTTON) data-select="refresh" data-needs title="Ask the sources for new chapters" { (act(icon!("arrow-repeat"), "Refresh")) }
-                button class=(BUTTON) data-select="move" data-needs title="Move to other sources" { (act(icon!("shuffle"), "Move")) }
-                button class=(BUTTON) data-select="compare" data-needs title="Compare two to six titles side by side" { (act(icon!("layout-split"), "Compare")) }
-                button class=(BUTTON) data-select="remove" data-needs title="Remove from the library" { (act(icon!("x-lg"), "Remove")) }
-                button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) "Done" }
+                button class=(BUTTON) data-select="all" title=(tr!("library-select-all")) { (act(icon!("check2-circle"), &tr!("library-all-shown"))) }
+                button class=(BUTTON) data-select="categories" data-needs title=(tr!("library-categories")) { (act(icon!("collection"), &tr!("library-categories"))) }
+                button class=(BUTTON) data-select="read" data-needs title=(tr!("library-mark-read-hint")) { (act(icon!("check2"), &tr!("library-mark-read"))) }
+                button class=(BUTTON) data-select="unread" data-needs title=(tr!("library-mark-unread-hint")) { (act(icon!("arrow-counterclockwise"), &tr!("library-mark-unread"))) }
+                button class=(BUTTON) data-select="download" data-needs title=(tr!("library-download-hint")) { (act(icon!("cloud-download"), &tr!("library-download"))) }
+                button class=(BUTTON) data-select="delete_downloads" data-needs title=(tr!("library-delete-downloads-hint")) { (act(icon!("trash3"), &tr!("library-delete-downloads"))) }
+                button class=(BUTTON) data-select="refresh" data-needs title=(tr!("library-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("library-refresh"))) }
+                button class=(BUTTON) data-select="move" data-needs title=(tr!("library-move-hint")) { (act(icon!("shuffle"), &tr!("library-move"))) }
+                button class=(BUTTON) data-select="compare" data-needs title=(tr!("library-compare-hint")) { (act(icon!("layout-split"), &tr!("library-compare"))) }
+                button class=(BUTTON) data-select="remove" data-needs title=(tr!("library-remove-hint")) { (act(icon!("x-lg"), &tr!("library-remove"))) }
+                button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) (tr!("library-done")) }
             }
-            (dialog("select-categories", "Categories", html! {
-                p class="text-sm text-muted" { "For every selected title. A half ticked box: only some have it." }
+            (dialog("select-categories", &tr!("library-categories"), html! {
+                p class="text-sm text-muted" { (tr!("library-categories-hint")) }
                 div class="mt-3" {
                     @for (_, shelf) in frame.tabs.iter().filter(|(_, c)| c.id != crate::suwayomi::DEFAULT_CATEGORY) {
                         label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
@@ -183,30 +184,30 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     }
                 }
             }))
-            (dialog("select-download", "Download", html! {
-                p class="text-sm text-muted" { "The next unread chapters of every selected title." }
+            (dialog("select-download", &tr!("library-download"), html! {
+                p class="text-sm text-muted" { (tr!("library-download-text")) }
                 form id="select-download-form" class="mt-4" method="dialog" {
                     div class="choices" {
-                        @for (value, label) in [("5", "Next 5"), ("10", "Next 10"), ("0", "All unread")] {
+                        @for (value, label) in [("5", tr!("library-next-5")), ("10", tr!("library-next-10")), ("0", tr!("library-all-unread"))] {
                             label { input type="radio" name="limit" value=(value) checked[value == "5"] autocomplete="off"; span { (label) } }
                         }
                     }
-                    button class={ (PRIMARY) " mt-4 w-full" } { (icon!("cloud-download")) "Download" }
+                    button class={ (PRIMARY) " mt-4 w-full" } { (icon!("cloud-download")) (tr!("library-download")) }
                 }
             }))
             @if frame.total == 0 {
                 // A first start: where titles come from.
                 section id="welcome" class="mx-auto max-w-md py-10" {
-                    h2 class="text-xl font-bold" { "Your library is empty" }
-                    p class="mt-2 text-muted" { "Find titles in your sources and add them, or bring back a library you had." }
+                    h2 class="text-xl font-bold" { (tr!("library-empty")) }
+                    p class="mt-2 text-muted" { (tr!("library-empty-text")) }
                     div class="mt-4 flex flex-wrap gap-2" {
-                        a class=(PRIMARY) href="/browse" { (icon!("compass")) "Find titles in Browse" }
+                        a class=(PRIMARY) href="/browse" { (icon!("compass")) (tr!("library-find")) }
                     }
-                    p class="mt-4 text-sm text-muted" { "Had a library before? Restore a Suwayomi backup in Suwayomi's own page, under Settings, Backup." }
+                    p class="mt-4 text-sm text-muted" { (tr!("library-restore")) }
                 }
             } @else {
                 p id="none" hidden[has_match] class=(EMPTY) {
-                    @if view.is_filtered() { "No titles match these filters." } @else { "No titles match. Try fewer words or another category." }
+                    @if view.is_filtered() { (tr!("library-none-filtered")) } @else { (tr!("library-none")) }
                 }
             }
         }

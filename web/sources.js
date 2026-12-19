@@ -26,12 +26,12 @@ document.addEventListener("click", async (e) => {
       const reply = await fetch(at("/browse/extensions"));
       if (reply.ok) document.getElementById("extensions").innerHTML = await reply.text();
     } else {
-      if ("thenReload" in button.dataset) button.textContent = "Updating…";
+      if ("thenReload" in button.dataset) button.textContent = tx("js-browse-updating");
       pollExtensions("thenReload" in button.dataset);
     }
   } catch {
     button.disabled = false;
-    notice("That did not work. Please try again.");
+    notice(tx("js-browse-failed"));
   }
 });
 if (document.querySelector("#extensions [data-busy]")) pollExtensions(false);

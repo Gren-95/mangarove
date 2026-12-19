@@ -112,8 +112,8 @@ pub async fn installed_page(State(app): Shared, settings: Settings, Query(query)
 
 fn tabs(current: &str) -> Html {
     html! {
-        nav class="-ml-1 mt-3 flex gap-1 overflow-x-auto" aria-label="Sources" {
-            @for (key, label, address) in [("installed", "Installed", "/sources"), ("add", "Add sources", "/sources/add"), ("repos", "Repositories", "/sources/repos")] {
+        nav class="-ml-1 mt-3 flex gap-1 overflow-x-auto" aria-label=(tr!("sources-title")) {
+            @for (key, label, address) in [("installed", tr!("sources-tab-installed"), "/sources"), ("add", tr!("sources-add"), "/sources/add"), ("repos", tr!("sources-repos"), "/sources/repos")] {
                 a class=(CHIP) href=(address) aria-current=[(key == current).then_some("page")] { (label) }
             }
         }
@@ -122,8 +122,8 @@ fn tabs(current: &str) -> Html {
 
 fn heading(current: &str) -> Html {
     html! {
-        a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) "Browse" }
-        h1 class="text-2xl font-bold tracking-tight" { "Sources" }
+        a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-title")) }
+        h1 class="text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
         (tabs(current))
     }
 }
@@ -139,27 +139,23 @@ fn origin(extension: &Offered, stores: &[Store]) -> Option<String> {
 }
 
 fn titles_text(count: usize) -> String {
-    match count {
-        0 => "No titles in your library".into(),
-        1 => "1 title in your library".into(),
-        n => format!("{n} titles in your library"),
-    }
+    tr!("sources-titles", count = count)
 }
 
 pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[Store], cards: &[Card], open: &str, frame: &Frame) -> Html {
     let titles_of_source = |id: &str| cards.iter().filter(|c| c.source.as_ref().is_some_and(|s| s.id == id)).count();
     let mut shown: Vec<(&Offered, usize)> = installed.iter().map(|e| (*e, extensions::titles_of(cards, &e.pkg_name).len())).collect();
     shown.sort_by_cached_key(|(e, titles)| (std::cmp::Reverse(*titles), e.name.to_lowercase()));
-    layout("Sources", Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
+    layout(&tr!("sources-title"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
         main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             (heading("installed"))
             @if shown.is_empty() {
                 div class=(EMPTY) {
-                    p class="mb-4" { "No extensions are installed yet. Sources come in extensions." }
-                    a class=(PRIMARY) href="/sources/add" { (icon!("plus-lg")) "Add sources" }
+                    p class="mb-4" { (tr!("sources-no-extensions")) }
+                    a class=(PRIMARY) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
                 }
             } @else {
-                p class="mt-3 text-sm text-muted" { "Each extension holds one source or more. A source that is switched off stays installed, but leaves Browse." }
+                p class="mt-3 text-sm text-muted" { (tr!("sources-installed-text")) }
                 ul id="installed" class="mt-2" {
                     @for (extension, titles) in &shown {
                         @let own: Vec<&SourceOf> = sources.iter().filter(|s| s.pkg() == Some(extension.pkg_name.as_str())).collect();
@@ -170,21 +166,21 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                                     p class="truncate font-medium" { (extension.name) span class="text-sm font-normal text-muted" { " " (extension.version_name) } }
                                     p class="text-xs text-muted" {
                                         (extensions::language_name(&extension.lang)) " · " (titles_text(*titles))
-                                        @if let Some(from) = origin(extension, stores) { " · From " (from) }
+                                        @if let Some(from) = origin(extension, stores) { " · " (tr!("sources-from", repo = from)) }
                                     }
-                                    @if extension.is_obsolete { p class="text-xs text-highlight" { "No longer gets updates" } }
+                                    @if extension.is_obsolete { p class="text-xs text-highlight" { (tr!("sources-obsolete")) } }
                                 }
                             }
                             details class="mt-1 pl-11" open[open == extension.pkg_name] {
                                 summary class="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-fg" {
-                                    @if own.len() == 1 { "Its source" } @else { (own.len()) " sources" }
+                                    (tr!("sources-own", count = own.len()))
                                 }
                                 ul {
                                     @for source in &own {
                                         li class="flex min-h-11 flex-wrap items-center gap-x-2" data-source=(source.info.id) {
                                             label class="flex min-h-11 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3" {
                                                 input type="checkbox" class="size-5 accent-brand" autocomplete="off" data-source-enable=(source.info.id) checked[source.info.is_enabled()]
-                                                    aria-label={ "Switch " (source.info.display_name) " on" };
+                                                    aria-label=(tr!("sources-switch-on", source = &source.info.display_name));
                                                 span class="min-w-0 truncate" {
                                                     (source.info.display_name)
                                                     span class="text-sm text-muted" { " " (extensions::language_name(&source.info.lang)) }
@@ -193,26 +189,23 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                                                 @if count > 0 && own.len() > 1 { span class="text-xs text-muted" { (count) } }
                                             }
                                             @if source.is_configurable {
-                                                a class=(BUTTON) href={ "/sources/s/" (source.info.id) } { (icon!("sliders")) "Settings" }
+                                                a class=(BUTTON) href={ "/sources/s/" (source.info.id) } { (icon!("sliders")) (tr!("sources-settings")) }
                                             }
                                             @if source.info.is_enabled() {
-                                                a class=(BUTTON) href={ "/browse/" (source.info.id) } { (icon!("compass")) "Browse" }
+                                                a class=(BUTTON) href={ "/browse/" (source.info.id) } { (icon!("compass")) (tr!("sources-browse")) }
                                             }
                                         }
                                     }
                                 }
                                 div class="mt-1" {
-                                    button class=(BUTTON) data-ext-remove="" data-titles=(titles) data-name=(extension.name) { (icon!("trash3")) "Remove" }
+                                    button class=(BUTTON) data-ext-remove="" data-titles=(titles) data-name=(extension.name) { (icon!("trash3")) (tr!("sources-remove")) }
                                 }
                                 div data-remove-warning hidden role="alert" class="mt-2 rounded-md bg-surface p-3 text-sm" {
-                                    p {
-                                        b { (titles_text(*titles).replace(" in your library", "")) } " in your library use " (extension.name) ". "
-                                        "Without it they get no new chapters, and chapters not downloaded do not open. Move them to another source first."
-                                    }
+                                    p { (tr_html!("sources-remove-warning", titles = html! { b { (tr!("sources-titles-short", count = *titles)) } }; extension = &extension.name)) }
                                     div class="mt-3 flex flex-wrap gap-2" {
-                                        a class=(PRIMARY) href={ "/move?extension=" (query_value(&extension.pkg_name)) } { (icon!("shuffle")) "Move them first" }
-                                        button class=(BUTTON) data-ext-remove-anyway="" { (icon!("trash3")) "Remove anyway" }
-                                        button class=(BUTTON) data-remove-cancel="" { (icon!("x-lg")) "Cancel" }
+                                        a class=(PRIMARY) href={ "/move?extension=" (query_value(&extension.pkg_name)) } { (icon!("shuffle")) (tr!("sources-move-first")) }
+                                        button class=(BUTTON) data-ext-remove-anyway="" { (icon!("trash3")) (tr!("sources-remove-anyway")) }
+                                        button class=(BUTTON) data-remove-cancel="" { (icon!("x-lg")) (tr!("sources-cancel")) }
                                     }
                                 }
                             }
@@ -295,7 +288,7 @@ pub async fn add_page(State(app): Shared, settings: Settings, headers: HeaderMap
         true => match tokio::time::timeout(Duration::from_secs(30), app.source_updates.look(&app)).await {
             Ok(Ok(())) => None,
             Ok(Err(cause)) => Some(cause),
-            Err(_) => Some("no answer in 30 seconds".into()),
+            Err(_) => Some(tr!("sources-look-timeout")),
         },
     };
     let (offered, installed) = tokio::try_join!(app.api.offered(), app.api.installed_sources())?;
@@ -316,15 +309,15 @@ pub struct AddList<'a> {
 }
 
 fn add_view(query: &AddQuery, list: Option<AddList>, frame: &Frame) -> Html {
-    layout("Add sources", Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
+    layout(&tr!("sources-add"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
         main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             (heading("add"))
             @match list {
                 None => {
                     section id="no-repos" class="mt-6 max-w-md" {
-                        h2 class="text-lg font-bold" { "A repository is needed first" }
-                        p class="mt-2 text-muted" { "Sources come in extensions, and extensions come from repositories: lists kept by other people. Add one, and what it offers shows up here." }
-                        a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) "Add a repository" }
+                        h2 class="text-lg font-bold" { (tr!("sources-need-repo")) }
+                        p class="mt-2 text-muted" { (tr!("sources-need-repo-text")) }
+                        a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) (tr!("sources-add-repo")) }
                     }
                 }
                 Some(list) => { (offered_list(query, &list)) }
@@ -345,38 +338,37 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
     let in_use_names: Vec<String> = list.in_use.iter().map(|l| extensions::language_name(l)).collect();
     html! {
         form id="find-sources" action="/sources/add" role="search" class="mt-4 flex flex-wrap gap-2" {
-            input name="q" type="search" autocomplete="off" aria-label="Search extensions" placeholder="Search extensions" value=(query.q) class={ (FIELD) " min-w-0 flex-1 basis-56" };
-            select name="lang" class=(MENU) aria-label="Language" autocomplete="off" {
+            input name="q" type="search" autocomplete="off" aria-label=(tr!("sources-search")) placeholder=(tr!("sources-search")) value=(query.q) class={ (FIELD) " min-w-0 flex-1 basis-56" };
+            select name="lang" class=(MENU) aria-label=(tr!("sources-language")) autocomplete="off" {
                 option value="" selected[query.lang.is_empty()] {
-                    "Languages you use" @if !in_use_names.is_empty() { " (" (in_use_names.join(", ")) ")" }
+                    @if in_use_names.is_empty() { (tr!("sources-languages-in-use")) } @else { (tr!("sources-languages-in-use-list", languages = in_use_names.join(", "))) }
                 }
-                option value="all" selected[query.lang == "all"] { "All languages" }
+                option value="all" selected[query.lang == "all"] { (tr!("sources-all-languages")) }
                 @for (code, count) in extensions::languages(list.offered) {
                     option value=(code) selected[query.lang == code] { (extensions::language_name(&code)) " (" (count) ")" }
                 }
             }
-            select name="show" class=(MENU) aria-label="Installed or not" autocomplete="off" {
-                option value="" selected[query.show.is_empty()] { "Installed or not" }
-                option value="installed" selected[query.show == "installed"] { "Installed" }
-                option value="not" selected[query.show == "not"] { "Not installed" }
+            select name="show" class=(MENU) aria-label=(tr!("sources-show-either")) autocomplete="off" {
+                option value="" selected[query.show.is_empty()] { (tr!("sources-show-either")) }
+                option value="installed" selected[query.show == "installed"] { (tr!("sources-show-installed")) }
+                option value="not" selected[query.show == "not"] { (tr!("sources-show-not-installed")) }
             }
             input type="hidden" name="warn" value=(if list.hide_warned { "hide" } else { "show" });
-            button class=(PRIMARY) aria-label="Search" { (icon!("search")) }
+            button class=(PRIMARY) aria-label=(tr!("browse-search")) { (icon!("search")) }
         }
         div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted" {
             p id="found-count" role="status" class="min-w-0 flex-1 basis-48" {
-                (found.len()) @if found.len() == 1 { " extension" } @else { " extensions" }
-                @if left_out > 0 { ". " (left_out) " with a content warning left out." }
+                @if left_out > 0 { (tr!("sources-found-left-out", count = found.len(), left = left_out)) } @else { (tr!("sources-found", count = found.len())) }
             }
-            (toggle(icon!("eye-slash"), "Hide content warnings", list.hide_warned, query.address(!list.hide_warned, 1)))
+            (toggle(icon!("eye-slash"), &tr!("sources-hide-warned"), list.hide_warned, query.address(!list.hide_warned, 1)))
         }
         @if let Some(cause) = list.look_failed {
-            p class="mt-2 text-sm text-highlight" role="status" { "The repositories did not answer just now, so this list may be old. " (cause) }
+            p class="mt-2 text-sm text-highlight" role="status" { (tr!("sources-look-failed", cause = cause)) }
         }
         @if found.is_empty() {
             p class=(EMPTY) {
-                @if list.offered.is_empty() { "The repositories offer nothing yet. Look again later, or check their addresses under Repositories." }
-                @else { "Nothing fits. Try fewer words, or All languages." }
+                @if list.offered.is_empty() { (tr!("sources-nothing-offered")) }
+                @else { (tr!("sources-nothing-fits")) }
             }
         }
         ul id="offered" class="mt-2" {
@@ -385,10 +377,10 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
             }
         }
         @if pages > 1 {
-            nav aria-label="Pages" class="flex items-center justify-center gap-2 pt-6" {
-                @if page > 1 { a class=(BUTTON) href=(query.address(list.hide_warned, page - 1)) { (icon!("arrow-left")) "Previous" } }
-                span class="px-2 text-sm tabular-nums text-muted" { "Page " (page) " of " (pages) }
-                @if page < pages { a class=(BUTTON) href=(query.address(list.hide_warned, page + 1)) { "Next" (icon!("arrow-right")) } }
+            nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-6" {
+                @if page > 1 { a class=(BUTTON) href=(query.address(list.hide_warned, page - 1)) { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                span class="px-2 text-sm tabular-nums text-muted" { (tr!("sources-page", page = page, pages = pages)) }
+                @if page < pages { a class=(BUTTON) href=(query.address(list.hide_warned, page + 1)) { (tr!("browse-next")) (icon!("arrow-right")) } }
             }
         }
     }
@@ -403,20 +395,20 @@ fn offered_row(extension: &Offered, stores: &[Store]) -> Html {
                     (extension.name)
                     @if extension.is_warned() {
                         span class="ml-2 inline-block rounded bg-raised px-1.5 text-xs font-normal text-highlight"
-                            title=(if extension.content_warning == "NSFW" { "Its titles are for adults only" } else { "Some of its titles are for adults only" }) { "Content warning" }
+                            title=(if extension.content_warning == "NSFW" { tr!("sources-warning-adults") } else { tr!("sources-warning-some-adults") }) { (tr!("sources-warning")) }
                     }
                 }
                 p class="text-xs text-muted" {
                     (extensions::language_name(&extension.lang)) " · " (extension.version_name)
-                    @if let Some(from) = origin(extension, stores) { " · From " (from) }
+                    @if let Some(from) = origin(extension, stores) { " · " (tr!("sources-from", repo = from)) }
                 }
             }
             div class="ext-action flex items-center gap-2" {
                 @if extension.is_installed {
-                    span class="text-sm text-muted" { "Installed" }
-                    a class=(BUTTON) href=(manage_address(&extension.pkg_name)) { (icon!("gear")) "Manage" }
+                    span class="text-sm text-muted" { (tr!("sources-installed")) }
+                    a class=(BUTTON) href=(manage_address(&extension.pkg_name)) { (icon!("gear")) (tr!("sources-manage")) }
                 } @else {
-                    button class=(PRIMARY) data-ext-install=(extension.pkg_name) { (icon!("cloud-download")) span { "Install" } }
+                    button class=(PRIMARY) data-ext-install=(extension.pkg_name) { (icon!("cloud-download")) span { (tr!("sources-install")) } }
                 }
             }
             div class="ext-result basis-full" hidden aria-live="polite" {}
@@ -442,12 +434,12 @@ pub async fn install(State(app): Shared, headers: HeaderMap, Json(body): Json<In
     };
     let in_use = languages_in_use(&app, &before).await;
     if let Err(cause) = app.api.install_extension(&body.pkg).await {
-        return refuse(StatusCode::BAD_GATEWAY, format!("It did not install. Suwayomi said: {cause}"));
+        return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-failed", cause = cause));
     }
     forget_sources(&app);
     let after = match app.api.installed_sources().await {
         Ok(sources) => sources,
-        Err(cause) => return refuse(StatusCode::BAD_GATEWAY, format!("It was installed, but its sources could not be read: {cause}")),
+        Err(cause) => return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-unread", cause = cause)),
     };
     let new: Vec<&SourceOf> = after.iter().filter(|s| s.pkg() == Some(body.pkg.as_str())).collect();
     if new.len() < 2 {
@@ -472,7 +464,7 @@ pub async fn install(State(app): Shared, headers: HeaderMap, Json(body): Json<In
 fn languages_form(pkg: &str, sources: &[&SourceOf], on: &[&str]) -> Html {
     html! {
         form data-languages=(pkg) class="mt-2 rounded-md bg-surface p-3 text-sm" {
-            p class="font-semibold" { "Installed. It has sources in " (sources.len()) " languages. Which do you want?" }
+            p class="font-semibold" { (tr!("sources-languages-question", count = sources.len())) }
             div class="mt-2 grid gap-x-4 sm:grid-cols-2" {
                 @for source in sources {
                     label class="flex min-h-11 cursor-pointer items-center gap-3" {
@@ -481,9 +473,9 @@ fn languages_form(pkg: &str, sources: &[&SourceOf], on: &[&str]) -> Html {
                     }
                 }
             }
-            p class="mt-1 text-xs text-muted" { "The others stay installed but switched off. You can change this later under Installed." }
+            p class="mt-1 text-xs text-muted" { (tr!("sources-languages-others")) }
             p role="alert" hidden class="mt-2 text-highlight" {}
-            button class={ (PRIMARY) " mt-3" } { (icon!("check2")) "Switch on" }
+            button class={ (PRIMARY) " mt-3" } { (icon!("check2")) (tr!("sources-switch-on-chosen")) }
         }
     }
 }
@@ -492,11 +484,11 @@ fn languages_form(pkg: &str, sources: &[&SourceOf], on: &[&str]) -> Html {
 fn ready(pkg: &str, source: Option<&SourceOf>) -> Html {
     html! {
         div data-ready=(pkg) class="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
-            p class="flex flex-1 basis-32 items-center gap-2 font-semibold" { (icon!("check2")) "Installed" }
+            p class="flex flex-1 basis-32 items-center gap-2 font-semibold" { (icon!("check2")) (tr!("sources-installed")) }
             @if let Some(source) = source {
-                a class=(PRIMARY) href={ "/browse/" (source.info.id) } { (icon!("fire")) "Browse popular" }
+                a class=(PRIMARY) href={ "/browse/" (source.info.id) } { (icon!("fire")) (tr!("sources-browse-popular")) }
             }
-            a class=(BUTTON) href=(manage_address(pkg)) { (icon!("arrow-right")) "Open" }
+            a class=(BUTTON) href=(manage_address(pkg)) { (icon!("arrow-right")) (tr!("sources-open")) }
         }
     }
 }
@@ -513,7 +505,7 @@ pub async fn choose_languages(State(app): Shared, headers: HeaderMap, Json(body)
         return StatusCode::BAD_REQUEST.into_response();
     }
     if body.on.is_empty() {
-        return refuse(StatusCode::BAD_REQUEST, "Choose at least one language.");
+        return refuse(StatusCode::BAD_REQUEST, tr!("sources-choose-language"));
     }
     let sources = match app.api.installed_sources().await {
         Ok(sources) => sources,
@@ -524,7 +516,7 @@ pub async fn choose_languages(State(app): Shared, headers: HeaderMap, Json(body)
         let wanted = body.on.contains(&source.info.id);
         if source.info.is_enabled() != wanted {
             if let Err(cause) = app.api.set_source_enabled(&source.info.id, wanted).await {
-                return refuse(StatusCode::BAD_GATEWAY, format!("That did not work. Suwayomi said: {cause}"));
+                return refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause));
             }
         }
     }
@@ -551,7 +543,7 @@ pub async fn enable(State(app): Shared, headers: HeaderMap, Json(body): Json<Ena
             app.sources.forget();
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, format!("That did not work. Suwayomi said: {cause}")),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause)),
     }
 }
 
@@ -573,14 +565,14 @@ pub async fn remove(State(app): Shared, headers: HeaderMap, Json(body): Json<Rem
     };
     let titles = extensions::titles_of(&cards, &body.pkg).len();
     if titles > 0 && !body.force {
-        return refuse(StatusCode::CONFLICT, format!("{} use it. Move them first, or remove it anyway.", titles_text(titles)));
+        return refuse(StatusCode::CONFLICT, tr!("sources-in-use", count = titles));
     }
     match app.api.uninstall_extension(&body.pkg).await {
         Ok(()) => {
             forget_sources(&app);
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, format!("It was not removed. Suwayomi said: {cause}")),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = cause)),
     }
 }
 
@@ -597,13 +589,13 @@ pub fn settings_view(configured: &Configured, frame: &Frame) -> Html {
     let shown: Vec<(usize, &Preference)> = configured.preferences.iter().enumerate().filter(|(_, p)| p.visible && !matches!(p.kind, PreferenceKind::Other)).collect();
     layout(&source.info.display_name, Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
         main class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href=(back) data-back { (icon!("arrow-left")) "Sources" }
+            a class={ (BUTTON) " -ml-3" } href=(back) data-back { (icon!("arrow-left")) (tr!("sources-title")) }
             h1 class="text-2xl font-bold tracking-tight" {
                 (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
             }
-            p class="mt-1 text-sm text-muted" { "Settings of this source, kept in Suwayomi. Each change is saved right away." }
+            p class="mt-1 text-sm text-muted" { (tr!("sources-settings-text")) }
             @if shown.is_empty() {
-                p class=(EMPTY) { "This source has no settings." }
+                p class=(EMPTY) { (tr!("sources-no-settings")) }
             } @else {
                 form id="source-settings" data-source=(source.info.id) class="mt-5 grid gap-6" {
                     @for (position, preference) in &shown { (preference_field(*position, preference)) }
@@ -702,7 +694,7 @@ pub async fn change_preference(State(app): Shared, headers: HeaderMap, Json(body
             app.results.clear();
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, format!("Not saved. Suwayomi said: {cause}")),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-not-saved", cause = cause)),
     }
 }
 
@@ -726,18 +718,18 @@ pub async fn repos_page(State(app): Shared, settings: Settings) -> Result<Respon
 
 fn warning() -> Html {
     html! {
-        p { "Sources come in extensions, and extensions come from repositories. An extension is code written by other people, and it runs on the server, where Suwayomi is. Only add a repository you trust." }
-        p class="mt-2" { "Mangarove does not suggest any. A repository's address usually ends in index.min.json." }
+        p { (tr!("sources-repo-warning")) }
+        p class="mt-2" { (tr!("sources-repo-no-suggestions")) }
     }
 }
 
 pub fn repos_view(stores: &[Store], installed: &HashMap<&str, usize>, frame: &Frame) -> Html {
-    layout("Repositories", Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
+    layout(&tr!("sources-repos"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
         main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             (heading("repos"))
             @if stores.is_empty() {
                 section id="repo-warning" class="mt-4 rounded-md bg-surface p-4 text-sm" {
-                    h2 class="mb-2 text-base font-bold" { "Before you add one" }
+                    h2 class="mb-2 text-base font-bold" { (tr!("sources-repo-before")) }
                     (warning())
                 }
             } @else {
@@ -749,28 +741,28 @@ pub fn repos_view(stores: &[Store], installed: &HashMap<&str, usize>, frame: &Fr
                                 p class="font-medium" { @if store.name.is_empty() { (extensions::repo_label(&store.index_url)) } @else { (store.name) } }
                                 p class="break-all text-xs text-muted" { (store.index_url) }
                                 p class="text-xs text-muted" {
-                                    @match count { 0 => "None of your extensions come from it", 1 => "1 of your extensions comes from it", n => { (n) " of your extensions come from it" } }
+                                    (tr!("sources-repo-used", count = count))
                                 }
                             }
-                            button class=(BUTTON) data-repo-remove=(store.index_url) data-installed=(count) title="Remove this repository" { (icon!("trash3")) "Remove" }
+                            button class=(BUTTON) data-repo-remove=(store.index_url) data-installed=(count) title=(tr!("sources-repo-remove-hint")) { (icon!("trash3")) (tr!("sources-remove")) }
                         }
                     }
                 }
                 details class="mt-3 text-sm" {
-                    summary class="flex min-h-11 cursor-pointer items-center text-muted hover:text-fg" { "What is a repository?" }
+                    summary class="flex min-h-11 cursor-pointer items-center text-muted hover:text-fg" { (tr!("sources-repo-what")) }
                     div class="pb-2 text-muted" { (warning()) }
                 }
             }
             form id="repo-add" class="mt-6 grid gap-2" {
-                label for="repo-url" class="text-sm font-semibold" { "Add a repository by its address" }
+                label for="repo-url" class="text-sm font-semibold" { (tr!("sources-repo-add-label")) }
                 div class="flex gap-2" {
                     input id="repo-url" name="url" type="text" inputmode="url" required autocomplete="off" spellcheck="false" placeholder="https://" class={ (FIELD) " min-w-0 flex-1" };
-                    button class=(PRIMARY) { (icon!("plus-lg")) span { "Add" } }
+                    button class=(PRIMARY) { (icon!("plus-lg")) span { (tr!("sources-repo-add")) } }
                 }
                 @if stores.is_empty() {
                     label class="flex cursor-pointer items-start gap-3 text-sm" {
                         input type="checkbox" name="understood" required class="mt-0.5 size-5 shrink-0 accent-brand" autocomplete="off";
-                        "I understand that extensions are code from other people, which runs on the server."
+                        (tr!("sources-repo-understood"))
                     }
                 }
                 p id="repo-error" role="alert" hidden class="text-sm text-highlight" {}
@@ -797,12 +789,12 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
                 Err(reason) => return refuse(StatusCode::BAD_REQUEST, reason),
             };
             match app.api.stores().await {
-                Ok(stores) if stores.iter().any(|s| s.index_url == address) => return refuse(StatusCode::BAD_REQUEST, "That repository is added already."),
+                Ok(stores) if stores.iter().any(|s| s.index_url == address) => return refuse(StatusCode::BAD_REQUEST, tr!("sources-repo-added-already")),
                 Ok(_) => {}
                 Err(cause) => return refuse(StatusCode::BAD_GATEWAY, cause),
             }
             if let Err(cause) = app.api.add_store(&address).await {
-                return refuse(StatusCode::BAD_GATEWAY, format!("Suwayomi could not read a repository at that address. It said: {cause}"));
+                return refuse(StatusCode::BAD_GATEWAY, tr!("sources-repo-unreadable", cause = cause));
             }
             // Its extensions show up once Suwayomi has asked for them.
             if let Err(cause) = app.source_updates.look(&app).await {
@@ -812,7 +804,7 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
         }
         RepoChange::Remove { url } => match app.api.remove_store(&url).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
-            Err(cause) => refuse(StatusCode::BAD_GATEWAY, format!("It was not removed. Suwayomi said: {cause}")),
+            Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = cause)),
         },
     }
 }

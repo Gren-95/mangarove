@@ -18,6 +18,7 @@ COPY Cargo.toml Cargo.lock* ./
 RUN mkdir src && echo 'fn main(){}' > src/main.rs && cargo build --release && cargo test --no-run && rm -rf src
 COPY src/ src/
 COPY assets/ assets/
+COPY locales/ locales/
 COPY --from=css /build/web/ web/
 RUN touch src/main.rs && cargo test && cargo build --release
 

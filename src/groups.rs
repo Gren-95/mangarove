@@ -158,7 +158,8 @@ pub struct Gap {
 
 impl Gap {
     pub fn text(&self) -> String {
-        if self.first == self.last { format!("Chapter {} is missing", self.first) } else { format!("Chapters {} to {} are missing", self.first, self.last) }
+        let count = (self.last - self.first) as i64 + 1;
+        tr!("other-chapters-missing", count = count, first = self.first.to_string(), last = self.last.to_string())
     }
 }
 

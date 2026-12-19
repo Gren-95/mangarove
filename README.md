@@ -62,8 +62,16 @@ backups.
 | [Automation](docs/automation.md) | Downloading ahead, cleaning up, Telegram, notifications, webhooks, feeds, Home Assistant |
 | [Troubleshooting](docs/troubleshooting.md) | Suwayomi not answering, failing sources, missing covers, an app that does not update |
 | [Development](docs/development.md) | Building, tests and the speed budget, screenshots, how the code is laid out |
+| [Translating](docs/translating.md) | Adding a language, plurals and dates, and how texts are named in the code |
 
 Security problems: see [SECURITY.md](SECURITY.md).
+
+## Languages
+
+Mangarove is in English for now. Every text is ready for translation, with Fluent files in
+[`locales/`](locales/en). Translations are welcome: [Translating](docs/translating.md) says how,
+even without knowing Rust. A language is offered once it is complete and a fluent speaker has
+read it.
 
 ## Support
 

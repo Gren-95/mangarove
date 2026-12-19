@@ -64,16 +64,16 @@ async fn sign(State(app): Shared, headers: HeaderMap, Json(sign): Json<Sign>) ->
 }
 
 fn signed(is_in: bool) -> Res<()> {
-    if is_in { Ok(()) } else { Err("The tracker did not accept the sign in".into()) }
+    if is_in { Ok(()) } else { Err(tr!("tracking-sign-in-refused")) }
 }
 
 /// Where a tracker's site sends the browser back after signing in. web/settings.js hands the
 /// address to Suwayomi and goes on to Settings.
 async fn signed_in(State(app): Shared, settings: Settings) -> Response {
     let frame = app.frame(settings).await;
-    layout("Signing in", Place::Settings, &frame, &Default::default(), &["settings.js"], html! {
+    layout(&tr!("tracking-signing-in-title"), Place::Settings, &frame, &Default::default(), &["settings.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            p id="tracker-callback" role="status" class="text-muted" { "Signing in…" }
+            p id="tracker-callback" role="status" class="text-muted" { (tr!("tracking-signing-in")) }
         }
     })
     .into_response()
@@ -82,13 +82,13 @@ async fn signed_in(State(app): Shared, settings: Settings) -> Response {
 pub fn trackers_settings(trackers: &Res<Vec<Tracker>>) -> Html {
     html! {
         details id="trackers" class="settings-section" {
-            (section_head(icon!("bookmark-check-fill"), "Trackers"))
+            (section_head(icon!("bookmark-check-fill"), &tr!("tracking-trackers")))
             p class="text-sm text-muted" {
-                "Keeps your reading lists on these sites up to date as you read. Link a title to them on its page, under Other."
+                (tr!("tracking-settings-intro"))
             }
             @match trackers {
-                Err(_) => p class="mt-3 text-sm text-highlight" role="alert" { "Suwayomi did not say which trackers it has. Try again later." },
-                Ok(list) if list.is_empty() => p class="mt-3 text-sm text-muted" { "This Suwayomi has no trackers." },
+                Err(_) => p class="mt-3 text-sm text-highlight" role="alert" { (tr!("tracking-no-tracker-list")) },
+                Ok(list) if list.is_empty() => p class="mt-3 text-sm text-muted" { (tr!("tracking-none")) },
                 Ok(list) => ul id="trackers-list" class="mt-2 divide-y divide-line" {
                     @for tracker in list {
                         li class="py-3" data-tracker=(tracker.id) data-name=(tracker.name) {
@@ -96,33 +96,33 @@ pub fn trackers_settings(trackers: &Res<Vec<Tracker>>) -> Html {
                                 (tracker_icon(tracker))
                                 span class="font-medium" { (tracker.name) }
                                 @if tracker.is_logged_in && tracker.is_token_expired {
-                                    span class="text-sm text-highlight" role="alert" { "The sign in has expired. Sign in again." }
+                                    span class="text-sm text-highlight" role="alert" { (tr!("tracking-expired")) }
                                 } @else if tracker.is_logged_in {
-                                    span class="text-sm text-muted" { "Signed in" }
+                                    span class="text-sm text-muted" { (tr!("tracking-signed-in")) }
                                 } @else {
-                                    span class="text-sm text-muted" { "Not signed in" }
+                                    span class="text-sm text-muted" { (tr!("tracking-not-signed-in")) }
                                 }
                                 span class="ml-auto flex gap-1" {
                                     @if tracker.is_logged_in {
-                                        button type="button" class=(BUTTON) data-tracker-logout { (icon!("power")) "Sign out" }
+                                        button type="button" class=(BUTTON) data-tracker-logout { (icon!("power")) (tr!("tracking-sign-out")) }
                                     }
                                     @if let Some(url) = tracker.auth_url.as_ref().filter(|_| !tracker.is_usable()) {
-                                        button type="button" class={ (BUTTON) " border border-line" } data-tracker-auth=(url) { (icon!("box-arrow-up-right")) "Sign in on " (tracker.name) }
+                                        button type="button" class={ (BUTTON) " border border-line" } data-tracker-auth=(url) { (icon!("box-arrow-up-right")) (tr!("tracking-sign-in-on", tracker = &tracker.name)) }
                                     }
                                 }
                             }
                             @if tracker.auth_url.is_none() && !tracker.is_usable() {
                                 form class="mt-2 flex flex-wrap items-center gap-2" data-tracker-login {
-                                    input class=(FIELD) name="username" autocomplete="username" required placeholder="Name" aria-label={ "Name on " (tracker.name) };
-                                    input class=(FIELD) name="password" type="password" autocomplete="current-password" required placeholder="Password" aria-label={ "Password on " (tracker.name) };
-                                    button class={ (BUTTON) " border border-line" } { (icon!("key")) "Sign in" }
+                                    input class=(FIELD) name="username" autocomplete="username" required placeholder=(tr!("tracking-name")) aria-label=(tr!("tracking-name-on", tracker = &tracker.name));
+                                    input class=(FIELD) name="password" type="password" autocomplete="current-password" required placeholder=(tr!("tracking-password")) aria-label=(tr!("tracking-password-on", tracker = &tracker.name));
+                                    button class={ (BUTTON) " border border-line" } { (icon!("key")) (tr!("tracking-sign-in")) }
                                 }
                             }
                         }
                     }
                 },
             }
-            p class="mt-2 text-sm text-muted" { "Names, passwords and sign ins go to Suwayomi, which keeps them. Mangarove does not." }
+            p class="mt-2 text-sm text-muted" { (tr!("tracking-kept-by-suwayomi")) }
         }
     }
 }
@@ -217,7 +217,7 @@ async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, Path
     };
     let error = result.err().map(|cause| {
         eprintln!("trackers: {cause}");
-        "That did not reach the tracker. Try again later.".to_string()
+        tr!("tracking-not-reached")
     });
     section(&app, id, found, error).await
 }
@@ -244,9 +244,17 @@ fn number(n: f64) -> String {
 fn take_over_text(chapters: &[&Chapter]) -> String {
     let first = chapters.first().map_or(0.0, |c| c.chapter_number);
     let end = chapters.last().map_or(0.0, |c| c.chapter_number);
-    match chapters.len() {
-        1 => format!("Marks chapter {} read here.", number(first)),
-        n => format!("Marks {n} chapters read here, chapters {} to {}.", number(first), number(end)),
+    tr!("tracking-take-over-what", count = chapters.len(), first = number(first), last = number(end))
+}
+
+/// A link's status, progress and score, in one line.
+fn summary(status: &str, record: &TrackRecord, score: Option<&str>) -> String {
+    let chapter = number(record.last_chapter_read);
+    match (record.total_chapters > 0, score) {
+        (false, None) => tr!("tracking-summary", status = status, chapter = chapter),
+        (true, None) => tr!("tracking-summary-of", status = status, chapter = chapter, total = record.total_chapters),
+        (false, Some(score)) => tr!("tracking-summary-score", status = status, chapter = chapter, score = score),
+        (true, Some(score)) => tr!("tracking-summary-of-score", status = status, chapter = chapter, total = record.total_chapters, score = score),
     }
 }
 
@@ -263,17 +271,16 @@ async fn section(app: &App, id: i64, found: Option<Found>, error: Option<String>
     let manga = manga?;
     let (trackers, records) = match (trackers, records) {
         (Ok(t), Ok(r)) => (t, r),
-        _ => return Ok(html! { p class="text-sm text-highlight" role="alert" { "Suwayomi did not say what is tracked. Try again later." } }.into_response()),
+        _ => return Ok(html! { p class="text-sm text-highlight" role="alert" { (tr!("tracking-no-records")) } }.into_response()),
     };
     let last = last_read(manga.chapters.nodes.iter().filter(|c| c.is_read).map(|c| c.chapter_number));
     let lagging = behind(&records, last);
     Ok(html! {
-        h2 class="text-sm font-semibold" { "Tracking" }
+        h2 class="text-sm font-semibold" { (tr!("tracking-heading")) }
         @if let Some(error) = &error { p class="mt-2 text-sm text-highlight" role="alert" { (error) } }
         @if records.is_empty() && !trackers.iter().any(|t| t.is_usable()) {
             p class="mt-1 text-sm text-muted" {
-                "Keep your reading list on AniList and other sites up to date: sign in to them in "
-                a class="underline hover:text-fg" href="/settings#trackers" { "Settings, under Trackers" } "."
+                (tr_html!("tracking-sign-in-first", link = html! { a class="underline hover:text-fg" href="/settings#trackers" { (tr!("tracking-sign-in-first-link")) } }))
             }
         }
         @for record in &records {
@@ -286,7 +293,7 @@ async fn section(app: &App, id: i64, found: Option<Found>, error: Option<String>
             div class="-ml-3 mt-2 flex flex-wrap gap-x-2" {
                 @for tracker in &unlinked {
                     button type="button" class=(BUTTON) data-track-op="search" data-tracker=(tracker.id) data-q=(manga.title) {
-                        (tracker_icon(tracker)) "Find on " (tracker.name)
+                        (tracker_icon(tracker)) (tr!("tracking-find-on", tracker = &tracker.name))
                     }
                 }
             }
@@ -315,67 +322,62 @@ fn record_html(tracker: &Tracker, record: &TrackRecord, last: f64, is_behind: bo
                 }
             }
             p class="mt-1 text-sm text-muted" data-track-summary {
-                (tracker.status_name(record.status))
-                ", chapter " (number(record.last_chapter_read))
-                @if record.total_chapters > 0 { " of " (record.total_chapters) }
-                @if let Some(score) = score { ", score " (score) }
+                (summary(tracker.status_name(record.status), record, score))
             }
             @if tracker.is_logged_in && tracker.is_token_expired {
                 p class="mt-1 text-sm text-highlight" role="alert" {
-                    "The sign in to " (tracker.name) " has expired, so progress waits. "
-                    a class="underline" href="/settings#trackers" { "Sign in again" } "."
+                    (tr_html!("tracking-expired-waits", link = html! { a class="underline" href="/settings#trackers" { (tr!("tracking-sign-in-again")) } }; tracker = &tracker.name))
                 }
             } @else if !tracker.is_logged_in {
                 p class="mt-1 text-sm text-highlight" role="alert" {
-                    "Not signed in to " (tracker.name) ", so progress waits. "
-                    a class="underline" href="/settings#trackers" { "Sign in" } "."
+                    (tr_html!("tracking-not-signed-in-waits", link = html! { a class="underline" href="/settings#trackers" { (tr!("tracking-sign-in")) } }; tracker = &tracker.name))
                 }
             } @else if is_behind {
                 p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-highlight" data-unsent {
-                    "Read here up to chapter " (number(last)) ", but " (tracker.name) " did not take it yet."
-                    button type="button" class={ (BUTTON) " -ml-3" } data-track-op="send" { (icon!("send")) "Send now" }
+                    (tr!("tracking-behind", chapter = number(last), tracker = &tracker.name))
+                    button type="button" class={ (BUTTON) " -ml-3" } data-track-op="send" { (icon!("send")) (tr!("tracking-send-now")) }
                 }
             }
             @if !ahead.is_empty() {
                 p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm" {
-                    (tracker.name) " is further, at chapter " (number(record.last_chapter_read)) "."
+                    (tr!("tracking-ahead", tracker = &tracker.name, chapter = number(record.last_chapter_read)))
                     button type="button" class={ (BUTTON) " -ml-3" } data-track-op="take" data-upto=(record.last_chapter_read) data-what=(take_over_text(&ahead)) {
-                        (icon!("check2-all")) "Mark them read here"
+                        (icon!("check2-all")) (tr!("tracking-take-over"))
                     }
                 }
             }
             details class="mt-1" {
-                summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted hover:text-fg" { (icon!("pencil")) "Change" }
+                summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted hover:text-fg" { (icon!("pencil")) (tr!("tracking-change")) }
                 form class="mt-2 grid gap-3 sm:grid-cols-2" data-track-update=(record.id) {
-                    label class="grid gap-1 text-sm" { "Status"
+                    label class="grid gap-1 text-sm" { (tr!("tracking-status"))
                         select class=(FIELD) name="status" {
                             @for status in &tracker.statuses { option value=(status.value) selected[status.value == record.status] { (status.name) } }
                         }
                     }
-                    label class="grid gap-1 text-sm" { "Last chapter read"
+                    label class="grid gap-1 text-sm" { (tr!("tracking-last-chapter"))
                         input class=(FIELD) name="chapter" type="number" min="0" step="any" inputmode="decimal" value=(number(record.last_chapter_read));
                     }
                     @if !tracker.scores.is_empty() {
-                        label class="grid gap-1 text-sm" { "Score"
+                        label class="grid gap-1 text-sm" { (tr!("tracking-score"))
                             select class=(FIELD) name="score" {
-                                @for score in &tracker.scores { option value=(score) selected[*score == record.display_score] { @if score.is_empty() { "None" } @else { (score) } } }
+                                @for score in &tracker.scores { option value=(score) selected[*score == record.display_score] { @if score.is_empty() { (tr!("tracking-score-none")) } @else { (score) } } }
                             }
                         }
                     }
                     @if tracker.supports_reading_dates {
-                        label class="grid gap-1 text-sm" { "Started" input class=(FIELD) name="start" type="date" value=(ms_to_day(record.start_date)); }
-                        label class="grid gap-1 text-sm" { "Finished" input class=(FIELD) name="finish" type="date" value=(ms_to_day(record.finish_date)); }
+                        label class="grid gap-1 text-sm" { (tr!("tracking-started")) input class=(FIELD) name="start" type="date" value=(ms_to_day(record.start_date)); }
+                        label class="grid gap-1 text-sm" { (tr!("tracking-finished")) input class=(FIELD) name="finish" type="date" value=(ms_to_day(record.finish_date)); }
                     }
                     @if tracker.supports_private_tracking {
                         label class="flex min-h-11 items-center gap-3 text-sm" {
                             input type="checkbox" name="private" class="size-5 accent-brand" checked[record.private];
-                            "Private on " (tracker.name)
+                            (tr!("tracking-private-on", tracker = &tracker.name))
                         }
                     }
                     div class="-ml-3 flex flex-wrap gap-x-2 sm:col-span-2" {
-                        button class={ (BUTTON) " border border-line" } { (icon!("check2")) "Save" }
-                        button type="button" class=(BUTTON) data-track-op="refresh" { (icon!("arrow-repeat")) "Read again from " (tracker.name) }
-                        button type="button" class=(BUTTON) data-track-op="unbind" data-can-remove[tracker.supports_track_deletion] { (icon!("x-lg")) "Unlink" }
+                        button class={ (BUTTON) " border border-line" } { (icon!("check2")) (tr!("tracking-save")) }
+                        button type="button" class=(BUTTON) data-track-op="refresh" { (icon!("arrow-repeat")) (tr!("tracking-read-again", tracker = &tracker.name)) }
+                        button type="button" class=(BUTTON) data-track-op="unbind" data-can-remove[tracker.supports_track_deletion] { (icon!("x-lg")) (tr!("tracking-unlink")) }
                     }
                 }
             }
@@ -387,42 +389,42 @@ fn search_html(tracker: &Tracker, found: &Found, title: &str) -> Html {
     html! {
         div id="track-search" class="mt-3 rounded-md border border-line p-3" data-tracker=(tracker.id) {
             form class="flex gap-2" data-track-search=(tracker.id) {
-                input class={ (FIELD) " flex-1" } name="q" type="search" value=(found.q) aria-label={ "Find on " (tracker.name) } autocomplete="off";
-                button class={ (BUTTON) " border border-line" } { (icon!("search")) "Find" }
+                input class={ (FIELD) " flex-1" } name="q" type="search" value=(found.q) aria-label=(tr!("tracking-find-on", tracker = &tracker.name)) autocomplete="off";
+                button class={ (BUTTON) " border border-line" } { (icon!("search")) (tr!("tracking-find")) }
             }
             @if tracker.supports_private_tracking {
                 label class="mt-2 flex min-h-11 items-center gap-3 text-sm" {
                     input type="checkbox" name="private" class="size-5 accent-brand" data-track-private;
-                    "Keep it private on " (tracker.name)
+                    (tr!("tracking-keep-private", tracker = &tracker.name))
                 }
             }
             @match &found.results {
-                Err(_) => p class="mt-2 text-sm text-highlight" role="alert" { (tracker.name) " did not answer. Try again later." },
-                Ok(results) if results.is_empty() => p class="mt-2 text-sm text-muted" { "Nothing found. Try another name." },
+                Err(_) => p class="mt-2 text-sm text-highlight" role="alert" { (tr!("tracking-no-answer", tracker = &tracker.name)) },
+                Ok(results) if results.is_empty() => p class="mt-2 text-sm text-muted" { (tr!("tracking-nothing-found")) },
                 Ok(results) => {
                     @let best = best(results, title);
-                    p class="mt-2 text-sm text-muted" { "Pick the one that is this title. Nothing is linked until you do." }
+                    p class="mt-2 text-sm text-muted" { (tr!("tracking-pick")) }
                     ul class="mt-1 divide-y divide-line" {
                         @for (index, result) in results.iter().enumerate() {
                             li class="flex items-start gap-3 py-2" data-best[best == Some(index)] {
                                 div class="min-w-0 flex-1 text-sm" {
                                     p class="font-medium" {
                                         (result.title)
-                                        @if best == Some(index) { " " span class="rounded bg-surface px-1.5 text-xs text-highlight" { "Best match" } }
+                                        @if best == Some(index) { " " span class="rounded bg-surface px-1.5 text-xs text-highlight" { (tr!("tracking-best-match")) } }
                                     }
                                     p class="text-muted" {
                                         @let facts: Vec<String> = [result.publishing_type.clone(), result.publishing_status.clone(), result.start_date.chars().take(4).collect(),
-                                            if result.total_chapters > 0 { format!("{} chapters", result.total_chapters) } else { String::new() }]
+                                            if result.total_chapters > 0 { tr!("tracking-found-chapters", count = result.total_chapters) } else { String::new() }]
                                             .into_iter().filter(|f| !f.is_empty()).collect();
                                         (facts.join(", "))
                                     }
                                     @if !result.summary.is_empty() { p class="line-clamp-2 text-muted" { (result.summary) } }
                                     @if !result.tracking_url.is_empty() {
-                                        a class="text-muted underline hover:text-fg" href=(result.tracking_url) target="_blank" rel="noopener noreferrer" { "See it on " (tracker.name) }
+                                        a class="text-muted underline hover:text-fg" href=(result.tracking_url) target="_blank" rel="noopener noreferrer" { (tr!("tracking-see-on", tracker = &tracker.name)) }
                                     }
                                 }
                                 button type="button" class={ (BUTTON) " shrink-0 border border-line" } data-track-op="bind" data-tracker=(tracker.id) data-remote=(result.remote_id) {
-                                    (icon!("bookmark-plus")) "Link"
+                                    (icon!("bookmark-plus")) (tr!("tracking-link"))
                                 }
                             }
                         }

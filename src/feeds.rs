@@ -71,7 +71,8 @@ pub fn atom(title: &str, updates: &[Update], site: &str, covers: &str, grouped: 
         let first = group[group.len() - 1]; // oldest of the group: the one to read first
         let manga = &first.manga;
         let names: Vec<&str> = group.iter().rev().map(|u| u.name.as_str()).collect();
-        let heading = if group.len() == 1 { format!("{}: {}", manga.title, first.name) } else { format!("{}: {} chapters, {} to {}", manga.title, group.len(), names[0], names[names.len() - 1]) };
+        // Feed readers have no reader language to go by, so the words of a feed stay in English.
+        let heading = if group.len() == 1 { format!("{}: {}", manga.title, first.name) } else { format!("{}: {} chapters, {} to {}", manga.title, group.len(), names[0], names[names.len() - 1]) }; // not text
         let id = if group.len() == 1 { format!("urn:mangarove:chapter:{}", first.id) } else { format!("urn:mangarove:chapters:{}-{}", first.id, group[0].id) };
         out += &format!(
             "<entry>\n<id>{id}</id>\n<title>{}</title>\n<updated>{}</updated>\n<author><name>{}</name></author>\n<link rel=\"alternate\" href=\"{site}/r/{}\"/>\n<link rel=\"related\" href=\"{site}/m/{}\"/>\n<content type=\"html\">{}</content>\n</entry>\n",

@@ -81,35 +81,35 @@ pub async fn duplicates_page(State(app): Shared, settings: Settings) -> Result<R
     let (cards, groups) = found(&app, &settings).await?;
     let frame = app.frame(settings).await;
     let card = |id: i64| cards.iter().find(|c| c.id == id);
-    Ok(layout("Duplicates", Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
+    Ok(layout(&tr!("duplicates-title"), Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
         main class="max-w-4xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            h1 class="text-2xl font-bold tracking-tight" { "Duplicates" }
-            p class="mt-2 max-w-prose text-sm text-muted" {
-                "Titles that are probably in your library twice, usually from two sources. Progress is then split, and both are checked for new chapters. Compare them and keep one: what was read comes along."
-            }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-title")) }
+            p class="mt-2 max-w-prose text-sm text-muted" { (tr!("duplicates-intro")) }
             @if groups.is_empty() {
-                p id="no-duplicates" class="mt-8 text-muted" { "No title seems to be in your library twice." }
+                p id="no-duplicates" class="mt-8 text-muted" { (tr!("duplicates-none")) }
             }
             ul id="duplicates" class="mt-6 space-y-4" {
                 @for group in &groups {
                     li class="rounded-lg bg-surface p-3" data-group=(group.mark()) {
-                        p class="text-sm text-muted" { (if group.is_sure { "Same name" } else if group.by_anilist { "Other names match, says AniList" } else { "Similar names, less certain" }) }
+                        p class="text-sm text-muted" {
+                            (if group.is_sure { tr!("duplicates-same-name") } else if group.by_anilist { tr!("duplicates-by-anilist") } else { tr!("duplicates-similar") })
+                        }
                         ul class="mt-2 flex flex-wrap gap-4" {
                             @for card in group.ids.iter().filter_map(|id| card(*id)) {
                                 li class="flex w-64 min-w-0 gap-3" {
                                     a class="cover w-14 shrink-0" href={ "/m/" (card.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
                                     div class="min-w-0 text-sm" {
                                         a class="line-clamp-2 font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
-                                        p class="truncate text-muted" { (if card.source.is_some() { card.source_name() } else { "Source not installed" }) }
+                                        p class="truncate text-muted" { (if card.source.is_some() { card.source_name().to_string() } else { tr!("duplicates-no-source") }) }
                                         @if let Some(author) = card.author.as_deref().filter(|a| !a.trim().is_empty()) { p class="truncate text-muted" { (author) } }
-                                        p class="text-muted" { (card.unread_count) " unread" }
+                                        p class="text-muted" { (tr!("duplicates-unread", count = card.unread_count)) }
                                     }
                                 }
                             }
                         }
                         div class="mt-3 flex flex-wrap gap-2" {
-                            a class=(PRIMARY) href={ "/duplicates/compare?ids=" (ids_text(&group.ids)) } { (icon!("layout-split")) "Compare" }
-                            button class=(BUTTON) data-dismiss=(group.mark()) { (icon!("x-lg")) "Not the same" }
+                            a class=(PRIMARY) href={ "/duplicates/compare?ids=" (ids_text(&group.ids)) } { (icon!("layout-split")) (tr!("duplicates-compare")) }
+                            button class=(BUTTON) data-dismiss=(group.mark()) { (icon!("x-lg")) (tr!("duplicates-dismiss")) }
                         }
                     }
                 }
@@ -142,20 +142,26 @@ async fn titles(app: &App, settings: &Settings, ids: &[i64]) -> Result<Option<Ve
 }
 
 fn not_comparable(frame: &Frame) -> Response {
-    (StatusCode::NOT_FOUND, layout("Compare", Place::Library, frame, &Default::default(), &[], html! {
+    (StatusCode::NOT_FOUND, layout(&tr!("duplicates-compare-title"), Place::Library, frame, &Default::default(), &[], html! {
         main class="max-w-2xl px-3 pb-12 pt-5 sm:px-6" {
-            h1 class="text-2xl font-bold tracking-tight" { "Nothing to compare" }
-            p class="mt-2 text-muted" { "Choose two to six titles of your library on " a class="underline" href="/duplicates" { "Duplicates" } "." }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-nothing-to-compare")) }
+            p class="mt-2 text-muted" { (tr_html!("duplicates-choose", link = html! { a class="underline" href="/duplicates" { (tr!("duplicates-title")) } })) }
         }
     })).into_response()
 }
 
 fn when(seconds: i64) -> String {
     if seconds <= 0 {
-        return "date unknown".into();
+        return tr!("duplicates-date-unknown");
     }
     let days = (jiff::Timestamp::now().as_second() - seconds).max(0) / 86400;
-    match days { 0 => "today".into(), 1 => "yesterday".into(), d if d < 60 => format!("{d} days ago"), d if d < 730 => format!("{} months ago", d / 30), d => format!("{} years ago", d / 365) }
+    match days {
+        0 => tr!("duplicates-today"),
+        1 => tr!("duplicates-yesterday"),
+        d if d < 60 => tr!("duplicates-days-ago", count = d),
+        d if d < 730 => tr!("duplicates-months-ago", count = d / 30),
+        d => tr!("duplicates-years-ago", count = d / 365),
+    }
 }
 
 /// The highest chapter number every title has.
@@ -174,15 +180,15 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
     let number = ask.chapter.filter(|n| *n >= 0.0).or_else(|| shared_number(&titles));
     let frame = app.frame(settings).await;
     let all = ids_text(&ids);
-    Ok(layout("Compare", Place::Library, &frame, &Default::default(), &[], html! {
+    Ok(layout(&tr!("duplicates-compare-title"), Place::Library, &frame, &Default::default(), &[], html! {
         main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href="/duplicates" data-back { (icon!("arrow-left")) "Duplicates" }
-            h1 class="text-2xl font-bold tracking-tight" { "Compare" }
+            a class={ (BUTTON) " -ml-3" } href="/duplicates" data-back { (icon!("arrow-left")) (tr!("duplicates-title")) }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-compare-title")) }
             form action="/duplicates/compare" class="mt-3 flex flex-wrap items-center gap-2 text-sm" {
                 input type="hidden" name="ids" value=(all);
-                label for="compare-chapter" { "Open chapter" }
+                label for="compare-chapter" { (tr!("duplicates-open-chapter-label")) }
                 input id="compare-chapter" name="chapter" type="number" min="0" step="any" inputmode="decimal" value=[number] class={ (FIELD) " w-24" };
-                button class=(BUTTON) { (icon!("book")) "from each" }
+                button class=(BUTTON) { (icon!("book")) (tr!("duplicates-open-from-each")) }
             }
             div id="compare" class="mt-5 grid gap-6 compare-cols" {
                 @for manga in &titles { (column(manga, number, &all)) }
@@ -203,28 +209,35 @@ fn column(manga: &Manga, number: Option<f64>, all: &str) -> Html {
             a class="cover block max-w-40" href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480" decoding="async"; }
             h2 class="mt-3 font-semibold leading-snug" { a class="hover:text-highlight" href={ "/m/" (manga.id) } { (manga.title) } }
             dl class="compare-facts mt-2 text-sm" {
-                dt { "Source" } dd { (manga.source.as_ref().map_or("Not installed", |s| s.display_name.as_str())) }
-                dt { "Status" } dd { (library::status(&manga.status)) }
-                dt { "Author" } dd { (manga.author.as_deref().filter(|a| !a.trim().is_empty()).unwrap_or("Unknown")) }
-                dt { "Chapters" } dd class="tabular-nums" { (list.len()) }
-                dt { "Newest" } dd { @match newest { Some(c) => { (c.name) ", " (when(chapters::upload(c) / 1000)) }, None => "None" } }
-                dt { "Missing" } dd {
-                    @if gaps.is_empty() { "None" } @else {
-                        @for gap in gaps.iter().take(3) { span class="block" { (gap.text()) } }
-                        @if gaps.len() > 3 { span class="block text-muted" { "and " (gaps.len() - 3) " more gaps" } }
+                dt { (tr!("duplicates-fact-source")) } dd { (manga.source.as_ref().map_or_else(|| tr!("duplicates-not-installed"), |s| s.display_name.clone())) }
+                dt { (tr!("duplicates-fact-status")) } dd { (library::status(&manga.status)) }
+                dt { (tr!("duplicates-fact-author")) }
+                dd { (manga.author.as_deref().filter(|a| !a.trim().is_empty()).map_or_else(|| tr!("duplicates-author-unknown"), str::to_string)) }
+                dt { (tr!("duplicates-fact-chapters")) } dd class="tabular-nums" { (list.len()) }
+                dt { (tr!("duplicates-fact-newest")) }
+                dd {
+                    @match newest {
+                        Some(c) => { (tr!("duplicates-newest", chapter = &c.name, age = when(chapters::upload(c) / 1000))) },
+                        None => (tr!("duplicates-none-value")),
                     }
                 }
-                dt { "Read" } dd class="tabular-nums" { (count(|c| c.is_read)) }
-                dt { "Bookmarked" } dd class="tabular-nums" { (count(|c| c.is_bookmarked)) }
-                dt { "Downloaded" } dd class="tabular-nums" { (count(|c| c.is_downloaded)) }
+                dt { (tr!("duplicates-fact-missing")) } dd {
+                    @if gaps.is_empty() { (tr!("duplicates-none-value")) } @else {
+                        @for gap in gaps.iter().take(3) { span class="block" { (gap.text()) } }
+                        @if gaps.len() > 3 { span class="block text-muted" { (tr!("duplicates-more-gaps", count = gaps.len() - 3)) } }
+                    }
+                }
+                dt { (tr!("duplicates-fact-read")) } dd class="tabular-nums" { (count(|c| c.is_read)) }
+                dt { (tr!("duplicates-fact-bookmarked")) } dd class="tabular-nums" { (count(|c| c.is_bookmarked)) }
+                dt { (tr!("duplicates-fact-downloaded")) } dd class="tabular-nums" { (count(|c| c.is_downloaded)) }
             }
             div class="mt-3 flex flex-col items-start gap-1" {
                 @if let Some(chapter) = opened {
-                    a class={ (BUTTON) " -ml-3" } href={ "/r/" (chapter.id) } data-open-chapter { (icon!("book")) "Open " (chapter.name) }
+                    a class={ (BUTTON) " -ml-3" } href={ "/r/" (chapter.id) } data-open-chapter { (icon!("book")) (tr!("duplicates-open", chapter = &chapter.name)) }
                 } @else if let Some(n) = number {
-                    p class="text-sm text-muted" { "No chapter " (n) " here" }
+                    p class="text-sm text-muted" { (tr!("duplicates-no-chapter", number = n)) }
                 }
-                a class=(PRIMARY) href={ "/duplicates/keep?keep=" (manga.id) "&ids=" (all) } { (icon!("check2")) "Keep this one" }
+                a class=(PRIMARY) href={ "/duplicates/keep?keep=" (manga.id) "&ids=" (all) } { (icon!("check2")) (tr!("duplicates-keep-this")) }
             }
         }
     }
@@ -251,40 +264,47 @@ pub async fn keep_page(State(app): Shared, settings: Settings, Query(ask): Query
     let plans = plans(kept, &others);
     let downloaded: usize = others.iter().map(|o| o.chapters.nodes.iter().filter(|c| c.is_downloaded).count()).sum();
     let frame = app.frame(settings).await;
-    Ok(layout("Keep one", Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
+    Ok(layout(&tr!("duplicates-keep-title"), Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href={ "/duplicates/compare?ids=" (ids_text(&ids)) } data-back { (icon!("arrow-left")) "Compare" }
-            h1 class="text-2xl font-bold tracking-tight" { "Keep this one?" }
+            a class={ (BUTTON) " -ml-3" } href={ "/duplicates/compare?ids=" (ids_text(&ids)) } data-back { (icon!("arrow-left")) (tr!("duplicates-compare-title")) }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-keep-heading")) }
             div class="mt-4 flex gap-4" {
                 div class="cover w-24 shrink-0" { img src={ "/cover/" (kept.id) } alt="" width="320" height="480"; }
                 div class="min-w-0" {
                     p class="font-semibold leading-snug" { (kept.title) }
-                    p class="text-sm text-muted" { (kept.source.as_ref().map_or("Source not installed", |s| s.display_name.as_str())) }
-                    p class="text-sm text-muted" { (kept.chapters.nodes.len()) " chapters, " (kept.chapters.nodes.iter().filter(|c| c.is_read).count()) " read" }
+                    p class="text-sm text-muted" { (kept.source.as_ref().map_or_else(|| tr!("duplicates-no-source"), |s| s.display_name.clone())) }
+                    p class="text-sm text-muted" {
+                        (tr!("duplicates-keep-counts", count = kept.chapters.nodes.len(), read = kept.chapters.nodes.iter().filter(|c| c.is_read).count()))
+                    }
                 }
             }
             ul id="keep-plan" class="mt-6 space-y-3 text-sm" {
                 @for (other, plan) in others.iter().zip(&plans) {
                     li {
-                        p class="font-semibold" { "From " (other.title) " (" (other.source.as_ref().map_or("source not installed", |s| s.display_name.as_str())) ")" }
-                        p { "Chapters to mark as read: " (plan.read.len()) "." }
-                        @if !plan.started.is_empty() { p { "Started chapters that keep their page: " (plan.started.len()) "." } }
-                        @if !plan.bookmarked.is_empty() { p { "Bookmarks that come along: " (plan.bookmarked.len()) "." } }
-                        p class="text-muted" { "Its categories come along, and it leaves your library." }
+                        p class="font-semibold" {
+                            @match &other.source {
+                                Some(s) => (tr!("duplicates-from", title = &other.title, source = &s.display_name)),
+                                None => (tr!("duplicates-from-no-source", title = &other.title)),
+                            }
+                        }
+                        p { (tr!("duplicates-plan-read", count = plan.read.len())) }
+                        @if !plan.started.is_empty() { p { (tr!("duplicates-plan-started", count = plan.started.len())) } }
+                        @if !plan.bookmarked.is_empty() { p { (tr!("duplicates-plan-bookmarked", count = plan.bookmarked.len())) } }
+                        p class="text-muted" { (tr!("duplicates-plan-leaves")) }
                     }
                 }
-                li class="text-muted" { "Nothing read becomes unread." }
+                li class="text-muted" { (tr!("duplicates-plan-nothing-unread")) }
             }
             @if kept.chapters.nodes.is_empty() {
-                p class="mt-6 text-sm text-highlight" { "This title has no chapters, so nothing can be merged into it. Keep another one." }
+                p class="mt-6 text-sm text-highlight" { (tr!("duplicates-keep-no-chapters")) }
             } @else {
                 @if downloaded > 0 {
                     label class="mt-6 flex items-center gap-2 text-sm" {
                         input id="delete-downloads" type="checkbox";
-                        span { "Also delete the " (downloaded) " chapters downloaded from the others. Otherwise they stay on the server." }
+                        span { (tr!("duplicates-delete-downloads", count = downloaded)) }
                     }
                 }
-                button class={ (PRIMARY) " mt-6" } data-keep=(kept.id) data-others=(ids_text(&others.iter().map(|o| o.id).collect::<Vec<_>>())) { (icon!("check2")) "Keep this one" }
+                button class={ (PRIMARY) " mt-6" } data-keep=(kept.id) data-others=(ids_text(&others.iter().map(|o| o.id).collect::<Vec<_>>())) { (icon!("check2")) (tr!("duplicates-keep-this")) }
             }
         }
     }).into_response())

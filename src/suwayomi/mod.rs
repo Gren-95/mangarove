@@ -104,7 +104,7 @@ impl Suwayomi {
     /// The data of an answer, or its first error. Errors that mean Suwayomi's API changed are
     /// also kept for About.
     fn answer_of(query: &str, reply: Value) -> Res<Value> {
-        if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) {
+        if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) { // not text
             // A field or argument this Suwayomi does not have: a different API, not a failing source.
             let operation: String = query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
             let mut seen = NOT_UNDERSTOOD.lock().unwrap();

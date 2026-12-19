@@ -53,12 +53,13 @@ pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(que
     let privacy = app.privacy(&Settings::default()).await;
     let (mut updates, cards, categories) = (updates, privacy.cards(cards), privacy.categories(categories));
     updates.retain(|u| !privacy.hides(u.manga.id));
+    // Feeds have no reader to take a language from, so their words stay in English.
     let (updates, title) = match query.category {
         Some(id) => match categories.iter().find(|c| c.id == id && c.id != DEFAULT_CATEGORY) {
-            Some(category) => (crate::feeds::in_category(updates, &cards, id), format!("New chapters in {}", category.name)),
+            Some(category) => (crate::feeds::in_category(updates, &cards, id), format!("New chapters in {}", category.name)), // not text
             None => return denied(),
         },
-        None => (updates, "New chapters".to_string()),
+        None => (updates, "New chapters".to_string()), // not text
     };
     let site = site(&app, &headers);
     let (body, newest) = crate::feeds::atom(&title, &updates, &site, &format!("{site}/feed/{key}/cover"), query.group);
@@ -157,9 +158,10 @@ pub async fn calendar_feed(State(app): Shared, Path(key): Path<String>, Query(qu
             continue;
         }
         let number = plan.last_number.get(manga).copied().and_then(next_number);
-        let chapter = number.map_or("next chapter".to_string(), |n| format!("chapter {n}"));
-        let how = if estimate.is_late { ", late" } else if estimate.is_certain { "" } else { ", around" };
-        entries.push(Entry { uid: uid(*manga, number, 0), day, summary: format!("{}, {chapter} expected{how}", shown[manga].title), url: format!("{site}/m/{manga}") });
+        // Calendar apps have no reader to take a language from, so the events stay in English.
+        let chapter = number.map_or("next chapter".to_string(), |n| format!("chapter {n}")); // not text
+        let how = if estimate.is_late { ", late" } else if estimate.is_certain { "" } else { ", around" }; // not text
+        entries.push(Entry { uid: uid(*manga, number, 0), day, summary: format!("{}, {chapter} expected{how}", shown[manga].title), url: format!("{site}/m/{manga}") }); // not text
     }
     entries.sort_by_key(|e| e.day);
     let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ").to_string();

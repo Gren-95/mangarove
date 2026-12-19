@@ -77,27 +77,22 @@ pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
     let may_change = !privacy.exists() || privacy.is_shown;
     html! {
         details id="privacy" class="settings-section" {
-            (section_head(icon!("lock"), "Private categories"))
-            p class="text-sm text-muted" data-unit {
-                "Titles in a private category stay out of the library, Updates, History, Bookmarks, Downloads, feeds and messages until you choose Show private in the menu. "
-                "Mark a category as private with the lock next to it under Categories."
-            }
-            p class="mt-2 text-sm text-highlight" data-unit {
-                "This keeps things out of sight on a shared screen. It is no protection: once shown, the titles are sent as usual, and Suwayomi itself shows everything."
-            }
+            (section_head(icon!("lock"), &tr!("privacy-title")))
+            p class="text-sm text-muted" data-unit { (tr!("privacy-about")) }
+            p class="mt-2 text-sm text-highlight" data-unit { (tr!("privacy-no-protection")) }
             form id="pin-form" class="mt-4" data-unit {
                 label class="grid grid-cols-1 gap-1 text-sm font-semibold" {
-                    @if privacy.has_pin { "Change the PIN" } @else { "Ask for a PIN before showing them" }
+                    @if privacy.has_pin { (tr!("privacy-change-pin")) } @else { (tr!("privacy-ask-pin")) }
                     div class="flex gap-2" {
                         input name="pin" type="password" inputmode="numeric" maxlength=(privacy::LONGEST_PIN) autocomplete="new-password" disabled[!may_change]
-                            placeholder=(if privacy.has_pin { "New PIN" } else { "PIN" }) class={ (FIELD) " flex-1 font-normal" };
-                        button class=(PRIMARY) disabled[!may_change] { (icon!("check2")) "Save" }
+                            placeholder=(if privacy.has_pin { tr!("privacy-new-pin") } else { tr!("privacy-pin") }) class={ (FIELD) " flex-1 font-normal" };
+                        button class=(PRIMARY) disabled[!may_change] { (icon!("check2")) (tr!("privacy-save")) }
                     }
                 }
                 @if privacy.has_pin {
-                    button type="button" id="pin-remove" class={ (BUTTON) " -ml-3 mt-2" } disabled[!may_change] { (icon!("x-lg")) "No PIN" }
+                    button type="button" id="pin-remove" class={ (BUTTON) " -ml-3 mt-2" } disabled[!may_change] { (icon!("x-lg")) (tr!("privacy-no-pin")) }
                 }
-                @if !may_change { p class="mt-2 text-sm text-muted" { "Show private categories first to change this." } }
+                @if !may_change { p class="mt-2 text-sm text-muted" { (tr!("privacy-show-first")) } }
             }
         }
     }

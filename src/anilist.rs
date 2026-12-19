@@ -110,7 +110,7 @@ pub struct Details {
 
 impl Details {
     fn from(data: &Value) -> Self {
-        let media = &data["Media"];
+        let media = &data["Media"]; // not text
         let text = |v: &Value| v.as_str().unwrap_or("").trim().to_string();
         let reviews = media["reviews"]["nodes"].as_array().into_iter().flatten().take(REVIEWS).map(|r| Review {
             summary: text(&r["summary"]),
@@ -120,7 +120,7 @@ impl Details {
             url: on_anilist(text(&r["siteUrl"])),
             user: text(&r["user"]["name"]),
         });
-        let threads = data["Page"]["threads"].as_array().into_iter().flatten().take(THREADS).map(|t| Thread {
+        let threads = data["Page"]["threads"].as_array().into_iter().flatten().take(THREADS).map(|t| Thread { // not text
             title: text(&t["title"]),
             replies: t["replyCount"].as_i64().unwrap_or(0),
             url: on_anilist(text(&t["siteUrl"])),
@@ -141,7 +141,7 @@ impl Details {
 /// Another title of the same story, or one readers recommend, with how it relates.
 #[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq)]
 pub struct Related {
-    /// Such as "Sequel"; empty for a similar title.
+    /// How it is related, as the end of a key (see `relation_text`); empty for a similar title.
     pub relation: String,
     pub title: Candidate,
 }
@@ -158,9 +158,9 @@ pub struct Info {
     /// Genres, then tags that are no spoilers.
     pub tags: Vec<String>,
     pub year: Option<i64>,
-    /// In plain words, such as "finished".
+    /// As the end of a key, such as "finished" (see `status_text`).
     pub status: Option<String>,
-    /// Manga, manhwa, manhua, novel or one shot.
+    /// Manga, manhwa, manhua, novel or one-shot, as the end of a key (see `kind_text`).
     pub kind: Option<String>,
     pub story: Vec<String>,
     pub art: Vec<String>,
@@ -207,45 +207,49 @@ pub fn plain_description(text: &str) -> String {
     lines.join("\n")
 }
 
-fn status_words(status: &str) -> Option<&'static str> {
+/// AniList's publishing status as the end of a key (`anilist-status-…`), so a cached title shows in
+/// any language.
+fn status_code(status: &str) -> Option<String> {
     Some(match status {
-        "FINISHED" => "finished",
-        "RELEASING" => "still coming out",
-        "NOT_YET_RELEASED" => "not out yet",
-        "CANCELLED" => "cancelled",
-        "HIATUS" => "on a break",
+        "FINISHED" => "finished", // not text
+        "RELEASING" => "releasing", // not text
+        "NOT_YET_RELEASED" => "not-yet-released", // not text
+        "CANCELLED" => "cancelled", // not text
+        "HIATUS" => "hiatus", // not text
         _ => return None,
-    })
+    }.to_string())
 }
 
-/// What a comic is called where it comes from; novels and one shots by their format.
-fn kind_words(format: &str, country: &str) -> Option<&'static str> {
+/// What a comic is called where it comes from; novels and one shots by their format (`anilist-kind-…`).
+fn kind_code(format: &str, country: &str) -> Option<String> {
     Some(match (format, country) {
-        ("NOVEL", _) => "novel",
-        ("ONE_SHOT", _) => "one shot",
+        ("NOVEL", _) => "novel", // not text
+        ("ONE_SHOT", _) => "one-shot", // not text
         (_, "KR") => "manhwa",
         (_, "CN" | "TW" | "HK") => "manhua",
         ("MANGA", _) => "manga",
         _ => return None,
-    })
+    }.to_string())
 }
 
-fn relation_words(relation: &str) -> &'static str {
-    match relation {
-        "SEQUEL" => "Sequel",
-        "PREQUEL" => "Prequel",
-        "PARENT" => "Main story",
-        "SIDE_STORY" => "Side story",
-        "SPIN_OFF" => "Spin off",
-        "ALTERNATIVE" => "Another version",
-        "CHARACTER" => "Same characters",
-        "SUMMARY" => "Summary",
-        "COMPILATION" => "Collection",
-        "CONTAINS" => "Part of it",
-        "SOURCE" => "Based on",
-        "ADAPTATION" => "Adaptation",
-        _ => "Related",
-    }
+fn relation_code(relation: &str) -> String {
+    let known = ["SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "CHARACTER", "SUMMARY", "COMPILATION", "CONTAINS", "SOURCE", "ADAPTATION"]; // not text
+    if known.contains(&relation) { relation.to_lowercase().replace('_', "-") } else { "other".into() }
+}
+
+/// A title's status in words, inside a sentence or standing alone.
+pub fn status_text(code: &str, alone: bool) -> Option<String> {
+    crate::i18n::text_if(&format!("anilist-status-{code}{}", if alone { "-alone" } else { "" }))
+}
+
+/// What a title is, such as Manhwa.
+pub fn kind_text(code: &str) -> Option<String> {
+    crate::i18n::text_if(&format!("anilist-kind-{code}"))
+}
+
+/// How a title is related, such as Sequel; empty for a similar title.
+pub fn relation_text(code: &str) -> String {
+    if code.is_empty() { String::new() } else { crate::i18n::text_if(&format!("anilist-relation-{code}")).unwrap_or_default() }
 }
 
 /// Whether a role of the staff wrote the story, drew it, or both. Translators, letterers and
@@ -277,7 +281,7 @@ impl Info {
         let is_manga = |node: &Value| node["type"].as_str() == Some("MANGA") && node["id"].as_i64().is_some_and(|id| id > 0);
         let related = media["relations"]["edges"].as_array().into_iter().flatten()
             .filter(|edge| is_manga(&edge["node"]))
-            .map(|edge| Related { relation: relation_words(edge["relationType"].as_str().unwrap_or("")).into(), title: Candidate::from(&edge["node"]) })
+            .map(|edge| Related { relation: relation_code(edge["relationType"].as_str().unwrap_or("")), title: Candidate::from(&edge["node"]) })
             .filter(|r| !r.title.names.is_empty())
             .take(RELATED)
             .collect();
@@ -306,8 +310,8 @@ impl Info {
             description: plain_description(media["description"].as_str().unwrap_or("")),
             tags,
             year: media["startDate"]["year"].as_i64(),
-            status: media["status"].as_str().and_then(status_words).map(str::to_string),
-            kind: kind_words(media["format"].as_str().unwrap_or(""), media["countryOfOrigin"].as_str().unwrap_or("")).map(str::to_string),
+            status: media["status"].as_str().and_then(status_code),
+            kind: kind_code(media["format"].as_str().unwrap_or(""), media["countryOfOrigin"].as_str().unwrap_or("")),
             story,
             art,
             related,
@@ -417,7 +421,7 @@ impl AniList {
     pub async fn search(&self, name: &str) -> Res<Vec<Candidate>> {
         let query = "query($s:String,$n:Int){Page(perPage:$n){media(search:$s,type:MANGA){id title{romaji english native} synonyms startDate{year} format chapters}}}";
         let data = self.query(query, json!({ "s": name, "n": CANDIDATES })).await?;
-        Ok(data["Page"]["media"].as_array().into_iter().flatten().map(Candidate::from).filter(|c| c.id > 0).collect())
+        Ok(data["Page"]["media"].as_array().into_iter().flatten().map(Candidate::from).filter(|c| c.id > 0).collect()) // not text
     }
 
     /// The details of a title, from what is kept when it is fresh. When AniList does not answer,
@@ -447,7 +451,7 @@ impl AniList {
     /// Fetches the names and details of a linked title now, and keeps them.
     pub async fn fetch_info(&self, id: i64) -> Res<Info> {
         let data = self.query(INFO_QUERY, json!({ "id": id })).await?;
-        let info = Info::from(&data["Media"]);
+        let info = Info::from(&data["Media"]); // not text
         if info.id != id {
             return Err("AniList did not answer as expected".into());
         }
@@ -639,10 +643,12 @@ mod tests {
         assert_eq!(info.names, ["Bread of Light", "Hikari no Pan", "光のパン", "BoL"]);
         assert_eq!(info.description, "A baker.\n\nKind & warm.");
         assert_eq!(info.tags, ["Drama", "Baking"]);
-        assert_eq!((info.year, info.status.as_deref(), info.kind.as_deref()), (Some(2018), Some("still coming out"), Some("manhwa")));
+        assert_eq!((info.year, info.status.as_deref(), info.kind.as_deref()), (Some(2018), Some("releasing"), Some("manhwa")));
+        assert_eq!((status_text("releasing", false).as_deref(), status_text("releasing", true).as_deref(), kind_text("manhwa").as_deref()), (Some("still coming out"), Some("Still coming out"), Some("Manhwa")));
         assert_eq!((info.story.as_slice(), info.art.as_slice()), (&["Ana Writer".to_string()][..], &["Bo Drawer".to_string()][..]));
         assert_eq!(info.related.len(), 1);
-        assert_eq!((info.related[0].relation.as_str(), info.related[0].title.name(), info.related[0].title.year), ("Sequel", "Hikari no Pan 2", Some(2021)));
+        assert_eq!((info.related[0].relation.as_str(), info.related[0].title.name(), info.related[0].title.year), ("sequel", "Hikari no Pan 2", Some(2021)));
+        assert_eq!(relation_text("sequel"), "Sequel");
         assert_eq!(info.similar.iter().map(|r| r.title.name()).collect::<Vec<_>>(), ["Flour Power"]);
         assert!(info.is_called("bread of light!") && !info.is_called("Bread"));
         // Only links to AniList itself.

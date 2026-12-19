@@ -6,122 +6,87 @@ use std::convert::Infallible;
 
 pub struct Setting {
     pub key: &'static str,
-    pub label: &'static str,
     pub default: &'static str,
-    /// Value and label.
-    pub options: &'static [(&'static str, &'static str)],
+    /// The values; the page names a setting `setting-<key>` and each value `setting-<key>-<value>`
+    /// (locales/en/settings.ftl).
+    pub options: &'static [(&'static str, ())],
     /// Shown in the reader's quick settings too.
     pub reader: bool,
+}
+
+/// The values of a setting, for `ALL`.
+macro_rules! values {
+    ($($value:literal),+ $(,)?) => { &[$(($value, ())),+] };
 }
 
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 22] = [
-    Setting {
-        key: "theme", default: "system",
-        label: "Theme",
-        options: &[("system", "System"), ("light", "Light"), ("dark", "Dark"), ("black", "Black"), ("paper", "Paper")], reader: false
-    },
-    Setting {
-        key: "readerbg", default: "theme",
-        label: "Background",
-        options: &[("theme", "Theme"), ("black", "Black"), ("grey", "Grey"), ("white", "White")], reader: true
-    },
-    Setting {
-        key: "quality", default: "original",
-        label: "Image quality",
-        options: &[("original", "Original"), ("medium", "Medium"), ("low", "Low"), ("grey", "Grey, screen size")], reader: true
-    },
-    Setting {
-        key: "mode", default: "strip",
-        label: "Reading mode",
-        options: &[("strip", "Long strip"), ("single", "One page"), ("double", "Two pages")], reader: true
-    },
-    Setting {
-        key: "direction", default: "rtl",
-        label: "Direction",
-        options: &[("rtl", "Right to left"), ("ltr", "Left to right")], reader: true
-    },
-    Setting {
-        key: "width", default: "normal",
-        label: "Page width",
-        options: &[("narrow", "Narrow"), ("normal", "Normal"), ("wide", "Wide"), ("full", "Full")], reader: true
-    },
-    Setting { key: "gap", default: "none", label: "Gap between pages", options: &[("none", "None"), ("small", "Small"), ("large", "Large")], reader: true },
-    Setting {
-        key: "ahead", default: "early",
-        label: "Load the next chapter",
-        options: &[("early", "Early"), ("late", "Near the end")], reader: true
-    },
-    Setting { key: "bars", default: "hide", label: "Bars at the top and bottom", options: &[("hide", "Hide while scrolling"), ("keep", "Always show")], reader: true },
-    Setting { key: "covers", default: "medium", label: "Cover size", options: &[("small", "Small"), ("medium", "Medium"), ("large", "Large")], reader: false },
-    Setting {
-        key: "chapters", default: "new",
-        label: "Chapter list of a title",
-        options: &[("new", "Newest first"), ("old", "Oldest first")], reader: false
-    },
-    Setting {
-        key: "speed", default: "4",
-        label: "Speed, in screens a minute",
-        options: &[("2", "2"), ("4", "4"), ("6", "6"), ("10", "10"), ("16", "16")], reader: true
-    },
-    Setting {
-        key: "autostop", default: "never",
-        label: "At the end of a chapter",
-        options: &[("never", "Go on"), ("chapter", "Stop")], reader: true
-    },
-    Setting {
-        key: "check", default: "off",
-        label: "Check the connection",
-        options: &[("off", "Off"), ("30", "Every 30 seconds"), ("60", "Every minute"), ("300", "Every 5 minutes")], reader: false
-    },
+pub const ALL: [Setting; 23] = [
+    // Automatic follows the browser's languages (src/i18n.rs). Each language of
+    // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
+    Setting { key: "lang", default: "auto", options: values!["auto", "en"], reader: false },
+    Setting { key: "theme", default: "system", options: values!["system", "light", "dark", "black", "paper"], reader: false },
+    Setting { key: "readerbg", default: "theme", options: values!["theme", "black", "grey", "white"], reader: true },
+    Setting { key: "quality", default: "original", options: values!["original", "medium", "low", "grey"], reader: true },
+    Setting { key: "mode", default: "strip", options: values!["strip", "single", "double"], reader: true },
+    Setting { key: "direction", default: "rtl", options: values!["rtl", "ltr"], reader: true },
+    Setting { key: "width", default: "normal", options: values!["narrow", "normal", "wide", "full"], reader: true },
+    Setting { key: "gap", default: "none", options: values!["none", "small", "large"], reader: true },
+    Setting { key: "ahead", default: "early", options: values!["early", "late"], reader: true },
+    Setting { key: "bars", default: "hide", options: values!["hide", "keep"], reader: true },
+    Setting { key: "covers", default: "medium", options: values!["small", "medium", "large"], reader: false },
+    Setting { key: "chapters", default: "new", options: values!["new", "old"], reader: false },
+    Setting { key: "speed", default: "4", options: values!["2", "4", "6", "10", "16"], reader: true },
+    Setting { key: "autostop", default: "never", options: values!["never", "chapter"], reader: true },
+    Setting { key: "check", default: "off", options: values!["off", "30", "60", "300"], reader: false },
     // Manual: a switch in the menu blurs them for a while, as on a shared screen (`blur_now`).
-    Setting { key: "blur", default: "off", label: "Blur covers", options: &[("off", "Off"), ("on", "On"), ("manual", "Switch in the menu")], reader: false },
-    Setting { key: "labels", default: "both", label: "Buttons", options: &[("both", "Icon and text"), ("icons", "Icon only")], reader: false },
-    Setting { key: "progress", default: "off", label: "Progress bar", options: &[("off", "Off"), ("on", "On")], reader: true },
-    Setting {
-        key: "brightness", default: "100",
-        label: "Brightness",
-        options: &[("100", "Full"), ("80", "80%"), ("60", "60%"), ("40", "40%")], reader: true
-    },
-    Setting { key: "warm", default: "off", label: "Warm filter", options: &[("off", "Off"), ("low", "Light"), ("high", "Strong")], reader: true },
-    Setting {
-        key: "trim", default: "off",
-        label: "Cut off empty borders",
-        options: &[("off", "Off"), ("on", "On")], reader: true
-    },
-    Setting {
-        key: "awake", default: "on",
-        label: "Keep the screen on",
-        options: &[("on", "On"), ("off", "Off")], reader: true
-    },
+    Setting { key: "blur", default: "off", options: values!["off", "on", "manual"], reader: false },
+    Setting { key: "labels", default: "both", options: values!["both", "icons"], reader: false },
+    Setting { key: "progress", default: "off", options: values!["off", "on"], reader: true },
+    Setting { key: "brightness", default: "100", options: values!["100", "80", "60", "40"], reader: true },
+    Setting { key: "warm", default: "off", options: values!["off", "low", "high"], reader: true },
+    Setting { key: "trim", default: "off", options: values!["off", "on"], reader: true },
+    Setting { key: "awake", default: "on", options: values!["on", "off"], reader: true },
     // Speech input and some keyboards type letters by accident (WCAG 2.2, 2.1.4).
-    Setting {
-        key: "letters", default: "on",
-        label: "Keys with one letter or sign, such as n and ?",
-        options: &[("on", "On"), ("off", "Off")], reader: true
-    },
+    Setting { key: "letters", default: "on", options: values!["on", "off"], reader: true },
 ];
+
+impl Setting {
+    /// The setting's name on the page.
+    pub fn label(&self) -> String {
+        crate::i18n::text_of(&format!("setting-{}", self.key))
+    }
+
+    /// A value's name on the page. A language that is not finished says so.
+    pub fn option_label(&self, value: &str) -> String {
+        let label = crate::i18n::text_of(&format!("setting-{}-{value}", self.key));
+        match crate::i18n::LANGUAGES.iter().find(|language| self.key == "lang" && language.code == value) {
+            Some(language) if !language.finished => tr!("settings-language-unfinished", language = label),
+            _ => label,
+        }
+    }
+}
 
 /// Settings that can also be chosen for one title, kept in `LAYOUT_COOKIE`.
 pub const PER_TITLE: [&str; 4] = ["width", "gap", "mode", "direction"];
 /// Holds width and gap of titles that have their own: `12-wide-small.40-full-none`, newest first.
 const LAYOUT_COOKIE: &str = "mangarove_layout";
 
-/// Places in the sidebar after the library, in their first order: key, label and address.
-pub const PLACES: [(&str, &str, &str); 8] = [
-    ("browse", "Browse", "/browse"),
-    ("updates", "Updates", "/updates"),
-    ("history", "History", "/history"),
-    ("bookmarks", "Bookmarks", "/bookmarks"),
-    ("downloads", "Downloads", "/downloads"),
-    ("device", "On this device", "/offline"),
-    ("calendar", "Calendar", "/calendar"),
-    ("stats", "Statistics", "/stats"),
+/// Places in the sidebar after the library, in their first order: key and address. The page names
+/// each `place-<key>` (locales/en/common.ftl).
+pub const PLACES: [(&str, &str); 8] = [
+    ("browse", "/browse"),
+    ("updates", "/updates"),
+    ("history", "/history"),
+    ("bookmarks", "/bookmarks"),
+    ("downloads", "/downloads"),
+    ("device", "/offline"),
+    ("calendar", "/calendar"),
+    ("stats", "/stats"),
 ];
 
-pub fn place(key: &str) -> Option<(&'static str, &'static str, &'static str)> {
+pub fn place(key: &str) -> Option<(&'static str, &'static str)> {
     PLACES.iter().find(|(known, ..)| *known == key).copied()
 }
 
@@ -271,7 +236,7 @@ fn sidebar(value: &str) -> Vec<(&'static str, bool)> {
 
 impl Settings {
     /// Unknown names and values are ignored: cookies can hold anything.
-    fn from_cookies(header: &str) -> Self {
+    pub fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
         let pairs = header.split(';').filter_map(|cookie| cookie.trim().split_once('='));
         // Old names first, so a cookie of the new name wins over one left from before.

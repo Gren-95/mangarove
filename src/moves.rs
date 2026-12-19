@@ -178,7 +178,7 @@ fn set(job: &mut Option<Job>, old: i64, state: State, candidates: Option<Vec<Can
 /// Looks for a title in the chosen sources, in order, and ranks what it finds.
 async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
     let app = &*app;
-    let Ok(manga) = app.api.manga(old).await else { return (State::NotFound("The title is gone from Suwayomi".into()), vec![]) };
+    let Ok(manga) = app.api.manga(old).await else { return (State::NotFound(tr!("moving-gone")), vec![]) };
     let sources = app.moves.job().await.map(|j| j.sources).unwrap_or_default();
     let names: std::collections::HashMap<String, String> =
         app.source_list().await.map(|list| list.into_iter().map(|s| (s.id, s.display_name)).collect()).unwrap_or_default();
@@ -201,7 +201,7 @@ async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
                     continue 'sources;
                 }
                 Err(_) => {
-                    errors.push(format!("{}: no answer", names.get(source).unwrap_or(source)));
+                    errors.push(tr!("moving-source-no-answer", source = names.get(source).unwrap_or(source)));
                     continue 'sources;
                 }
             };
@@ -225,7 +225,7 @@ async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
             return (State::Found, candidates);
         }
     }
-    let why = if errors.is_empty() { "No title with this name in the chosen sources".to_string() } else { format!("Not found. {}", errors.join("; ")) };
+    let why = if errors.is_empty() { tr!("moving-not-in-sources") } else { tr!("moving-not-found", errors = errors.join("; ")) };
     (State::NotFound(why), vec![])
 }
 

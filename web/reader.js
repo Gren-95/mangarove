@@ -82,10 +82,10 @@ const isWaitingForYou = (entry) => entry.tries >= RETRY_PAUSES.length && !entry.
 function later(box) {
   const entry = failed.get(box);
   if (entry.tries < RETRY_PAUSES.length) {
-    describe(box, `Page ${entry.number} did not load. Trying again…`, false);
+    describe(box, tx("js-reader-page-retrying", { n: entry.number }), false);
     setTimeout(() => retry(box), RETRY_PAUSES[entry.tries++]);
   } else {
-    describe(box, `Page ${entry.number} did not load`, true);
+    describe(box, tx("js-reader-page-failed", { n: entry.number }), true);
   }
   offerAll();
 }
@@ -93,7 +93,7 @@ function retry(box) {
   const entry = failed.get(box);
   if (!entry || entry.isLoading) return;
   entry.isLoading = true;
-  describe(box, `Loading page ${entry.number}…`, false);
+  describe(box, tx("js-reader-page-loading", { n: entry.number }), false);
   offerAll();
   const { img } = entry;
   img.onload = () => {
@@ -146,7 +146,7 @@ async function addNext() {
     if (error instanceof TypeError && !(last.dataset.next in onDevice.read())) {
       // No connection, and the next chapter was not kept: the way out, not a button that cannot work.
       isOfflineEnd = true;
-      $("end-text").textContent = "The next chapter is not on this device.";
+      $("end-text").textContent = tx("js-reader-not-on-device");
       $("end").hidden = false;
     } else {
       $("stuck").hidden = false;
@@ -367,7 +367,9 @@ function locate() {
     const shown = `${pair ? `${page}–${page + 1}` : page + 1} / ${pages.length}`;
     $("count").textContent = shown;
     // The name starts with what it shows, for speaking to it, then says it in words.
-    $("count").setAttribute("aria-label", `${shown}: ${pair ? `pages ${page} and ${page + 1}` : `page ${page + 1}`} of ${pages.length}, chapters`);
+    $("count").setAttribute("aria-label", pair
+      ? tx("js-reader-count-pair", { shown, first: page, second: page + 1, total: pages.length })
+      : tx("js-reader-count-one", { shown, page: page + 1, total: pages.length }));
     if (moved) note(part, page, false);
   }
   if (moved) rememberSoon();
@@ -425,8 +427,8 @@ $("mark").onclick = async () => {
       $("mark").toggleAttribute("data-marked", isOn);
       $("mark").setAttribute("aria-pressed", String(isOn));
     }
-    tell(isOn ? "Bookmarked" : "Bookmark removed");
-  } catch { notice("That did not work. Please try again."); }
+    tell(isOn ? tx("js-reader-bookmarked") : tx("js-reader-bookmark-removed"));
+  } catch { notice(tx("js-reader-failed")); }
 };
 const showKept = () => {
   if (!part) return;
@@ -447,7 +449,8 @@ addEventListener("keydown", (e) => {
   if (e.key === "s") return autoRunning ? stopAuto() : startAuto();
   const isPlus = e.key === "+" || e.key === "=";
   if (autoRunning && (e.key === "-" || isPlus)) return changeSpeed(e.key === "-" ? -1 : 1);
-  if (autoRunning && e.key !== "Shift") stopAuto(); // any other key takes over
+  // Any other key takes over.
+  if (autoRunning && e.key !== "Shift") stopAuto(); // not text
   if (isPaged() && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
     e.preventDefault();
     return turn((e.key === "ArrowRight") === (forward() === "right") ? 1 : -1);
@@ -482,7 +485,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { rem
 const SPEEDS = [2, 4, 6, 10, 16]; // keep in step with the "speed" setting in src/settings.rs
 let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null;
 const speed = () => +setting("speed") || 4;
-const showSpeed = () => { $("auto-speed").textContent = `${speed()}/min`; };
+const showSpeed = () => { $("auto-speed").textContent = tx("js-reader-speed", { n: speed() }); };
 function startAuto() {
   if (autoRunning || isPaged()) return;
   autoRunning = true;
@@ -687,7 +690,7 @@ function fileOfPage() {
 const canShareFiles = !!navigator.canShare && navigator.canShare({ files: [new File([""], "page.jpg", { type: "image/jpeg" })] });
 // The drawer opens at the chapter being read, with where in it.
 $("count").addEventListener("click", () => {
-  $("drawer-where").textContent = part ? `${part.dataset.name}, page ${page + 1} of ${shownPages().length}` : "";
+  $("drawer-where").textContent = part ? tx("js-reader-drawer-where", { name: part.dataset.name, page: page + 1, total: shownPages().length }) : "";
   // Focus on the chapter being read, not on the first button: Tab and the keys go on from there.
   requestAnimationFrame(() => {
     const current = $("drawer-toc").querySelector("[aria-current]");
@@ -705,7 +708,7 @@ function fillPage() {
   const field = $("jump-to");
   field.max = shownPages().length;
   field.value = page + 1;
-  $("jump-label").textContent = `Go to page (1 to ${shownPages().length})`;
+  $("jump-label").textContent = tx("js-reader-go-to-page", { total: shownPages().length });
   $("page-share").hidden = !canShareFiles;
   $("page-error").hidden = true;
   // Fetched now, as sharing has to follow the tap closely.
@@ -737,7 +740,7 @@ async function pageAction(use) {
     await use(await pageFile);
   } catch (error) {
     pageFile = null;
-    if (error?.name !== "AbortError") $("page-error").hidden = false;
+    if (error?.name !== "AbortError") $("page-error").hidden = false; // not text
   }
 }
 $("page-save").onclick = () => pageAction((file) => {

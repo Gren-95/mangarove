@@ -118,9 +118,9 @@ impl Telegram {
                 bot: c.bot.clone(),
                 link: format!("https://t.me/{}?start={}", c.bot, c.code),
                 code: c.code.clone(),
-                problem: c.problem.clone().or_else(|| (c.until <= now()).then(|| "The code expired. Start again.".to_string())),
+                problem: c.problem.clone().or_else(|| (c.until <= now()).then(|| tr!("automation-telegram-expired"))),
             },
-            Some(_) => State::Connecting { bot: String::new(), link: String::new(), code: String::new(), problem: Some("The code expired. Start again.".into()) },
+            Some(_) => State::Connecting { bot: String::new(), link: String::new(), code: String::new(), problem: Some(tr!("automation-telegram-expired")) },
             None => State::None,
         }
     }
@@ -140,25 +140,27 @@ impl Telegram {
     pub async fn start(self: &std::sync::Arc<Self>, token: &str) -> Res<State> {
         let token = token.trim();
         if self.from_server {
-            return Err("Telegram is set up on the server".into());
+            return Err(tr!("automation-telegram-on-server"));
         }
         if token.is_empty() || token.len() > 200 || !token.contains(':') || token.chars().any(char::is_whitespace) {
-            return Err("This does not look like a bot token. It has a colon in it, such as 123456:ABC-DEF…".into());
+            return Err(tr!("automation-telegram-not-token"));
         }
         let me = self.call(token, "getMe", json!({})).await.map_err(|e| {
-            if e.contains("401") || e.contains("404") { "Telegram did not accept this token. Copy it again from @BotFather.".to_string() } else { e }
+            if e.contains("401") || e.contains("404") { tr!("automation-telegram-token-refused") } else { e }
         })?;
         let bot = me["username"].as_str().unwrap_or_default().to_string();
         // A bot that sends its messages to an address cannot be read here.
         let hook = self.call(token, "getWebhookInfo", json!({})).await.unwrap_or_default();
         let problem = hook["url"].as_str().filter(|u| !u.is_empty()).map(|_| {
-            "This bot hands its messages to another program (a webhook), so Mangarove cannot see the code. Type the chat ID instead.".to_string()
+            tr!("automation-telegram-webhook")
         });
         let code = random_code()?;
         *self.connecting.lock().unwrap() = Some(Connecting { token: token.into(), bot, code, until: now() + CODE_LIFE, problem: problem.clone() });
         if problem.is_none() {
             let telegram = self.clone();
-            tokio::spawn(async move { telegram.look_for_code().await });
+            // What it finds is shown in the language of the page that started it.
+            let language = crate::i18n::current().code;
+            tokio::spawn(crate::i18n::within(language, async move { telegram.look_for_code().await }));
         }
         Ok(self.state())
     }
@@ -178,7 +180,7 @@ impl Telegram {
                         let message = &update["message"];
                         if has_code(message["text"].as_str().unwrap_or(""), &connecting.code) {
                             let chat = &message["chat"];
-                            let name = chat["title"].as_str().or(chat["first_name"].as_str()).unwrap_or("your chat").to_string();
+                            let name = chat["title"].as_str().or(chat["first_name"].as_str()).map_or_else(|| tr!("automation-telegram-your-chat"), str::to_string);
                             let id = chat["id"].as_i64().map(|i| i.to_string()).unwrap_or_default();
                             if let Err(why) = self.finish(&connecting, &id, &name).await {
                                 self.problem(why);
@@ -188,7 +190,7 @@ impl Telegram {
                     }
                 }
                 Err(why) if why.contains("409") => {
-                    return self.problem("Another program reads this bot's messages, so Mangarove cannot see the code. Type the chat ID instead.".into());
+                    return self.problem(tr!("automation-telegram-other-reader"));
                 }
                 Err(why) => eprintln!("telegram: {why}"),
             }
@@ -207,18 +209,18 @@ impl Telegram {
         let chat = chat.trim();
         let valid = !chat.is_empty() && chat.len() <= 64 && (chat.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) || chat.starts_with('@'));
         if !valid {
-            return Err("A chat ID is a number, such as 123456789 or -1001234567890, or a channel name such as @mychannel".into());
+            return Err(tr!("automation-telegram-not-chat"));
         }
-        let connecting = self.connecting.lock().unwrap().clone().ok_or("Paste the bot's token first")?;
+        let connecting = self.connecting.lock().unwrap().clone().ok_or_else(|| tr!("automation-telegram-token-first"))?;
         self.finish(&connecting, chat, chat).await
     }
 
     /// Says hello in the chat; when that arrives, the connection is kept.
     async fn finish(&self, connecting: &Connecting, chat: &str, name: &str) -> Res<()> {
-        let hello = "Mangarove is connected. New chapters will be listed in this chat.";
+        let hello = tr!("message-telegram-hello");
         self.call(&connecting.token, "sendMessage", json!({ "chat_id": chat, "text": hello }))
             .await
-            .map_err(|e| format!("The welcome message did not arrive: {e}"))?;
+            .map_err(|e| tr!("automation-telegram-no-welcome", why = e))?;
         let bot = Bot { token: connecting.token.clone(), chat: chat.into(), bot: connecting.bot.clone(), chat_name: name.into() };
         crate::store::write(&self.file, &Saved { version: 0, bot: Some(bot.clone()) })?;
         keep_private(&self.file);
@@ -230,7 +232,7 @@ impl Telegram {
 
     pub fn disconnect(&self) -> Res<()> {
         if self.from_server {
-            return Err("Telegram is set up on the server".into());
+            return Err(tr!("automation-telegram-on-server"));
         }
         let _ = std::fs::remove_file(&self.file);
         *self.bot.lock().unwrap() = None;

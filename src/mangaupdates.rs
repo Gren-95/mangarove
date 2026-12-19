@@ -26,7 +26,7 @@ const CANDIDATES: usize = 6;
 const GROUPS: usize = 8;
 const RELEASES: usize = 5;
 /// Kinds MangaUpdates lists that are not comics, so never the title being read.
-const NOT_COMICS: [&str; 2] = ["Novel", "Artbook"];
+const NOT_COMICS: [&str; 2] = ["Novel", "Artbook"]; // not text
 
 /// The series linked to a manga: Some(0) when it is not on MangaUpdates, None when not looked up.
 pub fn linked(meta: &[Meta]) -> Option<i64> {

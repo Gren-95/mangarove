@@ -6,7 +6,7 @@ document.addEventListener("click", async (e) => {
     const list = document.getElementById("chapters");
     const isShown = list.classList.toggle("notes-shown");
     show.setAttribute("aria-expanded", isShown);
-    show.textContent = isShown ? "Hide them" : "Show them";
+    show.textContent = isShown ? tx("js-title-hide-notes") : tx("js-title-show-notes");
     return;
   }
   const keep = e.target.closest("[data-notes-keep]");
@@ -29,7 +29,7 @@ actions.toggle = async (button, row) => {
   await change([+row.dataset.id], read ? "read" : "unread");
   row.toggleAttribute("data-read", read);
   button.setAttribute("aria-pressed", String(read));
-  tell(`${row.dataset.name}: ${read ? "marked as read" : "marked as unread"}`);
+  tell(DONE[read ? "read" : "unread"](row.dataset.name));
 };
 actions.downloadNext = async (button) => {
   const rows = readingOrder().filter((r) => !("read" in r.dataset) && !("saved" in r.dataset));
@@ -46,7 +46,7 @@ chosen?.addEventListener("change", async ({ target }) => {
     await category({ op: "assign", manga: +chosen.dataset.manga, id: +target.value, on: target.checked });
   } catch {
     target.checked = !target.checked;
-    notice("That did not work. Please try again.");
+    notice(tx("js-title-failed"));
   }
   target.disabled = false;
 });
@@ -55,7 +55,11 @@ chosen?.addEventListener("change", async ({ target }) => {
 const chapterMenu = document.getElementById("chapter-menu");
 const FLAGS = { bookmark: ["data-marked", true], unbookmark: ["data-marked", false], delete: ["data-saved", false] };
 /** What a screen reader hears once it is done. */
-const DONE = { read: "marked as read", unread: "marked as unread", bookmark: "bookmarked", unbookmark: "bookmark removed", delete: "deleted from the server", download: "queued for download" };
+const DONE = {
+  read: (name) => tx("js-title-done-read", { name }), unread: (name) => tx("js-title-done-unread", { name }),
+  bookmark: (name) => tx("js-title-done-bookmark", { name }), unbookmark: (name) => tx("js-title-done-unbookmark", { name }),
+  delete: (name) => tx("js-title-done-delete", { name }), download: (name) => tx("js-title-done-download", { name }),
+};
 let chapterRow = null;
 document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-menu]");
@@ -86,14 +90,14 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
       if (!earlier.length) return;
       await change(earlier.map((r) => +r.dataset.id), "read");
       for (const r of earlier) r.setAttribute("data-read", "");
-      tell(earlier.length === 1 ? "1 chapter marked as read" : `${earlier.length} chapters marked as read`);
+      tell(tx("js-title-marked-read", { n: earlier.length }));
     } else {
       await change([+row.dataset.id], act);
       if (FLAGS[act]) row.toggleAttribute(...FLAGS[act]);
-      if (DONE[act]) tell(`${row.dataset.name}: ${DONE[act]}`);
+      if (DONE[act]) tell(DONE[act](row.dataset.name));
     }
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-title-failed"));
   }
 });
 
@@ -167,7 +171,7 @@ if (chapterList) {
   applyDeviceFilter();
 
   const jumpTo = (row) => {
-    if (!row) return notice("There is no such chapter here.");
+    if (!row) return notice(tx("js-title-no-such-chapter"));
     row.hidden = false;
     row.scrollIntoView({ block: "center" });
     row.classList.remove("flash");
@@ -200,7 +204,7 @@ if (bar && chapterList) {
   };
   const show = () => {
     const n = chosen().length;
-    document.getElementById("selection-count").textContent = n === 1 ? "1 chapter" : `${n} chapters`;
+    document.getElementById("selection-count").textContent = tx("js-title-chapter-count", { n });
     for (const button of bar.querySelectorAll("[data-needs]")) button.disabled = n === 0;
   };
   function start() {
@@ -259,9 +263,9 @@ if (bar && chapterList) {
       return show();
     }
     const list = chosen();
-    const count = list.length === 1 ? "1 chapter" : `${list.length} chapters`;
-    if (what === "delete" && !(await sure(`Delete ${count} from the server?`, "Delete"))) return;
-    if (what === "download" && list.length > 10 && !(await sure(`Download ${count} to the server?`, "Download"))) return;
+    const n = list.length;
+    if (what === "delete" && !(await sure(tx("js-title-delete-question", { n }), tx("js-title-delete")))) return;
+    if (what === "download" && n > 10 && !(await sure(tx("js-title-download-question", { n }), tx("js-title-download")))) return;
     for (const button of bar.querySelectorAll("button")) button.disabled = true;
     try {
       if (what === "keep") {
@@ -273,10 +277,10 @@ if (bar && chapterList) {
       if (what === "download") location.href = at("/downloads");
       else {
         stop(false);
-        if (DONE[what]) tell(`${count}: ${DONE[what]}`);
+        if (DONE[what]) tell(DONE[what](tx("js-title-chapter-count", { n })));
       }
     } catch {
-      notice("That did not work. Please try again.");
+      notice(tx("js-title-failed"));
     }
     for (const button of bar.querySelectorAll("button")) button.disabled = false;
     show();
@@ -295,11 +299,11 @@ document.getElementById("note-form")?.addEventListener("submit", async (e) => {
     text.textContent = note;
     text.hidden = !note;
     text.previousElementSibling.querySelector("h2").hidden = !note;
-    document.getElementById("note-button").textContent = note ? "Edit" : "Add a note";
+    document.getElementById("note-button").textContent = note ? tx("js-title-edit-note") : tx("js-title-add-note");
     form.closest("dialog").close();
-    tell(note ? "Note saved" : "Note removed");
+    tell(note ? tx("js-title-note-saved") : tx("js-title-note-removed"));
   } catch {
-    notice("That did not work. Please try again.");
+    notice(tx("js-title-failed"));
   }
   button.disabled = false;
 });
@@ -311,9 +315,9 @@ actions.share = async (button) => {
   }
   try {
     await navigator.clipboard.writeText(url);
-    tell("Link copied");
+    tell(tx("js-title-link-copied"));
   } catch {
-    typed("Copy the link:", url, "Done");
+    typed(tx("js-title-copy-link"), url, tx("js-title-done"));
   }
 };
 /* ---- a new cover: Mangarove keeps covers for good, so a changed one comes only when asked for ---- */
@@ -330,7 +334,7 @@ actions.newCover = async (button) => {
     }
   }
   for (const img of document.querySelectorAll(`img[src="${url}"], img[src^="${url}?"]`)) img.src = `${url}?v=${Date.now()}`;
-  tell("The cover is new");
+  tell(tx("js-title-new-cover"));
 };
 document.querySelector("[data-open=cover-view]")?.addEventListener("click", () => {
   const full = document.getElementById("cover-full");
@@ -354,7 +358,7 @@ if (groupOrder) {
       await send(at("/api/groups"), { id: +groupOrder.dataset.manga, order, hidden });
       location.reload();
     } catch {
-      notice("That did not work. Please try again.");
+      notice(tx("js-title-failed"));
     }
   };
   document.getElementById("groups-save").addEventListener("click", () => {
@@ -387,7 +391,7 @@ if (discussion) {
       discussion.innerHTML = await reply.text();
       refreshAbout(discussion.querySelector("[data-linked]")?.dataset.linked ?? "");
     } catch {
-      discussion.querySelector("p")?.replaceChildren("The discussion did not load.");
+      discussion.querySelector("p")?.replaceChildren(tx("js-title-discussion-failed"));
     }
   };
   discussion.addEventListener("click", async (e) => {
@@ -403,7 +407,7 @@ if (discussion) {
         load();
       } catch {
         button.disabled = false;
-        notice("That did not work. Please try again.");
+        notice(tx("js-title-failed"));
       }
     }
   });
@@ -433,7 +437,7 @@ if (updates) {
       if (!reply.ok) throw new Error(reply.status);
       updates.innerHTML = await reply.text();
     } catch {
-      updates.querySelector("p")?.replaceChildren("What MangaUpdates knows did not load.");
+      updates.querySelector("p")?.replaceChildren(tx("js-title-mu-failed"));
     }
   };
   updates.addEventListener("click", async (e) => {
@@ -449,7 +453,7 @@ if (updates) {
         load();
       } catch {
         button.disabled = false;
-        notice("That did not work. Please try again.");
+        notice(tx("js-title-failed"));
       }
     }
   });
@@ -481,7 +485,7 @@ if (tracking) {
       tracking.innerHTML = await reply.text();
       if (change && change.op !== "search") markChanged();
     } catch {
-      notice("That did not work. Please try again.");
+      notice(tx("js-title-failed"));
     } finally {
       tracking.removeAttribute("aria-busy");
     }
@@ -497,13 +501,13 @@ if (tracking) {
     if (op === "bind") change = { op, tracker: +button.dataset.tracker, remote: button.dataset.remote, private: !!tracking.querySelector("[data-track-private]")?.checked };
     if (op === "refresh") change = { op, record };
     if (op === "take") {
-      if (!await sure(button.dataset.what, "Mark them read")) return;
+      if (!await sure(button.dataset.what, tx("js-title-mark-them-read"))) return;
       change = { op, upto: +button.dataset.upto };
     }
     if (op === "unbind") {
-      const question = `Unlink this title from ${name}? Progress is no longer sent there.`;
-      if (!await sure(question, "Unlink")) return;
-      const remove = "canRemove" in button.dataset && await askSite(`Also remove it from your list on ${name}?`, { yes: "Remove it there too", no: "Keep it there", safe: true });
+      const question = tx("js-title-unlink-question", { name });
+      if (!await sure(question, tx("js-title-unlink"))) return;
+      const remove = "canRemove" in button.dataset && await askSite(tx("js-title-remove-there-question", { name }), { yes: tx("js-title-remove-there"), no: tx("js-title-keep-there"), safe: true });
       change = { op, record, remove };
     }
     button.disabled = true;

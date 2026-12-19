@@ -36,43 +36,41 @@ impl Estimate {
     /// rough it is.
     pub fn rhythm(&self) -> String {
         match (self.weekday, self.is_certain) {
-            (_, false) => "around then".into(),
-            (Some(day), true) if self.gap <= 8 => format!("every {}", weekday_name(day)),
-            (_, true) if self.gap % 7 == 0 => format!("every {} weeks", self.gap / 7),
-            _ => format!("every {} days", self.gap),
+            (_, false) => tr!("calendar-around-then"),
+            (Some(day), true) if self.gap <= 8 => every_weekday(day),
+            (_, true) if self.gap % 7 == 0 => tr!("calendar-every-weeks", count = self.gap / 7),
+            _ => tr!("calendar-every-days", count = self.gap),
         }
     }
 
     /// "every Friday", "around 20 December", or "Tuesday, every 6 days".
     pub fn label(&self, today: Date) -> String {
         match (self.weekday, self.is_certain) {
-            (Some(day), true) if self.gap <= 8 => format!("every {}", weekday_name(day)),
-            (_, true) => format!("{}, every {} days", day_label(self.next, today), self.gap),
-            _ => format!("around {}", day_label(self.next, today)),
+            (Some(day), true) if self.gap <= 8 => every_weekday(day),
+            (_, true) => tr!("calendar-on-day-every-days", day = day_label(self.next, today), count = self.gap),
+            _ => tr!("calendar-around-day", day = day_label(self.next, today)),
         }
     }
 }
 
-pub fn weekday_name(day: Weekday) -> &'static str {
-    match day {
-        Weekday::Monday => "Monday",
-        Weekday::Tuesday => "Tuesday",
-        Weekday::Wednesday => "Wednesday",
-        Weekday::Thursday => "Thursday",
-        Weekday::Friday => "Friday",
-        Weekday::Saturday => "Saturday",
-        Weekday::Sunday => "Sunday",
-    }
+/// "every Friday".
+fn every_weekday(day: Weekday) -> String {
+    let number = i64::from(day.to_monday_one_offset());
+    tr!("calendar-every-weekday", weekday = weekday_name(day), day = number)
+}
+
+pub fn weekday_name(day: Weekday) -> String {
+    crate::i18n::weekday(i64::from(day.to_monday_one_offset()), false)
 }
 
 /// "today", "tomorrow", "Friday" within a week, else "20 December".
 pub fn day_label(day: Date, today: Date) -> String {
     let ahead = (day - today).get_days();
     match ahead {
-        0 => "today".into(),
-        1 => "tomorrow".into(),
-        2..=6 => weekday_name(day.weekday()).into(),
-        _ => day.strftime("%-d %B").to_string(),
+        0 => tr!("calendar-today"),
+        1 => tr!("calendar-tomorrow"),
+        2..=6 => weekday_name(day.weekday()),
+        _ => day.to_zoned_datetime(jiff::tz::TimeZone::UTC).map(|day| crate::i18n::date("day-month", &day)).unwrap_or_default(),
     }
 }
 

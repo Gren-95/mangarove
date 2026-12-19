@@ -18,7 +18,7 @@ const deviceStore = (key) => ({
     try {
       localStorage.setItem(key, JSON.stringify(all));
     } catch {
-      tell("This device has no room left to save that. Remove some chapters kept on it.");
+      tell(tx("js-lists-device-no-room-to-save"));
     }
   },
 });
@@ -82,7 +82,7 @@ async function keepChapter(id) {
         const image = await (await get(`${src}${pageQuery()}`)).blob();
         await cache.put(src, new Response(image, { headers: { "content-type": image.type } }));
         bytes += image.size;
-        tell(`Saving ${part.dataset.name}: ${++done} of ${pages.length}`, false);
+        tell(tx("js-lists-saving", { name: part.dataset.name, done: ++done, total: pages.length }), false);
       }
     };
     await Promise.all(Array.from({ length: PAGES_AT_ONCE }, work));
@@ -115,19 +115,19 @@ async function makeRoom(keeping) {
 }
 
 async function keepChapters(ids) {
-  if (!("serviceWorker" in navigator)) return tell("This browser cannot keep chapters.");
+  if (!("serviceWorker" in navigator)) return tell(tx("js-lists-cannot-keep"));
   navigator.storage?.persist?.(); // ask the browser not to clear them
   let kept = 0;
   try {
     for (const id of ids) {
       if (!(await makeRoom(ids.map(String)))) {
-        return tell(`The limit for this device is reached${kept ? `: ${kept} of ${ids.length} chapters were saved` : ""}. Change it under On this device.`);
+        return tell(kept ? tx("js-lists-limit-reached-some", { kept, count: ids.length }) : tx("js-lists-limit-reached"));
       }
       await keepChapter(id); kept++; showDevice();
     }
-    tell(kept === 1 ? "Saved on this device" : `${kept} chapters saved on this device`);
+    tell(tx("js-lists-saved", { n: kept }));
   } catch (error) {
-    tell(error.name === "QuotaExceededError" ? "There is no room left on this device." : `Saving stopped. ${kept} of ${ids.length} chapters were saved.`);
+    tell(error.name === "QuotaExceededError" ? tx("js-lists-device-full") : tx("js-lists-saving-stopped", { kept, count: ids.length }));
   }
 }
 
@@ -188,7 +188,7 @@ function listDevice() {
   const chapters = Object.entries(onDevice.read()).filter(([, c]) => !hidden.has(String(c.manga))).sort(([, a], [, b]) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name, undefined, { numeric: true }));
   document.getElementById("device-empty").hidden = chapters.length > 0;
   document.getElementById("device-tools").hidden = !chapters.length;
-  document.getElementById("device-total").textContent = `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}, ${size(chapters.reduce((sum, [, c]) => sum + c.bytes, 0))}`;
+  document.getElementById("device-total").textContent = tx("js-lists-device-total", { count: chapters.length, size: size(chapters.reduce((sum, [, c]) => sum + c.bytes, 0)) });
   document.getElementById("device-read").hidden = !chapters.some(([, c]) => c.isRead);
   const row = document.getElementById("device-row").content;
   const perTitle = {};
@@ -210,8 +210,11 @@ function listDevice() {
 async function showSpace() {
   const { limit } = deviceRules();
   const estimate = await navigator.storage?.estimate?.().catch(() => null);
-  const left = estimate?.quota ? `, ${size(Math.max(0, estimate.quota - estimate.usage))} left for this site` : "";
-  document.getElementById("device-space").textContent = `${size(keptBytes())} kept${limit ? ` of ${size(limit)} at most` : ""}${left}.`;
+  const left = estimate?.quota ? size(Math.max(0, estimate.quota - estimate.usage)) : "";
+  const values = { kept: size(keptBytes()), limit: limit ? size(limit) : "", left };
+  document.getElementById("device-space").textContent = limit
+    ? (left ? tx("js-lists-space-limit-left", values) : tx("js-lists-space-limit", values))
+    : (left ? tx("js-lists-space-left", values) : tx("js-lists-space", values));
 }
 if (deviceList) {
   addEventListener("device", listDevice);
@@ -229,10 +232,10 @@ if (deviceList) {
   });
   // Set by web/sw.js when it shows this page in place of one that could not be loaded.
   const REASONS = {
-    network: "This device has no network.",
-    unreachable: "The server cannot be reached. Away from home, the VPN may be off.",
-    down: "The server answers, but Mangarove is not running.",
-    slow: "The server is taking too long.",
+    network: tx("js-lists-offline-network"),
+    unreachable: tx("js-lists-offline-unreachable"),
+    down: tx("js-lists-offline-down"),
+    slow: tx("js-lists-offline-slow"),
   };
   const reason = document.documentElement.dataset.offline || (navigator.onLine ? "" : "network");
   document.getElementById("device-offline").hidden = !reason;
@@ -260,10 +263,10 @@ if (movedTo) Promise.race([sending, new Promise((resolve) => setTimeout(resolve,
 // Says once, after two failed looks in a row, which part is missing and what still works; goes
 // away by itself, and sends waiting progress then. No looks while the tab is hidden or offline.
 const CONNECTION_SAYS = {
-  network: "No network. Chapters kept on this device still open.",
-  unreachable: "Cannot reach the server. Chapters kept on this device still open.",
-  suwayomi: "Suwayomi is not answering. Pages already open still work.",
-  signin: "Your sign in has ended.",
+  network: tx("js-lists-connection-network"),
+  unreachable: tx("js-lists-connection-unreachable"),
+  suwayomi: tx("js-lists-connection-suwayomi"),
+  signin: tx("js-lists-connection-signin"),
 };
 const connection = { state: "ok", fails: 0, timer: 0, at: 0 };
 const checkEvery = () => (+document.documentElement.dataset.check || 0) * 1000;
@@ -303,7 +306,7 @@ function showConnection(state) {
   if (state === "signin") {
     const again = document.createElement("a");
     again.href = location.href;
-    again.textContent = "Sign in";
+    again.textContent = tx("js-lists-sign-in");
     line.append(again);
   }
   line.hidden = false;
@@ -311,8 +314,8 @@ function showConnection(state) {
 function showConnectionInAbout(state) {
   const about = document.getElementById("connection-state");
   if (!about) return;
-  const time = new Date(connection.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  about.textContent = `Connection, checked at ${time}: ${state === "ok" ? "Mangarove and Suwayomi answer." : CONNECTION_SAYS[state]}`;
+  const time = new Date(connection.at).toLocaleTimeString(document.documentElement.lang || [], { hour: "2-digit", minute: "2-digit" });
+  about.textContent = tx("js-lists-connection-checked", { time, state: state === "ok" ? tx("js-lists-connection-ok") : CONNECTION_SAYS[state] });
   about.hidden = false;
 }
 function planLook() {

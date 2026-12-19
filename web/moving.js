@@ -22,13 +22,13 @@ if (start) {
   start.addEventListener("submit", async (e) => {
     e.preventDefault();
     const sources = [...order.children].filter((li) => li.querySelector("input").checked).map((li) => li.dataset.source);
-    if (!sources.length) return notice("Choose at least one source.");
+    if (!sources.length) return notice(tx("js-browse-choose-source"));
     const titles = start.dataset.titles.split(",").map(Number);
     try {
       await send(at("/api/moves"), { titles, sources });
       location.href = at("/moves");
     } catch {
-      notice("That did not work. Please try again.");
+      notice(tx("js-browse-failed"));
     }
   });
 }
@@ -56,7 +56,7 @@ if (list) {
       await refresh();
     } catch {
       button.disabled = false;
-      notice("That did not work. Please try again.");
+      notice(tx("js-browse-failed"));
     }
   });
 }

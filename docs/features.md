@@ -206,6 +206,7 @@ Downloading ahead and cleaning up by themselves are in [Automation](automation.m
 
 Settings of a device are kept in its cookies, so each phone or computer can have its own:
 
+- The language: the browser's, or one chosen here. See [Translating](translating.md).
 - The page the app opens on: the library as you left it, one category, Updates or another place.
 - Theme (system, light, dark, black or paper), cover size, newest or oldest chapters first, buttons with or without text, blurred covers.
 - Everything the reader offers (see [Reader](#reader)).

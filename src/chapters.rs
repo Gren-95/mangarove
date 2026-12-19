@@ -23,14 +23,28 @@ pub enum Flag {
     Device,
 }
 
-pub const FLAGS: [(Flag, &str, &str); 4] = [
-    (Flag::Unread, "unread", "Unread"),
-    (Flag::Bookmarked, "bookmarked", "Bookmarked"),
-    (Flag::Downloaded, "downloaded", "Downloaded"),
-    (Flag::Device, "device", "On this device"),
+/// A label of the tables below, in the reader's language when it is shown.
+#[derive(Clone, Copy)]
+pub struct Label(fn() -> String);
+
+impl std::fmt::Display for Label {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&(self.0)())
+    }
+}
+
+pub const FLAGS: [(Flag, &str, Label); 4] = [
+    (Flag::Unread, "unread", Label(|| tr!("library-chapters-unread"))),
+    (Flag::Bookmarked, "bookmarked", Label(|| tr!("library-chapters-bookmarked"))),
+    (Flag::Downloaded, "downloaded", Label(|| tr!("library-chapters-downloaded"))),
+    (Flag::Device, "device", Label(|| tr!("library-chapters-device"))),
 ];
 
-pub const BY: [(By, &str, &str); 3] = [(By::Source, "source", "Source order"), (By::Number, "number", "Number"), (By::Date, "date", "Upload date")];
+pub const BY: [(By, &str, Label); 3] = [
+    (By::Source, "source", Label(|| tr!("library-chapters-by-source"))),
+    (By::Number, "number", Label(|| tr!("library-chapters-by-number"))),
+    (By::Date, "date", Label(|| tr!("library-chapters-by-date"))),
+];
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct ChapterView {

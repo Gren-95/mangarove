@@ -161,7 +161,7 @@ impl Suwayomi {
         match self.change_extension(pkg, json!({ "install": true })).await? {
             true => Ok(()),
             // Suwayomi skips one it does not know without a word.
-            false => Err("Suwayomi did not install it. Its repository may no longer have it: look for new versions and try again.".into()),
+            false => Err(tr!("sources-install-missing")),
         }
     }
 

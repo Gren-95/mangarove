@@ -5,7 +5,7 @@ actions.dismiss = async (button) => {
   const group = button.closest("[data-group]");
   const list = group.parentElement;
   group.remove();
-  if (!list.children.length) list.insertAdjacentHTML("beforebegin", '<p id="no-duplicates" class="mt-8 text-muted">No title seems to be in your library twice.</p>');
+  if (!list.children.length) list.before(Object.assign(document.createElement("p"), { id: "no-duplicates", className: "mt-8 text-muted", textContent: tx("js-duplicates-none") }));
   return "keep";
 };
 actions.keep = async (button) => {

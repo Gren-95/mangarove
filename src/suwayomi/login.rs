@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 /// Errors where Suwayomi refused the user name or password start with this.
-pub const REFUSED: &str = "Suwayomi refused the login: ";
+pub const REFUSED: &str = "Suwayomi refused the login: "; // not text
 /// After a failed sign in, wait this long before trying again, so a wrong password does not
 /// turn into a storm of attempts.
 const PAUSE_AFTER_FAILURE: Duration = Duration::from_secs(30);

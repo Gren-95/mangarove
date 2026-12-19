@@ -45,11 +45,11 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    fn text(self) -> &'static str {
+    fn text(self) -> String {
         match self {
-            Self::NoSource => "Its source is not installed",
-            Self::NoChapters => "It has no chapters",
-            Self::FailedCheck => "It failed in the last check for new chapters",
+            Self::NoSource => tr!("maintenance-trouble-no-source"),
+            Self::NoChapters => tr!("maintenance-trouble-no-chapters"),
+            Self::FailedCheck => tr!("maintenance-trouble-failed-check"),
         }
     }
 }
@@ -76,12 +76,13 @@ pub fn troubled<'a>(cards: &'a [Card], with_chapters: &HashSet<i64>, failed: &Ha
 
 /// The text of an error without the names of titles that are out of sight.
 pub fn without_titles(text: &str, hidden: &[&str]) -> String {
-    hidden.iter().filter(|t| t.chars().count() >= 3).fold(text.to_string(), |text, title| text.replace(title, "a private title"))
+    let private = tr!("maintenance-private-title");
+    hidden.iter().filter(|t| t.chars().count() >= 3).fold(text.to_string(), |text, title| text.replace(title, &private))
 }
 
 fn when(seconds: i64) -> String {
     jiff::Timestamp::from_second(seconds)
-        .map_or_else(|_| "some time".into(), |t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%-d %b, %H:%M").to_string())
+        .map_or_else(|_| tr!("maintenance-some-time"), |t| crate::i18n::date_at("day-mon-time", t))
 }
 
 pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
@@ -116,51 +117,56 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
         };
         html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
     };
-    Ok(layout("Maintenance", Place::Settings, &frame, &Default::default(), &["maintenance.js"], html! {
+    Ok(layout(&tr!("maintenance-title"), Place::Settings, &frame, &Default::default(), &["maintenance.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href="/settings" data-back { (icon!("arrow-left")) "Settings" }
-            h1 class="text-2xl font-bold tracking-tight" { "Maintenance" }
-            p class="mt-2 text-sm text-muted" { "Upkeep of Suwayomi and of Mangarove. Most of it is rarely needed." }
-            nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label="Sections" {
-                (link("backup", "Backups")) (link("clearing", "Clearing")) (link("version", "Version")) (link("covers", "Covers"))
-                (link("attention", "Needs attention")) (link("errors", "Errors"))
+            a class={ (BUTTON) " -ml-3" } href="/settings" data-back { (icon!("arrow-left")) (tr!("maintenance-back")) }
+            h1 class="text-2xl font-bold tracking-tight" { (tr!("maintenance-title")) }
+            p class="mt-2 text-sm text-muted" { (tr!("maintenance-intro")) }
+            nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label=(tr!("maintenance-sections")) {
+                (link("backup", &tr!("maintenance-nav-backups"))) (link("clearing", &tr!("maintenance-nav-clearing")))
+                (link("version", &tr!("maintenance-nav-version"))) (link("covers", &tr!("maintenance-nav-covers")))
+                (link("attention", &tr!("maintenance-nav-attention"))) (link("errors", &tr!("maintenance-nav-errors")))
             }
             (backup_section())
             (clearing_section())
             section id="version" class="settings-section" {
-                h2 { "Suwayomi version" }
+                h2 { (tr!("maintenance-version-heading")) }
                 @match &about {
                     Ok(about) => {
-                        p id="server-version" class="text-sm" { "Suwayomi " (about.version) @if !about.build_type.is_empty() { " (" (about.build_type) ")" } }
-                        button class={ (BUTTON) " -ml-3 mt-2" } data-check-version { (icon!("arrow-repeat")) "Look for a newer version" }
+                        p id="server-version" class="text-sm" {
+                            @if about.build_type.is_empty() { (tr!("maintenance-version-is", version = &about.version)) }
+                            @else { (tr!("maintenance-version-is-build", version = &about.version, build = &about.build_type)) }
+                        }
+                        button class={ (BUTTON) " -ml-3 mt-2" } data-check-version { (icon!("arrow-repeat")) (tr!("maintenance-version-look")) }
                         p id="version-state" class="text-sm text-muted" aria-live="polite" hidden {}
-                        p class="mt-2 text-xs text-muted" { "Installing a new version is up to whoever runs the server." }
+                        p class="mt-2 text-xs text-muted" { (tr!("maintenance-version-install")) }
                     }
-                    Err(_) => { p class="text-sm text-highlight" { "Suwayomi does not answer, so its version is not known." } }
+                    Err(_) => { p class="text-sm text-highlight" { (tr!("maintenance-version-unknown")) } }
                 }
             }
             section id="covers" class="settings-section" {
-                h2 { "Covers" }
-                p id="covers-space" class="text-sm" { (covers) @if covers == 1 { " cover" } @else { " covers" } " kept, " (crate::space::size(covers_size)) "." }
+                h2 { (tr!("maintenance-covers-heading")) }
+                p id="covers-space" class="text-sm" { (tr!("maintenance-covers-kept", count = covers, size = crate::space::size(covers_size))) }
                 @if let Some(bytes) = downloads {
-                    p id="downloads-space" class="text-sm" { "Downloaded chapters: " (crate::space::size(bytes)) ". " a class="underline hover:text-fg" href="/downloads" { "See Downloads" } }
+                    p id="downloads-space" class="text-sm" {
+                        (tr_html!("maintenance-downloads-space", link = html! { a class="underline hover:text-fg" href="/downloads" { (tr!("maintenance-downloads-see")) } }; size = crate::space::size(bytes)))
+                    }
                 }
-                p class="mt-2 text-sm text-muted" {
-                    "Mangarove keeps a small copy of every cover for good, so a new cover at the source does not show up by itself. "
-                    "To get the new cover of one title, use New cover on its page, under Other."
-                }
+                p class="mt-2 text-sm text-muted" { (tr!("maintenance-covers-explain")) }
                 button class={ (BUTTON) " -ml-3 mt-2" } data-covers-all
-                    data-yes="Make again" data-confirm="Make all covers again? They are made again from Suwayomi as you browse, which is slower for a while." {
-                    (icon!("image")) "Make all covers again"
+                    data-yes=(tr!("maintenance-covers-again-yes")) data-confirm=(tr!("maintenance-covers-again-confirm")) {
+                    (icon!("image")) (tr!("maintenance-covers-again"))
                 }
             }
             section id="attention" class="settings-section" {
-                h2 { "Titles that need attention" }
-                @if let Err(cause) = &check { p class="text-sm text-highlight" { "The last check could not be read: " (crate::failure::scrub(&crate::failure::short(cause))) } }
+                h2 { (tr!("maintenance-attention-heading")) }
+                @if let Err(cause) = &check {
+                    p class="text-sm text-highlight" { (tr!("maintenance-attention-unread", cause = crate::failure::scrub(&crate::failure::short(cause)))) }
+                }
                 @if troubled.is_empty() {
-                    p id="no-trouble" class="text-sm text-muted" { "Nothing needs attention." }
+                    p id="no-trouble" class="text-sm text-muted" { (tr!("maintenance-attention-none")) }
                 } @else {
-                    p class="text-sm text-muted" { "Move a title to another source, or refresh it to ask its source again." }
+                    p class="text-sm text-muted" { (tr!("maintenance-attention-hint")) }
                     ul id="troubled" class="mt-3 space-y-3" {
                         @for (card, found) in &troubled {
                             li class="flex gap-3" data-id=(card.id) {
@@ -169,8 +175,8 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                                     a class="line-clamp-2 text-sm font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
                                     @for trouble in found { p class="text-xs text-muted" { (trouble.text()) } }
                                     div class="-ml-3 flex flex-wrap" {
-                                        a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) "Move" }
-                                        @if card.source.is_some() { button class=(BUTTON) data-manga-do="refresh" { (icon!("arrow-repeat")) "Refresh" } }
+                                        a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) (tr!("maintenance-attention-move")) }
+                                        @if card.source.is_some() { button class=(BUTTON) data-manga-do="refresh" { (icon!("arrow-repeat")) (tr!("maintenance-attention-refresh")) } }
                                     }
                                 }
                             }
@@ -179,19 +185,20 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                 }
             }
             section id="errors" class="settings-section" {
-                h2 { "Last errors" }
+                h2 { (tr!("maintenance-errors-heading")) }
                 @if errors.is_empty() {
-                    p class="text-sm text-muted" { "No errors since Mangarove started." }
+                    p class="text-sm text-muted" { (tr!("maintenance-errors-none")) }
                 } @else {
                     details {
-                        summary class="min-h-11 cursor-pointer content-center text-sm" {
-                            (errors.len()) @if errors.len() == 1 { " error" } @else { " errors" } " since Mangarove started"
-                        }
-                        p class="text-xs text-muted" { "Addresses, keys and tokens are left out, so they can be shared in a report." }
+                        summary class="min-h-11 cursor-pointer content-center text-sm" { (tr!("maintenance-errors-count", count = errors.len())) }
+                        p class="text-xs text-muted" { (tr!("maintenance-errors-hint")) }
                         ul id="error-list" class="mt-2 space-y-2 text-sm" {
                             @for error in &errors {
                                 li {
-                                    p class="text-xs text-muted" { (when(error.at)) ", " (error.place) @if error.times > 1 { ", " (error.times) " times" } }
+                                    p class="text-xs text-muted" {
+                                        @if error.times > 1 { (tr!("maintenance-error-at-times", when = when(error.at), place = error.place, times = error.times)) }
+                                        @else { (tr!("maintenance-error-at", when = when(error.at), place = error.place)) }
+                                    }
                                     p class="break-words" { (error.text) }
                                 }
                             }
@@ -205,25 +212,23 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
 
 fn backup_section() -> Html {
     let flags = [
-        ("includeManga", "Titles in the library", ""),
-        ("includeCategories", "Categories", ""),
-        ("includeChapters", "Chapters and what was read", ""),
-        ("includeHistory", "Reading history", ""),
-        ("includeTracking", "Trackers", "May hold sign-ins to tracker sites."),
-        ("includeClientData", "Data of apps such as Mangarove", "Notes, hidden groups and other settings kept in Suwayomi."),
-        ("includeServerSettings", "Suwayomi's settings", ""),
+        ("includeManga", tr!("maintenance-backup-manga"), String::new()),
+        ("includeCategories", tr!("maintenance-backup-categories"), String::new()),
+        ("includeChapters", tr!("maintenance-backup-chapters"), String::new()),
+        ("includeHistory", tr!("maintenance-backup-history"), String::new()),
+        ("includeTracking", tr!("maintenance-backup-tracking"), tr!("maintenance-backup-tracking-hint")),
+        ("includeClientData", tr!("maintenance-backup-client-data"), tr!("maintenance-backup-client-data-hint")),
+        ("includeServerSettings", tr!("maintenance-backup-server-settings"), String::new()),
     ];
     html! {
         section id="backup" class="settings-section" {
-            h2 { "Backups of Suwayomi" }
+            h2 { (tr!("maintenance-backup-heading")) }
             div data-unit {
                 p class="text-sm text-muted" {
-                    "A backup holds your library, categories, what was read and settings. "
-                    b class="text-fg" { "It can also hold sign-ins to trackers, so keep it somewhere safe and do not share it." }
-                    " It goes straight to this device as a download and is not kept anywhere else."
+                    (tr_html!("maintenance-backup-intro", warning = html! { b class="text-fg" { (tr!("maintenance-backup-intro-warning")) } }))
                 }
                 details class="mt-2" {
-                    summary class="min-h-11 cursor-pointer content-center text-sm" { "Choose what goes in" }
+                    summary class="min-h-11 cursor-pointer content-center text-sm" { (tr!("maintenance-backup-choose")) }
                     div id="backup-flags" class="mt-1 grid gap-1" {
                         @for (flag, label, hint) in flags {
                             label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm" {
@@ -233,29 +238,29 @@ fn backup_section() -> Html {
                         }
                     }
                 }
-                button id="backup-make" class={ (PRIMARY) " mt-3" } data-backup-make { (icon!("download")) "Make a backup" }
+                button id="backup-make" class={ (PRIMARY) " mt-3" } data-backup-make { (icon!("download")) (tr!("maintenance-backup-make")) }
                 p id="backup-state" class="mt-2 text-sm text-muted" aria-live="polite" hidden {}
             }
             div data-unit {
-                h3 class="mt-5 text-sm font-semibold" { "Check or restore a backup" }
-                p class="mt-1 text-sm text-muted" { "Choose a backup file. It is checked first; nothing changes until you restore it. Up to " (BACKUP_MOST >> 20) " MB." }
+                h3 class="mt-5 text-sm font-semibold" { (tr!("maintenance-restore-heading")) }
+                p class="mt-1 text-sm text-muted" { (tr!("maintenance-restore-hint", most = BACKUP_MOST >> 20)) }
                 label class={ (BUTTON) " mt-2 -ml-3 cursor-pointer" } {
-                    (icon!("upload")) "Choose a backup file"
+                    (icon!("upload")) (tr!("maintenance-restore-choose"))
                     input id="backup-file" type="file" accept=".tachibk,.gz,.proto.gz,application/octet-stream,application/gzip" class="sr-only" autocomplete="off" data-most=(BACKUP_MOST);
                 }
                 div id="backup-checked" class="mt-2 text-sm" aria-live="polite" hidden {}
-                button id="restore-start" class={ (BUTTON) " mt-2 border border-line" } data-open="restore-dialog" hidden { (icon!("arrow-counterclockwise")) "Restore this backup" }
+                button id="restore-start" class={ (BUTTON) " mt-2 border border-line" } data-open="restore-dialog" hidden { (icon!("arrow-counterclockwise")) (tr!("maintenance-restore-start")) }
                 p id="restore-state" class="mt-2 text-sm" aria-live="polite" hidden {}
             }
-            (dialog("restore-dialog", "Restore this backup?", html! {
+            (dialog("restore-dialog", &tr!("maintenance-restore-dialog-title"), html! {
                 div class="space-y-2 text-sm" {
-                    p { "Titles, categories and what was read in the backup are added to what Suwayomi has now." }
-                    p { b { "Settings in the backup replace the ones Suwayomi has now" } ", and so do the data of apps such as Mangarove: notes, hidden groups and the like." }
-                    p { "This cannot be undone. Make a backup first if you may want things back as they are now." }
+                    p { (tr!("maintenance-restore-dialog-adds")) }
+                    p { (tr_html!("maintenance-restore-dialog-replaces", replace = html! { b { (tr!("maintenance-restore-dialog-replace")) } })) }
+                    p { (tr!("maintenance-restore-dialog-undo")) }
                 }
                 div class="mt-4 flex flex-wrap justify-end gap-2" {
-                    button id="restore-cancel" class=(BUTTON) data-close { "Cancel" }
-                    button id="restore-confirm" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Restore" }
+                    button id="restore-cancel" class=(BUTTON) data-close { (tr!("maintenance-restore-cancel")) }
+                    button id="restore-confirm" class=(PRIMARY) { (icon!("arrow-counterclockwise")) (tr!("maintenance-restore-confirm")) }
                 }
             }))
         }
@@ -265,21 +270,21 @@ fn backup_section() -> Html {
 fn clearing_section() -> Html {
     html! {
         section id="clearing" class="settings-section" {
-            h2 { "Clearing" }
+            h2 { (tr!("maintenance-clearing-heading")) }
             div data-unit {
-                h3 class="text-sm font-semibold" { "Cached images" }
-                p class="mt-1 text-sm text-muted" { "Helps when pages or covers look broken or out of date, or to free space on the server." }
+                h3 class="text-sm font-semibold" { (tr!("maintenance-clear-images-heading")) }
+                p class="mt-1 text-sm text-muted" { (tr!("maintenance-clear-images-hint")) }
                 button class={ (BUTTON) " -ml-3 mt-1" } data-clear="images"
-                    data-yes="Clear" data-confirm="Clear cached images? Pages and covers kept from browsing are removed and fetched again from the sources when needed. Downloaded chapters and the covers of your library stay." {
-                    (icon!("trash3")) "Clear cached images"
+                    data-yes=(tr!("maintenance-clear-yes")) data-confirm=(tr!("maintenance-clear-images-confirm")) {
+                    (icon!("trash3")) (tr!("maintenance-clear-images"))
                 }
             }
             div data-unit {
-                h3 class="mt-4 text-sm font-semibold" { "Cookies and cache of the built-in browser" }
-                p class="mt-1 text-sm text-muted" { "Suwayomi opens some sites in a browser of its own. Clearing it helps when a source keeps failing its site check, or asks to sign in again and again." }
+                h3 class="mt-4 text-sm font-semibold" { (tr!("maintenance-clear-browser-heading")) }
+                p class="mt-1 text-sm text-muted" { (tr!("maintenance-clear-browser-hint")) }
                 button class={ (BUTTON) " -ml-3 mt-1" } data-clear="browser"
-                    data-yes="Clear" data-confirm="Clear the cookies and cache of the built-in browser? Sign-ins at sources and passed site checks are forgotten." {
-                    (icon!("trash3")) "Clear cookies and cache"
+                    data-yes=(tr!("maintenance-clear-yes")) data-confirm=(tr!("maintenance-clear-browser-confirm")) {
+                    (icon!("trash3")) (tr!("maintenance-clear-browser"))
                 }
             }
             p id="clear-state" class="mt-2 text-sm text-muted" aria-live="polite" hidden {}
@@ -313,7 +318,9 @@ pub async fn make_backup(State(app): Shared, headers: HeaderMap, Json(flags): Js
 }
 
 /// What a page says about a backup Suwayomi could not read.
-const UNREADABLE: &str = "This file is not a backup Suwayomi can read. It may be damaged, cut off, or from another app.";
+fn unreadable() -> String {
+    tr!("maintenance-backup-unreadable")
+}
 
 pub async fn check_backup(State(app): Shared, headers: HeaderMap, file: Bytes) -> Response {
     if !is_own_request(&headers) || file.is_empty() {
@@ -324,7 +331,7 @@ pub async fn check_backup(State(app): Shared, headers: HeaderMap, file: Bytes) -
         Err(cause) if cause.starts_with(crate::failure::UNREACHABLE) => outcome(Err(cause)),
         Err(cause) => {
             eprintln!("backup check: {cause}");
-            (StatusCode::UNPROCESSABLE_ENTITY, [NO_STORE], Json(serde_json::json!({ "error": UNREADABLE }))).into_response()
+            (StatusCode::UNPROCESSABLE_ENTITY, [NO_STORE], Json(serde_json::json!({ "error": unreadable() }))).into_response()
         }
     }
 }
@@ -338,7 +345,7 @@ pub async fn restore(State(app): Shared, headers: HeaderMap, file: Bytes) -> Res
         Err(cause) if cause.starts_with(crate::failure::UNREACHABLE) => outcome(Err(cause)),
         Err(cause) => {
             eprintln!("restore: {cause}");
-            (StatusCode::UNPROCESSABLE_ENTITY, [NO_STORE], Json(serde_json::json!({ "error": UNREADABLE }))).into_response()
+            (StatusCode::UNPROCESSABLE_ENTITY, [NO_STORE], Json(serde_json::json!({ "error": unreadable() }))).into_response()
         }
     }
 }
