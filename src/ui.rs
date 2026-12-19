@@ -134,7 +134,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-eink=(settings.get("eink")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -382,7 +382,7 @@ pub fn setting_icon(key: &str) -> Html {
         "ahead" => icon!("skip-forward"), "bars" => icon!("window"), "covers" => icon!("grid"), "chapters" => icon!("sort-down"),
         "speed" => icon!("speedometer2"), "autostop" => icon!("stopwatch"), "check" => icon!("wifi"), "blur" => icon!("eye-slash"),
         "labels" => icon!("type"), "progress" => icon!("align-bottom"), "brightness" => icon!("brightness-high"), "warm" => icon!("thermometer-sun"),
-        "trim" => icon!("crop"), "awake" => icon!("display"),
+        "trim" => icon!("crop"), "awake" => icon!("display"), "letters" => icon!("keyboard"),
         _ => icon!("sliders"),
     }
 }
@@ -395,7 +395,7 @@ const READER_GROUPS: [(&str, &str, &[&str]); 5] = [
     ("light", "Light", &["brightness", "warm", "readerbg"]),
     ("images", "Image quality and loading", &["quality", "trim", "ahead"]),
     ("scroll", "Scrolling by itself", &["speed", "autostop"]),
-    ("screen", "Screen", &["bars", "progress", "awake"]),
+    ("screen", "Screen and keys", &["bars", "progress", "awake", "letters"]),
 ];
 
 /// A choice as a folded box names it: "Normal width", "No gap", "Full brightness".
@@ -423,6 +423,8 @@ fn summary_part(key: &str, value: &str, label: &str) -> String {
         ("progress", _) => "No progress bar".into(),
         ("awake", "on") => "Screen stays on".into(),
         ("awake", _) => "Screen may sleep".into(),
+        ("letters", "on") => "Letter keys on".into(),
+        ("letters", _) => "Letter keys off".into(),
         _ => if lower.is_empty() { String::new() } else { label.to_string() },
     }
 }
@@ -599,6 +601,7 @@ pub fn about(facts: Html) -> Html {
                 dd { @for (i, key) in keys.split(" or ").enumerate() { @if i > 0 { " or " } kbd { (key_cap(key)) } } }
             }
         }
+        (letters_off_note())
         p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
             (link(REPOSITORY.into(), "Source code"))
             (link(format!("{REPOSITORY}/issues"), "Report a problem"))
@@ -675,6 +678,11 @@ pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {
 }
 
 /// A key as it is drawn in the lists of keys: arrows as symbols, with their name for screen readers.
+/// Shown with the keys while keys of one letter or sign are switched off.
+pub fn letters_off_note() -> Html {
+    html! { p class="letters-off-note mt-3 text-sm text-muted" { "Keys with one letter or sign are off in the settings. The arrows, Space, Page Up, Page Down and Esc still work." } }
+}
+
 pub fn key_cap(key: &str) -> Html {
     let arrow = match key {
         "→" => Some((icon!("arrow-right"), "Right arrow")),
@@ -685,6 +693,8 @@ pub fn key_cap(key: &str) -> Html {
     };
     match arrow {
         Some((symbol, name)) => html! { span class="key-symbol" { (symbol) span class="sr-only" { (name) } } },
+        // Off with the "letters" setting; web/tailwind.css strikes them through then.
+        None if key.chars().count() == 1 => html! { span class="letter-key" { (key) } },
         None => html! { (key) },
     }
 }

@@ -17,7 +17,7 @@ pub struct Setting {
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 22] = [
+pub const ALL: [Setting; 23] = [
     Setting {
         key: "theme", default: "system",
         label: "Theme",
@@ -99,6 +99,12 @@ pub const ALL: [Setting; 22] = [
     Setting {
         key: "awake", default: "on",
         label: "Keep the screen on",
+        options: &[("on", "On"), ("off", "Off")], reader: true
+    },
+    // Speech input and some keyboards type letters by accident (WCAG 2.2, 2.1.4).
+    Setting {
+        key: "letters", default: "on",
+        label: "Keys with one letter or sign, such as n and ?",
         options: &[("on", "On"), ("off", "Off")], reader: true
     },
 ];

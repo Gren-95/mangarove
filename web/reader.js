@@ -336,6 +336,8 @@ $("keep").onclick = async () => {
 };
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  // Keys of one letter or sign can be switched off; Space is not one of them.
+  if (setting("letters") === "off" && e.key.length === 1 && e.key !== " ") return;
   if (e.key === "s") return autoRunning ? stopAuto() : startAuto();
   const isPlus = e.key === "+" || e.key === "=";
   if (autoRunning && (e.key === "-" || isPlus)) return changeSpeed(e.key === "-" ? -1 : 1);

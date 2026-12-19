@@ -346,6 +346,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                     dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (crate::ui::key_cap(key)) } } }
                 }
             }
+            (crate::ui::letters_off_note())
             p class="mt-4 text-sm text-muted" { "Zoom also with two fingers, a double tap, or Ctrl and the mouse wheel." }
         }))
     })

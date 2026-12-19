@@ -33,7 +33,7 @@ if (filter) {
   };
   filter.addEventListener("input", () => { apply(); remember(); });
   addEventListener("keydown", (e) => {
-    if (e.key === "/" && e.target !== filter && !document.querySelector("dialog[open]")) { e.preventDefault(); filter.focus(); }
+    if (e.key === "/" && document.documentElement.dataset.letters !== "off" && e.target !== filter && !document.querySelector("dialog[open]")) { e.preventDefault(); filter.focus(); }
   });
 }
 
