@@ -1,5 +1,12 @@
 # Changes
 
+## 0.30.0
+
+- **Chapters read in Mangarove are marked read in Komga and Kavita** (#83): with them set up for
+  scans, switch on "Mark chapters read there too" under Settings > Automation. Chapters are found
+  by their CBZ files; ones not scanned there yet wait for the next scan, and nothing is lost while
+  a server is away. Settings shows when chapters were last sent and how many wait.
+
 ## 0.29.0
 
 - **Komga and Kavita scan right after downloads** (#82): set `KOMGA_URL` and `KOMGA_API_KEY`, or
