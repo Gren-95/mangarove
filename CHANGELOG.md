@@ -1,5 +1,12 @@
 # Changes
 
+## 0.29.0
+
+- **Komga and Kavita scan right after downloads** (#82): set `KOMGA_URL` and `KOMGA_API_KEY`, or
+  `KAVITA_URL` and `KAVITA_API_KEY`, and Mangarove asks them to scan as soon as chapters are
+  downloaded or deleted, once for a batch. `KOMGA_LIBRARIES` and `KAVITA_LIBRARIES` choose the
+  libraries. Settings > Automation shows how the last scan went and has a Scan now button.
+
 ## 0.28.0
 
 - **E-reader support removed:** Settings > E-readers (Suwayomi's catalogue address and KOReader
