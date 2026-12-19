@@ -41,6 +41,7 @@ def test(browser):
     # ---- e-ink, on a phone-sized screen
     g = browser.page(390, 844)
     g.goto(APP + "/settings")
+    unfold(g)
     root = lambda key: g.evaluate(f"document.documentElement.dataset.{key}")
     ok("e-ink is off by default, and nothing changes", (root("eink"), root("theme"), root("mode"), root("quality")) == ("off", "system", "strip", "original"))
     before = g.evaluate(HEIGHT, "#settings-form .choices span")

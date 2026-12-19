@@ -76,8 +76,8 @@ pub async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, 
 pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
     let may_change = !privacy.exists() || privacy.is_shown;
     html! {
-        section id="privacy" class="settings-section" {
-            h2 { "Private categories" }
+        details id="privacy" class="settings-section" {
+            (section_head(icon!("lock"), "Private categories"))
             p class="text-sm text-muted" data-unit {
                 "Titles in a private category stay out of the library, Updates, History, Bookmarks, Downloads, feeds and messages until you choose Show private in the menu. "
                 "Mark a category as private with the lock next to it under Categories."

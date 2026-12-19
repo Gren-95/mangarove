@@ -38,6 +38,7 @@ def test(browser):
     # Feeds need an address
     g.evaluate(SEND, ["/api/feeds", {"op": "new"}])
     g.goto(APP + "/settings")
+    unfold(g)
     feed = g.evaluate("[...document.querySelectorAll('#feeds input[readonly]')].map(i => i.value).find(v => v.endsWith('updates.xml'))")
     base = feed.rsplit("/", 1)[0].replace(feed.split("/feed/")[0], APP)
 
@@ -80,6 +81,7 @@ def test(browser):
        [g.evaluate(SEND, ["/api/category", body]) for body in ({"op": "delete", "id": CATEGORY}, {"op": "rename", "id": CATEGORY, "name": "x"},
         {"op": "assign", "manga": PRIVATE[0], "id": CATEGORY, "on": False})] == [403, 403, 403])
     g.goto(APP + "/settings")
+    unfold(g)
     shelf = g.evaluate(f"[...document.querySelectorAll('#categories li[data-id]')].map(li => +li.dataset.id)")
     boxes = g.evaluate(f"[...document.querySelectorAll('#automation input[name=categories]')].map(i => [i.type, +i.value])")
     ok("Settings leaves the private category out", CATEGORY not in shelf and [t for t, v in boxes if v == CATEGORY] in ([], ["hidden"]), (shelf, boxes))
@@ -132,10 +134,12 @@ def test(browser):
     cover_filter = "getComputedStyle(document.querySelector('.card img')).filter"
     ok("covers are not blurred at first, and the menu has no switch for it", g.evaluate(cover_filter) == "none" and g.locator("aside [data-blur-switch]").is_hidden())
     g.goto(APP + "/settings")
+    unfold(g)
     g.locator("label:has(input[name=blur][value=on])").click()
     g.goto(APP + "/")
     ok("On blurs every cover, still without a switch", "blur" in g.evaluate(cover_filter) and g.locator("aside [data-blur-switch]").is_hidden())
     g.goto(APP + "/settings")
+    unfold(g)
     g.locator("label:has(input[name=blur][value=manual])").click()
     ok("Switch in the menu puts the switch in the menu at once", g.locator("aside [data-blur-switch]").is_visible())
     g.goto(APP + "/")
@@ -148,6 +152,7 @@ def test(browser):
     g.click("aside [data-blur-switch]")
     ok("and turns it off", g.evaluate(cover_filter) == "none")
     g.goto(APP + "/settings")
+    unfold(g)
     g.locator("label:has(input[name=blur][value=off])").click()
     g.goto(APP + "/")
     ok("Off takes the switch away again", g.locator("aside [data-blur-switch]").is_hidden() and g.evaluate(cover_filter) == "none")

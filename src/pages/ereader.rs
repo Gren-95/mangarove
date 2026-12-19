@@ -128,8 +128,8 @@ pub fn ereader_section(site: &str, found: Option<&Ereader>) -> Html {
     let public = suwayomi_public();
     let address = opds_address(site, public.as_deref());
     html! {
-        section id="ereaders" class="settings-section" {
-            h2 { "E-readers" }
+        details id="ereaders" class="settings-section" {
+            (section_head(icon!("tablet"), "E-readers"))
             p class="text-sm text-muted" {
                 "Read on a Kobo, Kindle or other e-reader with KOReader. Suwayomi has a catalogue for e-readers and can share progress with KOReader, "
                 "so pages read there count here too. The documentation, under E-readers, says how to set it up. For reading Mangarove itself on e-ink, see E-ink screen under This device."

@@ -18,6 +18,7 @@ CONTRAST = """(pairs) => {
 def test(browser):
     g = browser.page()
     g.goto(APP + "/settings")
+    unfold(g)
     ok("System is the default", g.evaluate("document.documentElement.dataset.theme") == "system")
     for theme in ("light", "dark", "black"):
         g.locator(f"label:has(input[name=theme][value={theme}])").click()
@@ -27,7 +28,9 @@ def test(browser):
         g.goto(APP + f"/m/{MIXED}")
         shot(g, f"theme-{theme}")
         g.goto(APP + "/settings")
+        unfold(g)
     g.goto(APP + "/settings")
+    unfold(g)
     g.locator("label:has(input[name=theme][value=light])").click()
     g.reload()
     ok("the server sends the chosen theme, so nothing flashes", g.evaluate("document.documentElement.dataset.theme") == "light"
@@ -35,6 +38,7 @@ def test(browser):
     sys = browser.page()
     sys.emulate_media(color_scheme="light")
     sys.goto(APP + "/settings")
+    unfold(sys)
     ok("System follows the device", sys.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim()") == "#f5f4ef")
     g.goto(APP + f"/r/{LONG_STRIP * 10000 + 1}")
     reader_ready(g)

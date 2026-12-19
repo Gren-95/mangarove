@@ -13,6 +13,7 @@ def test(browser):
     g = browser.page(csp=True)
     g.add_init_script(WATCH)
     g.goto(APP + "/settings")
+    unfold(g)
     g.evaluate("document.body.insertAdjacentHTML('beforeend', '<span style=\"color: red\">x</span>')")
     g.wait_for_timeout(300)
     ok("the policy is really enforced here: an inline style is refused", len(g.evaluate("window.violations")) == 1, g.evaluate("window.violations"))

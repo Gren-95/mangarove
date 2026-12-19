@@ -6,8 +6,37 @@ const words = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCas
 const sections = [...document.querySelectorAll(".settings-section")];
 // One setting: a group of choices, a row of the menu, or a paragraph block marked as one.
 const units = (section) => [...section.querySelectorAll("fieldset, li[data-key], [data-unit]")];
+// Each part starts folded. The one an address points at opens, as do the ones searching finds,
+// and after a reload (saving some settings reloads) the ones that were open.
+const OPEN_KEY = "mangarove-settings-open";
+const remember = () => sessionStorage.setItem(OPEN_KEY, JSON.stringify(sections.filter((s) => s.open).map((s) => s.id)));
+if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
+  const open = JSON.parse(sessionStorage.getItem(OPEN_KEY) || "[]");
+  for (const section of sections) if (open.includes(section.id)) section.open = true;
+}
+const openFromAddress = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  const section = target?.closest(".settings-section");
+  if (!section) return;
+  section.open = true;
+  target.scrollIntoView();
+};
+openFromAddress();
+addEventListener("hashchange", openFromAddress);
+// A section chip for the address already shown changes nothing, so it opens its section itself.
+for (const chip of document.querySelectorAll('nav[aria-label="Sections"] a')) {
+  chip.addEventListener("click", () => { const section = document.getElementById(chip.hash.slice(1)); if (section) section.open = true; });
+}
+for (const section of sections) section.addEventListener("toggle", () => { if (!searching) remember(); });
+let searching = null; // which parts were open before a search, to fold the rest again after it
 search?.addEventListener("input", () => {
   const wanted = words(search.value);
+  if (wanted.length && !searching) searching = new Set(sections.filter((s) => s.open));
+  if (!wanted.length && searching) {
+    for (const section of sections) section.open = searching.has(section);
+    searching = null;
+  }
   const matches = (text) => { const have = words(text).join(" "); return wanted.every((w) => have.includes(w)); };
   let shown = 0;
   for (const section of sections) {
@@ -25,6 +54,7 @@ search?.addEventListener("input", () => {
     // A section without single settings (such as About) is searched as a whole.
     if (!own.length && !whole) any = matches(section.textContent);
     section.hidden = !any;
+    if (wanted.length) section.open = any;
     if (any) shown++;
   }
   document.getElementById("settings-none").hidden = shown > 0;

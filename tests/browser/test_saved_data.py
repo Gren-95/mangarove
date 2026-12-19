@@ -31,6 +31,7 @@ def automation(g):
 def test(browser):
     g = browser.page()
     g.goto(APP + "/settings")
+    unfold(g)
     g.locator("label:has(input[name=theme][value=light])").click()
     g.locator("#automation-form label:has(input[name=ahead][value='5'])").click()
     g.wait_for_timeout(300)

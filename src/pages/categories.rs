@@ -85,8 +85,8 @@ pub async fn category(State(app): Shared, settings: crate::settings::Settings, h
 pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Privacy) -> Html {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
-        section id="categories" class="settings-section" {
-            h2 { "Categories" }
+        details id="categories" class="settings-section" {
+            (section_head(icon!("collection"), "Categories"))
             p class="text-sm text-muted" { "Kept in Suwayomi, for every device." }
             form id="new-category" class="mt-4 flex gap-2" data-unit {
                 input name="name" required maxlength="60" autocomplete="off" aria-label="New category" placeholder="New category" class={ (FIELD) " flex-1" };

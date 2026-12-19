@@ -120,8 +120,8 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
     };
     let heading = "setting-legend";
     html! {
-        section id="automation" class="settings-section" {
-            h2 { "Automation" }
+        details id="automation" class="settings-section" {
+            (section_head(icon!("lightning-charge"), "Automation"))
             p class="text-sm text-muted" { "Kept on the server, for every device: what it does by itself." }
             form id="automation-form" {
                 h2 class="mt-8 border-b border-line pb-2 font-bold" { "Downloads" }

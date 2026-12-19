@@ -50,15 +50,15 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                 (link("device", "This device")) (link("reader", "Reader")) (link("menu", "Menu")) (link("categories", "Categories")) (link("privacy", "Private")) (link("automation", "Automation")) (link("feeds", "Feeds")) (link("ereaders", "E-readers")) (link("data", "Saved data")) (link("about", "About"))
             }
             (device_settings(&frame, false))
-            section id="menu" class="settings-section" {
-                h2 { "Menu" }
+            details id="menu" class="settings-section" {
+                (section_head(icon!("list"), "Menu"))
                 (menu_editor(&frame.settings))
             }
             (crate::pages::categories::categories_editor(&categories, &frame.privacy))
             (crate::pages::privacy::privacy_section(&frame.privacy))
             (crate::pages::automation::automation_settings(&config, &categories, &app.automation.telegram, &app.push, &app.webhooks.list(), &frame.privacy))
-            section id="feeds" class="settings-section" {
-                h2 { "Feeds and dashboards" }
+            details id="feeds" class="settings-section" {
+                (section_head(icon!("rss"), "Feeds and dashboards"))
                 p class="text-sm text-muted" {
                     "Feed readers and dashboards cannot sign in, so they get an address with a long secret key in it. "
                     "It only opens the feed, the status and covers, only for reading."
@@ -90,8 +90,8 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                 }
             }
             (crate::pages::ereader::ereader_section(&site, ereader.as_ref()))
-            section id="data" class="settings-section" {
-                h2 { "Saved data" }
+            details id="data" class="settings-section" {
+                (section_head(icon!("database"), "Saved data"))
                 @for text in crate::store::notices() {
                     p class="mb-3 text-sm text-highlight" role="alert" { (icon!("exclamation-triangle")) " " (text) }
                 }
@@ -114,8 +114,8 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     a id="maintenance-link" class={ (BUTTON) " -ml-3 mt-2" } href="/maintenance" { (icon!("tools")) "Back up Suwayomi, and other maintenance" }
                 }
             }
-            section id="about" class="settings-section" {
-                h2 { "About Mangarove" }
+            details id="about" class="settings-section" {
+                (section_head(icon!("info-circle"), "About Mangarove"))
                 (about(about_facts(version.as_deref(), &frame)))
                 p class="mt-2 text-sm text-muted" { "The Suwayomi version, newer ones, clearing caches and the last errors are on " a class="underline hover:text-fg" href="/maintenance" { "Maintenance" } "." }
                 p id="connection-state" class="mt-2 text-sm text-muted" hidden {}

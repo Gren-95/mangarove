@@ -33,6 +33,7 @@ def test(browser):
 
     # Reached from Settings
     g.goto(APP + "/settings")
+    unfold(g)
     g.click("#maintenance-link")
     g.wait_for_url("**/maintenance")
     ok("Settings leads to Maintenance", g.inner_text("h1") == "Maintenance")

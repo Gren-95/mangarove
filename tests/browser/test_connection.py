@@ -88,6 +88,7 @@ def test(browser):
 
     # The setting, and About
     g.goto(PROXY + "/settings")
+    unfold(g)
     g.check("input[name=check][value='30']", force=True)
     g.wait_for_function("!document.getElementById('connection-state').hidden", timeout=5000)
     ok("switching it on looks at once, and About says how things are", "Mangarove and Suwayomi answer" in g.inner_text("#connection-state"))

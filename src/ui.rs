@@ -493,8 +493,8 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     html! {
         form id="settings-form" {
             @if !reader_only {
-                section id="device" class="settings-section" {
-                    h2 { "This device" }
+                details id="device" class="settings-section" {
+                    (section_head(icon!("phone"), "This device"))
                     p class="text-sm text-muted" { "Kept on this device only, in its cookies." }
                     fieldset class="mt-5" {
                         legend class="setting-legend" { (icon!("house")) "Open the app on" }
@@ -514,12 +514,23 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                     (choices(false))
                 }
             }
-            section id="reader" class=[(!reader_only).then_some("settings-section")] {
-                @if !reader_only { h2 { "Reader" } p class="text-sm text-muted" { "Also on this device only." } }
-                (choices(true))
+            @if reader_only {
+                section id="reader" { (choices(true)) }
+            } @else {
+                details id="reader" class="settings-section" {
+                    (section_head(icon!("book"), "Reader"))
+                    p class="text-sm text-muted" { "Also on this device only." }
+                    (choices(true))
+                }
             }
         }
     }
+}
+
+/// The head of a part of Settings: it folds, and starts folded (web/settings.js opens the one an
+/// address points at, and the ones searching finds).
+pub fn section_head(symbol: Html, title: &str) -> Html {
+    html! { summary { h2 { (symbol) span { (title) } } (icon!("chevron-down")) } }
 }
 
 /// The reader's short settings, so changing one does not leave the chapter.
