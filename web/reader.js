@@ -331,7 +331,17 @@ function locate() {
     history.replaceState(null, "", `/r/${id}`);
     $("at-source").href = `/r/${id}/source`;
     for (const [link, target] of [["prev", prev], ["next", next]]) {
-      if (target) $(link).href = `/r/${target}`; else $(link).removeAttribute("href");
+      // Without a chapter to go to it is a link that cannot be followed, and says so.
+      const anchor = $(link);
+      if (target) {
+        anchor.href = `/r/${target}`;
+        anchor.removeAttribute("role");
+        anchor.removeAttribute("aria-disabled");
+      } else {
+        anchor.removeAttribute("href");
+        anchor.setAttribute("role", "link");
+        anchor.setAttribute("aria-disabled", "true");
+      }
     }
     showKept();
     showKoreader();
@@ -355,9 +365,10 @@ function locate() {
     page = low;
     // Two pages side by side: both numbers.
     const pair = low > 0 && Math.round(pages[low - 1].getBoundingClientRect().top) === Math.round(pages[low].getBoundingClientRect().top);
-    $("count").textContent = `${pair ? `${page}–${page + 1}` : page + 1} / ${pages.length}`;
-    // The name holds what it shows, for screen readers and for speaking to it.
-    $("count").setAttribute("aria-label", `${pair ? `Pages ${page} and ${page + 1}` : `Page ${page + 1}`} of ${pages.length}, chapters`);
+    const shown = `${pair ? `${page}–${page + 1}` : page + 1} / ${pages.length}`;
+    $("count").textContent = shown;
+    // The name starts with what it shows, for speaking to it, then says it in words.
+    $("count").setAttribute("aria-label", `${shown}: ${pair ? `pages ${page} and ${page + 1}` : `page ${page + 1}`} of ${pages.length}, chapters`);
     if (moved) note(part, page, false);
   }
   if (moved) rememberSoon();

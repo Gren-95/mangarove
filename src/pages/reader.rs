@@ -257,7 +257,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
             button id="auto" class=(BUTTON) aria-label="Scroll by itself" title="Scroll by itself (s)" aria-pressed="false" { (icon!("play-fill")) }
             // On phones web/reader.js moves these three into the reader settings, so the title has room.
             span id="bar-actions" class="contents" {
-            button id="mark" class=(BUTTON) aria-label="Bookmark chapter" aria-pressed="false" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { "Bookmark this chapter" } }
+            button id="mark" class=(BUTTON) aria-label="Bookmark this chapter" aria-pressed="false" title="Bookmark chapter" { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { "Bookmark this chapter" } }
             button id="keep" class=(BUTTON) aria-label="Keep on this device" aria-pressed="false" title="Keep on this device" { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { "Keep on this device" } }
             // Shown by web/reader.js where the browser can do it.
             button id="full" hidden class=(BUTTON) aria-label="Full screen" title="Full screen (f)" aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { "Full screen" } }
@@ -287,11 +287,11 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
             button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) "Try again" }
         }
         footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
-            a id="prev" class=(BUTTON) aria-label="Previous chapter" { (icon!("arrow-left")) }
+            a id="prev" class=(BUTTON) role="link" aria-disabled="true" aria-label="Previous chapter" { (icon!("arrow-left")) }
             div class="flex flex-1 justify-center" {
                 button id="count" class={ (BUTTON) " tabular-nums" } data-open="chapters-drawer" aria-label="Chapters and pages" title="Chapters (c)" {}
             }
-            a id="next" class=(BUTTON) aria-label="Next chapter" { (icon!("arrow-right")) }
+            a id="next" class=(BUTTON) role="link" aria-disabled="true" aria-label="Next chapter" { (icon!("arrow-right")) }
         }
         // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
         div id="autoscroll" hidden role="group" aria-label="Scrolling by itself" {

@@ -60,6 +60,12 @@ dialogs give the focus back, and no script calls `alert()`, `confirm()` or `prom
 `sure()`, `typed()` or `notice()` from `web/nav.js` instead; tests answer with `agree()` from
 `tests/browser/common.py`.
 
+`test_axe` runs [axe-core](https://github.com/dequelabs/axe-core) on the same pages, with its WCAG
+2.2 A and AA rules, in every theme, at desktop and phone width, with folded parts and some dialogs
+opened first. axe-core is only in the test image, pinned by version and checksum in
+`tests/Dockerfile`. No rule is switched off; one that has to be goes into `OFF` in the test, with
+the reason.
+
 A screen reader still needs a person: what this test sees is what one would be given, not how it
 sounds.
 

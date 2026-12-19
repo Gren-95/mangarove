@@ -655,8 +655,9 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
                 // always in reach and never waits for the end of the chapter list.
                 section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
                     div class="flex gap-4 lg:block" {
-                        button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" aria-label="Larger cover" title="Larger cover" {
-                            img src={ "/cover/" (manga.id) } alt="" width="320" height="480";
+                        button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" title="Larger cover" {
+                            // Named by the picture's words and the unread count it shows.
+                            img src={ "/cover/" (manga.id) } alt="Larger cover" width="320" height="480";
                             (obi(unread as i64))
                         }
                         div class="min-w-0 flex-1 lg:mt-5" {

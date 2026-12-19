@@ -1,0 +1,65 @@
+"""axe-core, a maintained rule engine, on the same pages as test_accessibility.py: WCAG 2.2 A and
+AA rules, in every theme, at desktop and phone width. The script comes from tests/Dockerfile.
+
+Folded parts are opened and some dialogs shown before a scan, since axe skips what is hidden.
+No rule is switched off. To switch one off, add it to OFF with the reason."""
+from common import *
+
+# Keep in step with test_accessibility.py (importing it would run it).
+PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/settings",
+         "/downloads", "/calendar", "/stats", "/duplicates", "/sources", "/sources/add", "/maintenance"]
+THEMES = ["light", "dark", "black"]
+
+AXE = "/opt/axe/axe.min.js"
+TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
+OFF = {}  # rule id: reason
+SIZES = [("desktop", 1280, 900), ("phone", 390, 844)]
+RUN = """async ([tags, off]) => {
+  const rules = Object.fromEntries(off.map(id => [id, { enabled: false }]));
+  const result = await axe.run(document, { runOnly: { type: 'tag', values: tags }, rules, resultTypes: ['violations'] });
+  return result.violations.map(v => [v.id, v.impact, v.nodes.length, v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' :: ' + n.failureSummary.split('\\n').slice(1, 2).join(''))]);
+}"""
+
+
+# Folded parts are hidden from axe, so they are opened first; dialogs are scanned open.
+BEFORE = {
+    "/settings": "document.querySelectorAll('details').forEach(d => d.open = true)",
+    f"/r/{LONG_STRIP * 10000 + 1}#settings": "document.getElementById('settings').showModal(); document.querySelectorAll('#settings details').forEach(d => d.open = true)",
+    "/#tags": "document.getElementById('tags').showModal()",
+    "/browse#filters": "document.getElementById('filters')?.showModal()",
+    f"/m/{MIXED}#groups": "document.getElementById('groups-edit').showModal()",
+}
+
+
+def scan(page, path):
+    page.goto(APP + path.split("#")[0])
+    page.wait_for_load_state("networkidle")
+    if path in BEFORE:
+        page.evaluate(BEFORE[path])
+    page.add_script_tag(path=AXE)
+    return page.evaluate(RUN, [TAGS, list(OFF)])
+
+
+def test(browser):
+    for size, width, height in SIZES:
+        for theme in THEMES:
+            g = browser.page(width, height)
+            g.context.add_cookies([{"name": "mangarove_theme", "value": theme, "url": APP},
+                                   {"name": "mangarove_open_ok", "value": "1", "url": APP}])
+            for path in PAGES + list(BEFORE)[1:]:
+                found = scan(g, path)
+                ok(f"axe finds nothing on {path}, {theme}, {size}", not found, found)
+            g.context.close()
+
+    # It does catch a change that adds a problem.
+    g = browser.page()
+    g.goto(APP + "/")
+    g.evaluate("document.querySelector('main').insertAdjacentHTML('beforeend', '<img src=/cover/1><button></button>')")
+    g.add_script_tag(path=AXE)
+    found = [v[0] for v in g.evaluate(RUN, [TAGS, list(OFF)])]
+    ok("a picture without words and an empty button are caught", "image-alt" in found and "button-name" in found, found)
+    g.context.close()
+
+
+if __name__ == "__main__":
+    run(test)

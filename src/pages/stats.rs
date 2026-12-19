@@ -85,7 +85,7 @@ fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(u
             div class="stat-chart mt-3" {
                 div class={ "stat-bars " (height) } {
                     @for (i, (_, words, n)) in bars.iter().enumerate() {
-                        div class="stat-slot" tabindex="0" data-tip=(words) aria-label=(words) {
+                        div class="stat-slot" role="img" tabindex="0" data-tip=(words) aria-label=(words) {
                             @if Some(i) == peak { span class="stat-peak" { (n) } }
                             span class={ "stat-bar ph-" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) } {}
                         }
