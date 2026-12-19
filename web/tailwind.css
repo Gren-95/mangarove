@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "M PLUS 2";
-  src: url("/static/m-plus-2.woff2") format("woff2");
+  src: url("m-plus-2.woff2") format("woff2"); /* next to app.css, also under a path */
   font-weight: 100 900;
   /* Never swap late: text must not move once it is on screen. */
   font-display: optional;
@@ -427,7 +427,7 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }
 .if-full:not([aria-pressed="true"] *), [aria-pressed="true"] .unless-full { display: none; }
 /* Blurred covers, for a shared screen. */
-[data-blur="on"] :is(img[src^="/cover/"], #cover-full) { filter: blur(18px); }
+[data-blur="on"] :is(img[src*="/cover/"], #cover-full) { filter: blur(18px); }
 [data-blur="on"] .cover { overflow: hidden; }
 [data-blur-switch][aria-pressed="true"] .blur-mark { color: var(--color-highlight); }
 .if-saved:not([data-saved] *), [data-saved] .unless-saved { display: none; }

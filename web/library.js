@@ -28,7 +28,7 @@ if (filter) {
       return url.pathname + url.search;
     };
     history.replaceState(history.state, "", update(location.href));
-    for (const link of document.querySelectorAll('nav a[href^="/?"]')) link.setAttribute("href", update(link.href));
+    for (const link of document.querySelectorAll(`nav a[href^="${at("/?")}"]`)) link.setAttribute("href", update(link.href));
     for (const option of document.querySelectorAll("[data-go] option")) option.value = update(option.value);
   };
   filter.addEventListener("input", () => { apply(); remember(); });
@@ -129,7 +129,7 @@ if (bar) {
 
   /* ---- what can be done with them ---- */
   const change = async (body) => {
-    const reply = await fetch("/api/titles", {
+    const reply = await fetch(at("/api/titles"), {
       method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body),
     });
     if (!reply.ok) throw new Error(reply.status);
@@ -184,10 +184,10 @@ if (bar) {
       return sure(`Delete the downloaded chapters of ${titles(list.length)} from the server?`, "Delete").then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
     }
     if (what === "refresh") return busy(() => refresh(list));
-    if (what === "move") return location.assign(`/move?titles=${list.join(",")}`);
+    if (what === "move") return location.assign(at(`/move?titles=${list.join(",")}`));
     if (what === "compare") {
       if (list.length < 2 || list.length > 6) return tell("Choose two to six titles to compare.");
-      return location.assign(`/duplicates/compare?ids=${list.join(",")}`);
+      return location.assign(at(`/duplicates/compare?ids=${list.join(",")}`));
     }
     if (what === "remove") return busy(() => remove(list));
   });

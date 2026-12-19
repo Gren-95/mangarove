@@ -5,6 +5,7 @@ mod icons;
 mod anilist;
 mod app;
 mod automation;
+mod base;
 mod batch;
 mod browse;
 mod cached;
@@ -86,6 +87,13 @@ async fn main() {
         std::process::exit(health::check(&setting("LISTEN", "127.0.0.1:8080")).await);
     }
     let _ = app::SUWAYOMI_ADDRESS.set(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
+    match base::normalize(&setting("BASE_PATH", "")) {
+        Some(path) => base::set(path),
+        None => {
+            eprintln!("BASE_PATH may only hold a path such as /manga: letters, digits, - . _ ~ and /");
+            std::process::exit(2);
+        }
+    }
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"), suwayomi_login());
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
     let app = Arc::new(App {
@@ -206,8 +214,14 @@ async fn main() {
         .layer(header(axum::http::HeaderName::from_static("cross-origin-opener-policy"), "same-origin"))
         .layer(header(header::REFERRER_POLICY, "same-origin"))
         .layer(header(header::CACHE_CONTROL, "private, no-cache"))
-        .layer(CompressionLayer::new())
         .with_state(app);
+    // Under a path, the path comes off before routing and goes back on the way out (src/base.rs).
+    let router = if base::get().is_empty() {
+        router
+    } else {
+        Router::new().fallback_service(router).layer(axum::middleware::from_fn(base::serve))
+    };
+    let router = router.layer(CompressionLayer::new());
 
     let stop = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");

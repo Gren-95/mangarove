@@ -56,12 +56,12 @@ def test(browser):
     ok("its tags from AniList, without spoilers", "Seaside" in text and "Drama" in text and "Ghost reveal" not in text)
     related = g.evaluate("[...document.querySelectorAll('#anilist-related a')].map(a => [a.getAttribute('href'), a.textContent])")
     ok("other parts of the story, without anime, each a search in one's own sources",
-       len(related) == 1 and related[0][0] == "/browse?q=The%20Lighthouse%20Bakery%20Side%20Stories" and "Sequel, 2017" in related[0][1], related)
+       len(related) == 1 and own(related[0][0]) == "/browse?q=The%20Lighthouse%20Bakery%20Side%20Stories" and "Sequel, 2017" in related[0][1], related)
     similar = g.evaluate("[...document.querySelectorAll('#anilist-similar a')].map(a => a.getAttribute('href'))")
-    ok("similar titles, each a search too", similar == ["/browse?q=Paper%20Moon%20Orchard"], similar)
+    ok("similar titles, each a search too", [own(s) for s in similar] == ["/browse?q=Paper%20Moon%20Orchard"], similar)
     shot(g, "anilist-about")
     g.click("#anilist-similar a")
-    g.wait_for_selector(f"#search-results a[href='/m/7']")
+    g.wait_for_selector(f"#search-results a[href$='/m/7']")
     ok("a similar title's search finds it", True)
 
     asked = len(fetched())
@@ -78,10 +78,10 @@ def test(browser):
     # Browse: a source that lists the title only under another name
     g.goto(APP + "/browse/1001?q=Lighthouse%20Bread")
     ok("exact search finds a title listed under another of its names, and says why",
-       g.locator(f".grid-covers a[href='/m/{LONG_STRIP}']").count() == 1 and "Another name, says AniList" in g.inner_text(".grid-covers")
+       g.locator(f".grid-covers a[href$='/m/{LONG_STRIP}']").count() == 1 and "Another name, says AniList" in g.inner_text(".grid-covers")
        and g.locator(".grid-covers a").count() == 1, g.inner_text("main")[:300])
     g.goto(APP + "/browse?q=Lighthouse%20Bread")
-    g.wait_for_selector(f"#search-results a[href='/m/{LONG_STRIP}']")
+    g.wait_for_selector(f"#search-results a[href$='/m/{LONG_STRIP}']")
     ok("so does the search through all sources", True)
 
     # A wrong match corrected: the About tab follows
@@ -136,7 +136,7 @@ def test(browser):
     ok("its names are fetched in the background", 5300 in fetched())
     g.goto(APP + f"/m/{ODD_NAME}/move")
     ok("moving says it also looks for the other names", "Winter River Returns" in g.inner_text("#other-names"))
-    g.wait_for_selector(f"#search-results a[href='/m/{ODD_NAME}/move/{WINTER_RIVER_RETURNS}']")
+    g.wait_for_selector(f"#search-results a[href$='/m/{ODD_NAME}/move/{WINTER_RIVER_RETURNS}']")
     ok("and finds the title under one of them", True)
     g.goto(APP + f"/m/{ODD_NAME}/move?q=Something%20typed")
     ok("but not for something else that was typed", g.locator("#other-names").count() == 0)
@@ -149,7 +149,7 @@ def test(browser):
     g.goto(APP + f"/m/{LONG_STRIP}")
     ok("titles fetched before still show what was kept", "Lighthouse Bread: Side Stories" in about(g))
     g.goto(APP + "/browse/1001?q=Lighthouse%20Bread%3A%20Side%20Stories")
-    ok("and other names still work in Browse", g.locator(f".grid-covers a[href='/m/{LONG_STRIP}']").count() == 1)
+    ok("and other names still work in Browse", g.locator(f".grid-covers a[href$='/m/{LONG_STRIP}']").count() == 1)
     mock("/__anilist", {"down": False})
     g.goto(APP + f"/m/{BIG}")  # asks the background for it again
     until(g, lambda: 5400 in fetched(), 15)
@@ -162,7 +162,7 @@ def test(browser):
     asked = len(fetched())
     ok("switched off, nothing from AniList shows", g.locator("#from-anilist").count() == 0)
     g.goto(APP + "/browse/1001?q=Lighthouse%20Bread")
-    ok("and Browse no longer uses the other names", g.locator(f".grid-covers a[href='/m/{LONG_STRIP}']").count() == 0 and len(fetched()) == asked)
+    ok("and Browse no longer uses the other names", g.locator(f".grid-covers a[href$='/m/{LONG_STRIP}']").count() == 0 and len(fetched()) == asked)
 
 
 run(test)

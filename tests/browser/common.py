@@ -5,9 +5,12 @@ before it, and passes the addresses in the environment."""
 import json, os, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
-APP = os.environ.get("APP", "http://127.0.0.1:18280")      # Mangarove under test
+BASE = os.environ.get("BASE", "")                           # the path the app runs under (BASE_PATH), if any
+APP_ROOT = os.environ.get("APP", "http://127.0.0.1:18280")  # Mangarove under test
+APP = APP_ROOT + BASE
 MOCK = os.environ.get("MOCK", "http://127.0.0.1:18295")    # the Suwayomi stand-in
-PROXY = os.environ.get("PROXY", "http://127.0.0.1:18290")  # a proxy in front of the app that can fail on purpose
+PROXY_ROOT = os.environ.get("PROXY", "http://127.0.0.1:18290")  # a proxy in front of the app that can fail on purpose
+PROXY, PROXY_PORT = PROXY_ROOT + BASE, PROXY_ROOT.rsplit(":", 1)[1]
 BROWSER = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("BROWSER", "chromium")
 SHOTS = os.environ.get("SHOTS", "")                        # a folder: also save screenshots there
 
@@ -78,6 +81,16 @@ def run(test):
 
 def reader_ready(page):
     page.wait_for_function("document.getElementById('count')?.textContent.includes('/')")
+
+
+def at(path):
+    """A path in the app as the pages write it: under BASE, when it runs under one."""
+    return BASE + path
+
+
+def own(path):
+    """A path from a page, without BASE, to compare with the app's own paths."""
+    return path[len(BASE):] if BASE and isinstance(path, str) and path.startswith(BASE + "/") else path
 
 
 def unfold(page):

@@ -6,7 +6,7 @@ from common import *
 
 CATEGORY = 2  # every fourth title from 2 is in it, MIXED among them
 PRIVATE = list(range(2, LIBRARY_SIZE + 1, 4))
-SEND = "([url, body]) => fetch(url, {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify(body)}).then(r => r.status)"
+SEND = "([url, body]) => fetch((document.documentElement.dataset.base || '') + url, {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify(body)}).then(r => r.status)"
 PAGES = ["/", f"/?cat={CATEGORY}", "/?cat=1", "/updates", "/updates?unread=1", "/updates/status", "/history", "/bookmarks",
          "/downloads", "/downloads/list", "/calendar", "/move?titles=1,2,6", "/moves", "/moves/list", "/settings", "/offline"]
 
@@ -23,7 +23,7 @@ def title_names(g):
 
 
 def status(g, path):
-    return g.evaluate("(path) => fetch(path, {redirect: 'manual'}).then(r => r.status)", path)
+    return g.evaluate("(path) => fetch(path, {redirect: 'manual'}).then(r => r.status)", at(path))
 
 
 def test(browser):
@@ -69,9 +69,9 @@ def test(browser):
 
     # Browse does not mark them as in the library
     g.goto(APP + "/browse")
-    source = g.evaluate("document.querySelector('a[href^=\"/browse/\"]:not([href*=\"extensions\"])').getAttribute('href')")
-    g.goto(APP + source)
-    marked = g.evaluate(f"{PRIVATE}.filter(m => document.querySelector(`a[href=\"/m/${{m}}\"] .opacity-50`))")
+    source = g.evaluate("document.querySelector('a[href*=\"/browse/\"]:not([href*=\"extensions\"])').getAttribute('href')")
+    g.goto(APP_ROOT + source)
+    marked = g.evaluate(f"{PRIVATE}.filter(m => document.querySelector(`a[href$=\"/m/${{m}}\"] .opacity-50`))")
     ok("Browse does not mark them as in the library", marked == [], marked)
 
     # Nothing can be undone while they are out of sight
@@ -101,7 +101,7 @@ def test(browser):
     with g.expect_navigation():
         g.click("aside [data-privacy='hide']")
     ok("Hide private puts them out of sight again", len(title_names(g)) == LIBRARY_SIZE - len(PRIVATE))
-    g.context.add_cookies([{"name": "mangarove_shown", "value": "9999999999.00", "url": APP}])
+    g.context.add_cookies([{"name": "mangarove_shown", "value": "9999999999.00", "domain": "127.0.0.1", "path": BASE or "/"}])
     g.reload()
     ok("a made-up cookie shows nothing", len(title_names(g)) == LIBRARY_SIZE - len(PRIVATE))
 

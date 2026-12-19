@@ -84,7 +84,7 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
   if (file.format > EXPORT_FORMAT) return notice("This file comes from a newer Mangarove. Update this one first.");
   if (!(await sure("Replace the settings of this device and of automation with the ones in this file?", "Replace"))) return;
   try {
-    await send("/api/automation", file.automation);
+    await send(at("/api/automation"), file.automation);
   } catch {
     return notice("The automation settings in this file were not accepted, so nothing was changed.");
   }
@@ -92,7 +92,7 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
   for (const [name, value] of Object.entries(file.device ?? {})) {
     if (/^mangarove_[a-z_]+$/.test(name) && /^[\w.,:%+-]*$/.test(String(value))) {
-      document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+      document.cookie = `${name}=${value}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax${secure}`;
     }
   }
   location.reload();
@@ -101,7 +101,7 @@ document.getElementById("import")?.addEventListener("change", async (e) => {
 /* ---- the PIN that private categories ask for ---- */
 const savePin = async (pin) => {
   try {
-    await send("/api/privacy", { op: "pin", pin });
+    await send(at("/api/privacy"), { op: "pin", pin });
     location.reload();
   } catch {
     notice("That did not work. Show private categories first, then try again.");
@@ -121,7 +121,7 @@ addEventListener("setting", ({ detail }) => { if (detail === "eink") location.re
 
 /* ---- KOReader sync, through Suwayomi ---- */
 const kosync = async (body) => {
-  const reply = await fetch("/api/kosync", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await fetch(at("/api/kosync"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
   if (!reply.ok) throw new Error((reply.status === 400 && (await reply.text())) || "That did not work. Please try again.");
 };
 const kosyncError = (error) => {

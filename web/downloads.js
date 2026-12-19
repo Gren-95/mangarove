@@ -12,7 +12,7 @@ const reloadQueue = async () => {
 if (queue) setInterval(() => { if (!document.hidden && !dragging) reloadQueue(); }, 2000);
 
 /* ---- the queue: pause, clear, order, try again ---- */
-const queueChange = (body) => send("/api/downloads", body).then(reloadQueue);
+const queueChange = (body) => send(at("/api/downloads"), body).then(reloadQueue);
 actions.queue = async (button) => {
   const what = button.dataset.queue;
   const row = button.closest("[data-place]");
@@ -54,7 +54,7 @@ queue?.addEventListener("dragend", () => {
 document.getElementById("auto-download")?.addEventListener("change", async ({ target }) => {
   target.disabled = true;
   try {
-    await send("/api/check-settings", { autoDownloadNewChapters: target.checked });
+    await send(at("/api/check-settings"), { autoDownloadNewChapters: target.checked });
     document.getElementById("auto-download-categories").hidden = !target.checked;
   } catch {
     target.checked = !target.checked;
@@ -69,7 +69,7 @@ actions.do = async (button, row) => {
 };
 actions.prune = async (button, row) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
-  await send("/api/prune", { manga: row ? +row.dataset.id : null, all: button.dataset.prune === "all" });
+  await send(at("/api/prune"), { manga: row ? +row.dataset.id : null, all: button.dataset.prune === "all" });
   location.reload();
   return "keep";
 };

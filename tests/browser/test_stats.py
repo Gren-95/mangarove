@@ -36,7 +36,7 @@ def test(browser):
     ok("by month: 12 months", slots() == 12)
 
     first = g.locator(".ranked").first.locator("li").first
-    ok("the titles read most lead to their pages", first.locator("a").get_attribute("href").startswith("/m/") and int(first.locator(".ranked-count").inner_text()) > 0)
+    ok("the titles read most lead to their pages", own(first.locator("a").get_attribute("href")).startswith("/m/") and int(first.locator(".ranked-count").inner_text()) > 0)
     ok("and the sources read most are listed", g.locator(".ranked").nth(1).locator("li").count() >= 1)
     ok("the page says what Suwayomi does not keep", "last time each chapter was read" in g.inner_text("main"))
     phone = browser.page(390, 844)

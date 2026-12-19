@@ -15,7 +15,7 @@ def test(browser):
     # Saving a note (here an empty one) makes Mangarove fetch the library again.
     g.evaluate("(id) => fetch('/api/note', {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify({id, note: ''})})", MIXED)
     g.goto(APP + "/?q=")
-    ok("an empty library leads to Browse", g.locator("#welcome a[href='/browse']").is_visible() and "backup" in g.inner_text("#welcome"))
+    ok("an empty library leads to Browse", g.locator("#welcome a[href$='/browse']").is_visible() and "backup" in g.inner_text("#welcome"))
     mock("/__control", {"empty_library": False, "no_sources": True})
     g.goto(APP + "/browse")
     ok("no sources says how to add them", "No sources yet" in g.inner_text("#no-sources") and "extension" in g.inner_text("#no-sources"))

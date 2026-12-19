@@ -320,7 +320,7 @@ pub fn asked_site(headers: &HeaderMap) -> String {
         Some("https") => "https",
         _ => "http",
     };
-    format!("{scheme}://{}", if is_host { host } else { "localhost" })
+    format!("{scheme}://{}{}", if is_host { host } else { "localhost" }, crate::base::get())
 }
 
 /// Whether the browser reached this site over HTTPS, as the proxy in front says.

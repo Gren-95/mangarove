@@ -6,7 +6,7 @@ async function pollExtensions(thenReload) {
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     try {
-      const reply = await fetch("/browse/extensions");
+      const reply = await fetch(at("/browse/extensions"));
       if (!reply.ok) continue;
       const html = await reply.text();
       const panel = document.getElementById("extensions");
@@ -21,9 +21,9 @@ document.addEventListener("click", async (e) => {
   button.disabled = true;
   const op = button.dataset.extensions;
   try {
-    await send("/api/extensions", op === "look" ? { op } : { op, ids: button.dataset.pkg ? [button.dataset.pkg] : null });
+    await send(at("/api/extensions"), op === "look" ? { op } : { op, ids: button.dataset.pkg ? [button.dataset.pkg] : null });
     if (op === "look") {
-      const reply = await fetch("/browse/extensions");
+      const reply = await fetch(at("/browse/extensions"));
       if (reply.ok) document.getElementById("extensions").innerHTML = await reply.text();
     } else {
       if ("thenReload" in button.dataset) button.textContent = "Updating…";

@@ -25,7 +25,7 @@ def test(browser):
         g.wait_for_url("**/downloads")
     rows = order(g)
     ok("the queue is grouped by title", g.locator("#queue section").count() == 2 and len(rows) >= 7, len(rows))
-    ok("the menu counts what waits", f"{len(rows)}" in g.inner_text("aside a[href='/downloads']"), g.inner_text("aside a[href='/downloads']"))
+    ok("the menu counts what waits", f"{len(rows)}" in g.inner_text("aside a[href$='/downloads']"), g.inner_text("aside a[href$='/downloads']"))
     ok("a paused queue says so, with Go on", "Paused" in g.inner_text("#queue") and g.locator("[data-queue=start]").count() == 1)
     shot(g, "downloads-queue")
 

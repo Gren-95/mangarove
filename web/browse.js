@@ -65,11 +65,11 @@ document.addEventListener("click", async (e) => {
   button.disabled = true;
   button.textContent = "Checking…";
   try {
-    await send("/api/sources/check", { source: button.dataset.sourcesCheck || null });
+    await send(at("/api/sources/check"), { source: button.dataset.sourcesCheck || null });
     // Wait for the round, then show the new dots.
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      const reply = await fetch("/api/sources/status");
+      const reply = await fetch(at("/api/sources/status"));
       if (reply.ok && (await reply.text()) === "0") return location.reload();
     }
   } catch {
@@ -82,12 +82,12 @@ document.addEventListener("click", async (e) => {
 actions.searchSave = async (button) => {
   const name = await typed("Save this search as:", button.dataset.name || document.title, "Save");
   if (!name?.trim()) return;
-  await send("/api/searches", { action: "save", source: button.dataset.searchSave, name: name.trim(), query: location.search });
+  await send(at("/api/searches"), { action: "save", source: button.dataset.searchSave, name: name.trim(), query: location.search });
   location.reload();
   return "keep";
 };
 actions.searchRemove = async (button) => {
-  await send("/api/searches", { action: "remove", id: +button.dataset.searchRemove });
+  await send(at("/api/searches"), { action: "remove", id: +button.dataset.searchRemove });
   const list = button.closest("ul");
   button.closest("li").remove();
   if (!list.children.length) (list.closest("section") ?? list).remove();

@@ -44,7 +44,7 @@ def test(browser):
     g.mouse.move(640, 300)
     g.mouse.wheel(0, 300)
     g.evaluate("(() => { const p = document.querySelector('.part'); scrollTo(0, p.offsetTop + p.offsetHeight + 200) })()")
-    g.wait_for_function(f"document.querySelectorAll('.part').length === 2 && location.pathname === '/r/{SECOND}'", timeout=15000)
+    g.wait_for_function(f"document.querySelectorAll('.part').length === 2 && location.pathname.endsWith('/r/{SECOND}')", timeout=15000)
     ok("the next chapter joins on, and the address follows", True)
     ok("a chapter scrolled past is marked read", any(e["variables"]["id"] == FIRST and e["variables"]["p"].get("isRead") for e in changes("updateChapter")))
     mock("/__reset", {})

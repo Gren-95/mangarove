@@ -128,7 +128,7 @@ async function addNext() {
   busy = true;
   $("stuck").hidden = true;
   try {
-    const reply = await fetch(`/part/${last.dataset.next}`);
+    const reply = await fetch(at(`/part/${last.dataset.next}`));
     if (!reply.ok) {
       // The server says why, when it can; otherwise the general sentence stays.
       if (reply.headers.has("x-mangarove-error")) $("stuck-why").innerHTML = await reply.text();
@@ -222,7 +222,7 @@ const tidySoon = () => { clearTimeout(tidyTimer); tidyTimer = setTimeout(tidy, T
 async function addPrevious(oldest, id) {
   isAddingPrevious = true;
   try {
-    const reply = await fetch(`/part/${id}`);
+    const reply = await fetch(at(`/part/${id}`));
     if (!reply.ok) throw new Error(reply.status);
     const holder = document.createElement("template");
     holder.innerHTML = await reply.text();
@@ -268,7 +268,7 @@ function note(chapter, index, read) {
   if (pending && pending.id !== +chapter.dataset.id) flush();
   if (read) {
     chapter.dataset.read = "";
-    $("toc").querySelector(`[href="/r/${chapter.dataset.id}"]`)?.setAttribute("data-read", "");
+    $("toc").querySelector(`[href="${at(`/r/${chapter.dataset.id}`)}"]`)?.setAttribute("data-read", "");
   }
   pending = { id: +chapter.dataset.id, page: index, read };
   clearTimeout(timer);
@@ -328,13 +328,13 @@ function locate() {
     const { id, name, prev, next } = part.dataset;
     $("where").textContent = name;
     document.title = name;
-    history.replaceState(null, "", `/r/${id}`);
-    $("at-source").href = `/r/${id}/source`;
+    history.replaceState(null, "", at(`/r/${id}`));
+    $("at-source").href = at(`/r/${id}/source`);
     for (const [link, target] of [["prev", prev], ["next", next]]) {
       // Without a chapter to go to it is a link that cannot be followed, and says so.
       const anchor = $(link);
       if (target) {
-        anchor.href = `/r/${target}`;
+        anchor.href = at(`/r/${target}`);
         anchor.removeAttribute("role");
         anchor.removeAttribute("aria-disabled");
       } else {
@@ -349,7 +349,7 @@ function locate() {
     $("mark").setAttribute("aria-pressed", String("marked" in part.dataset));
     for (const list of [$("toc"), $("drawer-toc")]) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
-      const entry = list.querySelector(`[href="/r/${id}"]`);
+      const entry = list.querySelector(`[href="${at(`/r/${id}`)}"]`);
       if (entry) {
         entry.setAttribute("aria-current", "page");
         list.scrollTop = entry.offsetTop - list.offsetTop - list.clientHeight / 3;
@@ -422,7 +422,7 @@ strip.addEventListener("click", (e) => {
 $("mark").onclick = async () => {
   const target = part, isOn = !("marked" in target.dataset);
   try {
-    await send("/api/chapters", { ids: [+target.dataset.id], action: isOn ? "bookmark" : "unbookmark" });
+    await send(at("/api/chapters"), { ids: [+target.dataset.id], action: isOn ? "bookmark" : "unbookmark" });
     target.toggleAttribute("data-marked", isOn);
     if (target === part) {
       $("mark").toggleAttribute("data-marked", isOn);
@@ -526,7 +526,7 @@ function stepAuto(now) {
 function changeSpeed(step) {
   const index = Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed()) + step));
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `mangarove_speed=${SPEEDS[index]}; path=/; max-age=31536000; samesite=lax${secure}`;
+  document.cookie = `mangarove_speed=${SPEEDS[index]}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax${secure}`;
   root.dataset.speed = SPEEDS[index];
   showSpeed();
 }
@@ -785,7 +785,7 @@ function saveLayout() {
   if (ownLayout.checked) kept.unshift([title, ...OWN.map((name) => root.dataset[name])].join("-"));
   const value = kept.slice(0, LAYOUTS_KEPT).join(".");
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `mangarove_layout=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
+  document.cookie = `mangarove_layout=${value}; path=${COOKIE_PATH}; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
   markChanged();
 }
 // Before web/nav.js, which would keep the choice for every title.

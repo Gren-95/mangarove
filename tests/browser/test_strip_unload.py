@@ -92,7 +92,7 @@ def test(browser):
     count = g.evaluate("document.getElementById('count').textContent")
     ok("the page count still describes the chapter being read", count.endswith("/ 5"), count)
     toc = g.evaluate(f"document.querySelector('#toc [aria-current]')?.getAttribute('href')")
-    ok("the chapter list marks the chapter being read", toc == f"/r/{read[-1]}", toc)
+    ok("the chapter list marks the chapter being read", own(toc) == f"/r/{read[-1]}", toc)
     g.wait_for_timeout(500)
     marked = {e["variables"]["id"] for e in changes("updateChapter") if e["variables"]["p"].get("isRead")}
     ok("every chapter scrolled past is marked read", set(read[:-1]) <= marked, sorted(set(read[:-1]) - marked)[:5])

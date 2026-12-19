@@ -1,4 +1,11 @@
 "use strict";
+// Under a path, such as example.com/manga (BASE_PATH), the server names it here. Addresses in the
+// pages, data-* ones included, already have it; the scripts put it in front of every address they
+// write themselves with at(). here() is this page's address without it, for telling which it is.
+const BASE = document.documentElement.dataset.base || "";
+const at = (path) => BASE + path;
+const here = () => location.pathname.slice(BASE.length) || "/";
+const COOKIE_PATH = BASE || "/";
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library";
@@ -32,11 +39,11 @@ const ASK_WITHIN = 15000, ASK_AFTER = 400;
 {
   const changed = +store.getItem(CHANGED);
   const isFresh = openedAt > Date.now() - 1000; // a new page, not a copy shown again
-  if (isFresh && changed && changed <= openedAt && openedAt - changed < ASK_WITHIN && !location.pathname.startsWith("/r/")) {
+  if (isFresh && changed && changed <= openedAt && openedAt - changed < ASK_WITHIN && !here().startsWith("/r/")) {
     setTimeout(async () => {
       try {
         const stamp = document.documentElement.dataset.made.split("-")[0];
-        const reply = await fetch(`/api/stale?made=${stamp}`, { cache: "no-store" });
+        const reply = await fetch(at(`/api/stale?made=${stamp}`), { cache: "no-store" });
         if (reply.ok && (await reply.text()) === "1") location.reload();
       } catch { /* the page stays as it is */ }
     }, ASK_AFTER);
@@ -48,15 +55,15 @@ let beforeLeaving = () => Promise.resolve();
 const LEAVE_PATIENCE = 1000;
 const leave = (go) => Promise.race([beforeLeaving(), new Promise((resolve) => setTimeout(resolve, LEAVE_PATIENCE))]).then(go, go);
 
-const rememberLibrary = () => { if (location.pathname === "/") store.setItem(LIBRARY, location.pathname + location.search); };
+const rememberLibrary = () => { if (here() === "/") store.setItem(LIBRARY, location.pathname + location.search); };
 addEventListener("pagehide", rememberLibrary);
 
 document.addEventListener("click", (e) => {
   const link = e.target.closest("a[data-back]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const cameFromHere = document.referrer.startsWith(location.origin + "/") && history.length > 1;
-  const from = cameFromHere ? new URL(document.referrer).pathname : "";
-  const inReader = location.pathname.startsWith("/r/");
+  const from = cameFromHere ? new URL(document.referrer).pathname.slice(BASE.length) : "";
+  const inReader = here().startsWith("/r/");
   // The reader keeps one history entry, so the entry behind it is always what opened it.
   if (cameFromHere && (inReader || !from.startsWith("/r/"))) {
     e.preventDefault();
@@ -64,7 +71,7 @@ document.addEventListener("click", (e) => {
   } else if (inReader) {
     e.preventDefault();
     leave(() => location.assign(link.href));
-  } else if (link.getAttribute("href").startsWith("/?")) {
+  } else if (link.getAttribute("href").startsWith(at("/?"))) {
     link.href = store.getItem(LIBRARY) || link.href; // the library as it was left, search included
   }
 });
@@ -80,7 +87,7 @@ document.addEventListener("click", (e) => {
 /* ---- dialogs ---- */
 const saveSetting = (key, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `mangarove_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
+  document.cookie = `mangarove_${key}=${value}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax${secure}`;
   document.documentElement.dataset[key === "readerbg" ? "readerBg" : key] = value;
   markChanged(); // pages kept in memory behind this one were made with the old setting
 };
@@ -92,8 +99,8 @@ const saveSetting = (key, value) => {
     const key = name.slice(5);
     // The page already shows these settings, so this is no change to reload for.
     const secure = location.protocol === "https:" ? "; secure" : "";
-    if (!(`mangarove_${key}` in cookies)) document.cookie = `mangarove_${key}=${value}; path=/; max-age=31536000; samesite=lax${secure}`;
-    document.cookie = `${name}=; path=/; max-age=0`;
+    if (!(`mangarove_${key}` in cookies)) document.cookie = `mangarove_${key}=${value}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = `${name}=; path=${COOKIE_PATH}; max-age=0`;
   }
 }
 {
@@ -190,7 +197,7 @@ function summarizeGroups() {
 /* ---- the menu: fold the categories, and order or hide places ---- */
 const keep = (name, value) => {
   const secure = location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `mangarove_${name}=${value}; path=/; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
+  document.cookie = `mangarove_${name}=${value}; path=${COOKIE_PATH}; max-age=${value ? 31536000 : 0}; samesite=lax${secure}`;
   markChanged();
 };
 document.addEventListener("click", (e) => {
@@ -242,7 +249,7 @@ function showBlur() {
   }
 }
 addEventListener("setting", ({ detail }) => { if (detail === "blur") showBlur(); });
-const privacy = (body) => fetch("/api/privacy", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+const privacy = (body) => fetch(at("/api/privacy"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 document.addEventListener("click", async (e) => {
   const blur = e.target.closest("[data-blur-switch]");
   if (blur) {

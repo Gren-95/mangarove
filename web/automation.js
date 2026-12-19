@@ -14,7 +14,7 @@ if (automation) {
     const form = new FormData(automation);
     // A time that is being typed is not whole yet; the next change sends it.
     if (!automation.checkValidity()) return;
-    automation.saving = attempt(send("/api/automation", {
+    automation.saving = attempt(send(at("/api/automation"), {
       ahead: +form.get("ahead"), clean: !!form.get("clean"), notify: !!form.get("notify"), categories: form.getAll("categories").map(Number),
       quiet: !!form.get("quiet"), quiet_from: form.get("quiet_from") ?? "", quiet_to: form.get("quiet_to") ?? "",
       source_checks: +(form.get("source_checks") ?? 1), private_names: !!form.get("private_names"),
@@ -22,7 +22,7 @@ if (automation) {
       limit: +(form.get("limit") ?? 0), at_limit: form.get("at_limit") ?? "stop", anilist: !!form.get("anilist"), notes: form.get("notes") ?? "off",
     }), "Saved");
   });
-  document.getElementById("test-message")?.addEventListener("click", () => attempt(send("/api/automation/test", {}), "Sent. Check Telegram."));
+  document.getElementById("test-message")?.addEventListener("click", () => attempt(send(at("/api/automation/test"), {}), "Sent. Check Telegram."));
 }
 
 /* ---- notifications on this device (Web Push) ---- */
@@ -59,13 +59,13 @@ if (push) {
     try {
       const current = await subscription();
       if (current) {
-        await reply(post("/api/push/remove", { device: current.endpoint }));
+        await reply(post(at("/api/push/remove"), { device: current.endpoint }));
         await current.unsubscribe();
       } else {
         if ((await Notification.requestPermission()) !== "granted") return await show();
         const made = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         try {
-          await reply(post("/api/push/subscribe", { endpoint: made.endpoint }));
+          await reply(post(at("/api/push/subscribe"), { endpoint: made.endpoint }));
         } catch (error) {
           await made.unsubscribe();
           throw error;
@@ -89,7 +89,7 @@ if (push) {
     test.disabled = true;
     try {
       const current = await subscription();
-      await reply(post("/api/push/test", { device: current.endpoint }));
+      await reply(post(at("/api/push/test"), { device: current.endpoint }));
       say("Sent. It should show in a moment.");
     } catch (error) {
       say(`That did not work: ${error.message}`);
@@ -101,7 +101,7 @@ if (push) {
     if (!button) return;
     button.disabled = true;
     try {
-      await reply(post("/api/push/remove", { device: button.dataset.pushRemove }));
+      await reply(post(at("/api/push/remove"), { device: button.dataset.pushRemove }));
       button.closest("li").remove();
     } catch {
       button.disabled = false;
@@ -120,7 +120,7 @@ document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-feed-key]");
   if (!button || (button.dataset.confirm && !(await sure(button.dataset.confirm, button.dataset.yes)))) return;
   try {
-    await send("/api/feeds", { op: button.dataset.feedKey });
+    await send(at("/api/feeds"), { op: button.dataset.feedKey });
     location.reload();
   } catch {
     notice("That did not work. Please try again.");
@@ -129,7 +129,7 @@ document.addEventListener("click", async (e) => {
 
 /* ---- webhooks ---- */
 const hookAnswer = async (body) => {
-  const reply = await fetch("/api/webhooks", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await fetch(at("/api/webhooks"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
   if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
 };
 document.getElementById("new-webhook")?.addEventListener("submit", async (e) => {
@@ -168,7 +168,7 @@ document.getElementById("webhooks")?.addEventListener("click", async (e) => {
 const telegramSetup = document.getElementById("telegram-setup");
 if (telegramSetup) {
   const telegram = async (body) => {
-    const reply = await fetch("/api/telegram", { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+    const reply = await fetch(at("/api/telegram"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
     if (!reply.ok) throw new Error((await reply.text()) || "That did not work. Please try again.");
   };
   const showError = (failure) => {
@@ -185,7 +185,7 @@ if (telegramSetup) {
   // While waiting for Start: look again until it is connected or something went wrong.
   if (telegramSetup.dataset.state === "waiting") {
     const look = setInterval(async () => {
-      const state = await fetch("/api/telegram").then((r) => r.json()).catch(() => null);
+      const state = await fetch(at("/api/telegram")).then((r) => r.json()).catch(() => null);
       if (state && (state.state !== "connecting" || state.problem)) {
         clearInterval(look);
         location.reload();

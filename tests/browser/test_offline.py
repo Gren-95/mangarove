@@ -12,8 +12,7 @@ def mode(name):
 
 
 mode("ok")
-port = PROXY.rsplit(":", 1)[1]
-proxy = subprocess.Popen([sys.executable, "/t/failing_proxy.py", port, MODE, APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+proxy = subprocess.Popen([sys.executable, "/t/failing_proxy.py", PROXY_PORT, MODE, APP_ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 atexit.register(proxy.terminate)
 time.sleep(0.5)
 

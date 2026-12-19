@@ -81,7 +81,7 @@ def test(browser):
     g.uncheck("#sidebar-order li[data-key=history] input")
     g.click("#sidebar-save")
     g.wait_for_load_state()
-    order = g.evaluate("[...document.querySelectorAll('aside nav > div.mt-4 a')].map(a => a.getAttribute('href'))")
+    order = [own(a) for a in g.evaluate("[...document.querySelectorAll('aside nav > div.mt-4 a')].map(a => a.getAttribute('href'))")]
     ok("the menu keeps a new order and hidden places", order[:2] == ["/updates", "/browse"] and "/history" not in order, order)
 
     # The page the app opens on
@@ -148,7 +148,7 @@ def test(browser):
 
     # Cookies from before the rename to Mangarove
     old = browser.page()
-    old.context.add_cookies([{"name": n, "value": v, "url": APP, "httpOnly": h} for n, v, h in
+    old.context.add_cookies([{"name": n, "value": v, "domain": "127.0.0.1", "path": BASE or "/", "httpOnly": h} for n, v, h in
                              [("yomu_covers", "small", False), ("yomu_sidebar", "updates.-browse", False), ("yomu_library", f"sort=title&cat={READING}", True)]])
     old.goto(APP + "/")
     names = {c["name"]: c["value"] for c in old.context.cookies()}

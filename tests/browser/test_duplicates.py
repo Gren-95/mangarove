@@ -43,10 +43,12 @@ def test(browser):
        list(a) == ["Source", "Status", "Author", "Chapters", "Newest", "Missing", "Read", "Bookmarked", "Downloaded"] and a["Author"] == b["Author"], a)
     shared = min(int(a["Chapters"]), int(b["Chapters"]))
     links = g.evaluate("[...document.querySelectorAll('[data-open-chapter]')].map(a => a.getAttribute('href'))")
+    links = [own(l) for l in links]
     ok("the same chapter opens from each, the newest both have", links == [f"/r/{SAME * 10000 + shared}", f"/r/{SAME_TOO * 10000 + shared}"], links)
     g.fill("#compare-chapter", "2")
     g.click("#compare-chapter ~ button")
     links = g.evaluate("[...document.querySelectorAll('[data-open-chapter]')].map(a => a.getAttribute('href'))")
+    links = [own(l) for l in links]
     ok("or any chapter asked for", links == [f"/r/{SAME * 10000 + 2}", f"/r/{SAME_TOO * 10000 + 2}"], links)
 
     # Keep one: everything of the other is read, the kept one had some read already
@@ -72,7 +74,7 @@ def test(browser):
 
     # Adding a title that is in the library already
     g.goto(APP + f"/m/{COPY_OF_TEN}")
-    ok("a title about to be added says it seems to be there already", g.locator("#already-there a[href='/m/10']").count() == 1)
+    ok("a title about to be added says it seems to be there already", g.locator("#already-there a[href$='/m/10']").count() == 1)
     g.click("#already-there a:has-text('Compare')")
     ok("and compares them", g.locator(".compare-facts").count() == 2 and g.url.endswith(f"ids={COPY_OF_TEN},10"))
     g.goto(APP + f"/m/{NOT_IN_LIBRARY}")

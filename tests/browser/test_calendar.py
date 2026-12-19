@@ -7,7 +7,7 @@ SEND = "([url, body]) => fetch(url, {method: 'POST', headers: {'content-type': '
 
 
 def items(g, day):
-    return g.evaluate("(day) => [...document.querySelectorAll(`[data-day='${day}'] .item`)].map(i => [i.className, i.querySelector('a').getAttribute('href'), i.innerText])", day)
+    return g.evaluate("(day) => [...document.querySelectorAll(`[data-day='${day}'] .item`)].map(i => [i.className, i.querySelector('a').getAttribute('href').slice((document.documentElement.dataset.base || '').length), i.innerText])", day)
 
 
 def test(browser):

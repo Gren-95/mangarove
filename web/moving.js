@@ -1,8 +1,8 @@
 "use strict";
 // Moving a title to another source.
 actions.moveFrom = async (button) => {
-  await send("/api/move", { from: +button.dataset.moveFrom, to: +button.dataset.moveTo });
-  location.replace(`/m/${button.dataset.moveTo}`);
+  await send(at("/api/move"), { from: +button.dataset.moveFrom, to: +button.dataset.moveTo });
+  location.replace(at(`/m/${button.dataset.moveTo}`));
   return "keep";
 };
 
@@ -25,8 +25,8 @@ if (start) {
     if (!sources.length) return notice("Choose at least one source.");
     const titles = start.dataset.titles.split(",").map(Number);
     try {
-      await send("/api/moves", { titles, sources });
-      location.href = "/moves";
+      await send(at("/api/moves"), { titles, sources });
+      location.href = at("/moves");
     } catch {
       notice("That did not work. Please try again.");
     }
@@ -49,9 +49,9 @@ if (list) {
     button.disabled = true;
     try {
       if (button.dataset.moveItem) {
-        await send("/api/moves/item", { old: +button.closest("[data-old]").dataset.old, action: button.dataset.moveItem });
+        await send(at("/api/moves/item"), { old: +button.closest("[data-old]").dataset.old, action: button.dataset.moveItem });
       } else {
-        await send("/api/moves/all", { op: button.dataset.movesAll });
+        await send(at("/api/moves/all"), { op: button.dataset.movesAll });
       }
       await refresh();
     } catch {
@@ -62,7 +62,7 @@ if (list) {
 }
 
 actions.listChoose = async (button) => {
-  await send("/api/moves/item", { old: +button.dataset.old, action: "choose", new: +button.dataset.listChoose });
-  location.href = "/moves";
+  await send(at("/api/moves/item"), { old: +button.dataset.old, action: "choose", new: +button.dataset.listChoose });
+  location.href = at("/moves");
   return "keep";
 };

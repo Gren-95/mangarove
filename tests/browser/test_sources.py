@@ -11,9 +11,9 @@ def test(browser):
 
     # Browse and search
     g.goto(APP + "/browse")
-    ok("sources are listed", g.locator("a[href='/browse/1001']").count() == 1 and g.locator("a[href='/browse/1002']").count() == 1)
+    ok("sources are listed", g.locator("a[href$='/browse/1001']").count() == 1 and g.locator("a[href$='/browse/1002']").count() == 1)
     ok("sources are up to date", "up to date" in g.inner_text("#extensions"))
-    g.click("a[href='/browse/1001']")
+    g.click("a[href$='/browse/1001']")
     ok("a source lists its titles", g.locator(".grid-covers .card").count() > 5)
     g.goto(APP + "/browse?q=garden")
     g.wait_for_function("document.getElementById('search-state').textContent.startsWith('Found') || document.getElementById('search-state').textContent.includes('match')")

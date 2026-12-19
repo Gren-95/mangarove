@@ -96,7 +96,7 @@ def test(browser):
     ok("turning past the last page marks the chapter read and adds the next one", bool(read))
     g.keyboard.press("ArrowRight")
     settle(g)
-    ok("and reading goes on into it", g.evaluate("location.pathname") == f"/r/{CHAPTER + 1}", g.evaluate("location.pathname"))
+    ok("and reading goes on into it", own(g.evaluate("location.pathname")) == f"/r/{CHAPTER + 1}", g.evaluate("location.pathname"))
 
     # Two pages
     g.goto(APP + f"/r/{CHAPTER}")

@@ -13,7 +13,7 @@ document.addEventListener("click", async (e) => {
   if (keep) {
     keep.disabled = true;
     try {
-      await send("/api/notes", { manga: +keep.closest("[data-manga]").dataset.manga, keep: keep.dataset.notesKeep === "1" });
+      await send(at("/api/notes"), { manga: +keep.closest("[data-manga]").dataset.manga, keep: keep.dataset.notesKeep === "1" });
       location.reload();
     } catch {
       keep.disabled = false;
@@ -35,7 +35,7 @@ actions.downloadNext = async (button) => {
   const rows = readingOrder().filter((r) => !("read" in r.dataset) && !("saved" in r.dataset));
   const ids = rows.slice(0, +button.dataset.downloadNext).map((r) => +r.dataset.id);
   if (ids.length) await change(ids, "download");
-  location.href = "/downloads";
+  location.href = at("/downloads");
   return "keep";
 };
 
@@ -63,7 +63,7 @@ document.addEventListener("click", (e) => {
   chapterRow = opener.closest(".chapter");
   for (const flag of ["data-marked", "data-saved", "data-device"]) chapterMenu.toggleAttribute(flag, chapterRow.hasAttribute(flag));
   document.getElementById("chapter-menu-title").textContent = chapterRow.dataset.name;
-  document.getElementById("chapter-source").href = `/r/${chapterRow.dataset.id}/source`;
+  document.getElementById("chapter-source").href = at(`/r/${chapterRow.dataset.id}/source`);
   chapterMenu.showModal();
 });
 document.getElementById("chapter-actions")?.addEventListener("click", async (e) => {
@@ -270,7 +270,7 @@ if (bar && chapterList) {
         await change(list.map((row) => +row.dataset.id), what);
         if (FLAG[what]) for (const row of list) row.toggleAttribute(...FLAG[what]);
       }
-      if (what === "download") location.href = "/downloads";
+      if (what === "download") location.href = at("/downloads");
       else {
         stop(false);
         if (DONE[what]) tell(`${count}: ${DONE[what]}`);
@@ -290,7 +290,7 @@ document.getElementById("note-form")?.addEventListener("submit", async (e) => {
   const button = form.querySelector("button:not([type])");
   button.disabled = true;
   try {
-    await send("/api/note", { id: +form.dataset.manga, note });
+    await send(at("/api/note"), { id: +form.dataset.manga, note });
     const text = document.getElementById("note-text");
     text.textContent = note;
     text.hidden = !note;
@@ -318,8 +318,8 @@ actions.share = async (button) => {
 };
 /* ---- a new cover: Mangarove keeps covers for good, so a changed one comes only when asked for ---- */
 actions.newCover = async (button) => {
-  const url = `/cover/${button.dataset.newCover}`;
-  await send("/api/covers", { id: +button.dataset.newCover });
+  const url = at(`/cover/${button.dataset.newCover}`);
+  await send(at("/api/covers"), { id: +button.dataset.newCover });
   // This browser keeps the old one too: in its cache, and with chapters kept on this device.
   await fetch(url, { cache: "reload" }).catch(() => {});
   const fresh = await fetch(`${url}?fresh=${Date.now()}`, { cache: "no-store" }).catch(() => null);
@@ -351,7 +351,7 @@ if (groupOrder) {
   });
   const saveGroups = async (order, hidden) => {
     try {
-      await send("/api/groups", { id: +groupOrder.dataset.manga, order, hidden });
+      await send(at("/api/groups"), { id: +groupOrder.dataset.manga, order, hidden });
       location.reload();
     } catch {
       notice("That did not work. Please try again.");
@@ -399,7 +399,7 @@ if (discussion) {
     if ("anilist" in button.dataset) {
       button.disabled = true;
       try {
-        await send("/api/anilist", { manga: +discussion.dataset.manga, anilist: +button.dataset.anilist });
+        await send(at("/api/anilist"), { manga: +discussion.dataset.manga, anilist: +button.dataset.anilist });
         load();
       } catch {
         button.disabled = false;

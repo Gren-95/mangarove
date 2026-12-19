@@ -118,7 +118,7 @@ def test(browser):
         const on = {}, shown = [], opened = [];
         let badge = null;
         const fake = { addEventListener: (type, handler) => { on[type] = handler; }, location: { origin: location.origin },
-            registration: { showNotification: async (title, options) => { shown.push([title, options.body, options.data.url]); } },
+            registration: { scope: location.origin + (document.documentElement.dataset.base || '') + '/', showNotification: async (title, options) => { shown.push([title, options.body, options.data.url]); } },
             navigator: { setAppBadge: async (n) => { badge = n; } },
             clients: { matchAll: async () => [], openWindow: async (url) => { opened.push(url); } } };
         new Function('self', code)(fake);
@@ -129,7 +129,7 @@ def test(browser):
         await done;
         return { shown, badge, opened };
     }""")
-    ok("a push shows what Mangarove says is new, with the number on the icon", seen["shown"] == [[latest(g)["title"], latest(g)["body"], "/m/15"]] and seen["badge"] == 1, seen)
+    ok("a push shows what Mangarove says is new, with the number on the icon", seen["shown"] == [[latest(g)["title"], latest(g)["body"], at("/m/15")]] and seen["badge"] == 1, seen)
     ok("and tapping it opens the title", seen["opened"] == [APP + "/m/15"], seen["opened"])
 
     # Off again

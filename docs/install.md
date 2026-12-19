@@ -63,6 +63,22 @@ Mangarove listens where `LISTEN` says:
 When Mangarove listens on an open address and a page comes without a proxy in between, every page
 shows a warning until you press **I know**.
 
+## Under a path
+
+For `https://example.com/manga` instead of an address of its own, set `BASE_PATH=/manga` and
+`PUBLIC_URL=https://example.com/manga`, and send that path to Mangarove. With Caddy, either keep
+the path:
+
+```caddy
+example.com {
+	handle /manga* {
+		reverse_proxy mangarove:8080
+	}
+}
+```
+
+or take it off with `handle_path /manga*` instead of `handle`. Both work.
+
 ## Hardening
 
 The example Compose file already does this, and it works with `docker run` too:

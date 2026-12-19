@@ -45,6 +45,9 @@ Docker on Linux.
 
 - `bash tests/run.sh test_reader` runs one file of `tests/browser/`.
 - `SHOTS=1 bash tests/run.sh` also saves screenshots of the tests in `tests/shots/`.
+- `BASE_PATH=/manga bash tests/run.sh` runs them with Mangarove under a path. Tests write the
+  app's own paths with `at()` and compare what a page shows with `own()`, from
+  `tests/browser/common.py`, so they pass both ways.
 
 The stand-in can also be made to fail on purpose (Suwayomi down, slow writes, a broken source and
 more); its docstring lists the hooks.

@@ -8,7 +8,7 @@ let wasRunning = false;
 async function pollCheck() {
   let running = wasRunning;
   try {
-    const reply = await fetch("/updates/status");
+    const reply = await fetch(at("/updates/status"));
     if (reply.ok) {
       checking.innerHTML = await reply.text();
       running = !!checking.querySelector("[data-running]");
@@ -20,7 +20,7 @@ async function pollCheck() {
 }
 if (checking?.querySelector("[data-running]")) pollCheck();
 actions.check = async (button) => {
-  await send("/api/check", { run: button.dataset.check === "run" });
+  await send(at("/api/check"), { run: button.dataset.check === "run" });
   setTimeout(pollCheck, 500);
 };
 
@@ -31,7 +31,7 @@ rules?.addEventListener("change", async ({ target }) => {
   if (!name) return;
   target.disabled = true;
   try {
-    await send("/api/check-settings", { [name]: target.type === "checkbox" ? target.checked : +target.value });
+    await send(at("/api/check-settings"), { [name]: target.type === "checkbox" ? target.checked : +target.value });
   } catch {
     if (target.type === "checkbox") target.checked = !target.checked;
     notice("That did not work. Please try again.");
@@ -39,6 +39,6 @@ rules?.addEventListener("change", async ({ target }) => {
   target.disabled = false;
 });
 actions.checkCategory = async (button) => {
-  await send("/api/check", { run: true, categories: [+button.dataset.checkCategory] });
+  await send(at("/api/check"), { run: true, categories: [+button.dataset.checkCategory] });
   setTimeout(pollCheck, 500);
 };

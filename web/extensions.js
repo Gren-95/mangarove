@@ -26,7 +26,7 @@ document.addEventListener("click", async (e) => {
   label.textContent = "Installing…";
   say(result, "");
   try {
-    result.innerHTML = await ask("/api/sources/install", { pkg: button.dataset.extInstall });
+    result.innerHTML = await ask(at("/api/sources/install"), { pkg: button.dataset.extInstall });
     result.hidden = false;
     row.querySelector(".ext-action").innerHTML = '<span class="text-sm text-muted">Installed</span>';
     result.querySelector("input, a")?.focus();
@@ -52,7 +52,7 @@ document.addEventListener("submit", async (e) => {
   const button = form.querySelector("button");
   button.disabled = true;
   try {
-    form.outerHTML = await ask("/api/sources/languages", { pkg: form.dataset.languages, on });
+    form.outerHTML = await ask(at("/api/sources/languages"), { pkg: form.dataset.languages, on });
   } catch (failure) {
     say(error, failure.message);
     button.disabled = false;
@@ -64,7 +64,7 @@ document.addEventListener("change", async ({ target }) => {
   if (!target.matches("input[data-source-enable]")) return;
   target.disabled = true;
   try {
-    await ask("/api/sources/enable", { source: target.dataset.sourceEnable, on: target.checked });
+    await ask(at("/api/sources/enable"), { source: target.dataset.sourceEnable, on: target.checked });
   } catch (error) {
     target.checked = !target.checked;
     notice(error.message);
@@ -91,7 +91,7 @@ document.addEventListener("click", async (e) => {
   if (!force && !(await sure(`Remove ${button.dataset.name}?`, "Remove"))) return;
   button.disabled = true;
   try {
-    await ask("/api/sources/remove", { pkg: item.dataset.pkg, force });
+    await ask(at("/api/sources/remove"), { pkg: item.dataset.pkg, force });
     location.reload();
   } catch (error) {
     button.disabled = false;
@@ -113,7 +113,7 @@ if (settingsForm) {
       : target.value;
     state.textContent = "Saving…";
     try {
-      await ask("/api/sources/preference", { source: settingsForm.dataset.source, position: +field.dataset.position, kind, value });
+      await ask(at("/api/sources/preference"), { source: settingsForm.dataset.source, position: +field.dataset.position, kind, value });
       state.textContent = "Saved";
     } catch (error) {
       state.textContent = error.message;
@@ -133,7 +133,7 @@ if (repoForm) {
     label.textContent = "Adding…";
     say(error, "");
     try {
-      await ask("/api/sources/repos", { op: "add", url: repoForm.elements.url.value });
+      await ask(at("/api/sources/repos"), { op: "add", url: repoForm.elements.url.value });
       location.reload();
     } catch (failure) {
       say(error, failure.message);
@@ -152,7 +152,7 @@ document.addEventListener("click", async (e) => {
   if (!(await sure(question, "Remove"))) return;
   button.disabled = true;
   try {
-    await ask("/api/sources/repos", { op: "remove", url: button.dataset.repoRemove });
+    await ask(at("/api/sources/repos"), { op: "remove", url: button.dataset.repoRemove });
     location.reload();
   } catch (error) {
     button.disabled = false;

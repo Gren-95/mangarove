@@ -6,7 +6,7 @@ HARBOR, LANTERN = "1001", "1002"
 
 def dot(g, source):
     """The class and tooltip of a source's dot on Browse."""
-    return g.evaluate(f"(d => [d.className, d.title])(document.querySelector('a[href=\"/browse/{source}\"] .dot'))")
+    return g.evaluate(f"(d => [d.className, d.title])(document.querySelector('a[href$=\"/browse/{source}\"] .dot'))")
 
 
 def check_all(g):
@@ -30,7 +30,7 @@ def test(browser):
     ok("Browse says how many do not answer", "1 source does not answer" in g.inner_text("main"))
     g.click("text=Only those that answer")
     g.wait_for_url("**answering=1")
-    ok("and can leave them out", g.locator(f"a[href='/browse/{LANTERN}']").count() == 0 and g.locator(f"a[href='/browse/{HARBOR}']").count() == 1)
+    ok("and can leave them out", g.locator(f"a[href$='/browse/{LANTERN}']").count() == 0 and g.locator(f"a[href$='/browse/{HARBOR}']").count() == 1)
 
     mock("/__control", {"source_faults": {HARBOR: "slow"}})
     check_all(g)

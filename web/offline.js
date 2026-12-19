@@ -61,18 +61,18 @@ async function get(url) {
 
 async function keepChapter(id) {
   if (onDevice.read()[id]) return;
-  const page = await get(`/r/${id}`);
+  const page = await get(at(`/r/${id}`));
   const html = new DOMParser().parseFromString(await page.clone().text(), "text/html");
   const part = html.querySelector(".part");
   const cache = await caches.open(cacheName(id));
   try {
-    await cache.put(`/r/${id}`, page);
-    await cache.put(`/part/${id}`, new Response(part.outerHTML, { headers: { "content-type": "text/html; charset=utf-8" } }));
+    await cache.put(at(`/r/${id}`), page);
+    await cache.put(at(`/part/${id}`), new Response(part.outerHTML, { headers: { "content-type": "text/html; charset=utf-8" } }));
     // The page only works with the scripts and styles it was made with.
-    const assets = [...html.querySelectorAll("[src^='/static/'], link[href^='/static/']")].map((e) => e.getAttribute("src") ?? e.getAttribute("href"));
+    const assets = [...html.querySelectorAll(`[src^='${at("/static/")}'], link[href^='${at("/static/")}']`)].map((e) => e.getAttribute("src") ?? e.getAttribute("href"));
     await cache.addAll([...new Set(assets)]);
-    const manga = html.querySelector("#top [data-back]").getAttribute("href").split("/")[2];
-    await cache.put(`/cover/${manga}`, await get(`/cover/${manga}`)).catch(() => {});
+    const manga = html.querySelector("#top [data-back]").getAttribute("href").split("/").pop(); // its title page, /m/<id>
+    await cache.put(at(`/cover/${manga}`), await get(at(`/cover/${manga}`))).catch(() => {});
 
     const pages = [...part.querySelectorAll("img")].map((img) => img.dataset.src);
     const waiting = [...pages];
@@ -146,7 +146,7 @@ function showDevice() {
 
 /* ---- progress ---- */
 const post = (body, keepalive) =>
-  fetch("/api/progress", { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  fetch(at("/api/progress"), { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 
 /** Sends progress, or keeps it until the server can be reached. */
 async function saveProgress(body, keepalive = false) {
@@ -199,7 +199,7 @@ function listDevice() {
     const heading = copy.querySelector("h2");
     if (chapter.title === title) heading.remove(); else heading.textContent = `${title = chapter.title} · ${size(perTitle[chapter.title])}`;
     const link = copy.querySelector("a");
-    link.href = `/r/${id}`;
+    link.href = at(`/r/${id}`);
     link.toggleAttribute("data-read", chapter.isRead);
     link.firstElementChild.textContent = chapter.name;
     copy.querySelector(".size").textContent = size(chapter.bytes);
@@ -250,7 +250,7 @@ showDevice();
 addEventListener("pageshow", (e) => { if (e.persisted) showDevice(); });
 addEventListener("online", sendAll);
 const sending = sendAll();
-navigator.serviceWorker?.register("/sw.js").catch(() => {});
+navigator.serviceWorker?.register(at("/sw.js")).catch(() => {});
 
 /* ---- the site moved: send what this address still holds, then go ---- */
 const movedTo = document.getElementById("moved")?.dataset.to;
@@ -274,7 +274,7 @@ async function lookAtConnection() {
     state = "network";
   } else {
     try {
-      const reply = await fetch("/status", { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const reply = await fetch(at("/status"), { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(4000) });
       // A proxy that asks for a login answers with a redirect: that is not "down".
       if (reply.type === "opaqueredirect" || reply.status === 401 || reply.status === 403) state = "signin";
       else if (!reply.ok) state = "unreachable";

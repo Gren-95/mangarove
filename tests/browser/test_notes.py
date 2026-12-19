@@ -49,7 +49,7 @@ def test(browser):
     g.locator(".chapter [data-menu]").first.click()
     link = g.locator("#chapter-source")
     first = g.locator(".chapter").first.get_attribute("data-id")
-    ok("the chapter menu links to the chapter at the source", link.get_attribute("href") == f"/r/{first}/source"
+    ok("the chapter menu links to the chapter at the source", own(link.get_attribute("href")) == f"/r/{first}/source"
        and link.get_attribute("target") == "_blank" and "noreferrer" in link.get_attribute("rel"))
     g.keyboard.press("Escape")
     reply = g.request.get(APP + f"/r/{first}/source", max_redirects=0)
@@ -64,7 +64,7 @@ def test(browser):
 
     g.goto(APP + f"/r/{LONG_STRIP * 10000 + 1}")
     reader_ready(g)
-    ok("the reader links to the chapter at the source", g.locator("#at-source").get_attribute("href") == f"/r/{LONG_STRIP * 10000 + 1}/source")
+    ok("the reader links to the chapter at the source", own(g.locator("#at-source").get_attribute("href")) == f"/r/{LONG_STRIP * 10000 + 1}/source")
 
     g.goto(APP + f"/m/{MIXED}")
     g.click("[data-share]")
@@ -74,7 +74,7 @@ def test(browser):
     g.click("[data-open=cover-view]")
     g.wait_for_function("document.getElementById('cover-full').complete && document.getElementById('cover-full').naturalWidth > 0")
     ok("it opens with a button to save it", opened(g) == "cover-view"
-       and g.locator("#cover-view a[download]").get_attribute("href") == f"/cover/{MIXED}/full")
+       and own(g.locator("#cover-view a[download]").get_attribute("href")) == f"/cover/{MIXED}/full")
     shot(g, "cover-view")
 
 

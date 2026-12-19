@@ -16,7 +16,7 @@ actions.backupMake = async () => {
   say("backup-state", "Making the backup. With a large library this can take a minute.");
   let reply;
   try {
-    reply = await fetch("/api/maintenance/backup", { method: "POST", cache: "no-store", headers: { ...OWN, "content-type": "application/json" }, body: JSON.stringify(flags) });
+    reply = await fetch(at("/api/maintenance/backup"), { method: "POST", cache: "no-store", headers: { ...OWN, "content-type": "application/json" }, body: JSON.stringify(flags) });
   } catch {
     reply = null;
   }
@@ -61,7 +61,7 @@ picker?.addEventListener("change", async () => {
   show([`Checking ${file.name}…`]);
   let reply;
   try {
-    reply = await upload("/api/maintenance/check", file);
+    reply = await upload(at("/api/maintenance/check"), file);
   } catch {
     reply = null;
   }
@@ -87,7 +87,7 @@ const RESTORE_STEPS = {
 const follow = async (id) => {
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    const reply = await fetch(`/api/maintenance/restore/${encodeURIComponent(id)}`, { cache: "no-store" }).catch(() => null);
+    const reply = await fetch(at(`/api/maintenance/restore/${encodeURIComponent(id)}`), { cache: "no-store" }).catch(() => null);
     if (!reply?.ok) continue; // Suwayomi can be slow while it restores
     const status = await reply.json();
     if (status.state === "SUCCESS") return say("restore-state", "The backup is restored.");
@@ -104,7 +104,7 @@ document.getElementById("restore-confirm")?.addEventListener("click", async (e) 
   chosenFile = null;
   restoreStart.hidden = true;
   say("restore-state", "Sending the backup…");
-  const reply = await upload("/api/maintenance/restore", file).catch(() => null);
+  const reply = await upload(at("/api/maintenance/restore"), file).catch(() => null);
   const answer = await reply?.json().catch(() => ({}));
   if (!reply?.ok) return say("restore-state", answer?.error ?? "Restoring could not start. Please try again.", true);
   markChanged();
@@ -114,14 +114,14 @@ document.getElementById("restore-confirm")?.addEventListener("click", async (e) 
 /* ---- clearing, after saying what is lost ---- */
 actions.clear = async (button) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
-  await send("/api/maintenance/clear", { what: button.dataset.clear });
+  await send(at("/api/maintenance/clear"), { what: button.dataset.clear });
   say("clear-state", button.dataset.clear === "images" ? "Cached images are cleared." : "Cookies and cache of the built-in browser are cleared.");
 };
 
 /* ---- the version ---- */
 actions.checkVersion = async () => {
   say("version-state", "Looking…");
-  const reply = await fetch("/api/maintenance/version", { cache: "no-store" }).catch(() => null);
+  const reply = await fetch(at("/api/maintenance/version"), { cache: "no-store" }).catch(() => null);
   if (!reply?.ok) return say("version-state", "Could not look for a newer version. Suwayomi may have no connection to the internet.", true);
   const { newer } = await reply.json();
   const line = document.getElementById("version-state");
@@ -136,7 +136,7 @@ actions.checkVersion = async () => {
 /* ---- covers ---- */
 actions.coversAll = async (button) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
-  await send("/api/covers", {});
+  await send(at("/api/covers"), {});
   document.getElementById("covers-space").textContent = "Covers are made again as you browse.";
   return "keep";
 };

@@ -126,7 +126,7 @@ def test(browser):
     g.goto(APP + "/maintenance")
     row = g.locator(f"#troubled li[data-id='{ERROR_TITLE}']")
     ok("a title that failed in the last check needs attention", row.count() == 1 and "failed in the last check" in row.inner_text(), g.inner_text("#attention"))
-    ok("with Move and Refresh next to it", row.locator(f"a[href='/m/{ERROR_TITLE}/move']").count() == 1 and row.locator("button[data-manga-do=refresh]").count() == 1)
+    ok("with Move and Refresh next to it", row.locator(f"a[href$='/m/{ERROR_TITLE}/move']").count() == 1 and row.locator("button[data-manga-do=refresh]").count() == 1)
     g.click("#errors summary")
     errors = g.inner_text("#error-list")
     ok("the last errors are listed", "HTTP error 403" in errors, errors)

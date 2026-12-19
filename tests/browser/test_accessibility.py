@@ -199,7 +199,7 @@ def check_pages(browser):
     # The scripts themselves: none still calls the browser's own dialogs.
     calls = []
     for src in sorted(scripts):
-        text = urllib.request.urlopen(APP + src, timeout=10).read().decode()
+        text = urllib.request.urlopen(APP_ROOT + src, timeout=10).read().decode()
         calls += [f"{src.split('?')[0]}: {m.group(0)}" for m in re.finditer(r"(?<![\w.$])(alert|confirm|prompt)\(", text)]
     ok("no script calls alert(), confirm() or prompt()", scripts and not calls, calls[:5])
 

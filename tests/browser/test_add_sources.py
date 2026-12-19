@@ -19,7 +19,7 @@ def test(browser):
 
     # Find: what the repository offers, in the languages in use, installed ones first
     g.goto(APP + "/browse")
-    g.click("a[href='/sources/add']")
+    g.click("a[href$='/sources/add']")
     g.wait_for_selector("#offered")
     shown = names(g)
     ok("Add sources lists the installed ones first, then the others", shown[:2] == ["Harbor Comics", "Lantern Scans"] and "Kettle Comics" in shown, shown)
@@ -94,7 +94,7 @@ def test(browser):
 
     # Manage: on and off, with Suwayomi's own setting
     g.goto(APP + "/browse")
-    g.click("a[href='/sources']")
+    g.click("a[href$='/sources']")
     order = g.eval_on_selector_all("#installed > li", "items => items.map(li => li.dataset.pkg)")
     ok("installed ones are listed, those with the most titles first", order[:2] == ["org.example.harbor", "org.example.lantern"], order)
     ok("each says how many titles use it", "titles in your library" in g.inner_text("#installed li[data-pkg='org.example.harbor']"))
@@ -106,7 +106,7 @@ def test(browser):
     meta = [e["variables"]["i"]["meta"] for e in changes("setSourceMeta")]
     ok("switching off uses the setting of Suwayomi's own page", meta[-1:] == [{"sourceId": "1002", "key": "webUI_isEnabled", "value": "false"}], meta)
     g.goto(APP + "/browse")
-    ok("a source switched off leaves Browse", g.locator("a[href='/browse/1002']").count() == 0)
+    ok("a source switched off leaves Browse", g.locator("a[href$='/browse/1002']").count() == 0)
     g.goto(APP + "/sources?open=org.example.lantern")
     g.locator("#installed li[data-pkg='org.example.lantern'] input[data-source-enable]").check()
     until(g, lambda: changes("setSourceMeta")[-1]["variables"]["i"]["meta"]["value"] == "true")
@@ -136,7 +136,7 @@ def test(browser):
     harbor.locator("button[data-ext-remove]").click()
     warning = harbor.locator("[data-remove-warning]")
     ok("removing one in use warns first, with how many titles", warning.is_visible() and "titles in your library use Harbor Comics" in warning.inner_text(), warning.inner_text())
-    ok("and offers to move them first", warning.locator("a[href='/move?extension=org.example.harbor']").count() == 1)
+    ok("and offers to move them first", warning.locator("a[href$='/move?extension=org.example.harbor']").count() == 1)
     ok("nothing is removed yet", not [e for e in changes("updateExtension") if e["variables"]["i"]["patch"].get("uninstall")])
     status = g.evaluate(POST, ["/api/sources/remove", {"pkg": "org.example.harbor"}])
     ok("the server refuses too, unless asked to remove it anyway", status == 409, status)

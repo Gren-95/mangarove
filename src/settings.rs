@@ -286,7 +286,12 @@ impl Settings {
         let mut chosen = [false; ALL.len()];
         let pairs = header.split(';').filter_map(|cookie| cookie.trim().split_once('='));
         // Old names first, so a cookie of the new name wins over one left from before.
-        let (legacy, current): (Vec<_>, Vec<_>) = pairs.partition(|(name, _)| name.starts_with(LEGACY_PREFIX));
+        let (mut legacy, mut current): (Vec<_>, Vec<_>) = pairs.partition(|(name, _)| name.starts_with(LEGACY_PREFIX));
+        // A name twice: one for the whole site and one for the path Mangarove runs under. The
+        // browser sends the one for the longer path first, and that one is Mangarove's.
+        let mut seen = std::collections::HashSet::new();
+        current.retain(|(name, _)| seen.insert(*name));
+        legacy.retain(|(name, _)| seen.insert(*name));
         let renamed = legacy.into_iter().map(|(name, value)| (format!("{COOKIE_PREFIX}{}", &name[LEGACY_PREFIX.len()..]), value));
         for (name, value) in renamed.chain(current.into_iter().map(|(name, value)| (name.to_string(), value))) {
             let name = name.as_str();
@@ -402,6 +407,12 @@ mod tests {
         assert_eq!(Settings::from_cookies("mangarove_start=updates").start, Start::Place("updates"));
         assert_eq!(Settings::from_cookies("mangarove_start=automation").start, Start::Library);
         assert_eq!(Start::parse(&Start::Category(3).value()), Start::Category(3));
+    }
+
+    #[test]
+    fn the_first_cookie_of_a_name_wins() {
+        // The browser sends the one for the longer path first: Mangarove's, under BASE_PATH.
+        assert_eq!(Settings::from_cookies("mangarove_quality=low; mangarove_quality=medium").get("quality"), "low");
     }
 
     #[test]
