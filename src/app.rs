@@ -59,6 +59,7 @@ pub struct App {
     /// Discussion of titles, when switched on.
     pub anilist: crate::anilist::AniList,
     pub mangaupdates: crate::mangaupdates::MangaUpdates,
+    pub scanners: crate::scanners::Scanners,
     /// When each read chapter was last read, for the statistics.
     pub read_dates: Cached<Vec<(i64, i64)>>,
     /// Groups of titles marked "not the same" (`duplicates`).

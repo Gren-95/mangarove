@@ -21,6 +21,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/automation/test", post(test_message))
         .route("/api/webhooks", post(change_webhooks))
         .route("/api/telegram", get(telegram_state).post(change_telegram))
+        .route("/api/library-scan", post(scan_libraries))
 }
 
 #[derive(serde::Deserialize)]
@@ -108,7 +109,59 @@ pub async fn test_message(State(app): Shared, headers: HeaderMap) -> Response {
 }
 
 /// What the server does by itself. Saved as soon as something changes, by web/app.js.
-pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook], privacy: &crate::privacy::Privacy) -> Html {
+/// Komga and Kavita asked to scan now, from Settings.
+async fn scan_libraries(State(app): Shared, headers: HeaderMap) -> Response {
+    if !is_own_request(&headers) || app.scanners.servers.is_empty() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    app.scanners.scan().await;
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// "3 minutes ago", for when a scan was asked for.
+fn ago(at: i64) -> String {
+    match (jiff::Timestamp::now().as_second() - at).max(0) {
+        s if s < 60 => "just now".into(),
+        s if s < 3600 => format!("{} min ago", s / 60),
+        s if s < 86400 => format!("{} h ago", s / 3600),
+        s => format!("{} days ago", s / 86400),
+    }
+}
+
+/// Komga and Kavita, set on the server: whether they are, and how the last scan went.
+fn scanners_part(scanners: &crate::scanners::Scanners) -> Html {
+    html! {
+        h2 class="mt-10 border-b border-line pb-2 font-bold" { "Komga and Kavita" }
+        div class="mt-4" data-unit {
+            h3 class="setting-legend" { (icon!("arrow-repeat")) "Scan after downloads" }
+            @if scanners.servers.is_empty() {
+                p class="mt-1 text-sm text-muted" {
+                    "When Komga or Kavita reads Suwayomi's downloads too, Mangarove can ask it to scan as soon as chapters are downloaded or deleted. "
+                    "Set it up on the server: "
+                    a class="underline hover:text-fg" href={ (REPOSITORY) "/blob/main/docs/komga-kavita.md" } target="_blank" rel="noopener noreferrer" { "Komga and Kavita" } "."
+                }
+            } @else {
+                ul id="scanners" class="mt-1 text-sm" {
+                    @for server in &scanners.servers {
+                        li class="py-1" {
+                            span class="font-medium" { (server.kind.name()) }
+                            @if !server.only.is_empty() { span class="text-muted" { ", " (server.only.join(", ")) } }
+                            span class="text-muted" { ": " }
+                            @match scanners.last(server) {
+                                None => span class="text-muted" { "scans after the next downloads." },
+                                Some((at, Ok(()))) => span class="text-muted" { "last scan asked for " (ago(at)) "." },
+                                Some((at, Err(cause))) => span class="text-highlight" role="alert" { (cause) " (" (ago(at)) ")." },
+                            }
+                        }
+                    }
+                }
+                button type="button" class={ (BUTTON) " -ml-3" } id="scan-now" { (icon!("arrow-repeat")) "Scan now" }
+            }
+        }
+    }
+}
+
+pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook], privacy: &crate::privacy::Privacy, scanners: &crate::scanners::Scanners) -> Html {
     use crate::telegram::State as Bot;
     // Private categories stay out of sight here too; chosen ones are kept as they are.
     let shown: Vec<Category> = privacy.categories(categories.to_vec());
@@ -214,6 +267,7 @@ pub fn automation_settings(config: &Config, categories: &[Category], telegram: &
                         "When you look a title up there, its name is sent to MangaUpdates, another company; after that only its MangaUpdates number, every few days. No account is needed."
                     } }
                 }
+                (scanners_part(scanners))
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { "New chapters" }
                     fieldset class="mt-4" {
                         legend class=(heading) { (icon!("bell")) "Tell me about new chapters" }

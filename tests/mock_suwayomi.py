@@ -269,6 +269,11 @@ ANILIST = {"searches": [], "info": [], "down": False}
 # a novel of the same name, never offered), that of MIXED three loose ones, "Correct Name" one,
 # anything else none. GET /__mangaupdates lists the searches and the series fetched.
 MANGAUPDATES = {"searches": [], "fetched": [], "down": False}
+# Stand-ins for Komga at /komga (API key "komga-key") and Kavita at /kavita (API key "kavita-key"):
+# GET /__others lists the scans asked for; POST /__others {"down": true} makes both fail.
+OTHERS = {"scans": [], "down": False}
+KOMGA_LIBRARIES = [{"id": "0A1", "name": "Manga", "root": "/data/mangas"}, {"id": "0B2", "name": "Comics", "root": "/data/comics"}]
+KAVITA_LIBRARIES = [{"id": 1, "name": "Manga"}, {"id": 2, "name": "Books"}]
 
 
 def mangaupdates_search(name):
@@ -666,7 +671,8 @@ def answer(query, v):
     if "chapters(" in q and not is_change:
         everything = list(s["chapters"].values())
         if "isDownloaded:true" in q:
-            return {"chapters": {"nodes": [chapter_obj(c) for c in everything if c["isDownloaded"]]}}, None
+            stored = [c for c in everything if c["isDownloaded"]]
+            return {"chapters": {"nodes": [chapter_obj(c) for c in stored], "totalCount": len(stored)}}, None
         if "isBookmarked:true" in q or "lastReadAt:{greaterThan" in q:
             chosen = [c for c in everything if (c["isBookmarked"] if "isBookmarked:true" in q else c["lastReadAt"] != "0")]
             chosen.sort(key=lambda c: -int(c["lastReadAt"]))
@@ -935,6 +941,39 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def others(self, method):
+        """Komga and Kavita: their libraries and scans, behind their API keys."""
+        path, _, query = self.path.partition("?")
+        args = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if OTHERS["down"]:
+            return self.send(503, {"error": "down"})
+        if path.startswith("/komga/"):
+            if self.headers.get("X-API-Key") != "komga-key":
+                return self.send(401, {"error": "Unauthorized"})
+            if method == "GET" and path == "/komga/api/v1/libraries":
+                return self.send(200, KOMGA_LIBRARIES)
+            found = re.fullmatch(r"/komga/api/v1/libraries/(\w+)/scan", path)
+            if method == "POST" and found:
+                OTHERS["scans"].append(["komga", found.group(1)])
+                return self.send(202, b"")
+            return self.send(404, {"error": "Not found"})
+        if method == "POST" and path == "/kavita/api/Plugin/authenticate":
+            if args.get("apiKey") != "kavita-key":
+                return self.send(401, {"error": "Unauthorized"})
+            return self.send(200, {"id": 1, "username": "reader", "token": "kavita-token", "apiKey": args["apiKey"]})
+        if self.headers.get("Authorization") != "Bearer kavita-token":
+            return self.send(401, {"error": "Unauthorized"})
+        if method == "GET" and path == "/kavita/api/Library/libraries":
+            return self.send(200, KAVITA_LIBRARIES)
+        if method == "POST" and path == "/kavita/api/Library/scan":
+            OTHERS["scans"].append(["kavita", args.get("libraryId")])
+            return self.send(200, b"")
+        if method == "POST" and path == "/kavita/api/Library/scan-all":
+            OTHERS["scans"].append(["kavita", "all"])
+            return self.send(200, b"")
+        return self.send(404, {"error": "Not found"})
+
     def body(self):
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
 
@@ -948,6 +987,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__anilist":
             ANILIST["down"] = bool(self.body().get("down"))
             return self.send(200, ANILIST)
+        if self.path == "/__others":
+            OTHERS["down"] = bool(self.body().get("down"))
+            return self.send(200, OTHERS)
+        if self.path.startswith(("/komga/", "/kavita/")):
+            return self.others("POST")
         if self.path == "/mangaupdates/series/search":
             request = self.body()
             if MANGAUPDATES["down"]:
@@ -994,6 +1038,7 @@ class Handler(BaseHTTPRequestHandler):
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
             ANILIST.update({"searches": [], "info": [], "down": False})
             MANGAUPDATES.update({"searches": [], "fetched": [], "down": False})
+            OTHERS.update({"scans": [], "down": False})
             self.body()
             with LOCK:
                 STATE = build()
@@ -1085,6 +1130,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, ANILIST)
         if self.path == "/__mangaupdates":
             return self.send(200, MANGAUPDATES)
+        if self.path == "/__others":
+            return self.send(200, OTHERS)
+        if self.path.startswith(("/komga/", "/kavita/")):
+            return self.others("GET")
         found = re.fullmatch(r"/mangaupdates/series/(\d+)(/groups)?", self.path)
         if found:
             if MANGAUPDATES["down"]:

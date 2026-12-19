@@ -115,3 +115,10 @@ document.getElementById("pin-form")?.addEventListener("submit", (e) => {
 document.getElementById("pin-remove")?.addEventListener("click", async () => {
   if (await sure("Show private categories without a PIN from now on?", "Remove PIN")) savePin("");
 });
+
+/* ---- Komga and Kavita: scan now ---- */
+document.getElementById("scan-now")?.addEventListener("click", async (e) => {
+  e.currentTarget.disabled = true;
+  try { await send(at("/api/library-scan"), {}); } catch { /* the line above the button says what went wrong */ }
+  location.reload();
+});

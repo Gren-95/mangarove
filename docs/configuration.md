@@ -80,6 +80,22 @@ set, they win, and the page cannot change them.
 `TELEGRAM_API` is the address of the Telegram Bot API. Change it only for your own Bot API
 server; the tests point it at a stand-in.
 
+## Komga and Kavita
+
+| Variable | Default | Example |
+|---|---|---|
+| `KOMGA_URL` | empty | `http://komga:25600` |
+| `KOMGA_API_KEY` | empty | made in Komga, under your account's settings |
+| `KOMGA_LIBRARIES` | empty: all | `Manga` |
+| `KAVITA_URL` | empty | `http://kavita:5000` |
+| `KAVITA_API_KEY` | empty | made in Kavita, under your account's settings |
+| `KAVITA_LIBRARIES` | empty: all | `Manga, 3` |
+
+With an address and an API key, Mangarove asks Komga or Kavita to scan as soon as chapters are
+downloaded or deleted, once for a batch. `*_LIBRARIES` names the libraries to scan, by name or id,
+comma separated. Keep the keys in an env file, as with other secrets. Settings > Automation shows
+how the last scan went and has a Scan now button. See [Komga and Kavita](komga-kavita.md).
+
 ## Rarely needed
 
 These exist mostly for the tests. Leave them unset unless you know you need them.
@@ -90,6 +106,7 @@ These exist mostly for the tests. Leave them unset unless you know you need them
 | `MANGAUPDATES_API` | `https://api.mangaupdates.com/v1` | `http://127.0.0.1:18295/mangaupdates` | Where MangaUpdates' API is |
 | `PUSH_ENDPOINTS` | empty | `http://127.0.0.1:18295/push/` | More address beginnings that notifications may be sent to, comma separated, besides the push services of the browser makers |
 | `NEW_CHAPTERS_EVERY` | `120` | `2` | Seconds between looks for new chapters that Suwayomi found, for messages, notifications and webhooks |
+| `SCAN_CHECK_EVERY` | `120` | `2` | Seconds between looks at the number of downloaded chapters, for asking Komga and Kavita to scan |
 
 ## Set by the image
 

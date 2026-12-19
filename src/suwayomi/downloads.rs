@@ -70,6 +70,12 @@ impl Suwayomi {
         parse(&data["chapters"]["nodes"])
     }
 
+    /// How many chapters are downloaded to the server, for noticing that some came or went.
+    pub async fn downloaded_count(&self) -> Res<i64> {
+        let data = self.gql("{chapters(condition:{isDownloaded:true}){totalCount}}", json!({})).await?;
+        data["chapters"]["totalCount"].as_i64().ok_or_else(|| "Suwayomi did not answer as expected".to_string())
+    }
+
     /// Whether the downloader is working (STARTED) or paused (STOPPED).
     pub async fn downloader_running(&self) -> Res<bool> {
         let data = self.gql("{downloadStatus{state}}", json!({})).await?;

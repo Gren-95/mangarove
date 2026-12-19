@@ -49,6 +49,15 @@ do can then change what Suwayomi and Mangarove rely on.
   inotify limit, as Kavita's FAQ explains.
 - **Chapters deleted by Suwayomi or Mangarove** leave Kavita when it scans again.
 
+## Scanning right after a download
+
+Komga scans on a schedule and Kavita every night, so new chapters can take hours to show there.
+Mangarove can ask them to scan as soon as chapters are downloaded or deleted: set an address and
+an API key for each (see [Configuration](configuration.md#komga-and-kavita)). It looks at the
+number of downloaded chapters every two minutes, and asks once that number holds still, so a
+batch of downloads makes one scan. Settings > Automation shows how the last scan went and has a
+Scan now button. Without them set, nothing is asked.
+
 ## Things to know
 
 - **Mangarove can delete chapters by itself.** With "Delete those chapters after reading" or a
@@ -63,6 +72,5 @@ do can then change what Suwayomi and Mangarove rely on.
   [Features](features.md)) are still files, so Komga and Kavita show them if they were
   downloaded.
 
-Working more closely together, such as asking Komga or Kavita to scan right after a download, or
-marking a chapter read on both sides, may come later: see the
-[issues](https://github.com/Gren-95/mangarove/issues) in the repository.
+Marking a chapter read on both sides may come later: see
+[issue 83](https://github.com/Gren-95/mangarove/issues/83).
