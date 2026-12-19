@@ -1,5 +1,12 @@
 # Changes
 
+## 0.23.2
+
+- Settings: every part (This device, Reader, Menu, Automation and the rest) is a card that starts
+  folded, so the page opens as a short list. A section chip, an address such as
+  /settings#automation, or a search opens the parts it points at. After saving reloads the page,
+  the parts that were open stay open.
+
 ## 0.23.1
 
 - Reader settings: each group is a box of its own, and all start folded. A folded box says what is
