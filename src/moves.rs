@@ -113,18 +113,21 @@ impl Moves {
         result
     }
 
-    /// Starts working if there is work and nobody is at it.
+    /// Starts working if there is work and nobody is at it. Its words, such as why a title was not
+    /// found, are in the language of the reader who started it: they are kept with the job.
     pub fn wake(app: Arc<App>) {
         if app.moves.running.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        tokio::spawn(async move {
+        let language = crate::i18n::current().code;
+        tokio::spawn(crate::i18n::within(language, async move {
             loop {
                 let next = app.moves.edit(take_next).await;
                 match next {
                     Some(Work::Look(batch)) => {
                         // Side by side: each mostly waits on its sources.
-                        let tasks: Vec<_> = batch.iter().map(|old| tokio::spawn(look(app.clone(), *old))).collect();
+                        let tasks: Vec<_> =
+                            batch.iter().map(|old| tokio::spawn(crate::i18n::within(language, look(app.clone(), *old)))).collect();
                         for (old, task) in batch.into_iter().zip(tasks) {
                             let (state, candidates) = task.await.unwrap_or_else(|e| (State::NotFound(e.to_string()), vec![]));
                             app.moves.edit(|job| set(job, old, state, Some(candidates))).await;
@@ -143,7 +146,7 @@ impl Moves {
                 }
             }
             app.moves.running.store(false, std::sync::atomic::Ordering::SeqCst);
-        });
+        }));
     }
 }
 

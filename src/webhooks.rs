@@ -390,6 +390,23 @@ fn body(hook: &Hook, event: &Event, context: &Context, at: i64) -> (&'static str
     }
 }
 
+/// Text for a header: as it is in plain ASCII, else an RFC 2047 encoded word, which ntfy
+/// decodes, so a title in Russian, Chinese or with accents arrives whole.
+fn header_text(text: &str) -> String {
+    if text.bytes().all(|b| (32..127).contains(&b)) {
+        return text.to_string();
+    }
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut encoded = String::new();
+    for chunk in text.as_bytes().chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
+        for i in 0..4 {
+            encoded.push(if i <= chunk.len() { char::from(LETTERS[((n >> (18 - 6 * i)) & 63) as usize]) } else { '=' });
+        }
+    }
+    format!("=?UTF-8?B?{encoded}?=")
+}
+
 /// `sha256=` and the HMAC of `timestamp.body` with the hook's secret.
 pub fn signature(secret: &str, at: i64, body: &str) -> String {
     format!("sha256={}", hex(&hmac(secret.as_bytes(), format!("{at}.{body}").as_bytes())))
@@ -405,7 +422,7 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
         .header("x-mangarove-timestamp", at.to_string())
         .header("x-mangarove-signature", signature(&hook.secret, at, &body));
     if hook.format == Format::Ntfy {
-        request = request.header("title", tr!("message-webhook-ntfy-title", event = event_label(event.kind)));
+        request = request.header("title", header_text(&tr!("message-webhook-ntfy-title", event = event_label(event.kind))));
         let site = context.site.trim_end_matches('/');
         if let Some(title) = event.titles.iter().find(|t| !context.unnamed.contains(&t.id)).filter(|_| !site.is_empty()) {
             request = request.header("click", format!("{site}/m/{}", title.id));
@@ -427,6 +444,15 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn header_text_stays_plain_or_is_an_encoded_word() {
+        assert_eq!(header_text("New chapters"), "New chapters");
+        assert_eq!(header_text("Новые главы"), "=?UTF-8?B?0J3QvtCy0YvQtSDQs9C70LDQstGL?=");
+        assert_eq!(header_text("é"), "=?UTF-8?B?w6k=?=");
+        assert_eq!(header_text("新章"), "=?UTF-8?B?5paw56ug?=");
+    }
+
     use super::*;
     use axum::{
         http::{header, HeaderMap, StatusCode},

@@ -39,6 +39,8 @@ def test(browser):
     ok("the titles read most lead to their pages", own(first.locator("a").get_attribute("href")).startswith("/m/") and int(first.locator(".ranked-count").inner_text()) > 0)
     ok("and the sources read most are listed", g.locator(".ranked").nth(1).locator("li").count() >= 1)
     ok("the page says what Suwayomi does not keep", "last time each chapter was read" in g.inner_text("main"))
+    hours = g.evaluate("[...document.querySelectorAll('.stat-table')].map(t => [...t.querySelectorAll('tbody tr td:first-child')].map(td => td.textContent.trim())).find(c => c.length === 24) || []")
+    ok("the hour table names each hour whole, not cut at its colon", hours[:2] == ["00:00", "01:00"] and hours[-1] == "23:00", hours[:3])
     phone = browser.page(390, 844)
     phone.goto(APP + "/stats")
     ok("nothing is too wide on a phone", not phone.evaluate("document.documentElement.scrollWidth > innerWidth"))

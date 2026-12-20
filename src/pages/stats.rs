@@ -71,8 +71,17 @@ fn on(form: &str, day: Date) -> String {
     day.to_zoned_datetime(jiff::tz::TimeZone::UTC).map(|day| crate::i18n::date(form, &day)).unwrap_or_default()
 }
 
-/// The bars of the chart: a short label under some, the words in the tooltip and table.
-fn series(stats: &Stats, by: By, today: Date) -> (String, Vec<(String, String, usize)>) {
+/// One bar of a chart: a short label under some, its name in the table, and the words of its
+/// tooltip, said to screen readers too.
+struct Bar {
+    short: String,
+    name: String,
+    words: String,
+    count: usize,
+}
+
+/// The bars of the chart.
+fn series(stats: &Stats, by: By, today: Date) -> (String, Vec<Bar>) {
     match by {
         By::Day => (
             tr!("stats-chart-days", days = stats::DAYS),
@@ -81,33 +90,51 @@ fn series(stats: &Stats, by: By, today: Date) -> (String, Vec<(String, String, u
                 .iter()
                 .map(|(d, n)| {
                     let name = if *d == today { tr!("stats-today") } else { on("wd-day-mon", *d) };
-                    (on("day-mon", *d), tr!("stats-bar", name = name, count = *n), *n)
+                    Bar { short: on("day-mon", *d), words: tr!("stats-bar", name = name.clone(), count = *n), name, count: *n }
                 })
                 .collect(),
         ),
         By::Week => (
             tr!("stats-chart-weeks", weeks = stats::WEEKS),
-            stats.weeks.iter().map(|(d, n)| (on("day-mon", *d), tr!("stats-bar-week", date = on("day-mon", *d), count = *n), *n)).collect(),
+            stats
+                .weeks
+                .iter()
+                .map(|(d, n)| Bar {
+                    short: on("day-mon", *d),
+                    name: on("day-mon", *d),
+                    words: tr!("stats-bar-week", date = on("day-mon", *d), count = *n),
+                    count: *n,
+                })
+                .collect(),
         ),
         By::Month => (
             tr!("stats-chart-months", months = stats::MONTHS),
-            stats.months.iter().map(|(d, n)| (on("mon", *d), tr!("stats-bar", name = on("month-year", *d), count = *n), *n)).collect(),
+            stats
+                .months
+                .iter()
+                .map(|(d, n)| Bar {
+                    short: on("mon", *d),
+                    name: on("month-year", *d),
+                    words: tr!("stats-bar", name = on("month-year", *d), count = *n),
+                    count: *n,
+                })
+                .collect(),
         ),
     }
 }
 
 /// Columns from one baseline: the highest carries its number, every one says its own on hover, on
 /// focus and to screen readers, and a table holds them all. `short` labels some under the axis.
-fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(usize) -> bool, height: &str) -> Html {
-    let most = bars.iter().map(|(_, _, n)| *n).max().unwrap_or(0);
-    let peak = bars.iter().rposition(|(_, _, n)| *n == most && most > 0);
+fn bar_chart(bars: &[Bar], column: &str, label_at: impl Fn(usize) -> bool, height: &str) -> Html {
+    let most = bars.iter().map(|b| b.count).max().unwrap_or(0);
+    let peak = bars.iter().rposition(|b| b.count == most && most > 0);
     html! {
         @if most == 0 {
             p class=(EMPTY) { (tr!("stats-nothing-in-time")) }
         } @else {
             div class="stat-chart mt-3" {
                 div class={ "stat-bars " (height) } {
-                    @for (i, (_, words, n)) in bars.iter().enumerate() {
+                    @for (i, Bar { words, count: n, .. }) in bars.iter().enumerate() {
                         div class="stat-slot" role="img" tabindex="0" data-tip=(words) aria-label=(words) {
                             @if Some(i) == peak { span class="stat-peak" { (n) } }
                             span class={ "stat-bar ph-" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) } {}
@@ -115,14 +142,14 @@ fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(u
                     }
                 }
                 div class="stat-axis" aria-hidden="true" {
-                    @for (i, (short, _, _)) in bars.iter().enumerate() { span { @if label_at(i) { (short) } } }
+                    @for (i, bar) in bars.iter().enumerate() { span { @if label_at(i) { (bar.short) } } }
                 }
             }
             details class="mt-2 text-sm" {
                 summary class="cursor-pointer py-2 text-muted" { (tr!("stats-as-table")) }
                 table class="stat-table" {
                     thead { tr { th scope="col" { (column) } th scope="col" { (tr!("stats-column-chapters")) } } }
-                    tbody { @for (_, words, n) in bars { tr { td { (words.split(':').next().unwrap_or("")) } td { (n) } } } }
+                    tbody { @for bar in bars { tr { td { (bar.name) } td { (bar.count) } } } }
                 }
             }
         }
@@ -131,19 +158,25 @@ fn bar_chart(bars: &[(String, String, usize)], column: &str, label_at: impl Fn(u
 
 fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
     let (title, bars) = series(stats, by, today);
-    let hours: Vec<(String, String, usize)> = stats
+    let hours: Vec<Bar> = stats
         .hours
         .iter()
         .enumerate()
         .map(|(h, n)| {
-            (format!("{h:02}"), tr!("stats-bar-hour", from = format!("{h:02}:00"), to = format!("{:02}:00", (h + 1) % 24), count = *n), *n)
+            let (from, to) = (format!("{h:02}:00"), format!("{:02}:00", (h + 1) % 24));
+            Bar { short: format!("{h:02}"), words: tr!("stats-bar-hour", from = from.clone(), to = to, count = *n), name: from, count: *n }
         })
         .collect();
-    let weekdays: Vec<(String, String, usize)> = stats
+    let weekdays: Vec<Bar> = stats
         .weekdays
         .iter()
         .zip(1..)
-        .map(|(n, day)| (crate::i18n::weekday(day, true), tr!("stats-bar", name = crate::i18n::weekday(day, false), count = *n), *n))
+        .map(|(n, day)| Bar {
+            short: crate::i18n::weekday(day, true),
+            name: crate::i18n::weekday(day, false),
+            words: tr!("stats-bar", name = crate::i18n::weekday(day, false), count = *n),
+            count: *n,
+        })
         .collect();
     let tile = |number: usize, label: &str| {
         html! {
