@@ -126,7 +126,9 @@ def handle(handler, method):
     if path == "/oidc/token" and method == "POST":
         form = dict(urllib.parse.parse_qsl(handler.rfile.read(int(handler.headers.get("Content-Length", 0))).decode()))
         auth = handler.headers.get("Authorization", "")
+        # RFC 6749 2.3.1: the id and secret are form-encoded before base64, so decode each.
         basic = base64.b64decode(auth[6:]).decode() if auth.startswith("Basic ") else ""
+        basic = ":".join(urllib.parse.unquote_plus(part) for part in basic.split(":", 1)) if basic else ""
         SEEN["token"] = {"basic": bool(basic), "grant_type": form.get("grant_type")}
         if basic != f"{CLIENT}:{SECRET}" and form.get("client_secret") != SECRET:
             return handler.send(401, {"error": "invalid_client"}) or True

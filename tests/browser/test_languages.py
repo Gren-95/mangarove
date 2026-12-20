@@ -1,9 +1,10 @@
-"""Every page in German (long words), Japanese (other letters) and Estonian on a small phone: the
+"""Every page in each translation (German for long words, Japanese, Chinese and Korean for other
+letters, Russian for another script) on a small phone: the
 page says its language, nothing is wider than the screen, and no button, tab or label is cut off.
 With SHOTS=1 it keeps a picture of each page, to look at as well."""
 from common import *
 
-LANGUAGES = {"de": "Bibliothek", "ja": "ライブラリ", "et": "Kogu"}  # code: the word for Library, to see the language is used
+LANGUAGES = {'de': 'Bibliothek', 'es': 'Biblioteca', 'et': 'Kogu', 'fr': 'Bibliothèque', 'id': 'Pustaka', 'ja': 'ライブラリ', 'ko': '서재', 'pt-BR': 'Biblioteca', 'ru': 'Библиотека', 'zh-Hans': '书库'}  # code: the word for Library, to see the language is used
 PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/downloads",
          "/calendar", "/stats", "/sources", "/sources/add", "/maintenance", "/offline", "/duplicates", "/settings"]
 # Words cut off on purpose: titles, chapter names and other text from the sources end in "…".

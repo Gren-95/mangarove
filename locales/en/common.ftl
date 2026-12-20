@@ -15,7 +15,8 @@ date-wd-day-mon = { $wd } { $day } { $mon }
 date-day-month-year = { $day } { $month } { $year }
 # 1 Dec 2026
 date-day-mon-year = { $day } { $mon } { $year }
-# December 2026
+# December 2026. $month_alone is the month's name standing alone (month-alone-N), for languages
+# where it differs from the name after a day.
 date-month-year = { $month } { $year }
 # Tuesday, 1 December
 date-weekday-day-month = { $weekday }, { $day } { $month }
@@ -32,6 +33,19 @@ month-9 = September
 month-10 = October
 month-11 = November
 month-12 = December
+# The month standing alone, as in a heading or "December 2026"; as month-N where the language has one form.
+month-alone-1 = January
+month-alone-2 = February
+month-alone-3 = March
+month-alone-4 = April
+month-alone-5 = May
+month-alone-6 = June
+month-alone-7 = July
+month-alone-8 = August
+month-alone-9 = September
+month-alone-10 = October
+month-alone-11 = November
+month-alone-12 = December
 month-short-1 = Jan
 month-short-2 = Feb
 month-short-3 = Mar

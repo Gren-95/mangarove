@@ -103,7 +103,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 
 @layer components {
   /* The obi: the paper band around a Japanese book. It only ever means "unread". */
-  .obi { position: absolute; inset: auto 0 10%; display: flex; align-items: baseline; gap: .3em; padding: .2rem .5rem;
+  /* One line always: a long word in another language is cut at the cover's edge, not wrapped. */
+  .obi { position: absolute; inset: auto 0 10%; display: flex; align-items: baseline; gap: .3em; padding: .2rem .5rem; white-space: nowrap; overflow: hidden;
     background: var(--color-brand); color: var(--color-on-brand); font-size: .75rem; line-height: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / .45); }
   .obi b { font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums; }
   .cover { position: relative; overflow: hidden; border-radius: 3px; background: var(--color-surface); }
