@@ -6,9 +6,8 @@
 
 services:
   mangarove:
-    # No ready made image yet, so this builds it. The first time takes a few minutes.
-    build: https://github.com/Gren-95/mangarove.git
-    image: mangarove:latest
+    # Or pin a version, such as :0.41 for its fixes only, or :0.41.0.
+    image: ghcr.io/gren-95/mangarove:latest
     container_name: mangarove
     restart: unless-stopped
     depends_on:
