@@ -195,6 +195,7 @@ const typed = (text, value = "", yes = tx("js-common-ok")) => askSite(text, { ye
 const notice = (text) => askSite(text, { no: null });
 
 document.getElementById("settings-form")?.addEventListener("change", ({ target }) => {
+  if (!target.name) return; // fields with their own handler, such as the accent's own colour
   saveSetting(target.name, target.value);
   if (target.name === "lang") return location.reload(); // the server sends pages in the language
   dispatchEvent(new CustomEvent("setting", { detail: target.name }));
@@ -250,6 +251,37 @@ for (const [key, name] of [["theme", "theme"], ["readerbg", "readerBg"]]) {
   const chosen = document.cookie.match(new RegExp(`mangarove_${key}=([a-z]+)`))?.[1];
   if (chosen && document.documentElement.dataset[name] !== chosen) document.documentElement.dataset[name] = chosen;
 }
+
+/* ---- the accent colour (src/accent.rs) ---- */
+/** The accent's stylesheet as the cookies say: at once on a change, and on a page kept offline. */
+function showAccent() {
+  const cookie = (name) => document.cookie.match(new RegExp(`mangarove_${name}=([a-z0-9]+)`))?.[1];
+  const chosen = cookie("accent") ?? "yellow";
+  const key = chosen === "own" ? cookie("accentown") : chosen === "yellow" ? null : chosen;
+  document.documentElement.dataset.accent = chosen;
+  let sheet = document.getElementById("accent-css");
+  if (!key) return sheet?.remove();
+  const version = document.querySelector('link[href*="/app.css?v="]')?.getAttribute("href").split("?v=")[1] ?? "";
+  const href = at(`/static/accent-${key}.css?v=${version}`);
+  if (sheet?.getAttribute("href") === href) return;
+  if (!sheet) {
+    sheet = Object.assign(document.createElement("link"), { id: "accent-css", rel: "stylesheet" });
+    document.head.append(sheet);
+  }
+  sheet.setAttribute("href", href);
+}
+showAccent();
+addEventListener("setting", ({ detail }) => {
+  if (detail !== "accent") return;
+  // Your own, before one was picked: the colour the field shows.
+  const own = document.getElementById("accent-own");
+  if (own && !/mangarove_accentown=/.test(document.cookie)) keep("accentown", own.value.slice(1).toLowerCase());
+  showAccent();
+});
+document.getElementById("accent-own")?.addEventListener("change", ({ target }) => {
+  keep("accentown", target.value.slice(1).toLowerCase());
+  showAccent();
+});
 
 /* ---- a shared screen: blurred covers, and private categories out of sight ---- */
 // Blur covers: off, on, or by the menu's switch ("manual"), which is only in the menu then.

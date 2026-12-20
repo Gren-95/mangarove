@@ -22,14 +22,24 @@ macro_rules! values {
     ($($value:literal),+ $(,)?) => { &[$(($value, ())),+] };
 }
 
+/// The reader's own accent colour, six hex digits, for the setting "accent" set to "own".
+pub const ACCENT_OWN_COOKIE: &str = "mangarove_accentown";
+
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 23] = [
+pub const ALL: [Setting; 24] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting { key: "lang", default: "auto", options: values!["auto", "en"], reader: false },
     Setting { key: "theme", default: "system", options: values!["system", "light", "dark", "black", "paper"], reader: false },
+    // The ready colours of `crate::accent::READY`, then the reader's own (`ACCENT_OWN_COOKIE`).
+    Setting {
+        key: "accent",
+        default: "yellow",
+        options: values!["yellow", "orange", "red", "pink", "purple", "blue", "teal", "green", "own"],
+        reader: false,
+    },
     Setting { key: "readerbg", default: "theme", options: values!["theme", "black", "grey", "white"], reader: true },
     Setting { key: "quality", default: "original", options: values!["original", "medium", "low", "grey"], reader: true },
     Setting { key: "mode", default: "strip", options: values!["strip", "single", "double"], reader: true },
@@ -159,6 +169,8 @@ pub struct Settings {
     pub open_ok: bool,
     /// With covers blurred by hand: whether the menu's switch is on now.
     pub blur_now: bool,
+    /// The reader's own accent colour, six lower-case hex digits.
+    pub accent_own: Option<String>,
 }
 
 /// The Set-Cookie value that remembers a library view. The search is left out: it is for once.
@@ -187,6 +199,7 @@ impl Default for Settings {
             direct: false,
             open_ok: false,
             blur_now: false,
+            accent_own: None,
         }
     }
 }
@@ -263,6 +276,9 @@ impl Settings {
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
                 "mangarove_open_ok" => settings.open_ok = value == "1",
                 BLUR_NOW_COOKIE => settings.blur_now = value == "on",
+                ACCENT_OWN_COOKIE => {
+                    settings.accent_own = crate::accent::Rgb::parse(value).map(|_| value.trim_start_matches('#').to_ascii_lowercase())
+                }
                 _ => {}
             }
             if name == LIBRARY_COOKIE {
@@ -299,6 +315,16 @@ impl Settings {
             "on" => true,
             "manual" => self.blur_now,
             _ => false,
+        }
+    }
+
+    /// The accent's stylesheet key (`crate::accent::stylesheet`): a ready colour or the reader's
+    /// own; none for yellow, or for their own before they have picked one.
+    pub fn accent(&self) -> Option<String> {
+        match self.get("accent") {
+            "yellow" => None,
+            "own" => self.accent_own.clone(),
+            ready => Some(ready.to_string()),
         }
     }
 

@@ -170,7 +170,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -188,6 +188,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 title { (title) }
                 link rel="preload" href="/static/m-plus-2.woff2" as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ "/static/app.css?v=" (*VERSION) };
+                // Any accent but yellow: its shades, after the styles they change (src/accent.rs).
+                @if let Some(accent) = settings.accent() { link id="accent-css" rel="stylesheet" href={ "/static/accent-" (accent) ".css?v=" (*VERSION) }; }
                 link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials";
                 link rel="icon" href={ "/static/icon.svg?v=" (*VERSION) };
                 link rel="apple-touch-icon" href={ "/static/icon-180.png?v=" (*VERSION) };
@@ -435,6 +437,7 @@ pub fn out_of_sight(frame: &Frame) -> Html {
 pub fn setting_icon(key: &str) -> Html {
     match key {
         "theme" => icon!("circle-half"),
+        "accent" => icon!("palette"),
         "readerbg" => icon!("palette"),
         "quality" => icon!("image"),
         "mode" => icon!("files"),
@@ -518,6 +521,21 @@ fn group_icon(key: &str) -> Html {
     }
 }
 
+/// The reader's own accent colour, shown while it is the one chosen. The note shows when the
+/// accent's stylesheet says the colour had to change (src/accent.rs).
+fn accent_own(chosen: &Settings) -> Html {
+    let colour = format!("#{}", chosen.accent_own.as_deref().unwrap_or("7db4f7"));
+    html! {
+        div id="accent-own-field" class="mt-2" {
+            label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                input id="accent-own" type="color" value=(colour) autocomplete="off" class="h-9 w-12 cursor-pointer rounded border border-line bg-canvas";
+                span { (tr!("settings-accent-own")) }
+            }
+            p id="accent-adjusted" class="mt-1 text-xs text-muted" { (tr!("settings-accent-adjusted")) }
+        }
+    }
+}
+
 /// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
 pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
@@ -529,9 +547,14 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                 div class="choices" {
                     @for (value, _) in setting.options {
                         label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
-                            data-summary=(summary_part(setting, value)); span { (setting.option_label(value)) } }
+                            data-summary=(summary_part(setting, value)); span {
+                                // The accent's colours, beside their names (web/tailwind.css, .swatch).
+                                @if setting.key == "accent" { i class="swatch" data-swatch=(value) aria-hidden="true" {} }
+                                (setting.option_label(value))
+                            } }
                     }
                 }
+                @if setting.key == "accent" { (accent_own(chosen)) }
             }
         }
     };

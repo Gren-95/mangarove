@@ -164,6 +164,7 @@ runs in background tasks started in `src/main.rs`.
 | `web/offline.js`, `web/sw.js` | Chapters on the device, reading without a connection, notifications |
 | `web/app.js` and the other scripts | What every page shares, and one script per page |
 | `web/tailwind.css` | The theme colours and the few styles Tailwind classes cannot express |
+| `src/accent.rs` | Accent colours other than yellow: shades per theme worked out for contrast, served as `/static/accent-<colour>.css` |
 | `assets/` | Icons ([Bootstrap Icons](https://icons.getbootstrap.com)), app icons and the font |
 | `assets/logo/` | The Mangarove icon: `mangarove.svg` is the source, and `make-icons.sh` draws every PNG from it (the app icons, `docs/logo`) in the test image |
 | `tests/` | Browser tests, the Suwayomi stand-in they use, and the screenshot script |
