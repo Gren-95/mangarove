@@ -1,5 +1,17 @@
 # Changes
 
+## 0.34.0
+
+- **Sturdier:** an unexpected error in one request no longer leaves a cache or queue failing every
+  request after it, and a server that cannot listen or start says why and stops, rather than
+  crashing. A duplicates link naming a title that is not among the ones compared shows the usual
+  page in place of an error. The code has no `unwrap` or `expect` outside tests any more, and
+  clippy keeps it that way.
+- **Easier to help with** (#5): a CI that checks the format, clippy, the tests and the image on
+  every push and pull request, Dependabot, forms for bugs and ideas, a pull request template,
+  `CONTRIBUTING.md`, a code of conduct, `.editorconfig`, and private vulnerability reporting. A tag
+  now makes a GitHub release from this changelog. The code is formatted with rustfmt.
+
 ## 0.33.1
 
 - The sidebar title shows the new icon in colour.

@@ -1,6 +1,6 @@
 [package]
 name = "mangarove"
-version = "0.33.1"
+version = "0.34.0"
 license = "GPL-3.0-only"
 description = "A fast web reader for a Suwayomi library"
 edition = "2021"
