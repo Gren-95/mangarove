@@ -1,5 +1,11 @@
 # Changes
 
+## 0.38.2
+
+- With only an identity provider set up, opening Mangarove goes straight to it, without a login
+  page in between. After signing out the login page stays and says so, rather than the provider
+  signing you straight back in.
+
 ## 0.38.1
 
 - Signed out with a page open, a piece a script asks for (the reader's next chapter, a tab, a
