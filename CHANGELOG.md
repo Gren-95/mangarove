@@ -1,5 +1,12 @@
 # Changes
 
+## 0.39.1
+
+- **Fixes the translations brought out:** an ntfy webhook's title in Russian, Chinese or with accents
+  now arrives whole; the hour table on Statistics shows "14:00" instead of "14"; reasons a title was
+  left out of a check are joined as the language does; and a move job's messages are in the
+  language of the reader who started it.
+
 ## 0.39.0
 
 - **Seven more languages** (#32), as machine translations: Spanish, Brazilian Portuguese, French,
