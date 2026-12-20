@@ -37,10 +37,10 @@ def test(browser):
     g = browser.page()
     g.context.set_extra_http_headers({"Accept-Language": "de-DE,de;q=0.9"})
     g.goto(APP + "/")
-    ok("an unfinished language is never picked from the browser", g.evaluate("document.documentElement.lang") == "en")
+    ok("a browser in German gets German", g.evaluate("document.documentElement.lang") == "de")
     g.goto(APP + "/settings")
     unfold(g)
-    ok("but it can be chosen, marked as unfinished", "(unfinished)" in g.inner_text("fieldset[data-setting=lang]"), g.inner_text("fieldset[data-setting=lang]"))
+    ok("and every language is offered without an unfinished mark", "(unfinished)" not in g.inner_text("fieldset[data-setting=lang]") and "Deutsch" in g.inner_text("fieldset[data-setting=lang]"))
 
 
 if __name__ == "__main__":
