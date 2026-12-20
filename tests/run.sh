@@ -14,6 +14,8 @@ if [ $# -gt 0 ]; then tests=("$@"); else tests=($(cd tests/browser && ls test_*.
 echo "building the app and the test image..."
 docker build -q -t mangarove:test . >/dev/null || exit 1
 docker build -q -t mangarove-tests -f tests/Dockerfile tests >/dev/null || exit 1
+# The built-in login, for test_login: a hash made by the app's own command.
+auth_hash=$(printf 'open sesame\n' | docker run --rm -i mangarove:test mangarove --hash-password) || exit 1
 out=$(mktemp -d)
 shots=""; [ -n "${SHOTS:-}" ] && { mkdir -p tests/shots; shots=/t/shots; }
 mkdir -p docs/screenshots
@@ -26,7 +28,7 @@ wait_for() { for _ in $(seq 100); do curl -sf -o /dev/null "$1" && return 0; sle
 # One set per browser, on its own ports, so both run at the same time without meeting.
 suite() {
   local browser=$1 n=$2
-  local mock=$((18295 + n)) app=$((18280 + n)) proxy=$((18290 + n))
+  local mock=$((18295 + n)) app=$((18280 + n)) proxy=$((18290 + n)) auth=$((18300 + n))
   docker run -d --label mangarove-tests --name "mt-mock-$browser" --network host -v "$root/tests":/t:ro \
     mangarove-tests python3 /t/mock_suwayomi.py $mock >/dev/null
   docker run -d --label mangarove-tests --name "mt-app-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 --tmpfs /downloads:size=16m \
@@ -35,10 +37,15 @@ suite() {
     -e KOMGA_URL=http://127.0.0.1:$mock/komga -e KOMGA_API_KEY=komga-key -e KAVITA_URL=http://127.0.0.1:$mock/kavita -e KAVITA_API_KEY=kavita-key \
     -e KAVITA_LIBRARIES=Manga -e SCAN_CHECK_EVERY=2 -e TRACK_RETRY_EVERY=2 -e DOWNLOADS_DIR=/downloads \
     -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e BASE_PATH="${BASE_PATH:-}" mangarove:test >/dev/null
+  # The same app with a login, for test_login.
+  docker run -d --label mangarove-tests --name "mt-auth-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
+    -e LISTEN=127.0.0.1:$auth -e SUWAYOMI_URL=http://127.0.0.1:$mock -e AUTH_USER=reader -e "AUTH_PASSWORD_HASH=$auth_hash" \
+    -e BASE_PATH="${BASE_PATH:-}" mangarove:test >/dev/null
   docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t -v "$root/docs/screenshots":/screenshots \
-    -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
+    -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e AUTH_APP=http://127.0.0.1:$auth -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
     mangarove-tests sleep infinity >/dev/null
   wait_for http://127.0.0.1:$mock/__log || return
+  wait_for http://127.0.0.1:$auth/healthz || return
   for test in "${tests[@]}"; do
     # Every file starts from the same data, with an app that remembers nothing.
     curl -sf -X POST -d '{}' http://127.0.0.1:$mock/__reset >/dev/null

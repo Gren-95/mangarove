@@ -36,6 +36,13 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                 input id="settings-search" type="search" placeholder=(tr!("settings-search")) aria-label=(tr!("settings-search")) autocomplete="off" class={ (FIELD) " w-full pl-10" };
             }
             p id="settings-none" hidden class=(EMPTY) { (tr!("settings-search-none")) }
+            // With the built-in login (src/auth.rs): who is signed in, and the way out.
+            @if let Some(auth) = crate::auth::get() {
+                form method="post" action="/logout" class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted" {
+                    span class="flex-1" { (tr!("settings-signed-in", user = auth.user())) }
+                    button class={ (BUTTON) " border border-line" } { (icon!("box-arrow-right")) (tr!("settings-sign-out")) }
+                }
+            }
             (device_settings(&frame, false))
             details id="menu" class="settings-section" {
                 (section_head(icon!("list"), &tr!("settings-section-menu")))

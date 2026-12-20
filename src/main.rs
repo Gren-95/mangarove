@@ -8,6 +8,7 @@ mod i18n;
 mod accent;
 mod anilist;
 mod app;
+mod auth;
 mod automation;
 mod base;
 mod batch;
@@ -97,6 +98,21 @@ async fn main() {
     if std::env::args().nth(1).as_deref() == Some("--health") {
         std::process::exit(health::check(&setting("LISTEN", "127.0.0.1:8080")).await);
     }
+    // `mangarove --hash-password`, the password on the first line of the input: a hash for AUTH_PASSWORD_HASH.
+    if std::env::args().nth(1).as_deref() == Some("--hash-password") {
+        let mut password = String::new();
+        let _ = std::io::stdin().read_line(&mut password);
+        let password = password.trim_end_matches(['\n', '\r']);
+        if password.is_empty() {
+            eprintln!("give the password on the first line of the input");
+            std::process::exit(2);
+        }
+        match auth::hash_password(password) {
+            Ok(hash) => println!("{hash}"),
+            Err(e) => fatal("cannot make a hash", e),
+        }
+        return;
+    }
     let _ = app::SUWAYOMI_ADDRESS.set(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"));
     match base::normalize(&setting("BASE_PATH", "")) {
         Some(path) => base::set(path),
@@ -107,6 +123,12 @@ async fn main() {
     }
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"), suwayomi_login());
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
+    match auth::start(&setting("AUTH_USER", ""), &setting("AUTH_PASSWORD_HASH", ""), &setting("PUBLIC_URL", ""), data.join("sessions.json"))
+    {
+        Ok(true) => println!("login: on, for {}", setting("AUTH_USER", "")),
+        Ok(false) => {}
+        Err(cause) => fatal("the login is set up wrong", cause),
+    }
     let app = Arc::new(App {
         pages: images::Pages::new(api.clone()),
         library: Cached::new(),
@@ -244,6 +266,9 @@ async fn main() {
         .merge(pages::duplicates::routes())
         .merge(pages::push::routes())
         .merge(pages::maintenance::routes())
+        .merge(pages::login::routes())
+        // Every route but a few needs a session when the built-in login is set up (src/auth.rs).
+        .layer(axum::middleware::from_fn(auth::guard))
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         // Other sites may not load pictures and pages from here, nor keep a hold on its windows.
@@ -269,6 +294,9 @@ async fn main() {
     };
     let listen = setting("LISTEN", "127.0.0.1:8080");
     app::LISTENS_OPENLY.store(app::is_open_address(&listen), std::sync::atomic::Ordering::Relaxed);
+    if app::is_open_address(&listen) && auth::get().is_none() {
+        eprintln!("no login: anyone who can reach {listen} can read and change the library; set AUTH_USER and AUTH_PASSWORD_HASH, or put a proxy that asks for a login in front");
+    }
     if let Some(path) = listen.strip_prefix("unix:") {
         let _ = std::fs::remove_file(path);
         let socket = tokio::net::UnixListener::bind(path).unwrap_or_else(|e| fatal(&format!("cannot listen on {listen}"), e));

@@ -1,9 +1,10 @@
 # Install
 
 > [!WARNING]
-> **Mangarove has no login.** Anyone who can reach it can read and change your library. Before
-> you open it to anyone, put it behind a reverse proxy that asks for a login, as
-> [Reverse proxy](reverse-proxy.md) shows. Until then, publish it on `127.0.0.1` only, as below.
+> **Without a login, anyone who can reach Mangarove can read and change your library.** Before
+> you open it to anyone, give it one: its own ([Configuration](configuration.md#login)) or a
+> reverse proxy that asks for one, as [Reverse proxy](reverse-proxy.md) shows. Until then,
+> publish it on `127.0.0.1` only, as below.
 
 Mangarove needs a running [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server). It only talks
 to Suwayomi's API, so you can keep using any other Suwayomi client next to it.

@@ -126,7 +126,7 @@ common-out-of-sight-text = See on privaatses kategoorias. Selle avamiseks näita
 ## The warning when Mangarove is open to anyone. $first is the first sentence, in bold.
 
 common-open-warning-first = Igaüks, kes selle aadressini jõuab, saab Mangarove'i kasutada.
-common-open-warning = { $first } Sellel pole oma sisselogimist: pane selle ette proksi, mis sisselogimist küsib. Kuidas, seda kirjeldab Mangarove'i repositooriumis fail docs/reverse-proxy.md.
+common-open-warning = { $first } Määra oma sisselogimiseks AUTH_USER ja AUTH_PASSWORD_HASH või pane selle ette proksi, mis sisselogimist küsib. Kuidas, seda kirjeldab Mangarove'i repositooriumis fail docs/reverse-proxy.md.
 common-open-warning-ok = Tean
 
 ## Filter menus. $menu is the name of the menu.
@@ -228,3 +228,19 @@ js-common-recent-remove = Eemalda hiljutistest otsingutest: { $search }
 
 # Under the app's name when installing it.
 common-manifest-description = Sinu mangakogu
+
+## The built-in login (when AUTH_USER and AUTH_PASSWORD_HASH are set).
+common-login-title = Logi sisse
+common-login-user = Nimi
+common-login-password = Parool
+common-login-button = Logi sisse
+common-login-wrong = Nimi ja parool ei klapi.
+common-login-resting = { $minutes ->
+    [one] Liiga palju katseid. Proovi uuesti { $minutes } minuti pärast.
+   *[other] Liiga palju katseid. Proovi uuesti { $minutes } minuti pärast.
+}
+# The form was sent from another site.
+common-login-elsewhere = Logi sisse Mangarove'i enda lehel.
+common-login-failed = Sisselogimine ei õnnestunud: server ei saanud seanssi salvestada. Vaata selle logi.
+# Answer to a script that is not signed in; rarely seen.
+common-login-needed = Logi esmalt sisse.

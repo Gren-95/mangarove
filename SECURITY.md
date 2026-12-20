@@ -9,8 +9,8 @@ you prefer not to be.
 
 ## Scope
 
-Mangarove is a reader for one person. It has no login of its own and is meant to run behind a
-reverse proxy that signs people in. In scope:
+Mangarove is a reader for one person. It signs that person in with its own login (one name and
+password, `AUTH_USER` and `AUTH_PASSWORD_HASH`) or runs behind a reverse proxy that does. In scope:
 
 - Anything another web site can make a signed-in browser do: cross-site requests, script
   injection, clickjacking.
@@ -25,7 +25,9 @@ reverse proxy that signs people in. In scope:
 
 Out of scope:
 
-- Running Mangarove where it can be reached without a login proxy. The page warns about this.
+- The built-in login: getting past it, guessing faster than its limit allows, or a session that
+  outlives signing out.
+- Running Mangarove where it can be reached with neither login. The page warns about this.
 - What Suwayomi itself shows or allows.
 - Private categories as protection against someone who can use Suwayomi or the server. They keep
   titles out of sight, nothing more.

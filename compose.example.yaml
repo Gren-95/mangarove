@@ -1,6 +1,7 @@
 # Suwayomi and Mangarove together. Copy this file to compose.yaml, then: docker compose up -d
 #
-# Mangarove has no login. It is only published on this machine (127.0.0.1), so put a reverse
+# Without a login anyone could use Mangarove. It is only published on this machine (127.0.0.1): set
+# AUTH_USER and AUTH_PASSWORD_HASH below (docs/configuration.md#login), or put a reverse
 # proxy that asks for a login in front of it before opening it to anyone else.
 
 services:
@@ -21,7 +22,11 @@ services:
       # Address of your site, for the link in Telegram messages.
       # PUBLIC_URL: https://manga.example.com
       DOWNLOADS_DIR: /suwayomi/downloads
-    # For messages about new chapters, put these two lines in mangarove.env:
+    # Mangarove's own login: put these two lines in mangarove.env, the hash from
+    #   docker compose run --rm --no-deps -i mangarove mangarove --hash-password
+    #   AUTH_USER=reader
+    #   AUTH_PASSWORD_HASH='$argon2id$...'
+    # For messages about new chapters, these two go there too:
     #   TELEGRAM_BOT_TOKEN=...
     #   TELEGRAM_CHAT_ID=...
     # env_file: mangarove.env

@@ -41,9 +41,10 @@ Formerly called Yomu. Updating from it? See [CHANGELOG.md](CHANGELOG.md).
 ## Quick start
 
 > [!CAUTION]
-> **Mangarove has no login.** Anyone who can reach it can read and change your library. Keep it on
-> `127.0.0.1` until a reverse proxy that asks for a login is in front of it:
-> [Reverse proxy](docs/reverse-proxy.md) shows how with Caddy, nginx or Traefik, and Authelia or
+> **Without a login, anyone who can reach Mangarove can read and change your library.** Keep it on
+> `127.0.0.1` until it has one: either its own, with `AUTH_USER` and `AUTH_PASSWORD_HASH`
+> ([Configuration](docs/configuration.md#login)), or a reverse proxy that asks for one, as
+> [Reverse proxy](docs/reverse-proxy.md) shows with Caddy, nginx or Traefik, and Authelia or
 > Authentik.
 
 [`compose.example.yaml`](compose.example.yaml) starts Suwayomi and Mangarove together:
