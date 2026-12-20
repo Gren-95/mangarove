@@ -9,7 +9,7 @@
 [![Latest release](https://img.shields.io/github/v/release/Gren-95/mangarove)](https://github.com/Gren-95/mangarove/releases)
 [![License: GPL-3.0](https://img.shields.io/github/license/Gren-95/mangarove)](LICENSE)
 
-A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library.
+A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library. [See the website](https://gren-95.github.io/mangarove-site/).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.webp">
