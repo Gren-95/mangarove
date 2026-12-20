@@ -56,6 +56,11 @@ impl Card {
         note_in(&self.meta)
     }
 
+    /// A favourite, with favourites switched on.
+    pub fn is_favourite(&self) -> bool {
+        crate::favourites::shows(&self.meta)
+    }
+
     pub fn source_name(&self) -> &str {
         self.source.as_ref().map_or("", |source| &source.display_name)
     }

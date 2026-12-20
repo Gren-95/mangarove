@@ -68,6 +68,17 @@ pub async fn set_notes(State(app): Shared, settings: Settings, headers: HeaderMa
     outcome(result)
 }
 
+/// Marks a title as a favourite, or takes the mark away (`favourites`).
+pub async fn set_favourite(app: &App, id: i64, on: bool) -> Result<(), String> {
+    let result = if on {
+        app.api.set_manga_meta(id, crate::favourites::META, "1").await
+    } else {
+        app.api.delete_manga_meta(id, crate::favourites::META).await
+    };
+    app.library.forget();
+    result
+}
+
 /// Keeps a note of one's own on a title, or removes it when empty.
 pub async fn set_note(State(app): Shared, headers: HeaderMap, Json(body): Json<Note>) -> Response {
     let note = body.note.trim();
@@ -797,6 +808,8 @@ pub enum MangaAction {
     Add,
     Remove,
     Refresh,
+    Favourite,
+    Unfavourite,
 }
 
 #[derive(Deserialize)]
@@ -813,6 +826,8 @@ pub async fn change_manga(State(app): Shared, headers: HeaderMap, Json(body): Js
         MangaAction::Add => app.api.set_in_library(body.id, true).await,
         MangaAction::Remove => app.api.set_in_library(body.id, false).await,
         MangaAction::Refresh => app.api.refresh(body.id).await,
+        MangaAction::Favourite => set_favourite(&app, body.id, true).await,
+        MangaAction::Unfavourite => set_favourite(&app, body.id, false).await,
     };
     app.forget();
     app.updates.forget();
@@ -958,6 +973,13 @@ pub fn title_page(
                                     }
                                 }
                                 button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
+                            }
+                            @if manga.in_library && crate::favourites::is_on() {
+                                @let is_favourite = crate::favourites::is_marked(&manga.meta);
+                                button id="favourite" class={ (BUTTON) @if is_favourite { " text-highlight" } } data-manga-do=(if is_favourite { "unfavourite" } else { "favourite" })
+                                    aria-pressed=(is_favourite) title=(tr!("title-favourite-hint")) {
+                                    (act(if is_favourite { icon!("star-fill") } else { icon!("star") }, &tr!("title-favourite")))
+                                }
                             }
                             @if manga.source.is_some() {
                                 button class=(BUTTON) data-manga-do="refresh" title=(tr!("title-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("title-refresh"))) }

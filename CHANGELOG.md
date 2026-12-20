@@ -1,5 +1,18 @@
 # Changes
 
+## 0.42.0
+
+- **Favourites.** A star on a title's page, or Select in the library for several, marks the titles
+  you like most. They come first in every category of the library, under their own heading and
+  with a star on the cover, and a filter shows only them. **Favourites** in the menu gathers them
+  from every category, by category or all together, with new chapters first. Automation can keep
+  more chapters downloaded for them and tell only about their new chapters. Titles stay in their
+  categories: the mark is kept in Suwayomi's metadata for the title, which Suwayomi and its other
+  apps do not show. Off until chosen.
+- **A setup walkthrough** on the first start: the device's language and theme, favourites, and
+  details from AniList and MangaUpdates, a step at a time. An existing install sees it once, after
+  updating. Settings > Saved data goes through it again.
+
 ## 0.41.0
 
 - **A ready image** (#6): every release is published as `ghcr.io/gren-95/mangarove`, for amd64 and

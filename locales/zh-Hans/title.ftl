@@ -339,3 +339,8 @@ js-title-unlink = 取消关联
 js-title-remove-there-question = 同时从你在 { $name } 上的列表中移除？
 js-title-remove-there = 也从那里移除
 js-title-keep-there = 保留在那里
+
+## Favourites
+
+title-favourite = 最爱
+title-favourite-hint = 将这部作品设为最爱或取消。它仍留在原来的分类中。

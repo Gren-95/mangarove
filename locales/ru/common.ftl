@@ -126,6 +126,7 @@ place-downloads = Загрузки
 place-device = На этом устройстве
 place-calendar = Календарь
 place-stats = Статистика
+place-favourites = Избранное
 
 ## Private categories and blurred covers, switched in the menu
 

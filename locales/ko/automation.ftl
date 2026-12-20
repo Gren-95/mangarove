@@ -221,3 +221,14 @@ js-automation-webhook-sent = 보냈어요. 수신자가 응답했어요.
 js-automation-webhook-failed = 도착하지 않았어요: { $why }
 js-automation-telegram-stop = Telegram으로 메시지 보내기를 멈출까요? 봇 자체는 그대로 남아요.
 js-automation-telegram-stop-yes = 멈추기
+
+## Favourites
+
+automation-favourites-heading = 즐겨찾기
+automation-favourites = 즐겨찾기
+automation-favourites-help = 가장 좋아하는 작품에 별표를 달아요. 서재에 전용 줄과 필터가 생기고, 전용 페이지도 생겨요. 작품은 원래 카테고리에 그대로 있어요.
+automation-favourite-ahead = 즐겨찾기 작품에서 미리 다운로드할 챕터 수
+automation-favourite-ahead-same = 다른 작품과 같게
+automation-favourite-ahead-help = 즐겨찾기에는 위의 숫자 대신 이 값을 써요. 가장 자주 보는 작품을 언제든 바로 읽을 수 있어요.
+automation-favourites-only = 즐겨찾기만
+automation-favourites-only-help = 메시지와 알림은 선택한 카테고리에 있는 즐겨찾기 작품의 새 챕터만 알려요.

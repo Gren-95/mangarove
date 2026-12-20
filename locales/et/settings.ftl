@@ -269,6 +269,9 @@ settings-data-import = Impordi
 settings-data-backups = Varukoopiad
 settings-data-backups-note = Mangarove hoiab oma andmeid oma andmekaustas: automaatika, millised allalaadimised ta ise tegi, ülekantavad teosed, voo võti ja väikesed kaaned. Varundamiseks kopeeri see kaust. Lugemise edenemist, kategooriaid, märkmeid ja kogu ennast hoiab Suwayomi, seega varunda ka Suwayomi.
 settings-data-maintenance = Varunda Suwayomi ja muu hooldus
+settings-setup-again = Algseadistus
+settings-setup-again-note = Esimese käivituse küsimused: keel, teema, lemmikud ja andmed teistelt saitidelt.
+settings-setup-again-button = Tee uuesti läbi
 
 ## About
 

@@ -119,6 +119,7 @@ place-downloads = Unduhan
 place-device = Di perangkat ini
 place-calendar = Kalender
 place-stats = Statistik
+place-favourites = Favorit
 
 ## Private categories and blurred covers, switched in the menu
 

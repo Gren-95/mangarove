@@ -18,6 +18,10 @@ if (filter) {
       if (!card.hidden) shown++;
     }
     document.getElementById("none").hidden = shown > 0;
+    // A heading over favourites or the other titles goes with the last of its titles.
+    for (const head of document.querySelectorAll("[data-head]")) {
+      head.hidden = !cards.some((card) => !card.hidden && card.dataset.group === head.dataset.head);
+    }
   };
   // Keep the search in the address, and in the category and sort links.
   const remember = () => {
@@ -191,6 +195,9 @@ if (bar) {
     }
     if (what === "delete_downloads") {
       return sure(tx("js-library-delete-question", { count: list.length }), tx("js-library-delete")).then((yes) => yes && busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); }));
+    }
+    if (what === "favourite" || what === "unfavourite") {
+      return busy(async () => { if (!failures(await change({ action: what, ids: list }), "changed")) location.reload(); });
     }
     if (what === "refresh") return busy(() => refresh(list));
     if (what === "move") return location.assign(at(`/move?titles=${list.join(",")}`));

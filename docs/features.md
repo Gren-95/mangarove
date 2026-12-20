@@ -12,6 +12,7 @@ several people, run one Suwayomi and one Mangarove for each.
 even on a slow phone. A [speed budget](development.md#the-speed-budget) in the tests keeps it so.
 
 - [Library](#library)
+- [Favourites](#favourites)
 - [A title's page](#a-titles-page)
 - [Reader](#reader)
 - [Browse and search](#browse-and-search)
@@ -39,6 +40,20 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
 - **Select** several titles to change them at once: categories, mark read or unread, download,
   refresh, move to another source, compare, or remove from the library.
 - A hint shows when titles are probably [in the library twice](#duplicates).
+
+## Favourites
+
+Off until chosen, in the setup walkthrough or in **Settings > Automation > Favourites**. A star on a
+title's page (or **Select** in the library, for several) marks it as a favourite. The title stays in
+its categories; the mark is kept among the title's metadata in Suwayomi, so every device shares it,
+but Suwayomi and its other apps do not show it.
+
+- **In the library**, favourites come first, under their own heading in every category, with a star
+  on the cover; the **Favourites** filter shows only them.
+- **Favourites** in the menu gathers them from every category: by category or all together, those
+  with new chapters first, the newest first among them.
+- **Automation** can keep more chapters downloaded ahead for favourites, and tell only about their
+  new chapters ([Automation](automation.md)).
 
 ## A title's page
 
@@ -225,6 +240,10 @@ leads to [Maintenance](#maintenance).
 **First start.** Hints show when Suwayomi cannot be reached (with the address asked), when there are
 no sources or no titles yet, the first time the reader opens, and a warning when Mangarove can tell
 that no login is in front of it.
+
+**Setup walkthrough.** The first time Mangarove opens, a few steps cover the language and theme of
+the device, favourites, and details from AniList and MangaUpdates. Each has a choice made already,
+and it cannot be put away half done. **Settings > Saved data** goes through it again.
 
 ## Trackers
 

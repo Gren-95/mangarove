@@ -79,7 +79,24 @@ pub struct Config {
     /// empty is English. They go out without a device to take it from.
     #[serde(default)]
     pub language: String,
+    /// Favourites are offered (`favourites`): a star on titles, a row and a filter in the library,
+    /// their own page.
+    #[serde(default)]
+    pub favourites: bool,
+    /// Unread chapters to keep downloaded for favourites; 0 is as many as for the others.
+    #[serde(default)]
+    pub favourite_ahead: usize,
+    /// Messages tell only about favourites, among the chosen categories.
+    #[serde(default)]
+    pub favourites_only: bool,
+    /// The version of the setup walkthrough last gone through; below `SETUP` it shows.
+    #[serde(default)]
+    pub setup: u32,
 }
+
+/// The version of the setup walkthrough. Raised when it asks something new, so an install that went
+/// through an older one sees it once more.
+pub const SETUP: u32 = 1;
 
 fn new_most() -> usize {
     10
@@ -111,6 +128,10 @@ impl Default for Config {
             read_sync: false,
             notes: crate::notes::Rule::Off,
             language: String::new(),
+            favourites: false,
+            favourite_ahead: 0,
+            favourites_only: false,
+            setup: 0,
         }
     }
 }
@@ -128,11 +149,28 @@ impl Config {
 
     pub fn is_valid(&self) -> bool {
         AHEAD_CHOICES.contains(&self.ahead)
+            && AHEAD_CHOICES.contains(&self.favourite_ahead)
             && NEW_MOST_CHOICES.contains(&self.download_new_most)
             && space::LIMIT_CHOICES.contains(&self.limit)
             && crate::status::EVERY_CHOICES.contains(&self.source_checks)
             && [&self.quiet_from, &self.quiet_to].iter().all(|time| time.is_empty() || minutes(time).is_some())
             && (self.language.is_empty() || crate::i18n::LANGUAGES.iter().any(|l| l.code == self.language))
+    }
+
+    /// Unread chapters to keep downloaded after the one being read, for a title with this metadata.
+    fn ahead_for(&self, meta: &[crate::suwayomi::Meta]) -> usize {
+        if self.favourites && self.favourite_ahead > 0 && crate::favourites::is_marked(meta) {
+            self.favourite_ahead
+        } else {
+            self.ahead
+        }
+    }
+
+    /// Whether messages tell about new chapters of this title: in the chosen categories, and a
+    /// favourite when only those are told about.
+    fn tells_about(&self, manga: i64, cards: &[Card]) -> bool {
+        in_categories(manga, cards, &self.categories)
+            && (!(self.favourites && self.favourites_only) || cards.iter().any(|c| c.id == manga && crate::favourites::is_marked(&c.meta)))
     }
 
     /// True while messages should wait.
@@ -208,6 +246,8 @@ impl Automation {
             saved.told = now();
         }
         crate::notes::set_rule(saved.config.notes);
+        crate::favourites::set_on(saved.config.favourites);
+        crate::pages::setup::set_state(&saved.config);
         Self { file, saved: Mutex::new(saved), telegram, public_url, downloads_dir }
     }
 
@@ -235,6 +275,8 @@ impl Automation {
             saved.told = now(); // only what arrives from here on
         }
         crate::notes::set_rule(config.notes);
+        crate::favourites::set_on(config.favourites);
+        crate::pages::setup::set_state(&config);
         saved.config = config;
         self.write(&saved)
     }
@@ -246,15 +288,17 @@ impl Automation {
     /// Called while a chapter is being read.
     pub async fn reading(&self, app: &App, chapter: i64, is_finished: bool) -> Res<()> {
         let mut saved = self.saved.lock().await;
-        let (ahead, clean) = (saved.config.ahead, saved.config.clean && is_finished);
+        let clean = saved.config.clean && is_finished;
+        let most_ahead = saved.config.ahead.max(if saved.config.favourites { saved.config.favourite_ahead } else { 0 });
         let tells_finished = is_finished && app.webhooks.wants("title_finished");
-        if ahead == 0 && !clean && !tells_finished {
+        if most_ahead == 0 && !clean && !tells_finished {
             return Ok(());
         }
         let manga = app.api.manga(app.api.manga_id_of(chapter).await?).await?;
         if !manga.in_library {
             return Ok(());
         }
+        let ahead = saved.config.ahead_for(&manga.meta);
         let is_complete = matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED");
         if tells_finished && is_complete && Groups::for_title(&manga).unread(&manga.chapters.nodes) == 0 {
             let title = crate::webhooks::Title { id: manga.id, title: manga.title.clone(), chapters: vec![] };
@@ -328,7 +372,7 @@ impl Automation {
         if has_news {
             // Webhooks choose their own categories, so they get everything; Telegram only its own.
             let all = crate::groups::once(wanted(&updates, &cards, &[], saved.told), &cards);
-            let chosen: Vec<Update> = all.iter().filter(|u| in_categories(u.manga.id, &cards, &saved.config.categories)).cloned().collect();
+            let chosen: Vec<Update> = all.iter().filter(|u| saved.config.tells_about(u.manga.id, &cards)).cloned().collect();
             if fetches {
                 self.fetch_new(app, &mut saved, &chosen).await?;
             }
@@ -364,8 +408,7 @@ impl Automation {
                 } else {
                     app.privacy(&crate::settings::Settings::default()).await.titles
                 };
-                let ours: Vec<Vec<Update>> =
-                    ready.iter().filter(|t| in_categories(t[0].manga.id, &cards, &saved.config.categories)).cloned().collect();
+                let ours: Vec<Vec<Update>> = ready.iter().filter(|t| saved.config.tells_about(t[0].manga.id, &cards)).cloned().collect();
                 if !ours.is_empty() && push {
                     // A device that does not answer must not hold up Telegram, nor send it twice.
                     if let Err(cause) = app.push.send(crate::push::note(&ours, &unnamed), None, now()).await {
@@ -824,6 +867,24 @@ mod tests {
         assert_eq!(names(&[5], 20), ["Ch. 3"]);
         assert_eq!(names(&[], 20), ["Ch. 3", "Ch. 9"]);
         assert!(names(&[5], 30).is_empty());
+    }
+
+    #[test]
+    fn favourites_get_their_own_chapters_ahead_and_may_be_the_only_ones_told_about() {
+        let favourite = vec![crate::suwayomi::Meta { key: crate::favourites::META.into(), value: "1".into() }];
+        let mut config = Config { ahead: 2, favourite_ahead: 5, ..Config::default() };
+        assert_eq!(config.ahead_for(&favourite), 2, "favourites off");
+        config.favourites = true;
+        assert_eq!((config.ahead_for(&favourite), config.ahead_for(&[])), (5, 2));
+        config.favourite_ahead = 0;
+        assert_eq!(config.ahead_for(&favourite), 2, "0 is as many as for the others");
+        let mut cards = [card(1, 5), card(2, 6)];
+        cards[1].meta = favourite;
+        assert!(config.tells_about(1, &cards) && config.tells_about(2, &cards));
+        config.favourites_only = true;
+        assert!(!config.tells_about(1, &cards) && config.tells_about(2, &cards));
+        config.categories = vec![5];
+        assert!(!config.tells_about(2, &cards), "still only the chosen categories");
     }
 
     #[test]

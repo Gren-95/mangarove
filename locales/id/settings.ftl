@@ -268,6 +268,9 @@ settings-data-import = Impor
 settings-data-backups = Cadangan
 settings-data-backups-note = Mangarove menyimpan datanya sendiri di folder datanya: otomatisasi, unduhan mana yang dibuatnya sendiri, judul yang sedang dipindahkan, kunci feed, dan sampul kecil. Salin folder itu untuk mencadangkannya. Progres baca, kategori, catatan, dan pustaka itu sendiri disimpan oleh Suwayomi, jadi cadangkan Suwayomi juga.
 settings-data-maintenance = Cadangkan Suwayomi, dan pemeliharaan lainnya
+settings-setup-again = Panduan penyiapan
+settings-setup-again-note = Pertanyaan saat pertama kali mulai: bahasa, tema, favorit, dan detail dari situs lain.
+settings-setup-again-button = Ulangi dari awal
 
 ## About
 

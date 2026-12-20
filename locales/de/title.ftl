@@ -351,3 +351,8 @@ js-title-unlink = Trennen
 js-title-remove-there-question = Auch aus deiner Liste auf { $name } entfernen?
 js-title-remove-there = Dort auch entfernen
 js-title-keep-there = Dort behalten
+
+## Favourites
+
+title-favourite = Favorit
+title-favourite-hint = Diesen Titel als Favorit markieren oder die Markierung entfernen. Er bleibt in seinen Kategorien.

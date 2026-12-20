@@ -70,6 +70,9 @@ document.getElementById("export")?.addEventListener("click", (e) => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
+document.getElementById("setup-again")?.addEventListener("click", async () => {
+  try { await send(at("/api/setup/again"), {}); location.reload(); } catch { notice(tx("js-common-failed")); }
+});
 document.getElementById("import")?.addEventListener("change", async (e) => {
   const chosen = e.target.files[0];
   e.target.value = "";

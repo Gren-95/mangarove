@@ -339,3 +339,8 @@ js-title-unlink = 연결 해제
 js-title-remove-there-question = { $name }의 목록에서도 삭제할까요?
 js-title-remove-there = 그곳에서도 삭제
 js-title-keep-there = 그곳에는 남기기
+
+## Favourites
+
+title-favourite = 즐겨찾기
+title-favourite-hint = 이 작품을 즐겨찾기에 추가하거나 빼요. 카테고리는 그대로예요.

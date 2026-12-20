@@ -232,3 +232,14 @@ js-automation-webhook-sent = Отправлено. Получатель отве
 js-automation-webhook-failed = Не дошло: { $why }
 js-automation-telegram-stop = Перестать отправлять сообщения в Telegram? Сам бот останется как есть.
 js-automation-telegram-stop-yes = Остановить
+
+## Favourites
+
+automation-favourites-heading = Избранное
+automation-favourites = Избранное
+automation-favourites-help = Звёздочка для самых любимых тайтлов, отдельный ряд и фильтр для них в библиотеке и своя страница. Тайтлы остаются в своих категориях.
+automation-favourite-ahead = Сколько глав держать скачанными для избранного
+automation-favourite-ahead-same = Как для остальных
+automation-favourite-ahead-help = Для избранного вместо числа выше, чтобы тайтлы, за которыми вы следите больше всего, всегда были готовы.
+automation-favourites-only = Только об избранном
+automation-favourites-only-help = Сообщения и уведомления приходят только о новых главах избранных тайтлов в выбранных категориях.

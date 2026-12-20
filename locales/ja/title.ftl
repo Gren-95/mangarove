@@ -339,3 +339,8 @@ js-title-unlink = リンク解除
 js-title-remove-there-question = { $name }のリストからも削除しますか？
 js-title-remove-there = そちらからも削除
 js-title-keep-there = そちらには残す
+
+## Favourites
+
+title-favourite = お気に入り
+title-favourite-hint = この作品をお気に入りにする、または外します。カテゴリはそのままです。

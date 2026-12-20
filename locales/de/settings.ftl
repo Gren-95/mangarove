@@ -269,6 +269,9 @@ settings-data-import = Importieren
 settings-data-backups = Backups
 settings-data-backups-note = Mangarove speichert seine eigenen Daten in seinem Datenordner: Automatisierung, welche Downloads es selbst gemacht hat, Titel im Umzug, den Feed-Schlüssel und kleine Cover. Kopiere diesen Ordner, um ihn zu sichern. Lesefortschritt, Kategorien, Notizen und die Bibliothek selbst speichert Suwayomi, also sichere auch Suwayomi.
 settings-data-maintenance = Suwayomi sichern und weitere Wartung
+settings-setup-again = Ersteinrichtung
+settings-setup-again-note = Die Fragen beim ersten Start: Sprache, Design, Favoriten und Details von anderen Websites.
+settings-setup-again-button = Noch einmal durchgehen
 
 ## About
 

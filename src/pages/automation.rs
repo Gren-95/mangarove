@@ -107,11 +107,14 @@ pub async fn automation_page() -> Redirect {
     Redirect::permanent("/settings#automation")
 }
 
-pub async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(config): Json<automation::Config>) -> Response {
+pub async fn configure_automation(State(app): Shared, headers: HeaderMap, Json(mut config): Json<automation::Config>) -> Response {
     if !is_own_request(&headers) || !config.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let notes_change = config.notes != app.automation.config().await.notes;
+    let before = app.automation.config().await;
+    // Only the setup walkthrough says it was gone through.
+    config.setup = before.setup;
+    let notes_change = config.notes != before.notes;
     let result = app.automation.configure(config).await;
     if notes_change {
         app.forget(); // unread counts follow the rule for notes between chapters
@@ -233,7 +236,14 @@ pub fn automation_settings(
             (section_head(icon!("lightning-charge"), &tr!("automation-title")))
             p class="text-sm text-muted" { (tr!("automation-intro")) }
             form id="automation-form" {
-                h2 class="mt-8 border-b border-line pb-2 font-bold" { (tr!("automation-downloads")) }
+                h2 class="mt-8 border-b border-line pb-2 font-bold" { (tr!("automation-favourites-heading")) }
+                fieldset class="mt-4" {
+                    legend class=(heading) { (icon!("star")) (tr!("automation-favourites")) }
+                    div class="choices" { (choice("favourites", "", &tr!("automation-off"), !config.favourites)) (choice("favourites", "1", &tr!("automation-on"), config.favourites)) }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-favourites-help")) }
+                    p class="mt-1 flex gap-2 text-sm text-highlight" { span class="mt-0.5 shrink-0" { (icon!("info-circle")) } span { (tr!("favourites-suwayomi-note")) } }
+                }
+                h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-downloads")) }
                 fieldset class="mt-4" {
                     legend class=(heading) { (icon!("cloud-download")) (tr!("automation-ahead")) }
                     div class="choices" {
@@ -242,6 +252,16 @@ pub fn automation_settings(
                         }
                     }
                     p class="mt-2 text-sm text-muted" { (tr!("automation-ahead-help")) }
+                }
+                // Only with favourites on; web/automation.js shows them as soon as they are.
+                fieldset class="mt-6" data-favourites hidden[!config.favourites] {
+                    legend class=(heading) { (icon!("star")) (tr!("automation-favourite-ahead")) }
+                    div class="choices" {
+                        @for count in AHEAD_CHOICES {
+                            (choice("favourite_ahead", &count.to_string(), &if count == 0 { tr!("automation-favourite-ahead-same") } else { count.to_string() }, config.favourite_ahead == count))
+                        }
+                    }
+                    p class="mt-2 text-sm text-muted" { (tr!("automation-favourite-ahead-help")) }
                 }
                 fieldset class="mt-6" {
                     legend class=(heading) { (icon!("trash3")) (tr!("automation-clean")) }
@@ -330,6 +350,11 @@ pub fn automation_settings(
                             }
                         }
                         p class="text-sm text-muted" { (tr!("automation-categories-help")) }
+                    }
+                    fieldset class="mt-6" data-favourites hidden[!config.favourites] {
+                        legend class=(heading) { (icon!("star")) (tr!("automation-favourites-only")) }
+                        div class="choices" { (choice("favourites_only", "", &tr!("automation-off"), !config.favourites_only)) (choice("favourites_only", "1", &tr!("automation-on"), config.favourites_only)) }
+                        p class="mt-2 text-sm text-muted" { (tr!("automation-favourites-only-help")) }
                     }
                     fieldset class="mt-6" {
                         legend class=(heading) { (icon!("moon")) (tr!("automation-quiet")) }

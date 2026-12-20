@@ -351,3 +351,8 @@ js-title-unlink = Eemalda seos
 js-title-remove-there-question = Kas eemaldada see ka sinu nimekirjast saidil { $name }?
 js-title-remove-there = Eemalda ka seal
 js-title-keep-there = Hoia seal alles
+
+## Favourites
+
+title-favourite = Lemmik
+title-favourite-hint = Märgi see teos lemmikuks või eemalda märge. See jääb oma kategooriatesse.

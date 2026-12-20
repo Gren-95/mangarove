@@ -20,6 +20,7 @@ mod decode;
 mod duplicates;
 mod extensions;
 mod failure;
+mod favourites;
 mod feeds;
 mod filters;
 mod groups;
@@ -256,6 +257,7 @@ async fn main() {
     let header = |name, value| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
     let router = Router::new()
         .merge(pages::library::routes())
+        .merge(pages::favourites::routes())
         .merge(pages::title::routes())
         .merge(pages::tracking::routes())
         .merge(pages::reader::routes())
@@ -269,6 +271,7 @@ async fn main() {
         .merge(pages::downloads::routes())
         .merge(pages::system::routes())
         .merge(pages::settings::routes())
+        .merge(pages::setup::routes())
         .merge(pages::feeds::routes())
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())

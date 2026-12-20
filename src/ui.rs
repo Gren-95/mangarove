@@ -68,7 +68,7 @@ pub const ICON_MASKABLE: &[u8] = include_bytes!("../assets/icon-maskable-512.png
 
 /// Every script, by the name it is served under. Each page loads nav.js and offline.js, the
 /// reader reader.js, and the other pages app.js and their own.
-pub const SCRIPTS: [(&str, &str); 17] = [
+pub const SCRIPTS: [(&str, &str); 18] = [
     ("app.js", include_str!("../web/app.js")),
     ("nav.js", include_str!("../web/nav.js")),
     ("offline.js", include_str!("../web/offline.js")),
@@ -86,6 +86,7 @@ pub const SCRIPTS: [(&str, &str); 17] = [
     ("settings.js", include_str!("../web/settings.js")),
     ("duplicates.js", include_str!("../web/duplicates.js")),
     ("maintenance.js", include_str!("../web/maintenance.js")),
+    ("setup.js", include_str!("../web/setup.js")),
 ];
 
 pub const MANIFEST: &str = include_str!("../web/manifest.json");
@@ -151,6 +152,7 @@ pub enum Place {
     Manga,
     Calendar,
     Stats,
+    Favourites,
 }
 
 /// What every page needs around its content: titles per category and this device's settings.
@@ -227,6 +229,7 @@ pub fn place_link(key: &str) -> (String, &'static str, Html, Place) {
     let (key, path) = settings::place(key).unwrap_or(settings::PLACES[0]);
     let label = crate::i18n::text_of(&format!("place-{key}"));
     let (icon, place) = match key {
+        "favourites" => (icon!("star"), Place::Favourites),
         "browse" => (icon!("compass"), Place::Browse),
         "updates" => (icon!("bell"), Place::Updates),
         "history" => (icon!("clock-history"), Place::History),
@@ -322,6 +325,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 }
             }))
             @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
+            @if crate::pages::setup::needed() { (crate::pages::setup::walkthrough(&frame.settings)) }
         },
     )
 }
@@ -609,8 +613,8 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                             @if let Start::Category(id) = chosen.start {
                                 @if !frame.tabs.iter().any(|(_, c)| c.id == id) { option value=(start) selected { (tr!("settings-start-a-category")) } }
                             }
-                            @for key in settings::START_PLACES {
-                                option value=(key) selected[start == key] { (place_link(key).0) }
+                            @for key in settings::START_PLACES.iter().filter(|key| settings::offered(key)) {
+                                option value=(key) selected[start == *key] { (place_link(key).0) }
                             }
                         }
                     }
@@ -662,7 +666,7 @@ pub fn menu_editor(settings: &Settings) -> Html {
     html! {
         p class="text-sm text-muted" { (tr!("settings-menu-note")) }
         ol id="sidebar-order" class="mt-4" {
-            @for (key, is_shown) in &settings.sidebar {
+            @for (key, is_shown) in settings.sidebar.iter().filter(|(key, _)| settings::offered(key)) {
                 @let (label, _, icon, _) = place_link(key);
                 li class="flex items-center gap-1 border-b border-line" data-key=(key) {
                     label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {

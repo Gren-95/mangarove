@@ -27,6 +27,10 @@ cleanup() { docker rm -f $(docker ps -aq --filter label=mangarove-tests) >/dev/n
 trap cleanup EXIT
 cleanup
 
+# The apps start with the setup walkthrough gone through, so it does not cover every page;
+# test_setup brings it back. (999: done whatever version of it there is.)
+seeded=(--entrypoint sh mangarove:quick -c 'printf %s "{\"version\":1,\"config\":{\"setup\":999}}" > /data/automation.json && exec mangarove')
+
 wait_for() { for _ in $(seq 100); do curl -sf -o /dev/null "$1" && return 0; sleep 0.1; done; echo "no answer from $1"; return 1; }
 
 # One set per lane, on its own ports, so all of them run at the same time without meeting.
@@ -42,16 +46,16 @@ suite() {
     -e TELEGRAM_API=http://127.0.0.1:$mock/telegram -e ANILIST_API=http://127.0.0.1:$mock/anilist -e MANGAUPDATES_API=http://127.0.0.1:$mock/mangaupdates \
     -e KOMGA_URL=http://127.0.0.1:$mock/komga -e KOMGA_API_KEY=komga-key -e KAVITA_URL=http://127.0.0.1:$mock/kavita -e KAVITA_API_KEY=kavita-key \
     -e KAVITA_LIBRARIES=Manga -e SCAN_CHECK_EVERY=2 -e TRACK_RETRY_EVERY=2 -e DOWNLOADS_DIR=/downloads \
-    -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e BASE_PATH="${BASE_PATH:-}" mangarove:quick >/dev/null
+    -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e BASE_PATH="${BASE_PATH:-}" "${seeded[@]}" >/dev/null
   # The same app with a login, for test_login.
   docker run -d --label mangarove-tests --name "mt-auth-$lane" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
     -e LISTEN=127.0.0.1:$auth -e SUWAYOMI_URL=http://127.0.0.1:$mock -e AUTH_USER=reader -e "AUTH_PASSWORD_HASH=$auth_hash" \
-    -e BASE_PATH="${BASE_PATH:-}" mangarove:quick >/dev/null
+    -e BASE_PATH="${BASE_PATH:-}" "${seeded[@]}" >/dev/null
   # And with signing in through the stand-in identity provider, for test_oidc.
   docker run -d --label mangarove-tests --name "mt-oidc-$lane" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
     -e LISTEN=127.0.0.1:$oidc -e SUWAYOMI_URL=http://127.0.0.1:$mock -e PUBLIC_URL="http://127.0.0.1:$oidc${BASE_PATH:-}" \
     -e OIDC_ISSUER=http://127.0.0.1:$mock/oidc -e OIDC_CLIENT_ID=mangarove -e OIDC_CLIENT_SECRET=client-secret \
-    -e OIDC_ALLOWED_GROUPS=readers -e OIDC_PROVIDER_NAME="Test ID" -e BASE_PATH="${BASE_PATH:-}" mangarove:quick >/dev/null
+    -e OIDC_ALLOWED_GROUPS=readers -e OIDC_PROVIDER_NAME="Test ID" -e BASE_PATH="${BASE_PATH:-}" "${seeded[@]}" >/dev/null
   docker run -d --label mangarove-tests --name "mt-run-$lane" --network host --ipc host --memory 1500m -v "$root/tests":/t -v "$root/docs/screenshots":/screenshots \
     -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e AUTH_APP=http://127.0.0.1:$auth -e OIDC_APP=http://127.0.0.1:$oidc -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
     mangarove-tests sleep infinity >/dev/null

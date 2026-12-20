@@ -225,3 +225,14 @@ js-automation-webhook-sent = Enviado. El receptor respondió.
 js-automation-webhook-failed = No llegó: { $why }
 js-automation-telegram-stop = ¿Dejar de enviar mensajes a Telegram? El bot se queda como está.
 js-automation-telegram-stop-yes = Dejar de enviar
+
+## Favourites
+
+automation-favourites-heading = Favoritos
+automation-favourites = Favoritos
+automation-favourites-help = Una estrella en los títulos que más te gustan, una fila y un filtro para ellos en la biblioteca, y su propia página. Los títulos siguen en sus categorías.
+automation-favourite-ahead = Capítulos que mantener descargados de los favoritos
+automation-favourite-ahead-same = Como los demás
+automation-favourite-ahead-help = Para los favoritos, en lugar del número de arriba, así los títulos que más sigues están siempre listos.
+automation-favourites-only = Solo sobre favoritos
+automation-favourites-only-help = Los mensajes y las notificaciones solo avisan de capítulos nuevos de favoritos, en las categorías elegidas.
