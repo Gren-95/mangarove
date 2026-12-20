@@ -2,13 +2,25 @@
 @source "../src";
 @source "../web/*.js";
 
+/* Google Fonts' subsets of M PLUS 2: the browser loads the second only for a page with its letters,
+   such as Estonian š and ž. Other scripts use the device's fonts. */
 @font-face {
   font-family: "M PLUS 2";
   src: url("m-plus-2.woff2") format("woff2"); /* next to app.css, also under a path */
   font-weight: 100 900;
   /* Never swap late: text must not move once it is on screen. */
   font-display: optional;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+@font-face {
+  font-family: "M PLUS 2";
+  src: url("m-plus-2-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: optional;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Japanese breaks lines between phrases, not inside words, where the browser can. */
+:lang(ja) { word-break: auto-phrase; }
 
 /* Colours by purpose. Dark is the default; each theme below is one block of the same names. */
 @theme {
@@ -387,7 +399,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .stat-axis { display: flex; gap: 2px; margin-top: .25rem; font-size: .6875rem; color: var(--color-muted); }
   .stat-axis span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
   .stat-axis span:first-child { text-align: left; }
-  .stat-axis span:last-child { direction: rtl; text-align: left; }
+  /* Aligned to the end, so a label wider than its bar reaches left, into the chart. */
+  .stat-axis span:last-child { display: flex; justify-content: flex-end; }
   .stat-table { width: 100%; max-width: 24rem; margin-top: .25rem; }
   .stat-table :is(th, td) { padding: .25rem .5rem; text-align: left; }
   .stat-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }

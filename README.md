@@ -77,10 +77,10 @@ Security problems: see [SECURITY.md](SECURITY.md). To help, see [CONTRIBUTING.md
 
 ## Languages
 
-Mangarove is in English for now. Every text is ready for translation, with Fluent files in
-[`locales/`](locales/en). Translations are welcome: [Translating](docs/translating.md) says how,
-even without knowing Rust. A language is offered once it is complete and a fluent speaker has
-read it.
+Mangarove is in English. German, Japanese and Estonian are there as machine translations, which
+can be chosen under Settings, This device, marked as unfinished, until a fluent speaker has read
+them. Every text is in Fluent files in [`locales/`](locales/en). Reading a translation, or adding
+a language, is welcome: [Translating](docs/translating.md) says how, even without knowing Rust.
 
 ## Support
 

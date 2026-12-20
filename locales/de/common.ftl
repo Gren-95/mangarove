@@ -1,0 +1,230 @@
+# Shared texts: the frame of every page, dialogs, errors, dates and languages.
+# Comments before a text say where it shows when that is not clear by itself.
+
+## Dates. Variables: $day, $month (full name), $mon (short), $weekday, $wd (short), $year, $time (14:05).
+
+# 1 December
+date-day-month = { $day }. { $month }
+# 1 Dec
+date-day-mon = { $day }. { $mon }
+# 1 Dec, 14:05
+date-day-mon-time = { $day }. { $mon }, { $time }
+# Tue 1 Dec
+date-wd-day-mon = { $wd }, { $day }. { $mon }
+# 1 December 2026
+date-day-month-year = { $day }. { $month } { $year }
+# 1 Dec 2026
+date-day-mon-year = { $day }. { $mon } { $year }
+# December 2026
+date-month-year = { $month } { $year }
+# Tuesday, 1 December
+date-weekday-day-month = { $weekday }, { $day }. { $month }
+
+month-1 = Januar
+month-2 = Februar
+month-3 = März
+month-4 = April
+month-5 = Mai
+month-6 = Juni
+month-7 = Juli
+month-8 = August
+month-9 = September
+month-10 = Oktober
+month-11 = November
+month-12 = Dezember
+month-short-1 = Jan.
+month-short-2 = Feb.
+month-short-3 = März
+month-short-4 = Apr.
+month-short-5 = Mai
+month-short-6 = Juni
+month-short-7 = Juli
+month-short-8 = Aug.
+month-short-9 = Sept.
+month-short-10 = Okt.
+month-short-11 = Nov.
+month-short-12 = Dez.
+
+# Monday is 1.
+weekday-1 = Montag
+weekday-2 = Dienstag
+weekday-3 = Mittwoch
+weekday-4 = Donnerstag
+weekday-5 = Freitag
+weekday-6 = Samstag
+weekday-7 = Sonntag
+weekday-short-1 = Mo.
+weekday-short-2 = Di.
+weekday-short-3 = Mi.
+weekday-short-4 = Do.
+weekday-short-5 = Fr.
+weekday-short-6 = Sa.
+weekday-short-7 = So.
+
+## Words shared by many pages
+
+common-library = Bibliothek
+common-settings = Einstellungen
+common-about = Über
+common-cancel = Abbrechen
+common-ok = OK
+common-show = Anzeigen
+common-close = Schließen
+common-done = Fertig
+common-try-again = Erneut versuchen
+common-go-to-library = Zur Bibliothek
+common-titles = { $count ->
+    [one] { $count } Titel
+   *[other] { $count } Titel
+}
+common-minutes = { $count ->
+    [one] { $count } Minute
+   *[other] { $count } Minuten
+}
+# On a cover: how many chapters are unread. $count is the number in bold; $number is the same
+# number, to choose words by.
+common-unread = { $count } ungelesen
+
+## The menu: a sidebar on wide screens, a bottom bar on phones
+
+common-skip = Zum Inhalt springen
+# Names the menu for screen readers.
+common-nav-main = Hauptmenü
+common-show-categories = Kategorien anzeigen
+common-show-categories-title = Kategorien ein- oder ausblenden
+# A tooltip next to Downloads in the menu.
+common-downloads-waiting-failed = { $waiting } wartend, { $failed } fehlgeschlagen
+common-downloads-failed = { $count } fehlgeschlagen
+# On phones: the button and the dialog with the places that do not fit in the bottom bar.
+common-more = Mehr
+
+# Places in the menu, after Library. Also the choices of Settings, This device, Open the app on.
+place-browse = Entdecken
+place-updates = Neu
+place-history = Verlauf
+place-bookmarks = Lesezeichen
+place-downloads = Downloads
+place-device = Auf diesem Gerät
+place-calendar = Kalender
+place-stats = Statistik
+
+## Private categories and blurred covers, switched in the menu
+
+common-hide-private = Privates ausblenden
+common-hide-private-title = Private Kategorien wieder ausblenden
+common-show-private = Privates zeigen
+common-show-private-title = Private Kategorien anzeigen
+common-blur-switch = Cover verwischen
+common-blur-switch-title = Alle Cover verwischen oder wieder anzeigen
+# The dialog that shows private categories: for how long.
+common-show-private-for = Für
+common-show-private-visit = Diesen Besuch
+# A title from a private category, opened while those are out of sight.
+common-out-of-sight = Ausgeblendet
+common-out-of-sight-text = Das liegt in einer privaten Kategorie. Zeig private Kategorien an, um es zu öffnen.
+
+## The warning when Mangarove is open to anyone. $first is the first sentence, in bold.
+
+common-open-warning-first = Jeder, der diese Adresse erreicht, kann Mangarove benutzen.
+common-open-warning = { $first } Es hat keine eigene Anmeldung: Stell einen Proxy davor, der danach fragt. Wie das geht, steht in docs/reverse-proxy.md im Repository von Mangarove.
+common-open-warning-ok = Verstanden
+
+## Filter menus. $menu is the name of the menu.
+
+common-menu-any = { $menu }: alle
+# Sorting in the filters of a source. $name is the source's own name for the order.
+common-filter-default = Standard
+common-filter-descending = { $name }, absteigend
+common-filter-ascending = { $name }, aufsteigend
+
+## Keys, as About and the reader list them
+
+common-key-right = Pfeil rechts
+common-key-left = Pfeil links
+common-key-down = Pfeil runter
+common-key-up = Pfeil hoch
+# Two keys that do the same. $first and $second are the keys.
+common-key-either = { $first } oder { $second }
+# The keys for slower and faster, shown together as one key.
+common-key-minus-and-plus = - und +
+# The Escape key, as written on keyboards.
+common-key-esc = Esc
+common-shortcut-search = Bibliothek durchsuchen
+common-shortcut-next = Nächstes Kapitel
+common-shortcut-previous = Vorheriges Kapitel
+common-shortcut-scroll = Automatisch scrollen oder anhalten
+common-shortcut-speed = Langsamer und schneller beim Scrollen
+common-shortcut-leave = Leseansicht verlassen
+common-letters-off = Tasten mit einem Buchstaben oder Zeichen sind in den Einstellungen aus. Die Pfeile, Leertaste, Bild auf, Bild ab und Esc funktionieren weiterhin.
+
+## About, in Settings
+
+common-about-text = Ein schneller Web-Reader für deine Suwayomi-Bibliothek.
+common-about-keyboard = Tastatur
+common-about-source = Quellcode
+common-about-report = Problem melden
+common-about-donate = Mangarove unterstützen
+common-about-license = Freie Software unter der Lizenz GPL-3.0.
+# In place of Suwayomi's version.
+common-about-not-answering = Antwortet nicht
+common-about-untested = Mangarove wurde mit den Suwayomi-Versionen { $oldest } bis { $newest } getestet, nicht mit { $version }. Das meiste sollte funktionieren; wenn etwas fehlschlägt, melde es bitte.
+# $fields: names from Suwayomi's API, as they are.
+common-about-not-understood = Suwayomi hat das nicht verstanden: { $fields }. Seine API hat sich geändert; bitte melde es.
+
+## How a source answered when it was last asked: a coloured dot, with this as its tooltip
+
+common-dot-unknown = Noch nicht geprüft
+common-dot-answering = Antwortet
+common-dot-slow = Antwortet langsam
+common-dot-unsure = Hat einmal nicht geantwortet
+common-dot-failing = Antwortet nicht
+# $state is one of the texts above, or it with more said already.
+common-dot-took = { $state }, in { $seconds } s
+# $error is what the source said, in its own words.
+common-dot-error = { $state }: { $error }
+common-dot-checked = { $state }. Geprüft { $date }
+
+## Pages that did not load
+
+common-failure-title = Diese Seite wurde nicht geladen
+common-failure-text = Suwayomi oder die Manga-Quelle hat nicht geantwortet. Vielleicht wurde das Kapitel auch bei seiner Quelle entfernt.
+common-failure-unreachable = Mangarove erreicht Suwayomi nicht
+# $address is the address Mangarove asked, as code.
+common-failure-down = Mangarove liest alles über Suwayomi und hat es unter { $address } ohne Antwort angefragt. Meistens:
+common-failure-down-starting = Suwayomi läuft nicht oder startet noch: Das kann eine Minute dauern.
+common-failure-down-address = SUWAYOMI_URL zeigt woandershin. In einem Container ist localhost der Container selbst: Nimm den Namen oder die Adresse von Suwayomis Container.
+common-failure-down-login = Suwayomi verlangt eine Anmeldung: Setze SUWAYOMI_AUTH, SUWAYOMI_USER und SUWAYOMI_PASSWORD.
+
+# Why a chapter did not open: a title, and what helps.
+common-why-down = Suwayomi hat nicht geantwortet
+common-why-down-advice = Mangarove liest alles über Suwayomi, das vielleicht gerade neu startet. Versuch es gleich noch einmal.
+common-why-login = Suwayomi hat die Anmeldung abgelehnt
+common-why-login-advice = Suwayomi verlangt eine Anmeldung und hat die von Mangarove nicht akzeptiert. Prüfe SUWAYOMI_AUTH, SUWAYOMI_USER und SUWAYOMI_PASSWORD auf dem Server und starte Mangarove dann neu.
+common-why-unknown = Dieses Kapitel gibt es nicht mehr
+common-why-unknown-advice = Die Kapitelliste dieses Titels hat sich geändert, seit dieser Link erstellt wurde. Öffne den Titel, um das Kapitel wiederzufinden.
+common-why-gone = Dieses Kapitel ist bei der Quelle weg
+common-why-gone-advice = Die Quelle hat es entfernt oder neu nummeriert. Wenn du die Kapitelliste aktualisierst, findet es sich meist wieder, unter einer neuen Nummer.
+common-why-source = Die Quelle hat nicht geantwortet
+common-why-source-advice = Die Website ist vielleicht nicht erreichbar, langsam oder hat sich geändert. Versuch es später noch einmal oder zieh den Titel zu einer anderen Quelle um.
+
+## Notifications
+
+# The title of a push about new chapters, when Mangarove cannot be asked for more.
+common-push-new-chapters = Neue Kapitel
+
+## Texts for scripts
+
+js-common-ok = OK
+js-common-cancel = Abbrechen
+js-common-failed = Das hat nicht geklappt. Bitte versuch es noch einmal.
+js-common-pin-wrong = Diese PIN stimmt nicht.
+js-common-pin-too-many = Zu viele falsche Versuche. Bitte warte ein paar Minuten.
+# Under a search field: the searches made before on this device.
+js-common-recent = Letzte Suchen
+js-common-recent-clear = Leeren
+js-common-recent-remove = { $search } aus den letzten Suchen entfernen
+
+## The app, as a phone installs it
+
+# Under the app's name when installing it.
+common-manifest-description = Deine Manga-Bibliothek

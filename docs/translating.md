@@ -9,6 +9,15 @@ there first, and other languages translate it.
 | Language | Code | State |
 |---|---|---|
 | English | `en` | Finished |
+| Deutsch (German) | `de` | Machine translated, waiting for a fluent speaker to read it |
+| 日本語 (Japanese) | `ja` | Machine translated, waiting for a fluent speaker to read it |
+| Eesti (Estonian) | `et` | Machine translated, waiting for a fluent speaker to read it |
+
+Reading one of these is the most useful help: open the files in `locales/<code>/`, or choose the
+language under Settings, This device, and use Mangarove for a while. Fix what reads wrong, or open
+an issue that quotes it. Once a fluent speaker has read all of it, the language is marked finished.
+
+`cargo test missing -- --nocapture` lists what each language still misses.
 
 A language is offered once all of its text is translated and a fluent speaker has read it. Until
 then it can be chosen in Settings, marked as unfinished, but it is never picked from the browser's
@@ -28,7 +37,10 @@ Titles, chapter names and tags come from the sources and stay as they are.
 2. Translate the text after each `=`. Keep the key before it, and keep `{ $name }` variables as they
    are: they are filled in, for example with a number or a title.
 3. Add the language to `LANGUAGES` in `src/i18n.rs`, with `finished: false`.
-4. Run the tests: they fail when a language has a key English no longer has.
+4. Add its code to the `lang` setting in `src/settings.rs`, and its name to `setting-lang-<code>` in
+   `locales/en/settings.ftl` (the name in the language itself).
+5. Run the tests: they fail when a language has a key English no longer has, or when a text does
+   not keep the variables of its English text.
 
 ### Plurals
 

@@ -349,3 +349,83 @@ fn scripts_get_their_texts_with_places_for_words() {
     let json: serde_json::Value = serde_json::from_str(&texts_json()).unwrap();
     assert!(json.is_object());
 }
+
+/// Each text of a Fluent file with the variables it uses (`{ $name }`, also inside plurals).
+fn variables_by_key(text: &str) -> Vec<(String, BTreeSet<String>)> {
+    let mut found: Vec<(String, BTreeSet<String>)> = Vec::new();
+    for line in text.lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        if line.starts_with(|c: char| c.is_ascii_lowercase()) {
+            if let Some((key, _)) = line.split_once('=') {
+                found.push((key.trim().to_string(), BTreeSet::new()));
+            }
+        }
+        let Some((_, names)) = found.last_mut() else { continue };
+        for (at, _) in line.match_indices('$') {
+            if line[..at].trim_end().ends_with('{') {
+                names.insert(line[at + 1..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect());
+            }
+        }
+    }
+    found
+}
+
+/// Variables the comment before each English text names for other languages, such as `$number`
+/// beside `$count`: passed by the code, though English does not use them.
+fn documented_by_key(text: &str) -> std::collections::HashMap<String, BTreeSet<String>> {
+    let mut found = std::collections::HashMap::new();
+    let mut named = BTreeSet::new();
+    for line in text.lines() {
+        if let Some(comment) = line.strip_prefix('#') {
+            for (at, _) in comment.match_indices('$') {
+                named.insert(comment[at + 1..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<String>());
+            }
+        } else if line.starts_with(|c: char| c.is_ascii_lowercase()) {
+            if let Some((key, _)) = line.split_once('=') {
+                found.insert(key.trim().to_string(), std::mem::take(&mut named));
+            }
+        } else if line.trim().is_empty() {
+            named.clear();
+        }
+    }
+    found
+}
+
+#[test]
+fn every_translation_keeps_the_variables_of_english() {
+    let english: std::collections::HashMap<String, BTreeSet<String>> =
+        LANGUAGES[0].files.iter().flat_map(|(_, text)| variables_by_key(text)).collect();
+    let documented: std::collections::HashMap<String, BTreeSet<String>> =
+        LANGUAGES[0].files.iter().flat_map(|(_, text)| documented_by_key(text)).collect();
+    let mut wrong = Vec::new();
+    for language in &LANGUAGES[1..] {
+        for (area, text) in language.files {
+            for (key, names) in variables_by_key(text) {
+                let (Some(own), extra) = (english.get(&key), documented.get(&key).cloned().unwrap_or_default()) else { continue };
+                // Only variables the code passes; and every one of English's, unless a variable
+                // named for other languages takes its place.
+                let unknown = names.iter().any(|n| !own.contains(n) && !extra.contains(n));
+                let dropped = own.iter().any(|n| !names.contains(n)) && !names.iter().any(|n| extra.contains(n));
+                if unknown || dropped {
+                    wrong.push(format!("locales/{}/{area}.ftl: {key} has {names:?}, English {own:?} (or {extra:?})", language.code));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "translations must keep every variable: {wrong:#?}");
+}
+
+/// What each language still misses: `cargo test missing -- --nocapture` lists it. A finished
+/// language misses nothing.
+#[test]
+fn missing_texts_of_each_language() {
+    let english = english_keys();
+    for language in &LANGUAGES[1..] {
+        let has: BTreeSet<&str> = language.files.iter().flat_map(|(_, text)| keys_in(text)).collect();
+        let missing: Vec<&&str> = english.iter().filter(|key| !has.contains(**key)).collect();
+        println!("{} ({}): {} of {} texts missing {missing:?}", language.name, language.code, missing.len(), english.len());
+        assert!(!language.finished || missing.is_empty(), "{} is finished but misses {missing:?}", language.code);
+    }
+}
