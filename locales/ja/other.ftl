@@ -38,3 +38,27 @@ setup-ready-text = これで完了です。「探す」でソースを追加し�
 setup-back = 戻る
 setup-next = 次へ
 setup-finish = 読み始める
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = { $title }を更新中
+work-refreshing = 作品を更新中：{ $total }件中{ $done }件
+work-refreshed = { $count ->
+   *[other] { $count }作品を更新しました
+}
+work-refresh-failed = { $count ->
+   *[other] { $total }件中{ $count }件を更新できませんでした：{ $reason }
+}
+work-refresh-failed-one = 更新できませんでした：{ $reason }
+work-moving = { $title }を移動中
+work-moving-a-title = 作品を移動中
+work-moved = 新しいソースに移動しました
+work-move-failed = 移動できませんでした：{ $reason }
+work-looking = リポジトリに新しいソースを問い合わせ中
+work-looked = ソース一覧は最新です
+work-look-failed = リポジトリから応答がありませんでした：{ $reason }
+work-downloading = 話をダウンロード中：{ $total }話中{ $done }話
+work-downloaded = ダウンロードが完了しました
+work-wait-details = { $source }から詳細と話を取得中
+work-wait-chapters = { $source }から話を取得中
+work-wait-note = ページを離れても続きます。進み具合はメニューに表示されます。

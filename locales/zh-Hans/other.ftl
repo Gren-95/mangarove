@@ -38,3 +38,27 @@ setup-ready-text = 就这些。在“浏览”中添加图源来查找作品，�
 setup-back = 上一步
 setup-next = 下一步
 setup-finish = 开始阅读
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = 正在刷新 { $title }
+work-refreshing = 正在刷新作品：{ $done } / { $total }
+work-refreshed = { $count ->
+   *[other] 已刷新 { $count } 部作品
+}
+work-refresh-failed = { $count ->
+   *[other] { $total } 部中有 { $count } 部未刷新：{ $reason }
+}
+work-refresh-failed-one = 未能刷新：{ $reason }
+work-moving = 正在迁移 { $title }
+work-moving-a-title = 正在迁移作品
+work-moved = 已迁移到新图源
+work-move-failed = 未能迁移：{ $reason }
+work-looking = 正在向扩展仓库查询新图源
+work-looked = 图源列表已是最新
+work-look-failed = 扩展仓库没有响应：{ $reason }
+work-downloading = 正在下载章节：{ $done } / { $total }
+work-downloaded = 下载完成
+work-wait-details = 正在从 { $source } 获取详情和章节
+work-wait-chapters = 正在从 { $source } 获取章节
+work-wait-note = 离开此页面后仍会继续，进度显示在菜单中。

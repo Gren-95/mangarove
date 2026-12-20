@@ -43,6 +43,9 @@ pub async fn home(
         }
     }
     let mut frame = shelve(&cards, categories, settings);
+    let queue = app.queue_known().await;
+    frame.downloads = queue.unwrap_or_default();
+    frame.work = app.work_lines(&privacy, queue.map(|q| q.0));
     frame.privacy = privacy;
     let menus = Menus {
         // Counted among what is shown now, so each number is what choosing that tag gives.

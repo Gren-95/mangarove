@@ -137,7 +137,9 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = 삭제
 js-library-compare-count = 비교할 작품을 2~6개 고르세요.
-js-library-asking = 소스에 확인하는 중: { $total }개 중 { $done }개
+js-library-refreshing = { $count ->
+   *[other] 백그라운드에서 작품 { $count }개를 새로 고치는 중이에요. 진행 상황은 메뉴에 표시돼요.
+}
 js-library-removed = { $count ->
    *[other] 서재에서 작품 { $count }개를 삭제했어요.
 }

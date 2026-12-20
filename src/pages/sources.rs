@@ -16,7 +16,7 @@ use axum::{
 };
 use maud::{html, Html};
 use serde::Deserialize;
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc};
 
 /// Remembers on this device whether extensions with a content warning are left out.
 const WARN_COOKIE: &str = "mangarove_sourcewarn";
@@ -307,13 +307,21 @@ pub async fn add_page(
     }
     // Suwayomi only knows what the repositories offer once it has asked them.
     let now = jiff::Timestamp::now().as_second();
+    // Asked in the background: the page shows at once and fills in when they answer.
     let look_failed = match app.source_updates.last_look().is_none_or(|at| now - at > LOOK_AFTER) {
         false => None,
-        true => match tokio::time::timeout(Duration::from_secs(30), app.source_updates.look(&app)).await {
-            Ok(Ok(())) => None,
-            Ok(Err(cause)) => Some(cause),
-            Err(_) => Some(tr!("sources-look-timeout")),
-        },
+        true => {
+            let last = app.work.shown().into_iter().rev().find(|t| t.kind == crate::work::Kind::Look);
+            match last {
+                Some(task) if task.is_running() => return Ok(look_page(&frame, task.id).into_response()),
+                Some(task) => task.failed.first().cloned(),
+                None => {
+                    return Ok(
+                        look_page(&frame, crate::work::Work::start(&app, crate::work::Kind::Look, vec![], String::new())).into_response()
+                    )
+                }
+            }
+        }
     };
     let (offered, installed) = tokio::try_join!(app.api.offered(), app.api.installed_sources())?;
     let in_use = languages_in_use(&app, &installed).await;
@@ -321,6 +329,10 @@ pub async fn add_page(
     let page = add_view(&query, Some(list), &frame);
     let cookie = format!("{WARN_COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", if hide_warned { "hide" } else { "show" });
     Ok(([(header::SET_COOKIE, cookie)], page).into_response())
+}
+
+fn look_page(frame: &Frame, task: u64) -> maud::Html {
+    crate::pages::work::waiting_page(&tr!("sources-add"), Place::Browse, frame, task, &tr!("work-looking"), None)
 }
 
 /// What the list to add from is made of; None when there is no repository yet.

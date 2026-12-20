@@ -1,4 +1,5 @@
 """Whether each source still answers: the dots, checking now, and the rules for red."""
+import time
 from common import *
 
 HARBOR, LANTERN = "1001", "1002"
@@ -33,10 +34,18 @@ def test(browser):
     ok("and can leave them out", g.locator(f"a[href$='/browse/{LANTERN}']").count() == 0 and g.locator(f"a[href$='/browse/{HARBOR}']").count() == 1)
 
     mock("/__control", {"source_faults": {HARBOR: "slow"}})
+    started = time.time()
     check_all(g)
     ok("a slow source is yellow", "dot-slow" in dot(g, HARBOR)[0] and "slowly" in dot(g, HARBOR)[1], dot(g, HARBOR))
     ok("one answer makes a failing source green again", "dot-answering" in dot(g, LANTERN)[0])
-    ok("sources are never asked two at a time", mock("/__busy")["most"] == 1, mock("/__busy"))
+    # The round's own asks (each source's popular titles, page 1) one after another: the one after the
+    # slow source waits for its answer. Other asks of the same app, such as a search left loading by
+    # an earlier test, are not the round's.
+    asks = [(round(e["at"] - started, 1), e["variables"]["i"]["source"], e["variables"]["i"].get("type"))
+            for e in changes("fetchSourceManga") if e["at"] >= started]
+    rounds = [(at, source) for at, source, kind in asks if kind == "POPULAR"]
+    slow_at = next((at for at, source in rounds if source == HARBOR), None)
+    ok("sources are never asked two at a time", slow_at is not None and all(at - slow_at >= 10 for at, _ in rounds if at > slow_at), asks)
 
     # One source, from its own page
     mock("/__control", {"source_faults": {HARBOR: "fail_once"}})

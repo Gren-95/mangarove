@@ -116,13 +116,13 @@ def test(browser):
 
     # Buttons with icons only
     g.goto(APP + f"/m/{MIXED}")
-    wide = g.evaluate("document.querySelector('[data-manga-do=refresh]').getBoundingClientRect().width")
+    wide = g.evaluate("document.querySelector('[data-refresh-work]').getBoundingClientRect().width")
     g.goto(APP + "/settings")
     unfold(g)
     g.locator("label:has(input[name=labels][value=icons])").click()
     g.goto(APP + f"/m/{MIXED}")
-    narrow = g.evaluate("document.querySelector('[data-manga-do=refresh]').getBoundingClientRect().width")
-    ok("icon-only buttons are small and keep their tooltip", narrow <= 48 < wide and g.get_attribute("[data-manga-do=refresh]", "title"), (wide, narrow))
+    narrow = g.evaluate("document.querySelector('[data-refresh-work]').getBoundingClientRect().width")
+    ok("icon-only buttons are small and keep their tooltip", narrow <= 48 < wide and g.get_attribute("[data-refresh-work]", "title"), (wide, narrow))
 
     # Category icons are kept in Suwayomi
     g.goto(APP + "/categories")

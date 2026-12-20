@@ -165,6 +165,8 @@ pub struct Frame {
     pub settings: Settings,
     /// What is out of sight, for the switch that shows it.
     pub privacy: crate::privacy::Privacy,
+    /// Work going on in the background, for the line in the menu.
+    pub work: Vec<crate::work::Line>,
 }
 
 pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Html) -> Html {
@@ -299,6 +301,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                     }
                 }
                 div class="mt-auto pt-6 text-sm" {
+                    (work_status(&frame.work, "work"))
                     (privacy_switches(frame))
                     a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) (tr!("common-settings")) }
                     a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
@@ -325,9 +328,37 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 }
             }))
             @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
+            // On phones the line about background work sits above the bottom bar.
+            (work_status(&frame.work, "work work-strip md:hidden"))
             @if crate::pages::setup::needed() { (crate::pages::setup::walkthrough(&frame.settings)) }
         },
     )
+}
+
+/// Background work (`work`): what runs and how far it is, and what finished a short while ago.
+/// web/app.js asks for it again while something runs.
+pub fn work_status(lines: &[crate::work::Line], class: &str) -> Html {
+    html! {
+        div class=(class) data-work role="status" aria-live="polite" data-running=[lines.iter().any(|l| l.running).then_some("1")] hidden[lines.is_empty()] {
+            (work_lines(lines))
+        }
+    }
+}
+
+pub fn work_lines(lines: &[crate::work::Line]) -> Html {
+    html! {
+        @for line in lines {
+            div class="work-line" data-task=(line.id) data-running=[line.running.then_some("1")] data-titles=(line.titles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) {
+                span class={ "work-icon" @if line.running { " spin" } @if line.failed { " text-highlight" } } {
+                    @if line.running { (icon!("arrow-repeat")) } @else if line.failed { (icon!("exclamation-triangle")) } @else { (icon!("check2")) }
+                }
+                span class="min-w-0 flex-1" {
+                    @if let Some(link) = line.link { a class="block hover:text-highlight" href=(link) { (line.text) } } @else { span class="block" { (line.text) } }
+                    @if line.running && line.total > 1 { progress class="work-bar" value=(line.done) max=(line.total) aria-hidden="true" {} }
+                }
+            }
+        }
+    }
 }
 
 /// Quick switches for a shared screen: private categories, and blurred covers.

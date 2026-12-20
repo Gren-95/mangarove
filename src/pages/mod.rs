@@ -23,3 +23,4 @@ pub mod stats;
 pub mod system;
 pub mod title;
 pub mod tracking;
+pub mod work;

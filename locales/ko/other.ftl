@@ -38,3 +38,27 @@ setup-ready-text = 다 됐어요. 탐색에서 소스를 추가해 작품을 찾
 setup-back = 뒤로
 setup-next = 다음
 setup-finish = 읽기 시작
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = { $title } 새로 고치는 중
+work-refreshing = 작품 새로 고치는 중: { $total }개 중 { $done }개
+work-refreshed = { $count ->
+   *[other] 작품 { $count }개를 새로 고쳤어요
+}
+work-refresh-failed = { $count ->
+   *[other] { $total }개 중 { $count }개를 새로 고치지 못했어요: { $reason }
+}
+work-refresh-failed-one = 새로 고치지 못했어요: { $reason }
+work-moving = { $title } 옮기는 중
+work-moving-a-title = 작품 옮기는 중
+work-moved = 새 소스로 옮겼어요
+work-move-failed = 옮기지 못했어요: { $reason }
+work-looking = 저장소에 새 소스를 확인하는 중
+work-looked = 소스 목록이 최신이에요
+work-look-failed = 저장소가 응답하지 않았어요: { $reason }
+work-downloading = 챕터 다운로드 중: { $total }개 중 { $done }개
+work-downloaded = 다운로드 완료
+work-wait-details = { $source }에서 정보와 챕터를 가져오는 중
+work-wait-chapters = { $source }에서 챕터를 가져오는 중
+work-wait-note = 페이지를 떠나도 계속되고, 진행 상황은 메뉴에 표시돼요.

@@ -62,6 +62,7 @@ pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Respons
     // The queue is here already, so the menu counts it as it is now.
     let failed = queue.iter().filter(|d| d.state == "ERROR").count();
     frame.downloads = (queue.len() - failed, failed);
+    frame.work = app.work_lines(&frame.privacy, Some(frame.downloads.0));
     let page = downloads_page(&queue, running, &shelf, &categories, rules.auto_download_new_chapters, ahead, &space, &frame);
     Ok(page.into_response())
 }

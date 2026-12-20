@@ -139,6 +139,8 @@ def test(browser):
     shot(g, "move")
     g.click("button[data-move-from]")
     g.wait_for_url(f"**/m/{NOT_IN_LIBRARY + 1}")
+    # The move goes on in the background; the menu says when it is done.
+    g.wait_for_function("document.querySelector('aside [data-work]')?.innerText.includes('Moved')", timeout=15000)
     names = [e["name"] for e in changes()]
     ok("moving marks read chapters and swaps the titles in the library", "updateChapters" in names and names.count("updateManga") >= 2, names[-5:])
 

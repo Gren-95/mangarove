@@ -1,0 +1,77 @@
+"""Work that goes on in the background: a title fresh from a source's results shows at once and
+fills in, Refresh and downloads show in the menu and go on when the page is left, and a page about
+the title loads again once its work is done."""
+import time
+from common import *
+
+WORK = "aside [data-work]"
+
+
+def line(g):
+    return g.inner_text(WORK) if g.locator(WORK).is_visible() else ""
+
+
+def test(browser):
+    g = browser.page()
+
+    # A title that only has a name so far: the page shows at once, then fills in.
+    mock("/__control", {"fresh": [NOT_IN_LIBRARY], "refresh_delay": 2})
+    started = time.time()
+    g.goto(APP + f"/m/{NOT_IN_LIBRARY}")
+    took = time.time() - started
+    ok("a title fresh from the results shows at once, waiting for its source", took < 1.5 and g.locator("[data-work-wait]").count() == 1
+       and "Getting details" in g.inner_text("main"), f"{took:.1f}s")
+    ok("the menu says so too", "Refreshing" in line(g), line(g))
+    shot(g, "work-waiting")
+    g.wait_for_selector("text=Add to library", timeout=15000)
+    ok("once the source answered, the page fills in by itself", g.locator("[data-work-wait]").count() == 0 and g.locator(".chapter").count() > 0)
+
+    # When the source fails, the page shows what there is, once, without asking again and again.
+    other = NOT_IN_LIBRARY + 10
+    mock("/__control", {"fresh": [other], "fail_refresh": [other]})
+    g.goto(APP + f"/m/{other}")
+    g.wait_for_selector("[data-work-title]", timeout=15000)
+    ok("a source that fails leaves the page with what there is, and the menu says why", "Not refreshed" in line(g) and "503" in line(g), line(g))
+    g.reload()
+    ok("loading it again does not ask the source again at once", g.locator("[data-work-title]").count() == 1)
+
+    # Refresh on a title's page: in the background, and the page loads again once it is done.
+    mock("/__control", {"refresh_delay": 1.5})
+    g.goto(APP + f"/m/{MIXED}")
+    g.evaluate("window.before = true")
+    g.click("[data-refresh-work]")
+    g.wait_for_function("document.querySelector('aside [data-work]')?.innerText.includes('Refreshing')")
+    ok("Refresh shows in the menu, naming the title", "Ember Station" in line(g) or "Refreshing" in line(g), line(g))
+    g.wait_for_function("!window.before", timeout=15000)
+    ok("and the page loads again once it is done", "Refreshed one title" in line(g), line(g))
+
+    # It goes on when the page is left.
+    mock("/__control", {"refresh_delay": 3})
+    g.goto(APP + "/?sort=title")
+    g.click("#select-start")
+    for n in range(2):
+        g.locator("#cards .card:visible").nth(n).click()
+    g.click("[data-select=refresh]")
+    g.wait_for_function("document.getElementById('toast').textContent.includes('in the background')")
+    g.goto(APP + "/history")
+    ok("leaving the page, the menu still shows how far it is", "Refreshing" in line(g) or "Refreshed 2 titles" in line(g), line(g))
+    g.wait_for_function("document.querySelector('aside [data-work]').innerText.includes('Refreshed 2 titles')", timeout=15000)
+    ok("and says when it is done", True)
+
+    # Downloads: how many of those queued are done, in the menu and on phones above the bottom bar.
+    mock("/__control", {})
+    g.goto(APP + "/m/8?order=old&by=source&f=")  # a title with unread chapters, none downloaded
+    g.click("button[data-download-next='5']")
+    g.wait_for_url("**/downloads")
+    g.wait_for_function("document.querySelector('aside [data-work]')?.innerText.includes('Downloading chapters')")
+    ok("downloading shows in the menu, with how far it is", "of 5" in line(g) and g.locator(f"{WORK} progress").count() == 1, line(g))
+    phone = browser.page(390, 844)
+    phone.goto(APP + "/history")
+    ok("on a phone above the bottom bar", phone.locator(".work-strip").is_visible() and "Downloading" in phone.inner_text(".work-strip"))
+    shot(phone, "work-phone")
+    phone.context.close()
+    g.wait_for_function("document.querySelector('aside [data-work]').innerText.includes('Downloads finished')", timeout=30000)
+    ok("and says when they are done", True)
+
+
+run(test)

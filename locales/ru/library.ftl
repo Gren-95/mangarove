@@ -164,7 +164,12 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = Удалить
 js-library-compare-count = Выберите от двух до шести тайтлов для сравнения.
-js-library-asking = Запрос к источникам: { $done } из { $total }
+js-library-refreshing = { $count ->
+    [one] В фоне обновляется { $count } тайтл. Прогресс виден в меню.
+    [few] В фоне обновляются { $count } тайтла. Прогресс виден в меню.
+    [many] В фоне обновляются { $count } тайтлов. Прогресс виден в меню.
+   *[other] В фоне обновляются { $count } тайтла. Прогресс виден в меню.
+}
 js-library-removed = { $count ->
     [one] Из библиотеки убран { $count } тайтл.
     [few] Из библиотеки убрано { $count } тайтла.

@@ -23,6 +23,7 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
 - [Statistics](#statistics)
 - [Duplicates](#duplicates)
 - [Downloads](#downloads)
+- [Background work](#background-work)
 - [Settings](#settings)
 - [Private categories](#private-categories)
 - [Maintenance](#maintenance)
@@ -215,6 +216,17 @@ space each title uses and what is left on the disk.
 
 Downloading ahead and cleaning up by themselves are in [Automation](automation.md).
 
+
+## Background work
+
+Refreshing titles from their sources (with **Select** in the library or on a title's page), moving
+a title to another source, and asking the repositories for new sources run on the server: close the
+page and they finish anyway. A line in the menu (above the bottom bar on phones) says what runs and
+how far it is, chapters downloading too, and how it went, for a short while after, longer when
+something failed. A title's page loads again by itself once its work is done.
+
+Pages never wait for a source: a title fresh from the results, the page to confirm a move and Add
+sources show at once, say what they wait for, and fill in when the answer comes.
 ## Settings
 
 ![Settings: sections for this device, the reader, the menu, categories, private, automation, feeds, saved data and about](screenshots/settings.webp)

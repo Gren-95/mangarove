@@ -38,3 +38,27 @@ setup-ready-text = Itu saja. Tambahkan sumber di Jelajahi untuk menemukan judul,
 setup-back = Kembali
 setup-next = Lanjut
 setup-finish = Mulai membaca
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Menyegarkan { $title }
+work-refreshing = Menyegarkan judul: { $done } dari { $total }
+work-refreshed = { $count ->
+   *[other] { $count } judul disegarkan
+}
+work-refresh-failed = { $count ->
+   *[other] { $count } dari { $total } gagal disegarkan: { $reason }
+}
+work-refresh-failed-one = Gagal disegarkan: { $reason }
+work-moving = Memindahkan { $title }
+work-moving-a-title = Memindahkan judul
+work-moved = Dipindahkan ke sumber baru
+work-move-failed = Tidak dipindahkan: { $reason }
+work-looking = Meminta sumber baru ke repositori
+work-looked = Daftar sumber sudah terbaru
+work-look-failed = Repositori tidak menjawab: { $reason }
+work-downloading = Mengunduh bab: { $done } dari { $total }
+work-downloaded = Unduhan selesai
+work-wait-details = Mengambil detail dan bab dari { $source }
+work-wait-chapters = Mengambil bab dari { $source }
+work-wait-note = Ini tetap berjalan meski kamu meninggalkan halaman, dan menu menunjukkan sejauh mana prosesnya.

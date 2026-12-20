@@ -38,3 +38,29 @@ setup-ready-text = See on kõik. Teoste leidmiseks lisa allikaid jaotises Sirvi 
 setup-back = Tagasi
 setup-next = Edasi
 setup-finish = Hakka lugema
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Värskendan teost { $title }
+work-refreshing = Värskendan teoseid: { $done }/{ $total }
+work-refreshed = { $count ->
+    [one] Üks teos värskendatud
+   *[other] { $count } teost värskendatud
+}
+work-refresh-failed = { $count ->
+    [one] Üks teos { $total }-st jäi värskendamata: { $reason }
+   *[other] { $count } teost { $total }-st jäi värskendamata: { $reason }
+}
+work-refresh-failed-one = Jäi värskendamata: { $reason }
+work-moving = Viin teost { $title } üle
+work-moving-a-title = Viin teost üle
+work-moved = Viidud uude allikasse
+work-move-failed = Üle ei viidud: { $reason }
+work-looking = Küsin repositooriumidelt uusi allikaid
+work-looked = Allikate loend on ajakohane
+work-look-failed = Repositooriumid ei vastanud: { $reason }
+work-downloading = Laadin peatükke alla: { $done }/{ $total }
+work-downloaded = Allalaadimised valmis
+work-wait-details = Toon allikast { $source } andmed ja peatükid
+work-wait-chapters = Toon allikast { $source } peatükid
+work-wait-note = See jätkub ka siis, kui lehelt lahkud, ja menüü näitab, kui kaugel see on.

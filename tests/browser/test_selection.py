@@ -88,8 +88,14 @@ def test(browser):
     chosen = selected(g)
     mock("/__control", {"fail_refresh": chosen[1:3]})
     g.click("[data-select=refresh]")
-    g.wait_for_function("document.getElementById('toast').textContent.includes('could not be refreshed')", timeout=15000)
-    ok("titles that failed stay chosen, with the reason", sorted(selected(g)) == sorted(chosen[1:3]) and "503" in g.inner_text("#toast"), selected(g))
+    g.wait_for_function("document.getElementById('toast').textContent.includes('in the background')")
+    ok("refreshing goes on in the background, and choosing ends", not selected(g) and not g.locator("#selection").is_visible())
+    g.wait_for_function("[...document.querySelectorAll('aside [data-work] [data-task]')].some(l => !l.dataset.running)", timeout=15000)
+    line = g.inner_text("aside [data-work]")
+    ok("the menu says how it went, with the reason for those that failed", "2 of 4 not refreshed" in line and "503" in line, line)
+    g.goto(APP + "/history")
+    ok("also on another page", "2 of 4 not refreshed" in g.inner_text("aside [data-work]"))
+    mock("/__control", {"fail_refresh": []})
 
     # Chapters on the page of a title
     g.goto(APP + f"/m/{MIXED}?order=old&by=source&f=")

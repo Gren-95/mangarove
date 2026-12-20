@@ -680,12 +680,21 @@ pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, 
     if let Some(page) = app.hidden(&settings, id).await {
         return Ok(page);
     }
-    let (mut manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
-    // A title fresh from the results only has a name so far.
+    let (manga, categories) = tokio::try_join!(app.api.manga(id), app.category_list())?;
+    // A title fresh from the results only has a name so far: its source is asked in the
+    // background, and the page shows at once and fills in when it answers. Once that was tried,
+    // the page shows what there is.
     if !manga.in_library && (!manga.initialized || manga.chapters.nodes.is_empty()) {
-        match app.api.refresh(id).await {
-            Ok(()) => manga = app.api.manga(id).await?,
-            Err(cause) => eprintln!("details of {id}: {cause}"),
+        let task = match app.work.about(crate::work::Kind::Refresh, id) {
+            Some(task) if task.is_running() => Some(task.id),
+            Some(_) => None,
+            None => Some(crate::work::Work::start(&app, crate::work::Kind::Refresh, vec![id], manga.title.clone())),
+        };
+        if let Some(task) = task {
+            let source = manga.source.as_ref().map_or_else(String::new, |s| s.display_name.clone());
+            let text = tr!("work-wait-details", source = source);
+            return Ok(crate::pages::work::waiting_page(&manga.title, Place::Manga, &app.frame(settings).await, task, &text, Some(id))
+                .into_response());
         }
     }
     let general = chapters::ChapterView::new(settings.get("chapters") != "old");
@@ -931,7 +940,8 @@ pub fn title_page(
         &View::default(),
         &["title.js"],
         html! {
-            main class="max-w-7xl px-3 pb-12 sm:px-6" {
+            // Loads again once background work on this title is done (web/app.js).
+            main class="max-w-7xl px-3 pb-12 sm:px-6" data-work-title=(manga.id) {
                 div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
                     a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title=(tr!("title-back")) { (act(icon!("arrow-left"), &tr!("title-back"))) }
                 }
@@ -982,7 +992,7 @@ pub fn title_page(
                                 }
                             }
                             @if manga.source.is_some() {
-                                button class=(BUTTON) data-manga-do="refresh" title=(tr!("title-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("title-refresh"))) }
+                                button class=(BUTTON) data-refresh-work title=(tr!("title-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("title-refresh"))) }
                             }
                             button class=(BUTTON) data-share=(manga.title) title=(tr!("title-share-hint")) { (act(icon!("share"), &tr!("title-share"))) }
                         }

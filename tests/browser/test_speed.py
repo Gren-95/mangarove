@@ -12,7 +12,8 @@ from common import *
 # name: (limit, unit, what). Times are for the test machine, with room for a busy one.
 LIMITS = {
     # 50 since 0.36: the accent colour and the scroll handle for phones added about 1 kB.
-    "scripts_kb": (50, "kB", "every script, compressed"),
+    # 51 since 0.43: the line about background work in the menu.
+    "scripts_kb": (51, "kB", "every script, compressed"),
     "styles_kb": (13, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
