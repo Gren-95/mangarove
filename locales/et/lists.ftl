@@ -61,6 +61,7 @@ lists-skipped-in-category = kategoorias { $category }, mida kunagi ei kontrollit
 lists-skipped-completed = lõpetatud
 lists-skipped-not-started = alustamata
 lists-skipped-unread = on lugemata peatükke
+lists-skipped-separator = { ", " }
 lists-skipped-not-in-library = Pole kogus
 lists-skipped-by-suwayomi = Suwayomi jättis välja
 

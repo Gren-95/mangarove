@@ -60,6 +60,7 @@ lists-skipped-in-category = チェックしないカテゴリ「{ $category }」
 lists-skipped-completed = 完結
 lists-skipped-not-started = 読み始めていない
 lists-skipped-unread = 未読の話がある
+lists-skipped-separator = 、
 lists-skipped-not-in-library = ライブラリにない
 lists-skipped-by-suwayomi = Suwayomiが除外
 

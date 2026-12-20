@@ -61,6 +61,7 @@ lists-skipped-in-category = en { $category }, que nunca se comprueba
 lists-skipped-completed = finalizado
 lists-skipped-not-started = sin empezar
 lists-skipped-unread = tiene capítulos sin leer
+lists-skipped-separator = { ", " }
 lists-skipped-not-in-library = No está en la biblioteca
 lists-skipped-by-suwayomi = Omitido por Suwayomi
 

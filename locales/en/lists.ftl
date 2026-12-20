@@ -55,12 +55,14 @@ lists-categories = Categories
 lists-check-category = Check
 lists-check-only = Check only { $category } now
 lists-skipped = Left out of the last check
-# Why a title was left out. Several reasons are joined with commas, and the first letter of the
-# whole is made a capital.
+# Why a title was left out. Several reasons are joined with lists-skipped-separator, and the first
+# letter of the whole is made a capital where the script has capitals.
 lists-skipped-in-category = in { $category }, which is never checked
 lists-skipped-completed = completed
 lists-skipped-not-started = not started
 lists-skipped-unread = has unread chapters
+# Between two reasons, spaces kept by the quotes.
+lists-skipped-separator = { ", " }
 lists-skipped-not-in-library = Not in the library
 lists-skipped-by-suwayomi = Left out by Suwayomi
 

@@ -78,6 +78,7 @@ lists-skipped-in-category = в категории «{ $category }», котор�
 lists-skipped-completed = завершён
 lists-skipped-not-started = не начат
 lists-skipped-unread = есть непрочитанные главы
+lists-skipped-separator = { ", " }
 lists-skipped-not-in-library = Не в библиотеке
 lists-skipped-by-suwayomi = Пропущен Suwayomi
 

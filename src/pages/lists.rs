@@ -140,10 +140,11 @@ fn why_skipped(id: i64, cards: &[Card], categories: &[Category], rules: &CheckSe
     if why.is_empty() {
         tr!("lists-skipped-by-suwayomi")
     } else {
-        capitalize(&why.join(", "))
+        capitalize(&why.join(&tr!("lists-skipped-separator")))
     }
 }
 
+/// The first letter a capital, where the script has capitals (Chinese and Japanese stay as they are).
 fn capitalize(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| first.to_uppercase().collect::<String>() + chars.as_str())

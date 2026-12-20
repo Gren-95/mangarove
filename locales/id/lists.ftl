@@ -60,6 +60,7 @@ lists-skipped-in-category = di { $category }, yang tidak pernah dicek
 lists-skipped-completed = tamat
 lists-skipped-not-started = belum dimulai
 lists-skipped-unread = ada bab belum dibaca
+lists-skipped-separator = { ", " }
 lists-skipped-not-in-library = Tidak ada di pustaka
 lists-skipped-by-suwayomi = Dilewati oleh Suwayomi
 

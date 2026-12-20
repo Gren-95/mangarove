@@ -60,6 +60,7 @@ lists-skipped-in-category = 属于从不检查的“{ $category }”
 lists-skipped-completed = 已完结
 lists-skipped-not-started = 未开始
 lists-skipped-unread = 有未读章节
+lists-skipped-separator = 、
 lists-skipped-not-in-library = 不在书库中
 lists-skipped-by-suwayomi = 被 Suwayomi 排除
 
