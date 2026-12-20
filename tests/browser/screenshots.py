@@ -2,8 +2,9 @@
 
     bash tests/run.sh screenshots
 
-Saves WebP files in docs/screenshots/, at fixed window sizes and in the light theme (plus one dark
-library for the README). Chromium only: it writes WebP itself, so nothing else is needed. Run it
+Saves WebP files in docs/screenshots/, at fixed window sizes, each in the light theme and as
+`<name>-dark.webp` in the dark one (the README shows the library in both; the website, in its own
+repository, shows them all). Chromium only: it writes WebP itself, so nothing else is needed. Run it
 again after a change to the design; it replaces every file."""
 import base64, glob, os
 from common import *
@@ -68,15 +69,15 @@ def test(browser):
     os.makedirs(OUT, exist_ok=True)
     for old in glob.glob(os.path.join(OUT, "*.webp")):
         os.remove(old)
-    desktop = window(browser, DESKTOP)
-    for name, address, wait in PAGES:
-        take(desktop, name, address, wait)
-    take(window(browser, DESKTOP, settings={"mode": "double"}), "reader-paged", f"/r/{MIXED * 10000 + 31}", "reader")
-    take(window(browser, DESKTOP, theme="dark"), "library-dark", "/", None)
-    phone = window(browser, PHONE, phone=True)
-    for name, address, wait in PAGES:
-        if name in ON_PHONE:
-            take(phone, f"phone-{name}", address, wait)
+    for theme, ending in (("light", ""), ("dark", "-dark")):
+        desktop = window(browser, DESKTOP, theme=theme)
+        for name, address, wait in PAGES:
+            take(desktop, name + ending, address, wait)
+        take(window(browser, DESKTOP, theme=theme, settings={"mode": "double"}), "reader-paged" + ending, f"/r/{MIXED * 10000 + 31}", "reader")
+        phone = window(browser, PHONE, theme=theme, phone=True)
+        for name, address, wait in PAGES:
+            if name in ON_PHONE:
+                take(phone, f"phone-{name}{ending}", address, wait)
 
 
 if BROWSER == "chromium":
