@@ -24,10 +24,6 @@ const openFromAddress = () => {
 };
 openFromAddress();
 addEventListener("hashchange", openFromAddress);
-// A section chip for the address already shown changes nothing, so it opens its section itself.
-for (const chip of document.querySelectorAll('nav[aria-label="Sections"] a')) {
-  chip.addEventListener("click", () => { const section = document.getElementById(chip.hash.slice(1)); if (section) section.open = true; });
-}
 for (const section of sections) section.addEventListener("toggle", () => { if (!searching) remember(); });
 let searching = null; // which parts were open before a search, to fold the rest again after it
 search?.addEventListener("input", () => {

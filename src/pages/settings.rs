@@ -15,21 +15,6 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let frame = app.frame(settings).await;
     let version = app.api.version().await.ok();
     let trackers = app.api.trackers().await;
-    let link = |id: &str, label: &str| {
-        let symbol = match id {
-            "device" => icon!("phone"),
-            "reader" => icon!("book"),
-            "menu" => icon!("list"),
-            "categories" => icon!("collection"),
-            "privacy" => icon!("lock"),
-            "automation" => icon!("lightning-charge"),
-            "trackers" => icon!("bookmark-check-fill"),
-            "feeds" => icon!("rss"),
-            "data" => icon!("database"),
-            _ => icon!("info-circle"),
-        };
-        html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
-    };
     let site = if app.public_url.is_empty() { asked_site(&headers) } else { app.public_url.clone() };
     let key = app.feed_key.get();
     let address = |path: &str| {
@@ -51,11 +36,6 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                 input id="settings-search" type="search" placeholder=(tr!("settings-search")) aria-label=(tr!("settings-search")) autocomplete="off" class={ (FIELD) " w-full pl-10" };
             }
             p id="settings-none" hidden class=(EMPTY) { (tr!("settings-search-none")) }
-            nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label=(tr!("settings-sections")) {
-                (link("device", &tr!("settings-section-device"))) (link("reader", &tr!("settings-section-reader"))) (link("menu", &tr!("settings-section-menu")))
-                (link("categories", &tr!("settings-chip-categories"))) (link("privacy", &tr!("settings-chip-private"))) (link("automation", &tr!("settings-chip-automation")))
-                (link("trackers", &tr!("settings-chip-trackers"))) (link("feeds", &tr!("settings-chip-feeds"))) (link("data", &tr!("settings-section-data"))) (link("about", &tr!("common-about")))
-            }
             (device_settings(&frame, false))
             details id="menu" class="settings-section" {
                 (section_head(icon!("list"), &tr!("settings-section-menu")))
