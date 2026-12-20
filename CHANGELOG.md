@@ -1,5 +1,10 @@
 # Changes
 
+## 0.35.2
+
+- Settings no longer has the row of section shortcuts at the top: every section is folded under
+  its own heading, which the shortcuts only repeated.
+
 ## 0.35.1
 
 - **A handle for long pages on a phone:** while a long page scrolls on a touch screen, a handle in
