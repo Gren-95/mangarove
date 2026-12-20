@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The Mangarove icon: a manga volume with its obi, the paper band of a Japanese book.
+       The source of every size: assets/logo/make-icons.sh. Keep the ids, the script uses them. -->
+  <rect id="tile" width="512" height="512" rx="112" fill="#171a27"/>
+  <g id="art">
+    <rect x="140" y="68" width="232" height="376" rx="16" fill="#eeecf3"/>
+    <rect x="140" y="68" width="36" height="376" rx="16" fill="#c4c2d2"/>
+    <rect x="292" y="112" width="36" height="140" rx="6" fill="#171a27"/>
+    <rect x="124" y="304" width="264" height="92" rx="6" fill="#f2cf5b"/>
+  </g>
+</svg>

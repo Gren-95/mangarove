@@ -73,6 +73,7 @@ pub async fn asset(Path(name): Path<String>) -> Response {
         "icon-180.png" => Some(("image/png", ICON_180)),
         "icon-192.png" => Some(("image/png", ICON_192)),
         "icon-512.png" => Some(("image/png", ICON_512)),
+        "icon-maskable-512.png" => Some(("image/png", ICON_MASKABLE)),
         _ => None,
     };
     if let Some((mime, bytes)) = binary {
@@ -100,6 +101,10 @@ fn manifest() -> String {
     manifest["description"] = tr!("common-manifest-description").into();
     for (shortcut, place) in manifest["shortcuts"].as_array_mut().into_iter().flatten().zip(["updates", "device"]) {
         shortcut["name"] = crate::i18n::text_of(&format!("place-{place}")).into();
+    }
+    // Icons are kept forever too, so a new icon needs a new address.
+    for icon in manifest["icons"].as_array_mut().into_iter().flatten() {
+        icon["src"] = format!("{}?v={}", icon["src"].as_str().unwrap_or_default(), *VERSION).into();
     }
     manifest.to_string()
 }

@@ -1,4 +1,9 @@
-# Mangarove
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/wordmark-dark.png">
+    <img src="docs/logo/wordmark-light.png" alt="Mangarove" width="272">
+  </picture>
+</h1>
 
 A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library.
 
@@ -79,5 +84,6 @@ If Mangarove is useful to you, you can [buy me a coffee](https://paypal.me/gren9
 
 ## License
 
-[GPL-3.0](LICENSE). Icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
+[GPL-3.0](LICENSE). The Mangarove icon in `assets/logo` is drawn for this project and shares its
+license. The other icons are from [Bootstrap Icons](https://icons.getbootstrap.com) (MIT).
 The typeface is [M PLUS 2](https://github.com/coz-m/MPLUS_FONTS) ([OFL](assets/fonts/LICENSE)).

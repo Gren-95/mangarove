@@ -32,6 +32,9 @@ pub const ICON_192: &[u8] = include_bytes!("../assets/icon-192.png");
 
 pub const ICON_512: &[u8] = include_bytes!("../assets/icon-512.png");
 
+/// With room around the book, for Android, which cuts icons into its own shape.
+pub const ICON_MASKABLE: &[u8] = include_bytes!("../assets/icon-maskable-512.png");
+
 /// Every script, by the name it is served under. Each page loads nav.js and offline.js, the
 /// reader reader.js, and the other pages app.js and their own.
 pub const SCRIPTS: [(&str, &str); 17] = [
@@ -58,7 +61,7 @@ pub const MANIFEST: &str = include_str!("../web/manifest.json");
 
 pub const FONT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin.woff2");
 
-pub const ICON: &str = include_str!("../assets/icons/book-half.svg");
+pub const ICON: &str = include_str!("../assets/logo/mangarove.svg");
 
 /// Changes with the assets, so browsers can cache them forever.
 pub static VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -155,8 +158,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 link rel="preload" href="/static/m-plus-2.woff2" as="font" type="font/woff2" crossorigin;
                 link rel="stylesheet" href={ "/static/app.css?v=" (*VERSION) };
                 link rel="manifest" href="/static/manifest.json" crossorigin="use-credentials";
-                link rel="icon" href="/static/icon.svg";
-                link rel="apple-touch-icon" href="/static/icon-180.png";
+                link rel="icon" href={ "/static/icon.svg?v=" (*VERSION) };
+                link rel="apple-touch-icon" href={ "/static/icon-180.png?v=" (*VERSION) };
                 // Texts for the scripts, in the page's language (web/nav.js reads them).
                 script type="application/json" id="texts" { (maud::Html::from_already_escaped(crate::i18n::texts_json())) }
                 script defer src={ "/static/nav.js?v=" (*VERSION) } {}
@@ -217,7 +220,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
         a class="skip" href="#main" data-skip { (tr!("common-skip")) }
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                span class="text-highlight" { (icon!("book-half")) } "Mangarove"
+                span class="text-highlight" { (icon!("mangarove")) } "Mangarove"
             }
             nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                 div class="flex items-center" {

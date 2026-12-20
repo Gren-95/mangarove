@@ -149,6 +149,7 @@ runs in background tasks started in `src/main.rs`.
 | `web/app.js` and the other scripts | What every page shares, and one script per page |
 | `web/tailwind.css` | The theme colours and the few styles Tailwind classes cannot express |
 | `assets/` | Icons ([Bootstrap Icons](https://icons.getbootstrap.com)), app icons and the font |
+| `assets/logo/` | The Mangarove icon: `mangarove.svg` is the source, and `make-icons.sh` draws every PNG from it (the app icons, `docs/logo`) in the test image |
 | `tests/` | Browser tests, the Suwayomi stand-in they use, and the screenshot script |
 | `examples/home-assistant/` | A Home Assistant package, card and secrets for [automation](automation.md#home-assistant) |
 
