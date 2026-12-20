@@ -1,5 +1,9 @@
 # Changes
 
+## 0.33.1
+
+- The sidebar title shows the new icon in colour.
+
 ## 0.33.0
 
 - **An icon of its own** (#20): a manga volume with its obi, in place of the Bootstrap book. It is
