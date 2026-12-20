@@ -1,5 +1,6 @@
 """axe-core, a maintained rule engine, on the same pages as test_accessibility.py: WCAG 2.2 A and
-AA rules, in every theme, at desktop and phone width. The script comes from tests/Dockerfile.
+AA rules, in every theme at desktop width, and at phone width in the light theme (contrast does
+not change with the width, the layout does not change with the theme). The script comes from tests/Dockerfile.
 
 Folded parts are opened and some dialogs shown before a scan, since axe skips what is hidden.
 No rule is switched off. To switch one off, add it to OFF with the reason."""
@@ -11,7 +12,9 @@ PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/update
 THEMES = ["light", "dark", "black"]
 # Accents other than yellow (src/accent.rs), and the pages that show them most.
 ACCENTS = ["orange", "red", "pink", "purple", "blue", "teal", "green"]
-ACCENT_PAGES = ["/", f"/m/{MIXED}", "/settings", "/stats"]
+# Every accent's contrast is worked out exactly in src/accent.rs and checked by test_accent; these
+# two pages show the accent on buttons, the obi, links, tabs and focus.
+ACCENT_PAGES = ["/", f"/m/{MIXED}"]
 
 AXE = "/opt/axe/axe.min.js"
 TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
@@ -45,7 +48,7 @@ def scan(page, path):
 
 def test(browser):
     for size, width, height in SIZES:
-        for theme in THEMES:
+        for theme in THEMES if size == "desktop" else ["light"]:
             g = browser.page(width, height)
             g.context.add_cookies([{"name": "mangarove_theme", "value": theme, "url": APP},
                                    {"name": "mangarove_open_ok", "value": "1", "url": APP}])
