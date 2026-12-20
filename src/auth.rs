@@ -255,7 +255,23 @@ pub async fn guard(request: Request, next: Next) -> Response {
         let back: String = form_urlencoded::byte_serialize(wanted.as_bytes()).collect();
         return Redirect::to(&format!("/login?next={back}")).into_response();
     }
-    (StatusCode::UNAUTHORIZED, [(header::CACHE_CONTROL, "no-store")], tr!("common-login-needed")).into_response()
+    // Marked, so the pages' scripts go to the login page (web/nav.js); shown as a page, it goes there itself.
+    let wanted = request.uri().path_and_query().map_or("/", |p| p.as_str());
+    let back: String = form_urlencoded::byte_serialize(wanted.as_bytes()).collect();
+    let login = format!("/login?next={back}");
+    let page = maud::html! {
+        (maud::DOCTYPE)
+        meta charset="utf-8";
+        meta http-equiv="refresh" content={ "0;url=" (crate::base::get()) (login) };
+        title { (tr!("common-login-title")) }
+        p { a href=(login) { (tr!("common-login-needed")) } }
+    };
+    (
+        StatusCode::UNAUTHORIZED,
+        [(header::CACHE_CONTROL, "no-store"), (header::HeaderName::from_static("x-mangarove-login"), "required")],
+        page,
+    )
+        .into_response()
 }
 
 /// Where to go after signing in: only a path on this site. Under a path (`BASE_PATH`) the form's

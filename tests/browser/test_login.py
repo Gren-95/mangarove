@@ -41,6 +41,16 @@ def test(browser):
        session and session["httpOnly"] and session["sameSite"] == "Lax" and len(session["value"]) == 64, session)
     ok("with it, the rest opens", g.request.get(AUTH + "/static/nav.js", headers=plain).status == 200)
 
+    g.context.clear_cookies()
+    g.evaluate("() => { fetch(at('/status')); }")
+    g.wait_for_url("**/login?next=*", timeout=5000)
+    ok("signed out while a page is open: what a script asks for goes to the login page, and back after",
+       "next=%2Fm%2F" in g.url and g.locator("input[type=password]").count() == 1, g.url)
+    sign_in(g, "reader", "open sesame")
+    ok("which comes back to that page", g.url.endswith(f"/m/{MIXED}"), g.url)
+    session = next((c for c in g.context.cookies() if c["name"] == "mangarove_session"), None)
+    refusal = browser.page().request.get(AUTH + "/static/nav.js", headers={"accept": "*/*"}, max_redirects=0)
+    ok("the refusal itself is a page that forwards to the login page", 'http-equiv="refresh"' in refusal.text() and "/login?next=" in refusal.text())
     g.goto(AUTH + "/settings")
     ok("Settings says who is signed in", "Signed in as reader." in g.inner_text("main"))
     g.click("form[action$='/logout'] button")
