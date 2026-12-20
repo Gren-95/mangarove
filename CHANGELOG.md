@@ -1,5 +1,18 @@
 # Changes
 
+## 0.43.0
+
+- **Work goes on in the background.** Refreshing titles (from Select or a title's page), moving a
+  title to another source, and asking the repositories for new sources now run on the server, so
+  the page can be closed and the work finishes anyway. A line in the menu, above the bottom bar on
+  phones, says what runs and how far it is, and how it went; a title's page loads again by itself
+  once its work is done.
+- **Downloads show in the menu** in the same place: how many of the queued chapters are done, with
+  a bar, and when they are finished.
+- **Pages no longer wait for sources.** A title fresh from a source's results, the page to confirm a
+  move, and Add sources show at once and fill in when the source or repository answers; a source
+  that fails leaves the page with what there is.
+
 ## 0.42.2
 
 - **No more "On this device" on a busy connection.** When a page took long and the app's question
