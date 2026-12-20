@@ -31,12 +31,33 @@ macro_rules! files {
 pub const AREAS: [&str; 12] =
     ["common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"];
 
-pub const LANGUAGES: &[Language] = &[Language {
-    code: "en",
-    name: "English",
-    finished: true,
-    files: files!("en": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
-}];
+pub const LANGUAGES: &[Language] = &[
+    Language {
+        code: "en",
+        name: "English",
+        finished: true,
+        files: files!("en": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    // Machine translated: offered as unfinished until a fluent speaker has read them (docs/translating.md).
+    Language {
+        code: "de",
+        name: "Deutsch",
+        finished: false,
+        files: files!("de": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "ja",
+        name: "日本語",
+        finished: false,
+        files: files!("ja": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "et",
+        name: "Eesti",
+        finished: false,
+        files: files!("et": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+];
 
 type Bundle = FluentBundle<FluentResource>;
 

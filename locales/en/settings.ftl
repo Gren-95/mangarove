@@ -35,6 +35,9 @@ setting-lang = Language
 setting-lang-auto = Automatic
 # Each language by its name in that language.
 setting-lang-en = English
+setting-lang-de = Deutsch
+setting-lang-ja = 日本語
+setting-lang-et = Eesti
 setting-theme = Theme
 setting-theme-system = System
 setting-theme-light = Light

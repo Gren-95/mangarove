@@ -92,6 +92,9 @@ pub const MANIFEST: &str = include_str!("../web/manifest.json");
 
 pub const FONT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin.woff2");
 
+/// The same font's letters beyond Latin-1, such as Estonian š and ž: loaded only where used.
+pub const FONT_EXT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin-ext.woff2");
+
 pub const ICON: &str = include_str!("../assets/logo/mangarove.svg");
 
 /// Changes with the assets, so browsers can cache them forever.

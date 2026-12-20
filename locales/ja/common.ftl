@@ -1,0 +1,228 @@
+# Shared texts: the frame of every page, dialogs, errors, dates and languages.
+# Comments before a text say where it shows when that is not clear by itself.
+
+## Dates. Variables: $day, $month (full name), $mon (short), $weekday, $wd (short), $year, $time (14:05).
+
+# 1 December
+date-day-month = { $month }{ $day }日
+# 1 Dec
+date-day-mon = { $mon }{ $day }日
+# 1 Dec, 14:05
+date-day-mon-time = { $mon }{ $day }日 { $time }
+# Tue 1 Dec
+date-wd-day-mon = { $mon }{ $day }日（{ $wd }）
+# 1 December 2026
+date-day-month-year = { $year }年{ $month }{ $day }日
+# 1 Dec 2026
+date-day-mon-year = { $year }年{ $mon }{ $day }日
+# December 2026
+date-month-year = { $year }年{ $month }
+# Tuesday, 1 December
+date-weekday-day-month = { $month }{ $day }日 { $weekday }
+
+month-1 = 1月
+month-2 = 2月
+month-3 = 3月
+month-4 = 4月
+month-5 = 5月
+month-6 = 6月
+month-7 = 7月
+month-8 = 8月
+month-9 = 9月
+month-10 = 10月
+month-11 = 11月
+month-12 = 12月
+month-short-1 = 1月
+month-short-2 = 2月
+month-short-3 = 3月
+month-short-4 = 4月
+month-short-5 = 5月
+month-short-6 = 6月
+month-short-7 = 7月
+month-short-8 = 8月
+month-short-9 = 9月
+month-short-10 = 10月
+month-short-11 = 11月
+month-short-12 = 12月
+
+# Monday is 1.
+weekday-1 = 月曜日
+weekday-2 = 火曜日
+weekday-3 = 水曜日
+weekday-4 = 木曜日
+weekday-5 = 金曜日
+weekday-6 = 土曜日
+weekday-7 = 日曜日
+weekday-short-1 = 月
+weekday-short-2 = 火
+weekday-short-3 = 水
+weekday-short-4 = 木
+weekday-short-5 = 金
+weekday-short-6 = 土
+weekday-short-7 = 日
+
+## Words shared by many pages
+
+common-library = ライブラリ
+common-settings = 設定
+common-about = このアプリについて
+common-cancel = キャンセル
+common-ok = OK
+common-show = 表示
+common-close = 閉じる
+common-done = 完了
+common-try-again = 再試行
+common-go-to-library = ライブラリへ
+common-titles = { $count ->
+   *[other] { $count }作品
+}
+common-minutes = { $count ->
+   *[other] { $count }分
+}
+# On a cover: how many chapters are unread. $count is the number in bold; $number is the same
+# number, to choose words by.
+common-unread = 未読{ $count }
+
+## The menu: a sidebar on wide screens, a bottom bar on phones
+
+common-skip = 本文へスキップ
+# Names the menu for screen readers.
+common-nav-main = メイン
+common-show-categories = カテゴリを表示
+common-show-categories-title = カテゴリの表示・非表示を切り替え
+# A tooltip next to Downloads in the menu.
+common-downloads-waiting-failed = 待機中{ $waiting }件、失敗{ $failed }件
+common-downloads-failed = 失敗{ $count }件
+# On phones: the button and the dialog with the places that do not fit in the bottom bar.
+common-more = その他
+
+# Places in the menu, after Library. Also the choices of Settings, This device, Open the app on.
+place-browse = 探す
+place-updates = 更新
+place-history = 履歴
+place-bookmarks = ブックマーク
+place-downloads = ダウンロード
+place-device = この端末
+place-calendar = カレンダー
+place-stats = 統計
+
+## Private categories and blurred covers, switched in the menu
+
+common-hide-private = 非公開を隠す
+common-hide-private-title = 非公開カテゴリを再び隠す
+common-show-private = 非公開を表示
+common-show-private-title = 非公開カテゴリを表示
+common-blur-switch = 表紙をぼかす
+common-blur-switch-title = すべての表紙をぼかす、または元に戻す
+# The dialog that shows private categories: for how long.
+common-show-private-for = 表示する期間
+common-show-private-visit = 今回のみ
+# A title from a private category, opened while those are out of sight.
+common-out-of-sight = 非表示中
+common-out-of-sight-text = この作品は非公開カテゴリにあります。開くには非公開カテゴリを表示してください。
+
+## The warning when Mangarove is open to anyone. $first is the first sentence, in bold.
+
+common-open-warning-first = このアドレスにアクセスできる人は誰でもMangaroveを使えます。
+common-open-warning = { $first }Mangaroveには独自のログインがありません。ログインを求めるプロキシを前段に置いてください。方法はMangaroveのリポジトリのdocs/reverse-proxy.mdにあります。
+common-open-warning-ok = わかりました
+
+## Filter menus. $menu is the name of the menu.
+
+common-menu-any = { $menu }：すべて
+# Sorting in the filters of a source. $name is the source's own name for the order.
+common-filter-default = デフォルト
+common-filter-descending = { $name }（降順）
+common-filter-ascending = { $name }（昇順）
+
+## Keys, as About and the reader list them
+
+common-key-right = 右矢印キー
+common-key-left = 左矢印キー
+common-key-down = 下矢印キー
+common-key-up = 上矢印キー
+# Two keys that do the same. $first and $second are the keys.
+common-key-either = { $first }または{ $second }
+# The keys for slower and faster, shown together as one key.
+common-key-minus-and-plus = - と +
+# The Escape key, as written on keyboards.
+common-key-esc = Esc
+common-shortcut-search = ライブラリを検索
+common-shortcut-next = 次の話
+common-shortcut-previous = 前の話
+common-shortcut-scroll = 自動スクロールの開始・停止
+common-shortcut-speed = 自動スクロール中に速度を上げ下げ
+common-shortcut-leave = リーダーを閉じる
+common-letters-off = 1文字や記号1つのキーは設定でオフになっています。矢印キー、Space、Page Up、Page Down、Escは引き続き使えます。
+
+## About, in Settings
+
+common-about-text = Suwayomiライブラリのための高速なWebリーダーです。
+common-about-keyboard = キーボード
+common-about-source = ソースコード
+common-about-report = 問題を報告
+common-about-donate = Mangaroveを支援
+common-about-license = GPL-3.0ライセンスのフリーソフトウェアです。
+# In place of Suwayomi's version.
+common-about-not-answering = 応答なし
+common-about-untested = MangaroveはSuwayomiのビルド{ $oldest }〜{ $newest }でテストされており、{ $version }ではテストされていません。ほとんどの機能は動くはずですが、うまくいかない場合は報告してください。
+# $fields: names from Suwayomi's API, as they are.
+common-about-not-understood = Suwayomiが次の項目を理解できませんでした：{ $fields }。APIが変わったようです。報告してください。
+
+## How a source answered when it was last asked: a coloured dot, with this as its tooltip
+
+common-dot-unknown = 未チェック
+common-dot-answering = 応答あり
+common-dot-slow = 応答が遅い
+common-dot-unsure = 一度応答なし
+common-dot-failing = 応答なし
+# $state is one of the texts above, or it with more said already.
+common-dot-took = { $state }（{ $seconds }秒）
+# $error is what the source said, in its own words.
+common-dot-error = { $state }：{ $error }
+common-dot-checked = { $state }。{ $date }にチェック
+
+## Pages that did not load
+
+common-failure-title = このページを読み込めませんでした
+common-failure-text = Suwayomiまたはマンガのソースから応答がありませんでした。ソース側でこの話が削除された可能性もあります。
+common-failure-unreachable = MangaroveからSuwayomiに接続できません
+# $address is the address Mangarove asked, as code.
+common-failure-down = MangaroveはすべてをSuwayomi経由で読み込みます。{ $address }に問い合わせましたが、応答がありませんでした。よくある原因：
+common-failure-down-starting = Suwayomiが起動していないか、まだ起動中です。1分ほどかかることがあります。
+common-failure-down-address = SUWAYOMI_URLが別の場所を指しています。コンテナ内ではlocalhostはそのコンテナ自身を指すので、Suwayomiのコンテナ名かアドレスを使ってください。
+common-failure-down-login = Suwayomiがログインを求めています。SUWAYOMI_AUTH、SUWAYOMI_USER、SUWAYOMI_PASSWORDを設定してください。
+
+# Why a chapter did not open: a title, and what helps.
+common-why-down = Suwayomiから応答がありません
+common-why-down-advice = MangaroveはすべてをSuwayomi経由で読み込みます。Suwayomiが再起動中かもしれません。少し待ってから再試行してください。
+common-why-login = Suwayomiにログインを拒否されました
+common-why-login-advice = Suwayomiはログインを求めていますが、Mangaroveのログイン情報を受け付けませんでした。サーバーのSUWAYOMI_AUTH、SUWAYOMI_USER、SUWAYOMI_PASSWORDを確認してから、Mangaroveを再起動してください。
+common-why-unknown = この話はもう存在しません
+common-why-unknown-advice = このリンクが作られてから、この作品のチャプター一覧が変わりました。作品を開いて、もう一度話を探してください。
+common-why-gone = この話はソースからなくなりました
+common-why-gone-advice = ソースで削除されたか、番号が振り直されました。チャプター一覧を更新すると、たいてい新しい番号で見つかります。
+common-why-source = ソースから応答がありません
+common-why-source-advice = サイトが落ちているか、遅いか、変更された可能性があります。後で再試行するか、作品を別のソースに移してください。
+
+## Notifications
+
+# The title of a push about new chapters, when Mangarove cannot be asked for more.
+common-push-new-chapters = 新しい話
+
+## Texts for scripts
+
+js-common-ok = OK
+js-common-cancel = キャンセル
+js-common-failed = うまくいきませんでした。もう一度お試しください。
+js-common-pin-wrong = PINが違います。
+js-common-pin-too-many = 間違いが多すぎます。数分待ってからお試しください。
+# Under a search field: the searches made before on this device.
+js-common-recent = 最近の検索
+js-common-recent-clear = クリア
+js-common-recent-remove = 「{ $search }」を最近の検索から削除
+
+## The app, as a phone installs it
+
+# Under the app's name when installing it.
+common-manifest-description = あなたのマンガライブラリ

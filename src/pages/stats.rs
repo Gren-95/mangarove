@@ -190,7 +190,7 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
 
                 section class="mt-8" aria-labelledby="chart-title" {
                     div class="flex flex-wrap items-center gap-3" {
-                        h2 id="chart-title" class="flex-1 font-bold" { (title) }
+                        h2 id="chart-title" class="flex-[1_1_14rem] font-bold" { (title) }
                         nav class="choices text-sm" aria-label=(tr!("stats-group-by")) {
                             @for (key, label, value) in [("day", tr!("stats-by-day"), By::Day), ("week", tr!("stats-by-week"), By::Week), ("month", tr!("stats-by-month"), By::Month)] {
                                 a href={ "/stats?by=" (key) } aria-current=[(by == value).then_some("true")] data-replace class="stat-choice" { (label) }
