@@ -251,3 +251,5 @@ common-login-oidc-refused = { $provider } hat dich nicht hereingelassen, oder di
 common-login-oidc-stale = Diese Anmeldung wurde woanders oder vor zu langer Zeit begonnen. Fang sie hier neu an.
 common-login-oidc-token = { $provider } hat geantwortet, aber die Antwort war nicht in Ordnung. Das Protokoll des Servers sagt, warum.
 common-login-oidc-group = Du bist dort angemeldet, aber in keiner Gruppe, die Mangarove benutzen darf.
+# On the login page after signing out.
+common-login-signed-out = Du bist abgemeldet.
