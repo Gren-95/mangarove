@@ -1,6 +1,6 @@
 # The browsers and Playwright, for tests/run.sh.
 FROM mcr.microsoft.com/playwright/python:v1.66.1-resolute
-RUN pip install --no-cache-dir playwright==1.66.0
+RUN pip install --no-cache-dir playwright==1.66.1
 # axe-core, the accessibility rule engine that test_axe.py runs in each page: one script, pinned by
 # version and by the checksum of npm's package (MPL-2.0). Only in this test image, never in the app.
 ARG AXE_VERSION=4.14.1
