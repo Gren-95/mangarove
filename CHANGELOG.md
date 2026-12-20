@@ -1,5 +1,11 @@
 # Changes
 
+## 0.35.1
+
+- **A handle for long pages on a phone:** while a long page scrolls on a touch screen, a handle in
+  the accent colour shows at the right edge, big enough for a thumb; drag it to move through the
+  page. The browser's own scrollbar there is a hairline that pages cannot make bigger.
+
 ## 0.35.0
 
 - **Accent colour** (#84): under Settings, This device, beside Theme: yellow, orange, red, pink,
