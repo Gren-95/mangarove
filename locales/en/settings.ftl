@@ -5,7 +5,6 @@
 settings-search = Search settings
 settings-search-none = No settings match. Try another word.
 # Names the row of links to the parts of the page, for screen readers.
-settings-sections = Sections
 # Parts of the page. Their heads also serve as links at the top.
 settings-section-device = This device
 settings-section-reader = Reader
@@ -14,11 +13,6 @@ settings-section-feeds = Feeds and dashboards
 settings-section-data = Saved data
 settings-section-about = About Mangarove
 # Links at the top to parts named in full further down.
-settings-chip-categories = Categories
-settings-chip-private = Private
-settings-chip-automation = Automation
-settings-chip-trackers = Trackers
-settings-chip-feeds = Feeds
 
 ## This device and the reader
 
