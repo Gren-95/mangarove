@@ -55,7 +55,7 @@ curl -o compose.yaml https://raw.githubusercontent.com/Gren-95/mangarove/main/co
 docker compose up -d
 ```
 
-The first start builds the image, which takes a few minutes. Then open `http://127.0.0.1:8080` on
+This fetches the ready image, for amd64 and arm64. Then open `http://127.0.0.1:8080` on
 the same machine. If Suwayomi already runs, remove its service from the file and point
 `SUWAYOMI_URL` at it. [Install](docs/install.md) has the details, `docker run`, updating and
 backups.

@@ -9,8 +9,9 @@
 Mangarove needs a running [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server). It only talks
 to Suwayomi's API, so you can keep using any other Suwayomi client next to it.
 
-The image is built for x86-64. There is no ready made image yet: Docker builds it from the
-source, which takes a few minutes the first time. Building runs the tests.
+The image is `ghcr.io/gren-95/mangarove`, for amd64 and arm64 (a Raspberry Pi 4 or 5 with a 64-bit
+system works). Each release is tagged by its version: `latest`, `0.41.0`, and `0.41` for a release
+and its fixes. To build it yourself instead, see [Building it yourself](#building-it-yourself).
 
 ## With Compose
 
@@ -38,13 +39,12 @@ All settings are in [Configuration](configuration.md).
 If Suwayomi already runs:
 
 ```sh
-docker build -t mangarove https://github.com/Gren-95/mangarove.git
 docker run -d --name mangarove \
   -e SUWAYOMI_URL=http://your-suwayomi:4567 \
   -e LISTEN=0.0.0.0:8080 \
   -p 127.0.0.1:8080:8080 \
   -v mangarove-data:/data \
-  mangarove
+  ghcr.io/gren-95/mangarove:latest
 ```
 
 `-p 127.0.0.1:8080:8080` publishes the port on this machine only. The proxy then reaches
@@ -105,14 +105,15 @@ expects the keyword `ok`. Behind a login, use the address the proxy reaches Mang
 
 ## Updating
 
-With the example Compose file, which builds from the repository:
+With Compose:
 
 ```sh
-docker compose build --pull mangarove
+docker compose pull mangarove
 docker compose up -d mangarove
 ```
 
-With `docker run`, build the image again and start a new container with the same volume.
+With `docker run`, `docker pull ghcr.io/gren-95/mangarove:latest`, then start a new container with
+the same volume.
 
 Read [CHANGELOG.md](../CHANGELOG.md) before you update. It says when something needs doing by
 hand. Mangarove was called Yomu before; the changelog also says how to update from it.
@@ -122,6 +123,21 @@ Your data stays in the `/data` volume. A file written by a newer Mangarove is ke
 
 Installed apps update by themselves: every release makes the offline app install anew the next
 time it reaches the server.
+
+
+## Building it yourself
+
+For another platform, or to run changes of your own, Docker builds the image from the source. It
+takes a few minutes the first time, and runs the tests:
+
+```sh
+docker build -t mangarove https://github.com/Gren-95/mangarove.git
+```
+
+Then use `mangarove` where the commands above say `ghcr.io/gren-95/mangarove:latest`. In the
+Compose file, put `build: https://github.com/Gren-95/mangarove.git` above its `image:` line and
+update with `docker compose build --pull mangarove`. Every published image carries a signed
+record of how it was built: `gh attestation verify oci://ghcr.io/gren-95/mangarove:latest --owner Gren-95`.
 
 ## Backups
 
