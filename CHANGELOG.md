@@ -1,5 +1,17 @@
 # Changes
 
+## 0.37.0
+
+- **A login of its own** (#1): with `AUTH_USER` and `AUTH_PASSWORD_HASH` set, Mangarove asks for
+  that name and password before anything else. One account, for the one library; make the hash
+  with `mangarove --hash-password`. Logins last 30 days, also across restarts, and Sign out at the
+  top of Settings ends one at once. Five wrong tries in 15 minutes and signing in waits; a wrong
+  name and a wrong password get the same answer. Pages go to the login page and back, while
+  pictures, scripts and the API are refused, so chapters kept offline never turn into a login
+  page and progress made offline waits for the next login. Without the two settings nothing
+  changes, but the server log now warns when Mangarove listens on an open address without a
+  login. A proxy that signs you in stays the way to go where there is one.
+
 ## 0.36.0
 
 - **German, Japanese and Estonian** (#32), as machine translations: they can be chosen under
