@@ -5,7 +5,8 @@
 Modes: ok, hang (no answer until the mode changes), drop (closes at once), down (502 like a proxy
 whose app is not running), slow (pages take 6 s, other requests do not), slowsave (changes
 answer after 0.6 s and never reach the app; logged to <mode file>.log), signin (redirects to a
-login page, as a proxy that asks for a login does)."""
+login page, as a proxy that asks for a login does), busy (pages take 6 s and the app's question
+whether the server is there takes 3 s, as on a phone whose connection is full; the rest answers)."""
 import sys, time, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 PORT, MODE, TARGET = int(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -33,6 +34,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(502); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         if mode == "slow" and "text/html" in self.headers.get("Accept", ""):  # slow pages, healthy server
             time.sleep(6)
+        if mode == "busy":
+            time.sleep(3 if self.path.endswith("/healthz") else 6 if "text/html" in self.headers.get("Accept", "") else 0)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP | {"host", "accept-encoding"}}
         request = urllib.request.Request(TARGET + self.path, body, headers, method=self.command)
         try:
