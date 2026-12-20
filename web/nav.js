@@ -331,3 +331,58 @@ document.querySelector("[data-open-ok]")?.addEventListener("click", () => {
   keep("open_ok", "1");
   document.getElementById("open-warning").remove();
 });
+
+/* ---- a handle for long pages on a touch screen ---- */
+// The browser's scrollbar there is a hairline that cannot be grabbed. While a long page scrolls, a
+// thumb-sized handle shows at the right edge; dragging it moves through the page. Screen readers
+// and keys scroll as before, so it is hidden from them.
+if (matchMedia("(pointer: coarse)").matches) {
+  const handle = document.createElement("div");
+  handle.className = "scroll-handle";
+  handle.setAttribute("aria-hidden", "true");
+  handle.append(document.createElement("span"));
+  document.body.append(handle);
+  const page = document.documentElement;
+  let hiding = 0;
+  let grab = null; // where on the handle the finger is, while dragging
+  const room = () => page.scrollHeight - innerHeight;
+  // From under the top edge to above the menu bar at the bottom, when there is one.
+  const track = () => {
+    const bar = document.querySelector("nav.fixed.bottom-0");
+    const below = bar && getComputedStyle(bar).display !== "none" ? innerHeight - bar.getBoundingClientRect().top : 0;
+    return [8, innerHeight - below - 8 - handle.offsetHeight];
+  };
+  const place = () => {
+    const [top, end] = track();
+    handle.style.transform = `translateY(${top + (end - top) * Math.min(1, scrollY / Math.max(1, room()))}px)`;
+  };
+  const hideSoon = () => {
+    clearTimeout(hiding);
+    hiding = setTimeout(() => { if (!grab) handle.classList.remove("shown"); }, 1500);
+  };
+  addEventListener("scroll", () => {
+    if (room() < innerHeight * 3) return; // short pages are quick to scroll by hand
+    place();
+    handle.classList.add("shown");
+    hideSoon();
+  }, { passive: true });
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    grab = e.clientY - handle.getBoundingClientRect().top;
+    handle.classList.add("dragging");
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (grab === null) return;
+    const [top, end] = track();
+    const at = Math.min(end, Math.max(top, e.clientY - grab));
+    scrollTo({ top: ((at - top) / Math.max(1, end - top)) * room(), behavior: "instant" });
+  });
+  const release = () => {
+    grab = null;
+    handle.classList.remove("dragging");
+    hideSoon();
+  };
+  handle.addEventListener("pointerup", release);
+  handle.addEventListener("pointercancel", release);
+}
