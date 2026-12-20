@@ -1,5 +1,13 @@
 # Changes
 
+## 0.39.0
+
+- **Seven more languages** (#32), as machine translations: Spanish, Brazilian Portuguese, French,
+  Russian, Simplified Chinese, Korean and Indonesian, the rest of the first list. Like German,
+  Japanese and Estonian they can be chosen under Settings, This device, marked as unfinished, and
+  are never picked from the browser's languages until a fluent speaker has read them. The phone
+  check of every page now covers all ten.
+
 ## 0.38.2
 
 - With only an identity provider set up, opening Mangarove goes straight to it, without a login
