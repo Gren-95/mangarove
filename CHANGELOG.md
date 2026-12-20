@@ -1,5 +1,16 @@
 # Changes
 
+## 0.41.0
+
+- **A ready image** (#6): every release is published as `ghcr.io/gren-95/mangarove`, for amd64 and
+  arm64, tagged `latest`, `0.41.0` and `0.41`, with a signed record of how it was built. Each
+  platform runs the tests and must start before anything is published. The example Compose file
+  now fetches the image instead of building it.
+- **Updating from an earlier version:** if your Compose file has `build:` from the example, replace
+  that line and the `image:` below it with `image: ghcr.io/gren-95/mangarove:latest`, then
+  `docker compose pull mangarove && docker compose up -d mangarove`. Building it yourself still
+  works, see docs/install.md.
+
 ## 0.40.0
 
 - **Ten languages, offered as they are** (#32): German, Japanese, Estonian, Spanish, Brazilian
