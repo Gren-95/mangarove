@@ -40,7 +40,8 @@ pub fn mark(ids: &[i64]) -> String {
 }
 
 /// Words at the end that say how a title is published rather than what it is.
-const EXTRAS: &[&str] = &["official", "colored", "coloured", "color", "colour", "full", "remastered", "uncensored", "digital", "manhwa", "manhua", "webtoon"];
+const EXTRAS: &[&str] =
+    &["official", "colored", "coloured", "color", "colour", "full", "remastered", "uncensored", "digital", "manhwa", "manhua", "webtoon"];
 
 /// The name without anything in brackets and words such as "Official" at the end, then also
 /// without a subtitle: (base, core). None when too little is left to tell titles apart.
@@ -83,7 +84,7 @@ const COMMON: &[&str] = &["comics", "comic", "studio", "studios", "team", "scans
 /// different scripts, say nothing.
 fn may_be_same_work(a: Option<&str>, b: Option<&str>) -> bool {
     let (Some(a), Some(b)) = (a.map(key).filter(|a| !a.is_empty()), b.map(key).filter(|b| !b.is_empty())) else { return true };
-    let is_latin = |text: &str| text.chars().all(|c| c.is_ascii());
+    let is_latin = |text: &str| text.is_ascii();
     if is_latin(&a) != is_latin(&b) {
         return true;
     }
@@ -177,7 +178,11 @@ pub fn groups(items: &[Item], dismissed: &HashSet<String>) -> Vec<Group> {
         .filter(|members| members.len() > 1)
         .map(|members| {
             let is_sure = members.iter().all(|&i| keys[i] == keys[members[0]]);
-            Group { is_sure, by_anilist: !is_sure && members.iter().any(|i| through_anilist.contains(i)), ids: members.iter().map(|&i| items[i].id).collect() }
+            Group {
+                is_sure,
+                by_anilist: !is_sure && members.iter().any(|i| through_anilist.contains(i)),
+                ids: members.iter().map(|&i| items[i].id).collect(),
+            }
         })
         .filter(|group| !dismissed.contains(&group.mark()))
         .collect();
@@ -237,7 +242,10 @@ mod tests {
             item(6, "Re:Monster", None),
         ];
         let found = groups(&items, &HashSet::new());
-        assert_eq!(found, [Group { ids: vec![1, 2], is_sure: false, by_anilist: false }, Group { ids: vec![3, 4], is_sure: false, by_anilist: false }]);
+        assert_eq!(
+            found,
+            [Group { ids: vec![1, 2], is_sure: false, by_anilist: false }, Group { ids: vec![3, 4], is_sure: false, by_anilist: false }]
+        );
     }
 
     #[test]
@@ -249,20 +257,26 @@ mod tests {
             item(4, "Mahou: Memories", None),
         ];
         assert!(groups(&items, &HashSet::new()).is_empty());
-        let with_whole = [item(1, "Questionably Possible - In Sync", None), item(2, "Questionably Possible - Bonding", None), item(5, "Questionably Possible", None)];
+        let with_whole = [
+            item(1, "Questionably Possible - In Sync", None),
+            item(2, "Questionably Possible - Bonding", None),
+            item(5, "Questionably Possible", None),
+        ];
         // The whole series may be either part: each is offered with it, less certain.
         assert_eq!(groups(&with_whole, &HashSet::new()), [Group { ids: vec![1, 2, 5], is_sure: false, by_anilist: false }]);
     }
 
     #[test]
     fn words_many_authors_share_say_nothing() {
-        let items = [item(1, "Kim", Some("Harbor Comics")), item(2, "Kim", Some("Lantern Comics")), item(3, "Kim", Some("Lantern Studio Comics"))];
+        let items =
+            [item(1, "Kim", Some("Harbor Comics")), item(2, "Kim", Some("Lantern Comics")), item(3, "Kim", Some("Lantern Studio Comics"))];
         assert_eq!(groups(&items, &HashSet::new()), [Group { ids: vec![2, 3], is_sure: true, by_anilist: false }]);
     }
 
     #[test]
     fn authors_tell_different_works_apart() {
-        let items = [item(1, "Monster", Some("Naoki Urasawa")), item(2, "Monster", Some("Someone Else")), item(3, "Monster", Some("浦沢直樹"))];
+        let items =
+            [item(1, "Monster", Some("Naoki Urasawa")), item(2, "Monster", Some("Someone Else")), item(3, "Monster", Some("浦沢直樹"))];
         // The one written in another script may be either.
         assert_eq!(groups(&items, &HashSet::new()), [Group { ids: vec![1, 2, 3], is_sure: true, by_anilist: false }]);
         let two = [item(1, "Monster", Some("Naoki Urasawa")), item(2, "Monster", Some("Someone Else"))];
@@ -280,17 +294,26 @@ mod tests {
 
     #[test]
     fn a_title_about_to_be_added_is_compared_with_the_library() {
-        let items = [item(1, "Omniscient Reader", Some("Sing Shong")), item(2, "Omniscient Reader's Viewpoint", None), item(3, "Omniscient Reader", Some("Another"))];
+        let items = [
+            item(1, "Omniscient Reader", Some("Sing Shong")),
+            item(2, "Omniscient Reader's Viewpoint", None),
+            item(3, "Omniscient Reader", Some("Another")),
+        ];
         assert_eq!(likely(&items, 9, "Omniscient Reader (Official)", Some("singshong, Sing Shong")), [(1, false)]);
         assert_eq!(likely(&items, 1, "Omniscient Reader", None), [(3, true)]);
     }
 
     #[test]
     fn anilist_names_and_links_find_more_and_tell_works_apart() {
-        static NAMES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| vec!["Shingeki no Kyojin".into(), "Attack on Titan".into()]);
+        static NAMES: std::sync::LazyLock<Vec<String>> =
+            std::sync::LazyLock::new(|| vec!["Shingeki no Kyojin".into(), "Attack on Titan".into()]);
         static NONE: Vec<String> = Vec::new();
         // One source calls it by its English name, another by its romanised one.
-        let items = [linked(1, "Shingeki no Kyojin", Some("Isayama Hajime"), 50, &NAMES), item(2, "Attack on Titan", Some("Hajime Isayama")), item(3, "Other", None)];
+        let items = [
+            linked(1, "Shingeki no Kyojin", Some("Isayama Hajime"), 50, &NAMES),
+            item(2, "Attack on Titan", Some("Hajime Isayama")),
+            item(3, "Other", None),
+        ];
         assert_eq!(groups(&items, &HashSet::new()), [Group { ids: vec![1, 2], is_sure: false, by_anilist: true }]);
         // Linked to the same title: the same, whatever the names.
         let same = [linked(1, "AoT", None, 50, &NONE), linked(2, "Titans", None, 50, &NONE)];
@@ -305,7 +328,8 @@ mod tests {
     #[test]
     fn a_thousand_titles_take_no_time() {
         let names: Vec<String> = (0..1000).map(|n| format!("Title number {n}")).collect();
-        let items: Vec<Item> = names.iter().enumerate().map(|(i, n)| Item { id: i as i64, title: n, author: None, anilist: None, names: &[] }).collect();
+        let items: Vec<Item> =
+            names.iter().enumerate().map(|(i, n)| Item { id: i as i64, title: n, author: None, anilist: None, names: &[] }).collect();
         let start = std::time::Instant::now();
         assert!(groups(&items, &HashSet::new()).is_empty());
         assert!(start.elapsed().as_millis() < 100);

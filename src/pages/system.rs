@@ -1,12 +1,14 @@
 //! Static files, covers, the service worker, About and the health check.
 use crate::app::*;
-use crate::ui::*;
 use crate::library;
+use crate::locked::Locked;
+use crate::ui::*;
 use axum::{
     extract::{Path, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
-    routing::get, Router,
+    routing::get,
+    Router,
 };
 use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
@@ -39,19 +41,18 @@ pub async fn healthz(State(app): Shared, Query(query): Query<Deep>) -> Response 
     }
 }
 
-
 /// Whether Suwayomi answers, for the optional connection check of open pages. Remembered for a
 /// few seconds, so many open tabs do not mean many requests to Suwayomi.
 static SUWAYOMI: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
 const STATUS_FRESH: Duration = Duration::from_secs(10);
 
 pub async fn status(State(app): Shared) -> Response {
-    let known = *SUWAYOMI.lock().unwrap();
+    let known = *SUWAYOMI.locked();
     let answers = match known {
         Some((at, answers)) if at.elapsed() < STATUS_FRESH => answers,
         _ => {
             let answers = matches!(tokio::time::timeout(Duration::from_secs(3), app.api.version()).await, Ok(Ok(_)));
-            *SUWAYOMI.lock().unwrap() = Some((std::time::Instant::now(), answers));
+            *SUWAYOMI.locked() = Some((std::time::Instant::now(), answers));
             answers
         }
     };
@@ -84,7 +85,8 @@ pub async fn asset(Path(name): Path<String>) -> Response {
     }
     // In the reader's language, so it is read again rather than kept.
     if name == "manifest.json" {
-        return ([(header::CONTENT_TYPE, "application/manifest+json"), (header::CACHE_CONTROL, "private, no-cache")], manifest()).into_response();
+        return ([(header::CONTENT_TYPE, "application/manifest+json"), (header::CACHE_CONTROL, "private, no-cache")], manifest())
+            .into_response();
     }
     let (mime, body) = match name.as_str() {
         "app.css" => ("text/css", CSS),
@@ -96,7 +98,8 @@ pub async fn asset(Path(name): Path<String>) -> Response {
 
 /// The app's manifest, its words in the reader's language.
 fn manifest() -> String {
-    let mut manifest: serde_json::Value = serde_json::from_str(MANIFEST).expect("web/manifest.json");
+    // web/manifest.json is part of the program; a unit test checks that it reads.
+    let mut manifest: serde_json::Value = serde_json::from_str(MANIFEST).unwrap_or_else(|_| serde_json::json!({}));
     manifest["lang"] = crate::i18n::current().code.into();
     manifest["description"] = tr!("common-manifest-description").into();
     for (shortcut, place) in manifest["shortcuts"].as_array_mut().into_iter().flatten().zip(["updates", "device"]) {
@@ -124,4 +127,16 @@ pub async fn cover(State(app): Shared, settings: crate::settings::Settings, Path
 
 pub async fn service_worker() -> Response {
     ([(header::CONTENT_TYPE, "text/javascript")], service_worker_js()).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_manifest_reads_with_its_icons() {
+        let read: serde_json::Value = serde_json::from_str(MANIFEST).expect("web/manifest.json reads");
+        assert!(read["icons"].as_array().is_some_and(|icons| icons.len() == 3));
+        assert!(manifest().contains("icon-maskable-512.png?v="));
+    }
 }

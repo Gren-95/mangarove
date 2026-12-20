@@ -1,6 +1,7 @@
 //! Page images: sizes for a stable layout, and preloading of the next chapters.
-use crate::quality::{self, Quality};
 use crate::groups::Groups;
+use crate::locked::Locked;
+use crate::quality::{self, Quality};
 use crate::suwayomi::{Chapter, Res, Suwayomi};
 use axum::body::Bytes;
 use std::{
@@ -35,7 +36,7 @@ impl Pages {
     }
 
     pub fn sizes(&self, chapter: i64, count: usize) -> Vec<Option<(usize, usize)>> {
-        let known = self.known.lock().unwrap();
+        let known = self.known.locked();
         (0..count).map(|page| known.sizes.get(&(chapter, page)).copied()).collect()
     }
 
@@ -66,7 +67,7 @@ impl Pages {
                     }
                 };
                 for page in 0..pages {
-                    if known.lock().unwrap().sizes.contains_key(&(id, page)) {
+                    if known.locked().sizes.contains_key(&(id, page)) {
                         continue;
                     }
                     if let Err(cause) = fetch(&api, &known, id, manga, order, page).await {
@@ -77,7 +78,7 @@ impl Pages {
                 }
             }
         });
-        if let Some(previous) = self.warming.lock().unwrap().replace(job) {
+        if let Some(previous) = self.warming.locked().replace(job) {
             previous.abort();
         }
     }
@@ -91,11 +92,11 @@ fn upcoming(list: &[Chapter], index: usize, groups: &Groups) -> Vec<(i64, i64)> 
 }
 
 async fn count(api: &Suwayomi, known: &Mutex<Known>, chapter: i64) -> Res<usize> {
-    if let Some(count) = known.lock().unwrap().counts.get(&chapter) {
+    if let Some(count) = known.locked().counts.get(&chapter) {
         return Ok(*count);
     }
     let count = api.page_count(chapter).await?;
-    let mut known = known.lock().unwrap();
+    let mut known = known.locked();
     if known.counts.len() >= MAX_REMEMBERED {
         *known = Known::default();
     }
@@ -103,17 +104,10 @@ async fn count(api: &Suwayomi, known: &Mutex<Known>, chapter: i64) -> Res<usize>
     Ok(count)
 }
 
-async fn fetch(
-    api: &Suwayomi,
-    known: &Mutex<Known>,
-    chapter: i64,
-    manga: i64,
-    order: i64,
-    page: usize,
-) -> Res<(String, Bytes)> {
+async fn fetch(api: &Suwayomi, known: &Mutex<Known>, chapter: i64, manga: i64, order: i64, page: usize) -> Res<(String, Bytes)> {
     let (mime, bytes) = api.page(manga, order, page).await?;
     if let Ok(size) = imagesize::blob_size(&bytes) {
-        known.lock().unwrap().sizes.insert((chapter, page), (size.width, size.height));
+        known.locked().sizes.insert((chapter, page), (size.width, size.height));
     }
     Ok((mime, bytes))
 }

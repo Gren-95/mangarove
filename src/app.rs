@@ -1,17 +1,21 @@
 //! What every page shares: the state of the server, and small answers.
-use crate::ui::*;
-use crate::{automation, browse, extensions, library, saving, suwayomi};
+use crate::cached::Cached;
+use crate::locked::Locked;
+pub use crate::privacy::Privacy;
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::{automation, browse, extensions, library, saving, suwayomi};
 use axum::{
     body::Body,
     extract::State,
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use crate::cached::Cached;
-pub use crate::privacy::Privacy;
-use std::sync::{atomic::{AtomicI64, Ordering}, Mutex};
+use std::sync::{
+    atomic::{AtomicI64, Ordering},
+    Mutex,
+};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 pub const FOREVER: &str = "private, max-age=31536000, immutable";
@@ -102,7 +106,7 @@ impl App {
 
     /// The estimates as last worked out; the first time, they are worked out now.
     pub async fn calendar(&self) -> Arc<crate::calendar::Plan> {
-        let known = self.calendar.lock().unwrap().clone();
+        let known = self.calendar.locked().clone();
         match known {
             Some(plan) => plan,
             None => self.make_calendar().await.unwrap_or_default(),
@@ -112,10 +116,15 @@ impl App {
     /// Works the estimates out again from every chapter of the library.
     pub async fn make_calendar(&self) -> Result<Arc<crate::calendar::Plan>, String> {
         let (chapters, cards) = tokio::try_join!(self.api.dated_chapters(), self.cards())?;
-        let titles: Vec<(i64, String, i64)> = cards.iter().map(|c| (c.id, c.status.clone(), c.in_library_at.parse().unwrap_or(0))).collect();
+        let titles: Vec<(i64, String, i64)> =
+            cards.iter().map(|c| (c.id, c.status.clone(), c.in_library_at.parse().unwrap_or(0))).collect();
         let now = jiff::Timestamp::now().as_second();
-        let plan = Arc::new(tokio::task::spawn_blocking(move || crate::calendar::plan(&chapters, &titles, &jiff::tz::TimeZone::system(), now)).await.map_err(|e| e.to_string())?);
-        *self.calendar.lock().unwrap() = Some(plan.clone());
+        let plan = Arc::new(
+            tokio::task::spawn_blocking(move || crate::calendar::plan(&chapters, &titles, &jiff::tz::TimeZone::system(), now))
+                .await
+                .map_err(|e| e.to_string())?,
+        );
+        *self.calendar.locked() = Some(plan.clone());
         Ok(plan)
     }
 
@@ -149,8 +158,14 @@ impl App {
     /// What is out of sight for this request: private categories, unless they are shown.
     pub async fn privacy(&self, settings: &Settings) -> Privacy {
         // Last known values when Suwayomi does not answer, so nothing slips out meanwhile.
-        let cards = match self.cards().await { Ok(cards) => cards, Err(_) => self.library.peek().unwrap_or_default() };
-        let categories = match self.category_list().await { Ok(list) => list, Err(_) => self.categories.peek().unwrap_or_default() };
+        let cards = match self.cards().await {
+            Ok(cards) => cards,
+            Err(_) => self.library.peek().unwrap_or_default(),
+        };
+        let categories = match self.category_list().await {
+            Ok(list) => list,
+            Err(_) => self.categories.peek().unwrap_or_default(),
+        };
         self.privacy_of(&cards, &categories, settings).await
     }
 
@@ -198,12 +213,12 @@ impl App {
 
     /// The filters of a source; they only change with its extension, so they are kept.
     pub async fn filters_of(&self, id: &str) -> Result<Vec<suwayomi::Filter>, String> {
-        let known = self.filters.lock().unwrap().get(id).cloned();
+        let known = self.filters.locked().get(id).cloned();
         if let Some(list) = known {
             return Ok(list);
         }
         let list = self.api.filters(id).await?;
-        self.filters.lock().unwrap().insert(id.to_string(), list.clone());
+        self.filters.locked().insert(id.to_string(), list.clone());
         Ok(list)
     }
 
@@ -253,39 +268,6 @@ pub static LISTENS_OPENLY: std::sync::atomic::AtomicBool = std::sync::atomic::At
 /// Whether `listen` (LISTEN) can be reached from other machines.
 pub fn is_open_address(listen: &str) -> bool {
     !listen.starts_with("unix:") && !listen.starts_with("127.") && !listen.starts_with("localhost") && !listen.starts_with("[::1]")
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn links_take_only_a_plain_host_from_the_request() {
-        let asked = |host: &str, proto: &str| {
-            let mut headers = axum::http::HeaderMap::new();
-            headers.insert("host", host.parse().unwrap());
-            headers.insert("x-forwarded-proto", proto.parse().unwrap());
-            super::asked_site(&headers)
-        };
-        assert_eq!(asked("manga.example.com", "https"), "https://manga.example.com");
-        assert_eq!(asked("[::1]:8080", "http"), "http://[::1]:8080");
-        assert_eq!(asked("evil.example/x?", "https"), "https://localhost");
-        assert_eq!(asked("manga.example.com", "javascript"), "http://manga.example.com");
-    }
-
-    #[test]
-    fn only_pictures_are_served_as_pictures() {
-        let kind = |mime: &str| super::picture(mime, "no-store", axum::body::Body::empty()).headers()["content-type"].to_str().unwrap().to_string();
-        assert_eq!(kind("image/PNG"), "image/png");
-        assert_eq!(kind("image/webp; q=1"), "image/webp");
-        for bad in ["image/svg+xml", "image/SVG+xml", "text/html", "image/x-icon; svg", ""] {
-            assert_eq!(kind(bad), "application/octet-stream", "{bad}");
-        }
-    }
-
-    #[test]
-    fn only_addresses_other_machines_reach_are_open() {
-        assert!(super::is_open_address("0.0.0.0:8080") && super::is_open_address("192.168.1.5:80") && super::is_open_address("[::]:8080"));
-        assert!(!super::is_open_address("unix:/run/mangarove.sock") && !super::is_open_address("127.0.0.1:8080") && !super::is_open_address("localhost:8080"));
-    }
 }
 
 impl App {
@@ -380,3 +362,42 @@ pub fn outcome(result: Result<(), String>) -> Response {
 
 /// Pause between preloaded pages, to stay polite to the sources.
 pub const WARM_PAUSE: Duration = Duration::from_millis(60);
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn links_take_only_a_plain_host_from_the_request() {
+        let asked = |host: &str, proto: &str| {
+            let mut headers = axum::http::HeaderMap::new();
+            headers.insert("host", host.parse().unwrap());
+            headers.insert("x-forwarded-proto", proto.parse().unwrap());
+            super::asked_site(&headers)
+        };
+        assert_eq!(asked("manga.example.com", "https"), "https://manga.example.com");
+        assert_eq!(asked("[::1]:8080", "http"), "http://[::1]:8080");
+        assert_eq!(asked("evil.example/x?", "https"), "https://localhost");
+        assert_eq!(asked("manga.example.com", "javascript"), "http://manga.example.com");
+    }
+
+    #[test]
+    fn only_pictures_are_served_as_pictures() {
+        let kind = |mime: &str| {
+            super::picture(mime, "no-store", axum::body::Body::empty()).headers()["content-type"].to_str().unwrap().to_string()
+        };
+        assert_eq!(kind("image/PNG"), "image/png");
+        assert_eq!(kind("image/webp; q=1"), "image/webp");
+        for bad in ["image/svg+xml", "image/SVG+xml", "text/html", "image/x-icon; svg", ""] {
+            assert_eq!(kind(bad), "application/octet-stream", "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_addresses_other_machines_reach_are_open() {
+        assert!(super::is_open_address("0.0.0.0:8080") && super::is_open_address("192.168.1.5:80") && super::is_open_address("[::]:8080"));
+        assert!(
+            !super::is_open_address("unix:/run/mangarove.sock")
+                && !super::is_open_address("127.0.0.1:8080")
+                && !super::is_open_address("localhost:8080")
+        );
+    }
+}

@@ -1,4 +1,5 @@
 //! Looking for new titles in the installed sources.
+use crate::locked::Locked;
 use crate::search;
 use crate::suwayomi::{Card, Found, Listing, Res, SourceInfo, Suwayomi};
 use serde::Deserialize;
@@ -53,17 +54,17 @@ impl Request {
 impl Results {
     /// After an extension changed, its results may differ.
     pub fn clear(&self) {
-        self.0.lock().unwrap().clear();
+        self.0.locked().clear();
     }
 
     pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {
-        if let Some((at, listing)) = self.0.lock().unwrap().get(&request) {
+        if let Some((at, listing)) = self.0.locked().get(&request) {
             if at.elapsed() < REMEMBERED {
                 return Ok(listing.clone());
             }
         }
         let listing = api.browse(&request).await?;
-        let mut known = self.0.lock().unwrap();
+        let mut known = self.0.locked();
         if known.len() >= MAX_REMEMBERED {
             known.retain(|_, (at, _)| at.elapsed() < REMEMBERED);
         }
@@ -82,9 +83,7 @@ pub fn usable(mut sources: Vec<SourceInfo>, languages: &[String], library: &[Car
         *titles.entry(card.source_name()).or_default() += 1;
     }
     sources.retain(|s| s.is_enabled() && (languages.is_empty() || languages.contains(&s.lang)));
-    sources.sort_by_cached_key(|s| {
-        (Reverse(titles.get(s.display_name.as_str()).copied().unwrap_or(0)), s.display_name.to_lowercase())
-    });
+    sources.sort_by_cached_key(|s| (Reverse(titles.get(s.display_name.as_str()).copied().unwrap_or(0)), s.display_name.to_lowercase()));
     sources
 }
 
@@ -145,7 +144,8 @@ mod tests {
 
     #[test]
     fn hides_disabled_sources_and_other_languages() {
-        let all = vec![source("b", "en", None), source("a", "en", Some("true")), source("off", "en", Some("false")), source("c", "fr", None)];
+        let all =
+            vec![source("b", "en", None), source("a", "en", Some("true")), source("off", "en", Some("false")), source("c", "fr", None)];
         let names = |languages: &[String]| usable(all.clone(), languages, &[]).into_iter().map(|s| s.display_name).collect::<Vec<_>>();
         assert_eq!(names(&["en".into()]), ["a", "b"]);
         assert_eq!(names(&[]), ["a", "b", "c"]);

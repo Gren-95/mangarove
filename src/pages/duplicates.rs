@@ -47,7 +47,11 @@ pub async fn found(app: &App, settings: &Settings) -> Result<(Vec<Card>, Vec<Gro
 
 /// What is kept from AniList about titles linked there, while it is switched on; nothing is fetched.
 pub async fn anilist_names(app: &App, cards: &[Card]) -> Linked {
-    if app.automation.config().await.anilist { app.anilist.linked_names(cards) } else { Linked::new() }
+    if app.automation.config().await.anilist {
+        app.anilist.linked_names(cards)
+    } else {
+        Linked::new()
+    }
 }
 
 /// Title: its AniList title and the names kept for it.
@@ -58,7 +62,13 @@ pub fn items<'a>(cards: &'a [Card], anilist: &'a Linked) -> Vec<Item<'a>> {
         .iter()
         .map(|c| {
             let linked = anilist.get(&c.id);
-            Item { id: c.id, title: &c.title, author: c.author.as_deref(), anilist: linked.map(|l| l.0), names: linked.map_or(&[], |l| l.1.as_slice()) }
+            Item {
+                id: c.id,
+                title: &c.title,
+                author: c.author.as_deref(),
+                anilist: linked.map(|l| l.0),
+                names: linked.map_or(&[], |l| l.1.as_slice()),
+            }
         })
         .collect()
 }
@@ -133,7 +143,13 @@ async fn titles(app: &App, settings: &Settings, ids: &[i64]) -> Result<Option<Ve
     if ids.len() < 2 || ids.len() > 6 || ids.iter().any(|id| privacy.hides(*id)) {
         return Ok(None);
     }
-    let jobs: Vec<_> = ids.iter().map(|&id| { let api = app.api.clone(); tokio::spawn(async move { api.manga(id).await }) }).collect();
+    let jobs: Vec<_> = ids
+        .iter()
+        .map(|&id| {
+            let api = app.api.clone();
+            tokio::spawn(async move { api.manga(id).await })
+        })
+        .collect();
     let mut titles = Vec::new();
     for job in jobs {
         titles.push(job.await.map_err(|e| e.to_string())??);
@@ -199,7 +215,7 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
 
 fn column(manga: &Manga, number: Option<f64>, all: &str) -> Html {
     let list = &manga.chapters.nodes;
-    let choice = Groups::for_title(&manga);
+    let choice = Groups::for_title(manga);
     let newest = list.iter().max_by_key(|c| chapters::upload(c));
     let gaps = groups::gaps(list, &choice);
     let count = |flag: fn(&Chapter) -> bool| list.iter().filter(|c| flag(c)).count();
@@ -257,9 +273,9 @@ fn plans(kept: &Manga, others: &[&Manga]) -> Vec<migrate::Plan> {
 
 pub async fn keep_page(State(app): Shared, settings: Settings, Query(ask): Query<KeepAsk>) -> Result<Response, Failure> {
     let ids = parse_ids(&ask.ids);
-    let titles = titles(&app, &settings, &ids).await?.filter(|_| ids.contains(&ask.keep));
+    let titles = titles(&app, &settings, &ids).await?;
     let Some(titles) = titles else { return Ok(not_comparable(&app.frame(settings).await)) };
-    let kept = titles.iter().find(|t| t.id == ask.keep).expect("kept title is among them");
+    let Some(kept) = titles.iter().find(|t| t.id == ask.keep) else { return Ok(not_comparable(&app.frame(settings).await)) };
     let others: Vec<&Manga> = titles.iter().filter(|t| t.id != ask.keep).collect();
     let plans = plans(kept, &others);
     let downloaded: usize = others.iter().map(|o| o.chapters.nodes.iter().filter(|c| c.is_downloaded).count()).sum();

@@ -43,14 +43,18 @@ fn sources(dir: &str, extension: &str) -> Vec<(String, String)> {
 fn named_after(text: &str, openings: &[&str]) -> Vec<String> {
     let code: String = text
         .lines()
-        .filter(|line| { let line = line.trim_start(); !(line.starts_with("//") || line.starts_with('*') || line.starts_with("/*")) })
+        .filter(|line| {
+            let line = line.trim_start();
+            !(line.starts_with("//") || line.starts_with('*') || line.starts_with("/*"))
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let text = code.as_str();
     let mut keys = Vec::new();
     for opening in openings {
         for (at, _) in text.match_indices(opening) {
-            let rest = &text[at + opening.len()..];
+            let rest = text[at + opening.len()..].trim_start();
+            let Some(rest) = rest.strip_prefix(['"', '\'']) else { continue };
             let key: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
             if !key.is_empty() && rest[key.len()..].starts_with(['"', '\'']) {
                 keys.push(key);
@@ -86,7 +90,7 @@ fn every_text_used_is_there_and_every_text_there_is_used() {
     let mut used = BTreeSet::new();
     let mut missing = Vec::new();
     for (file, text) in sources("src", "rs") {
-        for key in named_after(&text, &["tr!(\"", "tr_html!(\"", "text_of(\""]) {
+        for key in named_after(&text, &["tr!(", "tr_html!(", "text_of("]) {
             if !english.contains(key.as_str()) {
                 missing.push(format!("{file}: {key}"));
             }
@@ -94,7 +98,7 @@ fn every_text_used_is_there_and_every_text_there_is_used() {
         }
     }
     for (file, text) in sources("web", "js") {
-        for key in named_after(&text, &["tx(\"", "tx('"]) {
+        for key in named_after(&text, &["tx("]) {
             if !english.contains(key.as_str()) {
                 missing.push(format!("{file}: {key}"));
             }
@@ -102,10 +106,8 @@ fn every_text_used_is_there_and_every_text_there_is_used() {
         }
     }
     assert!(missing.is_empty(), "texts used but not in locales/en: {missing:#?}");
-    let unused: Vec<&&str> = english
-        .iter()
-        .filter(|key| !used.contains(**key) && !MADE_AT_RUN_TIME.iter().any(|prefix| key.starts_with(prefix)))
-        .collect();
+    let unused: Vec<&&str> =
+        english.iter().filter(|key| !used.contains(**key) && !MADE_AT_RUN_TIME.iter().any(|prefix| key.starts_with(prefix))).collect();
     assert!(unused.is_empty(), "texts in locales/en that nothing uses: {unused:#?}");
 }
 
@@ -131,10 +133,46 @@ fn texts_made_at_run_time_are_there() {
 /* ---- text written into the code ---- */
 
 /// Words that may stand in the code as they are: names, and what is the same in every language.
-const AS_THEY_ARE: [&str; 27] = [
-    "Mangarove", "Suwayomi", "AniList", "MangaUpdates", "MyAnimeList", "Komga", "Kavita", "Telegram", "GitHub", "PayPal", "OPDS", "JSON", "OK", "PIN",
+const AS_THEY_ARE: &[&str] = &[
+    "Mangarove",
+    // Browsers and systems, which name a device.
+    "Edge",
+    "Firefox",
+    "Chrome",
+    "Safari",
+    "Android",
+    "Windows",
+    "Mac",
+    "ChromeOS",
+    "Linux",
+    "Discord",
+    "Suwayomi",
+    "AniList",
+    "MangaUpdates",
+    "MyAnimeList",
+    "Komga",
+    "Kavita",
+    "Telegram",
+    "GitHub",
+    "PayPal",
+    "OPDS",
+    "JSON",
+    "OK",
+    "PIN",
     // Names of keys, as scripts compare them.
-    "Escape", "Enter", "Tab", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+    "Escape",
+    "Enter",
+    "Tab",
+    "Backspace",
+    "Delete",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
 ];
 
 /// Lines that hold text for people who run the server, not for readers: logs, errors from deep
@@ -142,10 +180,31 @@ const AS_THEY_ARE: [&str; 27] = [
 fn is_for_the_log(line: &str) -> bool {
     let line = line.trim();
     // A literal that only looks like words is marked so at the end of its line.
-    line.ends_with("// not text") || line.starts_with("//") || line.starts_with("///") || line.starts_with("//!") || line.starts_with('*') || line.starts_with("/*")
-        || ["eprintln!", "println!", "panic!", "expect(", "unreachable!", "assert", "debug_assert", "console.", "Err(", "map_err", "ok_or", ".into()", "format!(\"{", "remember(", "#["]
-            .iter()
-            .any(|mark| line.contains(mark))
+    line.ends_with("// not text")
+        || line.starts_with("//")
+        || line.starts_with("///")
+        || line.starts_with("//!")
+        || line.starts_with('*')
+        || line.starts_with("/*")
+        || [
+            "eprintln!",
+            "println!",
+            "panic!",
+            "expect(",
+            "unreachable!",
+            "assert",
+            "debug_assert",
+            "console.",
+            "Err(",
+            "map_err",
+            "ok_or",
+            ".into()",
+            "format!(\"{",
+            "remember(",
+            "#[",
+        ]
+        .iter()
+        .any(|mark| line.contains(mark))
 }
 
 /// The string literals of a line of Rust or JavaScript.
@@ -184,32 +243,59 @@ fn literals(line: &str) -> Vec<String> {
 fn is_words(literal: &str) -> bool {
     let trimmed = literal.trim();
     let words: Vec<&str> = trimmed.split_whitespace().collect();
-    if words.is_empty() || trimmed.starts_with(['/', '#', '.', '[', '{', '<', '?', '&', '=', '%', '$', '@', ':']) || trimmed.contains("://") {
+    if words.is_empty() || trimmed.starts_with(['/', '#', '.', '[', '{', '<', '?', '&', '=', '%', '$', '@', ':']) || trimmed.contains("://")
+    {
         return false;
     }
     if AS_THEY_ARE.contains(&trimmed) {
         return false;
     }
     // Code: queries, headers, policies and field lists.
-    if trimmed.contains(['=', ';', '$', '[', ']']) || trimmed.contains("{{") || trimmed.contains("){") || trimmed.contains("(\"")
+    if trimmed.contains(['=', ';', '$', '[', ']'])
+        || trimmed.contains("{{")
+        || trimmed.contains("){")
+        || trimmed.contains("(\"")
         || words.iter().any(|w| w.chars().next().is_some_and(|c| c.is_ascii_lowercase()) && w.chars().any(|c| c.is_ascii_uppercase()))
     {
         return false;
     }
-    let is_class_or_code = |w: &str| w.contains(['-', ':', '_', '[', '(', '/', '=', '.', '{', '$', '>', '#', '*']) && !w.ends_with(['.', ':', ',']);
-    if words.iter().all(|w| is_class_or_code(w) || w.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())) && words.iter().any(|w| is_class_or_code(w)) {
+    let is_class_or_code =
+        |w: &str| w.contains(['-', ':', '_', '[', '(', '/', '=', '.', '{', '$', '>', '#', '*']) && !w.ends_with(['.', ':', ',']);
+    if words.iter().all(|w| is_class_or_code(w) || w.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+        && words.iter().any(|w| is_class_or_code(w))
+    {
         return false;
     }
     let has_letters = |w: &str| w.chars().filter(|c| c.is_alphabetic()).count() >= 2;
     match words.as_slice() {
         // One word: text when it starts with a capital, as a label does.
         // One word: text when it starts with a capital, as a label does; all capitals is a name in code.
-        [word] => word.chars().next().is_some_and(char::is_uppercase) && has_letters(word) && word.chars().any(char::is_lowercase)
-            && word.chars().all(|c| c.is_alphabetic() || ".,!?:…'’".contains(c)),
+        [word] => {
+            word.chars().next().is_some_and(char::is_uppercase)
+                && has_letters(word)
+                && word.chars().any(char::is_lowercase)
+                && word.chars().all(|c| c.is_alphabetic() || ".,!?:…'’".contains(c))
+        }
         // More: a sentence or a label, starting with a capital or ending as a sentence does.
-        _ => (trimmed.chars().next().is_some_and(char::is_uppercase) || trimmed.ends_with(['.', '?', '!', ':', '…']))
-            && words.iter().filter(|w| has_letters(w) && w.chars().all(|c| c.is_alphabetic() || ".,!?:…'’()\"{}".contains(c))).count() >= 2,
+        _ => {
+            (trimmed.chars().next().is_some_and(char::is_uppercase) || trimmed.ends_with(['.', '?', '!', ':', '…']))
+                && words.iter().filter(|w| has_letters(w) && w.chars().all(|c| c.is_alphabetic() || ".,!?:…'’()\"{}".contains(c))).count()
+                    >= 2
+        }
     }
+}
+
+/// The line without what it looks for or looks up, such as `.contains("Mac OS")`, `== "None"` and `["Page"]`.
+fn without_patterns(line: &str) -> String {
+    let mut line = line.to_string();
+    for opening in [".contains(\"", ".starts_with(\"", ".ends_with(\"", "== \"", "[\""] {
+        while let Some(at) = line.find(opening) {
+            let start = at + opening.len();
+            let end = line[start..].find('"').map_or(line.len(), |e| start + e + 1);
+            line.replace_range(at..end, "");
+        }
+    }
+    line
 }
 
 fn written_in(files: Vec<(String, String)>) -> Vec<String> {
@@ -219,7 +305,7 @@ fn written_in(files: Vec<(String, String)>) -> Vec<String> {
             if is_for_the_log(line) || line.contains("tr!(") || line.contains("tr_html!(") || line.contains("tx(") {
                 continue;
             }
-            for literal in literals(line) {
+            for literal in literals(&without_patterns(line)) {
                 if is_words(&literal) {
                     found.push(format!("{file}:{}: {literal}", number + 1));
                 }
@@ -234,7 +320,12 @@ fn no_text_is_written_into_the_code() {
     let mut found = written_in(sources("src", "rs"));
     found.extend(written_in(sources("web", "js")));
     found.retain(|line| !line.starts_with("src/i18n"));
-    assert!(found.is_empty(), "{} texts are written into the code; give each a key in locales/en and use tr! or tx:\n{}", found.len(), found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "{} texts are written into the code; give each a key in locales/en and use tr! or tx:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 #[test]

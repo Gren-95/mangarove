@@ -9,17 +9,18 @@ mod sources;
 mod tracking;
 mod upkeep;
 
+use crate::locked::Locked;
 pub use chapters::*;
 pub use downloads::*;
 pub use extensions::*;
 pub use library::*;
-pub use server::*;
-pub use sources::*;
-pub use tracking::*;
-pub use upkeep::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+pub use server::*;
+pub use sources::*;
 use std::time::Duration;
+pub use tracking::*;
+pub use upkeep::*;
 
 pub type Res<T> = Result<T, String>;
 
@@ -58,11 +59,8 @@ const MOST_PICTURE_BYTES: usize = 64 << 20;
 
 impl Suwayomi {
     pub fn new(base: String, login: Option<login::Login>) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(90))
-            .pool_idle_timeout(Duration::from_secs(60))
-            .build()
-            .expect("http client");
+        let http =
+            crate::http_client(reqwest::Client::builder().timeout(Duration::from_secs(90)).pool_idle_timeout(Duration::from_secs(60)));
         Self { http, base, login: login.map(std::sync::Arc::new) }
     }
 
@@ -104,10 +102,11 @@ impl Suwayomi {
     /// The data of an answer, or its first error. Errors that mean Suwayomi's API changed are
     /// also kept for About.
     fn answer_of(query: &str, reply: Value) -> Res<Value> {
-        if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) { // not text
+        if let Some(error) = reply["errors"][0]["message"].as_str().filter(|e| e.starts_with("Validation error")) {
             // A field or argument this Suwayomi does not have: a different API, not a failing source.
-            let operation: String = query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
-            let mut seen = NOT_UNDERSTOOD.lock().unwrap();
+            let operation: String =
+                query.split(['(', '{']).filter(|p| !p.trim().is_empty()).nth(1).unwrap_or(query).trim().chars().take(60).collect();
+            let mut seen = NOT_UNDERSTOOD.locked();
             if !seen.contains(&operation) {
                 eprintln!("Suwayomi did not understand {operation}: {error}");
                 seen.push(operation);
@@ -138,12 +137,8 @@ impl Suwayomi {
         if reply.content_length().is_some_and(|n| n > MOST_PICTURE_BYTES as u64) {
             return Err("The picture is too big".into());
         }
-        let mime = reply
-            .headers()
-            .get("content-type")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("image/jpeg")
-            .replace("image/jpg", "image/jpeg");
+        let mime =
+            reply.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("image/jpeg").replace("image/jpg", "image/jpeg");
         let mut body = Vec::new();
         while let Some(chunk) = reply.chunk().await.map_err(|e| e.without_url().to_string())? {
             if body.len() + chunk.len() > MOST_PICTURE_BYTES {

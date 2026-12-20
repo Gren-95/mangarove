@@ -2,7 +2,7 @@
 use crate::app::*;
 use crate::settings::Settings;
 use crate::ui::*;
-use axum::{extract::State, http::HeaderMap, response::Response, routing::get, response::IntoResponse, Router};
+use axum::{extract::State, http::HeaderMap, response::IntoResponse, response::Response, routing::get, Router};
 use maud::html;
 use std::sync::Arc;
 
@@ -17,24 +17,29 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
     let trackers = app.api.trackers().await;
     let link = |id: &str, label: &str| {
         let symbol = match id {
-            "device" => icon!("phone"), "reader" => icon!("book"), "menu" => icon!("list"), "categories" => icon!("collection"),
-            "privacy" => icon!("lock"), "automation" => icon!("lightning-charge"), "trackers" => icon!("bookmark-check-fill"), "feeds" => icon!("rss"),
-            "data" => icon!("database"), _ => icon!("info-circle"),
+            "device" => icon!("phone"),
+            "reader" => icon!("book"),
+            "menu" => icon!("list"),
+            "categories" => icon!("collection"),
+            "privacy" => icon!("lock"),
+            "automation" => icon!("lightning-charge"),
+            "trackers" => icon!("bookmark-check-fill"),
+            "feeds" => icon!("rss"),
+            "data" => icon!("database"),
+            _ => icon!("info-circle"),
         };
         html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
     };
-    let site = if app.public_url.is_empty() {
-        asked_site(&headers)
-    } else {
-        app.public_url.clone()
-    };
+    let site = if app.public_url.is_empty() { asked_site(&headers) } else { app.public_url.clone() };
     let key = app.feed_key.get();
-    let address = |path: &str| html! {
-        @if let Some(key) = &key {
-            @let url = format!("{site}/feed/{key}/{path}");
-            div class="flex items-center gap-1" {
-                input class={ (FIELD) " min-w-0 flex-1 font-mono text-xs" } readonly value=(url) aria-label=(tr!("settings-feeds-address")) autocomplete="off";
-                button class=(BUTTON) data-copy=(url) title=(tr!("settings-feeds-copy")) { (icon!("check2-circle")) (tr!("settings-feeds-copy")) }
+    let address = |path: &str| {
+        html! {
+            @if let Some(key) = &key {
+                @let url = format!("{site}/feed/{key}/{path}");
+                div class="flex items-center gap-1" {
+                    input class={ (FIELD) " min-w-0 flex-1 font-mono text-xs" } readonly value=(url) aria-label=(tr!("settings-feeds-address")) autocomplete="off";
+                    button class=(BUTTON) data-copy=(url) title=(tr!("settings-feeds-copy")) { (icon!("check2-circle")) (tr!("settings-feeds-copy")) }
+                }
             }
         }
     };

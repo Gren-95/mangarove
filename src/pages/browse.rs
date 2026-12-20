@@ -1,9 +1,13 @@
 //! Browsing and searching sources, their filters, and source updates.
 use crate::app::*;
-use crate::ui::*;
-use crate::{browse, extensions, filters, library};
+use crate::browse::{Listed, Request, Shown};
+use crate::extensions::{titles_of, Extension};
+use crate::library::encode;
+use crate::searches::{self, Saved};
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::{browse, extensions, filters, library};
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
@@ -13,10 +17,6 @@ use axum::{
 };
 use maud::{html, Html};
 use serde::Deserialize;
-use crate::browse::{Listed, Request, Shown};
-use crate::extensions::{titles_of, Extension};
-use crate::library::encode;
-use crate::searches::{self, Saved};
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 /// Saved searches for a page. Never holds it up: on trouble there are none.
@@ -28,8 +28,14 @@ async fn saved_searches(app: &App) -> Vec<Saved> {
 #[serde(tag = "action", rename_all = "lowercase")]
 pub enum SearchChange {
     /// `query`: the address's query, with the search and the filters.
-    Save { source: String, name: String, query: String },
-    Remove { id: u64 },
+    Save {
+        source: String,
+        name: String,
+        query: String,
+    },
+    Remove {
+        id: u64,
+    },
 }
 
 pub async fn change_searches(State(app): Shared, headers: HeaderMap, Json(body): Json<SearchChange>) -> Response {
@@ -38,7 +44,8 @@ pub async fn change_searches(State(app): Shared, headers: HeaderMap, Json(body):
     }
     let result = match body {
         SearchChange::Save { source, name, query } => {
-            let parameters: HashMap<String, String> = form_urlencoded::parse(query.trim_start_matches('?').as_bytes()).into_owned().collect();
+            let parameters: HashMap<String, String> =
+                form_urlencoded::parse(query.trim_start_matches('?').as_bytes()).into_owned().collect();
             let chosen = filters::from_query(&parameters);
             let named = match chosen.is_empty() {
                 true => Ok(vec![]),
@@ -46,13 +53,25 @@ pub async fn change_searches(State(app): Shared, headers: HeaderMap, Json(body):
             };
             match named {
                 Ok(named) => {
-                    let search = Saved { id: 0, name, source, q: parameters.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), filters: named };
+                    let search = Saved {
+                        id: 0,
+                        name,
+                        source,
+                        q: parameters.get("q").map(|q| q.trim().to_string()).unwrap_or_default(),
+                        filters: named,
+                    };
                     searches::edit(&app.api, |all| searches::add(all, search)).await.map(drop)
                 }
                 Err(cause) => Err(cause),
             }
         }
-        SearchChange::Remove { id } => searches::edit(&app.api, |all| { all.retain(|s| s.id != id); Ok(()) }).await,
+        SearchChange::Remove { id } => {
+            searches::edit(&app.api, |all| {
+                all.retain(|s| s.id != id);
+                Ok(())
+            })
+            .await
+        }
     };
     outcome(result)
 }
@@ -111,7 +130,17 @@ pub struct Search {
 
 pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
     let (sources, panel, saved) = tokio::join!(app.source_list(), extension_panel_html(&app), saved_searches(&app));
-    Ok(browse_page(&sources?, &app.source_status, search.answering, panel, search.q.trim(), search.loose, &saved, &app.frame(settings).await).into_response())
+    Ok(browse_page(
+        &sources?,
+        &app.source_status,
+        search.answering,
+        panel,
+        search.q.trim(),
+        search.loose,
+        &saved,
+        &app.frame(settings).await,
+    )
+    .into_response())
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
@@ -209,7 +238,17 @@ pub async fn browse_source(
     let also = other_names(&app, &cards, exact.unwrap_or("")).await;
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards)).unwrap_or_default();
     let found = listing.as_ref().ok().map(|l| (l, &shown));
-    Ok(source_page(&source, &app.source_status.of(&source.id), &request, found, query.loose, &saved, query.lost.as_deref(), &app.frame(settings).await).into_response())
+    Ok(source_page(
+        &source,
+        &app.source_status.of(&source.id),
+        &request,
+        found,
+        query.loose,
+        &saved,
+        query.lost.as_deref(),
+        &app.frame(settings).await,
+    )
+    .into_response())
 }
 
 /// Other names of the title looked for, from AniList, when a title of the library is linked
@@ -246,7 +285,13 @@ pub async fn browse_part(
     Query(search): Query<PartQuery>,
 ) -> Result<Response, Failure> {
     let (source, mut text) = (app.source(&id).await?, search.q.trim().to_string());
-    let request = |text: &str| browse::Request { source: id.clone(), listed: browse::Listed::Popular, search: text.to_string(), filters: Default::default(), page: 1 };
+    let request = |text: &str| browse::Request {
+        source: id.clone(),
+        listed: browse::Listed::Popular,
+        search: text.to_string(),
+        filters: Default::default(),
+        page: 1,
+    };
     let mut listing = app.results.get(&app.api, request(&text)).await?;
     let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let exact = (!search.loose).then_some(text.as_str());
@@ -265,7 +310,8 @@ pub async fn browse_part(
     let exact = (!search.loose).then_some(text.as_str());
     let also = if exact == Some(search.q.trim()) { also } else { Vec::new() };
     let shown = browse::show(&listing.mangas, exact, &also, &cards);
-    let html = search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
+    let html =
+        search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
 
@@ -295,7 +341,11 @@ pub async fn check_sources(State(app): Shared, headers: HeaderMap, Json(body): J
 
 /// "1" while sources are being asked, so the page knows when to show the result.
 pub async fn sources_status(State(app): Shared) -> &'static str {
-    if app.source_status.is_running() { "1" } else { "0" }
+    if app.source_status.is_running() {
+        "1"
+    } else {
+        "0"
+    }
 }
 
 pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {
@@ -315,75 +365,98 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
 }
 
 /// The list of sources, or a search through all of them.
-pub fn browse_page(sources: &[SourceInfo], status: &crate::status::Statuses, answering_only: bool, panel: Option<Html>, search: &str, is_loose: bool, saved: &[Saved], frame: &Frame) -> Html {
+pub fn browse_page(
+    sources: &[SourceInfo],
+    status: &crate::status::Statuses,
+    answering_only: bool,
+    panel: Option<Html>,
+    search: &str,
+    is_loose: bool,
+    saved: &[Saved],
+    frame: &Frame,
+) -> Html {
     use crate::status::Health;
     let failing = sources.iter().filter(|s| status.of(&s.id).health == Health::Failing).count();
     let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
-    layout(&tr!("browse-title"), Place::Browse, frame, &Default::default(), &["browse.js", "sources.js"], html! {
-        main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            div class="flex flex-wrap items-center gap-x-2" {
-                h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("browse-title")) }
-                a class=(BUTTON) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
-                a class=(BUTTON) href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
-            }
-            div class="mt-4 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
-            @if search.is_empty() {
-                @if !saved.is_empty() {
-                    section class="mt-6" aria-labelledby="saved-title" {
-                        h2 id="saved-title" class="text-sm font-semibold" { (tr!("browse-saved")) }
-                        (saved_list(saved, |id| sources.iter().find(|s| s.id == id).map(|s| s.display_name.as_str())))
-                    }
+    layout(
+        &tr!("browse-title"),
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["browse.js", "sources.js"],
+        html! {
+            main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                div class="flex flex-wrap items-center gap-x-2" {
+                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("browse-title")) }
+                    a class=(BUTTON) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
+                    a class=(BUTTON) href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
                 }
-                @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
-                @if sources.is_empty() {
-                    section id="no-sources" class="mt-6 max-w-md" {
-                        h2 class="text-lg font-bold" { (tr!("browse-no-sources")) }
-                        p class="mt-2 text-muted" { (tr!("browse-no-sources-text")) }
-                        a class={ (PRIMARY) " mt-4" } href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
-                    }
-                }
-                @if !sources.is_empty() {
-                    div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
-                        p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
-                            @if failing > 0 { (tr_html!("browse-not-answering-sentence", failing = html! { b class="text-fg" { (tr!("browse-not-answering", count = failing)) } })) " " }
-                            (tr!("browse-asked-note"))
+                div class="mt-4 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
+                @if search.is_empty() {
+                    @if !saved.is_empty() {
+                        section class="mt-6" aria-labelledby="saved-title" {
+                            h2 id="saved-title" class="text-sm font-semibold" { (tr!("browse-saved")) }
+                            (saved_list(saved, |id| sources.iter().find(|s| s.id == id).map(|s| s.display_name.as_str())))
                         }
-                        a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
-                            @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
-                        }
-                        button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
                     }
-                }
-                ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
-                    @for source in &shown {
-                        li {
-                            a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
-                                (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                    @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
+                    @if sources.is_empty() {
+                        section id="no-sources" class="mt-6 max-w-md" {
+                            h2 class="text-lg font-bold" { (tr!("browse-no-sources")) }
+                            p class="mt-2 text-muted" { (tr!("browse-no-sources-text")) }
+                            a class={ (PRIMARY) " mt-4" } href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
+                        }
+                    }
+                    @if !sources.is_empty() {
+                        div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
+                            p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
+                                @if failing > 0 { (tr_html!("browse-not-answering-sentence", failing = html! { b class="text-fg" { (tr!("browse-not-answering", count = failing)) } })) " " }
+                                (tr!("browse-asked-note"))
+                            }
+                            a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
+                                @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
+                            }
+                            button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
+                        }
+                    }
+                    ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
+                        @for source in &shown {
+                            li {
+                                a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
+                                    (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                                }
                             }
                         }
                     }
-                }
-            } @else {
-                (exactness(&format!("/browse?q={}", encode(search)), is_loose))
-                p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
-                // Filled in by web/app.js, a few sources at a time.
-                div id="search-results" {
-                    @for source in sources {
-                        section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
+                } @else {
+                    (exactness(&format!("/browse?q={}", encode(search)), is_loose))
+                    p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
+                    // Filled in by web/app.js, a few sources at a time.
+                    div id="search-results" {
+                        @for source in sources {
+                            section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
+                        }
                     }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /// Source updates, how they go, and extensions that no longer get any, with the titles that use them.
-pub fn extension_list(installed: &[Extension], cards: &[Card], states: &HashMap<String, extensions::State>, last_look: Option<i64>, is_busy: bool) -> Html {
+pub fn extension_list(
+    installed: &[Extension],
+    cards: &[Card],
+    states: &HashMap<String, extensions::State>,
+    last_look: Option<i64>,
+    is_busy: bool,
+) -> Html {
     let updates: Vec<_> = installed.iter().filter(|e| e.has_update || states.contains_key(&e.pkg_name)).collect();
     let obsolete: Vec<_> = installed.iter().filter(|e| e.is_obsolete).collect();
-    let can_update = installed.iter().any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(extensions::State::Waiting | extensions::State::Updating)));
-    let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok())
-        .map(|t| crate::i18n::date_at("day-mon-time", t));
+    let can_update = installed
+        .iter()
+        .any(|e| e.has_update && !matches!(states.get(&e.pkg_name), Some(extensions::State::Waiting | extensions::State::Updating)));
+    let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| crate::i18n::date_at("day-mon-time", t));
     html! {
         div data-busy[is_busy] {
             div class="flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
@@ -456,7 +529,14 @@ pub fn source_icon_img(source: &SourceInfo) -> Html {
 
 /// What one source found, for the search through all of them.
 /// `moving` is the title that is looking for a new source, if any.
-pub fn search_part(source: &SourceInfo, status: &crate::status::Status, search: &str, is_loose: bool, shown: &Shown, moving: Option<(i64, bool)>) -> Html {
+pub fn search_part(
+    source: &SourceInfo,
+    status: &crate::status::Status,
+    search: &str,
+    is_loose: bool,
+    shown: &Shown,
+    moving: Option<(i64, bool)>,
+) -> Html {
     html! {
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
@@ -507,71 +587,87 @@ pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a 
     }
 }
 
-pub fn source_page(source: &SourceInfo, status: &crate::status::Status, request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, saved: &[Saved], lost: Option<&str>, frame: &Frame) -> Html {
+pub fn source_page(
+    source: &SourceInfo,
+    status: &crate::status::Status,
+    request: &Request,
+    listing: Option<(&Listing, &Shown)>,
+    is_loose: bool,
+    saved: &[Saved],
+    lost: Option<&str>,
+    frame: &Frame,
+) -> Html {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let home = format!("/browse/{}", source.id);
     let kept = if is_loose { "&loose=1" } else { "" };
     let tab = |label: &str, listed: Listed, address: String| {
         html! { a class=(CHIP) href=(address) aria-current=[(!is_search && request.listed == listed).then_some("true")] { (label) } }
     };
-    layout(&source.display_name, Place::Browse, frame, &Default::default(), &["browse.js"], html! {
-        main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-            div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
-                h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
-                    (source.display_name) (source_dot(status))
-                    button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title=(tr!("browse-check-hint")) { (icon!("broadcast")) (tr!("browse-check")) }
-                    a class={ (BUTTON) " text-sm font-normal" } href={ "/move?source=" (source.id) } title=(tr!("browse-move-source-hint")) { (icon!("shuffle")) (tr!("browse-move-source")) }
-                }
-                nav class="flex" aria-label=(tr!("browse-lists")) {
-                    (tab(&tr!("browse-popular"), Listed::Popular, home.clone()))
-                    @if source.supports_latest { (tab(&tr!("browse-latest"), Listed::Latest, format!("{home}?listed=latest"))) }
-                }
-                (search_box(&home, &tr!("browse-search-source", source = &source.display_name), &request.search))
-                button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-brand!" } } data-open="filters" {
-                    (icon!("funnel")) @if request.filters.is_empty() { (tr!("browse-filters")) } @else { (tr!("browse-filters-count", count = request.filters.len())) }
-                }
-                @if is_search {
-                    button class=(BUTTON) data-search-save=(source.id) data-name=(request.search) title=(tr!("browse-save-search-hint")) { (act(icon!("bookmark-plus"), &tr!("browse-save-search"))) }
-                }
-            }
-            @if let Some(lost) = lost.filter(|l| !l.is_empty()) {
-                p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
-            }
-            @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
-            @match listing {
-                None => {
-                    div class=(EMPTY) {
-                        p class="mb-4" { (tr!("browse-no-answer")) }
-                        button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("browse-try-again")) }
+    layout(
+        &source.display_name,
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["browse.js"],
+        html! {
+            main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
+                div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
+                    h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
+                        (source.display_name) (source_dot(status))
+                        button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title=(tr!("browse-check-hint")) { (icon!("broadcast")) (tr!("browse-check")) }
+                        a class={ (BUTTON) " text-sm font-normal" } href={ "/move?source=" (source.id) } title=(tr!("browse-move-source-hint")) { (icon!("shuffle")) (tr!("browse-move-source")) }
+                    }
+                    nav class="flex" aria-label=(tr!("browse-lists")) {
+                        (tab(&tr!("browse-popular"), Listed::Popular, home.clone()))
+                        @if source.supports_latest { (tab(&tr!("browse-latest"), Listed::Latest, format!("{home}?listed=latest"))) }
+                    }
+                    (search_box(&home, &tr!("browse-search-source", source = &source.display_name), &request.search))
+                    button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-brand!" } } data-open="filters" {
+                        (icon!("funnel")) @if request.filters.is_empty() { (tr!("browse-filters")) } @else { (tr!("browse-filters-count", count = request.filters.len())) }
+                    }
+                    @if is_search {
+                        button class=(BUTTON) data-search-save=(source.id) data-name=(request.search) title=(tr!("browse-save-search-hint")) { (act(icon!("bookmark-plus"), &tr!("browse-save-search"))) }
                     }
                 }
-                Some((listing, shown)) => {
-                    @if !request.search.is_empty() {
-                        div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
+                @if let Some(lost) = lost.filter(|l| !l.is_empty()) {
+                    p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
+                }
+                @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
+                @match listing {
+                    None => {
+                        div class=(EMPTY) {
+                            p class="mb-4" { (tr!("browse-no-answer")) }
+                            button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("browse-try-again")) }
+                        }
                     }
-                    @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
-                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
-                    @if request.page > 1 || listing.has_next_page {
-                        nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-8" {
-                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) (tr!("browse-previous")) } }
-                            span class="px-2 text-sm tabular-nums text-muted" { (tr!("browse-page", page = request.page)) }
-                            @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { (tr!("browse-next")) (icon!("arrow-right")) } }
+                    Some((listing, shown)) => {
+                        @if !request.search.is_empty() {
+                            div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
+                        }
+                        @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
+                        ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
+                        @if request.page > 1 || listing.has_next_page {
+                            nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-8" {
+                                @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                                span class="px-2 text-sm tabular-nums text-muted" { (tr!("browse-page", page = request.page)) }
+                                @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { (tr!("browse-next")) (icon!("arrow-right")) } }
+                            }
                         }
                     }
                 }
             }
-        }
-        (dialog("filters", &tr!("browse-filters"), html! {
-            // Filled in when it opens: asking a source for its filters can take a moment.
-            form id="filter-form" action=(home) data-source={ (home) "/filters" } {
-                @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
-                div id="filter-list" { p class="py-6 text-muted" { (tr!("browse-loading")) } }
-                div class="mt-5 flex justify-between" {
-                    a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) (tr!("browse-clear")) }
-                    button class=(PRIMARY) { (icon!("funnel")) (tr!("browse-show-results")) }
+            (dialog("filters", &tr!("browse-filters"), html! {
+                // Filled in when it opens: asking a source for its filters can take a moment.
+                form id="filter-form" action=(home) data-source={ (home) "/filters" } {
+                    @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
+                    div id="filter-list" { p class="py-6 text-muted" { (tr!("browse-loading")) } }
+                    div class="mt-5 flex justify-between" {
+                        a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) (tr!("browse-clear")) }
+                        button class=(PRIMARY) { (icon!("funnel")) (tr!("browse-show-results")) }
+                    }
                 }
-            }
-        }))
-    })
+            }))
+        },
+    )
 }

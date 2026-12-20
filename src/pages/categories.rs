@@ -1,11 +1,11 @@
 //! Editing categories.
 use crate::app::*;
-use crate::ui::*;
 use crate::suwayomi::*;
+use crate::ui::*;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response, Redirect},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -14,9 +14,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new()
-        .route("/categories", get(categories))
-        .route("/api/category", post(category))
+    Router::new().route("/categories", get(categories)).route("/api/category", post(category))
 }
 
 /// The old address of the category editor, now a section of Settings.
@@ -27,14 +25,34 @@ pub async fn categories() -> Redirect {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum CategoryChange {
-    Create { name: String },
-    Rename { id: i64, name: String },
-    Move { id: i64, position: i64 },
-    Delete { id: i64 },
-    Assign { manga: i64, id: i64, on: bool },
+    Create {
+        name: String,
+    },
+    Rename {
+        id: i64,
+        name: String,
+    },
+    Move {
+        id: i64,
+        position: i64,
+    },
+    Delete {
+        id: i64,
+    },
+    Assign {
+        manga: i64,
+        id: i64,
+        on: bool,
+    },
     /// An empty name removes the icon.
-    Icon { id: i64, icon: String },
-    Private { id: i64, on: bool },
+    Icon {
+        id: i64,
+        icon: String,
+    },
+    Private {
+        id: i64,
+        on: bool,
+    },
 }
 
 pub const MAX_CATEGORY_NAME: usize = 60;
@@ -52,7 +70,12 @@ impl CategoryChange {
     }
 }
 
-pub async fn category(State(app): Shared, settings: crate::settings::Settings, headers: HeaderMap, Json(body): Json<CategoryChange>) -> Response {
+pub async fn category(
+    State(app): Shared,
+    settings: crate::settings::Settings,
+    headers: HeaderMap,
+    Json(body): Json<CategoryChange>,
+) -> Response {
     if !is_own_request(&headers) || !body.is_valid() {
         return StatusCode::BAD_REQUEST.into_response();
     }
@@ -61,7 +84,11 @@ pub async fn category(State(app): Shared, settings: crate::settings::Settings, h
     let privacy = app.privacy(&settings).await;
     let touches_hidden = match &body {
         CategoryChange::Private { on: false, .. } => privacy.exists() && !privacy.is_shown,
-        CategoryChange::Rename { id, .. } | CategoryChange::Move { id, .. } | CategoryChange::Delete { id } | CategoryChange::Icon { id, .. } | CategoryChange::Private { id, .. } => privacy.hides_category(*id),
+        CategoryChange::Rename { id, .. }
+        | CategoryChange::Move { id, .. }
+        | CategoryChange::Delete { id }
+        | CategoryChange::Icon { id, .. }
+        | CategoryChange::Private { id, .. } => privacy.hides_category(*id),
         CategoryChange::Assign { manga, id, .. } => privacy.hides_category(*id) || privacy.hides(*manga),
         CategoryChange::Create { .. } => false,
     };

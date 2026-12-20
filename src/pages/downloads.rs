@@ -1,10 +1,10 @@
 //! Downloads: the queue and freeing space.
 use crate::app::*;
-use crate::ui::*;
-use crate::prune;
 use crate::library::View;
+use crate::prune;
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
@@ -26,8 +26,13 @@ pub fn routes() -> Router<Arc<App>> {
 }
 
 pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    let (mut queue, mut stored, running, categories, rules) =
-        tokio::try_join!(app.api.downloads(), app.api.stored(), app.api.downloader_running(), app.api.categories(), app.api.check_settings())?;
+    let (mut queue, mut stored, running, categories, rules) = tokio::try_join!(
+        app.api.downloads(),
+        app.api.stored(),
+        app.api.downloader_running(),
+        app.api.categories(),
+        app.api.check_settings()
+    )?;
     let privacy = app.privacy(&settings).await;
     queue.retain(|d| !privacy.hides(d.manga.id));
     stored.retain(|s| !privacy.hides(s.manga.id));
@@ -38,9 +43,10 @@ pub async fn downloads(State(app): Shared, settings: Settings) -> Result<Respons
     let own = app.automation.own_downloads().await;
     let dir = app.automation.downloads_dir().map(std::path::Path::to_path_buf);
     // Counting a large downloads folder never holds the page up for long.
-    let measured = tokio::time::timeout(std::time::Duration::from_secs(3), tokio::task::spawn_blocking(move || {
-        dir.map(|dir| (crate::space::disk(&dir), crate::space::per_title(&dir)))
-    }))
+    let measured = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        tokio::task::spawn_blocking(move || dir.map(|dir| (crate::space::disk(&dir), crate::space::per_title(&dir)))),
+    )
     .await
     .ok()
     .and_then(Result::ok)
@@ -67,11 +73,20 @@ pub enum QueueChange {
     Stop,
     Clear,
     /// Every chapter of a title to the front, in reading order.
-    First { manga: i64 },
-    CancelTitle { manga: i64 },
-    Move { chapter: i64, to: usize },
+    First {
+        manga: i64,
+    },
+    CancelTitle {
+        manga: i64,
+    },
+    Move {
+        chapter: i64,
+        to: usize,
+    },
     /// Failed ones: out of the queue and in again, so they are tried anew.
-    Retry { chapters: Vec<i64> },
+    Retry {
+        chapters: Vec<i64>,
+    },
 }
 
 pub async fn control_downloads(State(app): Shared, headers: HeaderMap, Json(change): Json<QueueChange>) -> Response {
@@ -162,7 +177,11 @@ pub async fn prune_downloads(State(app): Shared, settings: Settings, headers: He
             // Only what the page showed: titles out of sight keep their chapters.
             stored.retain(|s| !privacy.hides(s.manga.id));
             let ids = prune::chosen(&stored, body.manga, body.all);
-            if ids.is_empty() { Ok(()) } else { app.api.delete_downloads(&ids).await }
+            if ids.is_empty() {
+                Ok(())
+            } else {
+                app.api.delete_downloads(&ids).await
+            }
         }
         Err(cause) => Err(cause),
     };
@@ -207,102 +226,112 @@ pub fn downloads_page(
     let total: usize = stored.iter().map(|t| t.total).sum();
     let read: usize = stored.iter().map(|t| t.read).sum();
     let automation = || html! { a class="underline" href="/automation" { (tr!("downloads-automation")) } };
-    layout(&tr!("downloads-title"), Place::Downloads, frame, &View::default(), &["downloads.js"], html! {
-        main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("downloads-title")) }
-            div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
-            section id="stored" class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-stored-heading")) }
-                @if let Some(why) = &space.held {
-                    p id="held" role="status" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
-                        (tr_html!("downloads-held", link = automation(); why = why))
-                    }
-                }
-                p id="space" class="mt-3 text-sm text-muted" {
-                    @if space.limit > 0 { (tr!("downloads-own-limit", count = space.own, limit = space.limit)) }
-                    @else { (tr!("downloads-own", count = space.own)) }
-                    @if let Some(disk) = &space.disk {
-                        " "
-                        @if disk.is_nearly_full() {
-                            (tr_html!("downloads-disk-full", warning = html! { span class="text-highlight" { (tr!("downloads-disk-nearly-full")) } };
-                                free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
-                        } @else {
-                            (tr!("downloads-disk", free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+    layout(
+        &tr!("downloads-title"),
+        Place::Downloads,
+        frame,
+        &View::default(),
+        &["downloads.js"],
+        html! {
+            main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("downloads-title")) }
+                div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
+                section id="stored" class="mt-10" {
+                    h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-stored-heading")) }
+                    @if let Some(why) = &space.held {
+                        p id="held" role="status" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
+                            (tr_html!("downloads-held", link = automation(); why = why))
                         }
                     }
-                }
-                @if stored.is_empty() {
-                    p class=(EMPTY) { (tr!("downloads-stored-none")) }
-                } @else {
-                    div class="flex flex-wrap items-center gap-2 py-3" {
-                        p class="flex-1 text-sm text-muted" { (tr!("downloads-stored-summary", count = total, titles = stored.len(), read = read)) }
-                        button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
-                            data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-read-confirm", count = read)) title=(tr!("downloads-delete-read-title")) {
-                            (act(icon!("trash3"), &tr!("downloads-delete-read")))
-                        }
-                        button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-all-confirm", count = total))
-                            title=(tr!("downloads-delete-all-title")) {
-                            (act(icon!("trash3"), &tr!("downloads-delete-all")))
+                    p id="space" class="mt-3 text-sm text-muted" {
+                        @if space.limit > 0 { (tr!("downloads-own-limit", count = space.own, limit = space.limit)) }
+                        @else { (tr!("downloads-own", count = space.own)) }
+                        @if let Some(disk) = &space.disk {
+                            " "
+                            @if disk.is_nearly_full() {
+                                (tr_html!("downloads-disk-full", warning = html! { span class="text-highlight" { (tr!("downloads-disk-nearly-full")) } };
+                                    free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+                            } @else {
+                                (tr!("downloads-disk", free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+                            }
                         }
                     }
-                    ul {
-                        @for title in stored {
-                            li class="flex items-center gap-1 border-b border-line py-1" data-id=(title.id) {
-                                div class="min-w-0 flex-1" {
-                                    a class="block truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
-                                    p class="text-xs text-muted" {
-                                        @let facts = tr!("downloads-title-chapters", count = title.total, read = title.read);
-                                        @if let Some(used) = space.of(&title.title) { (tr!("downloads-title-size", facts = facts, size = crate::space::size(used))) }
-                                        @else { (facts) }
+                    @if stored.is_empty() {
+                        p class=(EMPTY) { (tr!("downloads-stored-none")) }
+                    } @else {
+                        div class="flex flex-wrap items-center gap-2 py-3" {
+                            p class="flex-1 text-sm text-muted" { (tr!("downloads-stored-summary", count = total, titles = stored.len(), read = read)) }
+                            button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
+                                data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-read-confirm", count = read)) title=(tr!("downloads-delete-read-title")) {
+                                (act(icon!("trash3"), &tr!("downloads-delete-read")))
+                            }
+                            button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-all-confirm", count = total))
+                                title=(tr!("downloads-delete-all-title")) {
+                                (act(icon!("trash3"), &tr!("downloads-delete-all")))
+                            }
+                        }
+                        ul {
+                            @for title in stored {
+                                li class="flex items-center gap-1 border-b border-line py-1" data-id=(title.id) {
+                                    div class="min-w-0 flex-1" {
+                                        a class="block truncate hover:text-highlight" href={ "/m/" (title.id) } { (title.title) }
+                                        p class="text-xs text-muted" {
+                                            @let facts = tr!("downloads-title-chapters", count = title.total, read = title.read);
+                                            @if let Some(used) = space.of(&title.title) { (tr!("downloads-title-size", facts = facts, size = crate::space::size(used))) }
+                                            @else { (facts) }
+                                        }
                                     }
-                                }
-                                @if title.read > 0 {
-                                    button class=(BUTTON) data-prune="read" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-read-confirm", title = &title.title))
-                                        aria-label=(tr!("downloads-title-delete-read-label", title = &title.title)) title=(tr!("downloads-delete-read")) {
-                                        (act(icon!("trash3"), &tr!("downloads-title-delete-read")))
+                                    @if title.read > 0 {
+                                        button class=(BUTTON) data-prune="read" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-read-confirm", title = &title.title))
+                                            aria-label=(tr!("downloads-title-delete-read-label", title = &title.title)) title=(tr!("downloads-delete-read")) {
+                                            (act(icon!("trash3"), &tr!("downloads-title-delete-read")))
+                                        }
                                     }
-                                }
-                                button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-all-confirm", title = &title.title))
-                                    aria-label=(tr!("downloads-title-delete-all-label", title = &title.title)) title=(tr!("downloads-delete-all")) {
-                                    (act(icon!("trash3"), &tr!("downloads-title-delete-all")))
+                                    button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-title-delete-all-confirm", title = &title.title))
+                                        aria-label=(tr!("downloads-title-delete-all-label", title = &title.title)) title=(tr!("downloads-delete-all")) {
+                                        (act(icon!("trash3"), &tr!("downloads-title-delete-all")))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            section class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-new-heading")) }
-                details class="mt-3 text-sm text-muted" {
-                    summary class="cursor-pointer py-2 text-fg" { (tr!("downloads-new-who")) }
-                    p {
-                        (tr_html!("downloads-new-explain",
-                            suwayomi = html! { b class="text-fg" { "Suwayomi" } }, mangarove = html! { b class="text-fg" { "Mangarove" } }, link = automation();
-                            ahead = ahead))
+                section class="mt-10" {
+                    h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-new-heading")) }
+                    details class="mt-3 text-sm text-muted" {
+                        summary class="cursor-pointer py-2 text-fg" { (tr!("downloads-new-who")) }
+                        p {
+                            (tr_html!("downloads-new-explain",
+                                suwayomi = html! { b class="text-fg" { "Suwayomi" } }, mangarove = html! { b class="text-fg" { "Mangarove" } }, link = automation();
+                                ahead = ahead))
+                        }
                     }
-                }
-                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                    input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
-                    (tr!("downloads-new-suwayomi"))
-                }
-                @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
-                ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
-                    @for category in &own {
-                        li class="flex min-h-11 items-center gap-3 text-sm" {
-                            span class="flex-1" { (category.name) }
-                            (include_choice(category, "download"))
+                    label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                        input type="checkbox" id="auto-download" class="size-5 accent-brand" checked[auto_download] autocomplete="off";
+                        (tr!("downloads-new-suwayomi"))
+                    }
+                    @let own: Vec<&Category> = categories.iter().filter(|c| c.id != crate::suwayomi::DEFAULT_CATEGORY || categories.len() == 1).collect();
+                    ul class="mt-2" hidden[!auto_download] id="auto-download-categories" {
+                        @for category in &own {
+                            li class="flex min-h-11 items-center gap-3 text-sm" {
+                                span class="flex-1" { (category.name) }
+                                (include_choice(category, "download"))
+                            }
                         }
                     }
                 }
             }
-        }
-    })
+        },
+    )
 }
+
+/// Downloads grouped by title: its id, its name, and each download with its place in the queue.
+type ByTitle<'a> = Vec<(i64, &'a str, Vec<(usize, &'a Download)>)>;
 
 /// The queue by title, in its order, with the controls for it.
 pub fn queue_list(queue: &[Download], running: bool) -> Html {
     let failed: Vec<&Download> = queue.iter().filter(|d| d.state == "ERROR").collect();
-    let mut titles: Vec<(i64, &str, Vec<(usize, &Download)>)> = Vec::new();
+    let mut titles: ByTitle = Vec::new();
     for (place, item) in queue.iter().enumerate() {
         match titles.iter_mut().find(|(id, ..)| *id == item.manga.id) {
             Some((_, _, items)) => items.push((place, item)),

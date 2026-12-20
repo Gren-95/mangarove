@@ -9,6 +9,7 @@
 //! the background, one title every few seconds, which stays far below AniList's rate limit. Only
 //! the AniList number goes out for that, never a name.
 use crate::app::App;
+use crate::locked::Locked;
 use crate::search::key;
 use crate::suwayomi::{Card, Meta, Res};
 use serde::{Deserialize, Serialize};
@@ -62,7 +63,8 @@ impl Candidate {
 
     fn from(media: &Value) -> Self {
         let title = &media["title"];
-        let mut names: Vec<String> = [&title["english"], &title["romaji"], &title["native"]].iter().filter_map(|v| v.as_str()).map(str::to_string).collect();
+        let mut names: Vec<String> =
+            [&title["english"], &title["romaji"], &title["native"]].iter().filter_map(|v| v.as_str()).map(str::to_string).collect();
         names.extend(media["synonyms"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(str::to_string));
         let mut seen = HashSet::new();
         names.retain(|n| !n.trim().is_empty() && seen.insert(key(n)));
@@ -120,7 +122,7 @@ impl Details {
             url: on_anilist(text(&r["siteUrl"])),
             user: text(&r["user"]["name"]),
         });
-        let threads = data["Page"]["threads"].as_array().into_iter().flatten().take(THREADS).map(|t| Thread { // not text
+        let threads = data["Page"]["threads"].as_array().into_iter().flatten().take(THREADS).map(|t| Thread {
             title: text(&t["title"]),
             replies: t["replyCount"].as_i64().unwrap_or(0),
             url: on_anilist(text(&t["siteUrl"])),
@@ -193,7 +195,14 @@ pub fn plain_description(text: &str) -> String {
             (None, c) => plain.push(c),
         }
     }
-    let plain = plain.replace("&amp;", "&").replace("&quot;", "\"").replace("&#039;", "'").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ");
+    let plain = plain
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#039;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ");
     // At most one empty line between paragraphs.
     let mut lines: Vec<&str> = Vec::new();
     for line in plain.lines().map(str::trim) {
@@ -210,31 +219,54 @@ pub fn plain_description(text: &str) -> String {
 /// AniList's publishing status as the end of a key (`anilist-status-…`), so a cached title shows in
 /// any language.
 fn status_code(status: &str) -> Option<String> {
-    Some(match status {
-        "FINISHED" => "finished", // not text
-        "RELEASING" => "releasing", // not text
-        "NOT_YET_RELEASED" => "not-yet-released", // not text
-        "CANCELLED" => "cancelled", // not text
-        "HIATUS" => "hiatus", // not text
-        _ => return None,
-    }.to_string())
+    Some(
+        match status {
+            "FINISHED" => "finished",                 // not text
+            "RELEASING" => "releasing",               // not text
+            "NOT_YET_RELEASED" => "not-yet-released", // not text
+            "CANCELLED" => "cancelled",               // not text
+            "HIATUS" => "hiatus",                     // not text
+            _ => return None,
+        }
+        .to_string(),
+    )
 }
 
 /// What a comic is called where it comes from; novels and one shots by their format (`anilist-kind-…`).
 fn kind_code(format: &str, country: &str) -> Option<String> {
-    Some(match (format, country) {
-        ("NOVEL", _) => "novel", // not text
-        ("ONE_SHOT", _) => "one-shot", // not text
-        (_, "KR") => "manhwa",
-        (_, "CN" | "TW" | "HK") => "manhua",
-        ("MANGA", _) => "manga",
-        _ => return None,
-    }.to_string())
+    Some(
+        match (format, country) {
+            ("NOVEL", _) => "novel",       // not text
+            ("ONE_SHOT", _) => "one-shot", // not text
+            (_, "KR") => "manhwa",
+            (_, "CN" | "TW" | "HK") => "manhua",
+            ("MANGA", _) => "manga",
+            _ => return None,
+        }
+        .to_string(),
+    )
 }
 
 fn relation_code(relation: &str) -> String {
-    let known = ["SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF", "ALTERNATIVE", "CHARACTER", "SUMMARY", "COMPILATION", "CONTAINS", "SOURCE", "ADAPTATION"]; // not text
-    if known.contains(&relation) { relation.to_lowercase().replace('_', "-") } else { "other".into() }
+    let known = [
+        "SEQUEL",
+        "PREQUEL",
+        "PARENT",
+        "SIDE_STORY",
+        "SPIN_OFF",
+        "ALTERNATIVE",
+        "CHARACTER",
+        "SUMMARY",
+        "COMPILATION",
+        "CONTAINS",
+        "SOURCE",
+        "ADAPTATION",
+    ]; // not text
+    if known.contains(&relation) {
+        relation.to_lowercase().replace('_', "-")
+    } else {
+        "other".into()
+    }
 }
 
 /// A title's status in words, inside a sentence or standing alone.
@@ -249,7 +281,11 @@ pub fn kind_text(code: &str) -> Option<String> {
 
 /// How a title is related, such as Sequel; empty for a similar title.
 pub fn relation_text(code: &str) -> String {
-    if code.is_empty() { String::new() } else { crate::i18n::text_if(&format!("anilist-relation-{code}")).unwrap_or_default() }
+    if code.is_empty() {
+        String::new()
+    } else {
+        crate::i18n::text_if(&format!("anilist-relation-{code}")).unwrap_or_default()
+    }
 }
 
 /// Whether a role of the staff wrote the story, drew it, or both. Translators, letterers and
@@ -279,22 +315,39 @@ impl Info {
             }
         }
         let is_manga = |node: &Value| node["type"].as_str() == Some("MANGA") && node["id"].as_i64().is_some_and(|id| id > 0);
-        let related = media["relations"]["edges"].as_array().into_iter().flatten()
+        let related = media["relations"]["edges"]
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter(|edge| is_manga(&edge["node"]))
-            .map(|edge| Related { relation: relation_code(edge["relationType"].as_str().unwrap_or("")), title: Candidate::from(&edge["node"]) })
+            .map(|edge| Related {
+                relation: relation_code(edge["relationType"].as_str().unwrap_or("")),
+                title: Candidate::from(&edge["node"]),
+            })
             .filter(|r| !r.title.names.is_empty())
             .take(RELATED)
             .collect();
-        let similar = media["recommendations"]["nodes"].as_array().into_iter().flatten()
+        let similar = media["recommendations"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter(|node| node["rating"].as_i64().unwrap_or(0) > 0 && is_manga(&node["mediaRecommendation"]))
             .map(|node| Related { relation: String::new(), title: Candidate::from(&node["mediaRecommendation"]) })
             .filter(|r| !r.title.names.is_empty())
             .take(SIMILAR)
             .collect();
-        let mut tags: Vec<String> = media["genres"].as_array().into_iter().flatten().filter_map(|g| g.as_str()).map(str::to_string).collect();
+        let mut tags: Vec<String> =
+            media["genres"].as_array().into_iter().flatten().filter_map(|g| g.as_str()).map(str::to_string).collect();
         tags.extend(
-            media["tags"].as_array().into_iter().flatten()
-                .filter(|t| !t["isMediaSpoiler"].as_bool().unwrap_or(false) && !t["isGeneralSpoiler"].as_bool().unwrap_or(false) && t["rank"].as_i64().unwrap_or(0) >= 50)
+            media["tags"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|t| {
+                    !t["isMediaSpoiler"].as_bool().unwrap_or(false)
+                        && !t["isGeneralSpoiler"].as_bool().unwrap_or(false)
+                        && t["rank"].as_i64().unwrap_or(0) >= 50
+                })
                 .filter_map(|t| t["name"].as_str())
                 .map(str::to_string),
         );
@@ -375,13 +428,21 @@ const INFO_QUERY: &str = "query($id:Int){Media(id:$id,type:MANGA){id siteUrl tit
 
 impl AniList {
     pub fn new(file: PathBuf, api: String) -> Self {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client");
+        let http = crate::http_client(reqwest::Client::builder().timeout(Duration::from_secs(15)));
         let saved = crate::store::read(&file, &crate::store::PLAIN);
-        Self { http, api, file, saved: Mutex::new(saved), wanted: Mutex::default(), wake: tokio::sync::Notify::new(), paused: Mutex::new(0) }
+        Self {
+            http,
+            api,
+            file,
+            saved: Mutex::new(saved),
+            wanted: Mutex::default(),
+            wake: tokio::sync::Notify::new(),
+            paused: Mutex::new(0),
+        }
     }
 
     async fn query(&self, query: &str, variables: Value) -> Res<Value> {
-        if now() < *self.paused.lock().unwrap() {
+        if now() < *self.paused.locked() {
             return Err("AniList asks to wait a moment".into());
         }
         let reply = self
@@ -394,8 +455,9 @@ impl AniList {
             .map_err(|e| format!("AniList did not answer: {}", e.without_url()))?;
         if reply.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             // Nothing more until AniList says, a minute when it does not.
-            let wait = reply.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()?.trim().parse::<i64>().ok()).unwrap_or(60);
-            *self.paused.lock().unwrap() = now() + wait.clamp(1, 3600);
+            let wait =
+                reply.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()?.trim().parse::<i64>().ok()).unwrap_or(60);
+            *self.paused.locked() = now() + wait.clamp(1, 3600);
             return Err("AniList asks to wait a moment".into());
         }
         if reply.status().is_server_error() {
@@ -421,13 +483,13 @@ impl AniList {
     pub async fn search(&self, name: &str) -> Res<Vec<Candidate>> {
         let query = "query($s:String,$n:Int){Page(perPage:$n){media(search:$s,type:MANGA){id title{romaji english native} synonyms startDate{year} format chapters}}}";
         let data = self.query(query, json!({ "s": name, "n": CANDIDATES })).await?;
-        Ok(data["Page"]["media"].as_array().into_iter().flatten().map(Candidate::from).filter(|c| c.id > 0).collect()) // not text
+        Ok(data["Page"]["media"].as_array().into_iter().flatten().map(Candidate::from).filter(|c| c.id > 0).collect())
     }
 
     /// The details of a title, from what is kept when it is fresh. When AniList does not answer,
     /// an older copy is better than none.
     pub async fn details(&self, id: i64) -> Res<Details> {
-        let kept = self.saved.lock().unwrap().details.get(&id).cloned();
+        let kept = self.saved.locked().details.get(&id).cloned();
         if let Some((at, details)) = &kept {
             if now() - at < FRESH {
                 return Ok(details.clone());
@@ -439,7 +501,7 @@ impl AniList {
         match self.query(query, json!({ "id": id, "r": REVIEWS, "t": THREADS })).await {
             Ok(data) => {
                 let details = Details::from(&data);
-                let mut saved = self.saved.lock().unwrap();
+                let mut saved = self.saved.locked();
                 saved.details.insert(id, (now(), details.clone()));
                 self.save(&mut saved);
                 Ok(details)
@@ -455,8 +517,8 @@ impl AniList {
         if info.id != id {
             return Err("AniList did not answer as expected".into());
         }
-        self.wanted.lock().unwrap().remove(&id);
-        let mut saved = self.saved.lock().unwrap();
+        self.wanted.locked().remove(&id);
+        let mut saved = self.saved.locked();
         saved.info.insert(id, (now(), info.clone()));
         self.save(&mut saved);
         Ok(info)
@@ -464,18 +526,18 @@ impl AniList {
 
     /// The names and details kept for a title, however old; nothing is fetched.
     pub fn kept_info(&self, id: i64) -> Option<Info> {
-        self.saved.lock().unwrap().info.get(&id).map(|(_, info)| info.clone())
+        self.saved.locked().info.get(&id).map(|(_, info)| info.clone())
     }
 
     fn is_fresh(&self, id: i64) -> bool {
-        self.saved.lock().unwrap().info.get(&id).is_some_and(|(at, _)| now() - at < INFO_FRESH)
+        self.saved.locked().info.get(&id).is_some_and(|(at, _)| now() - at < INFO_FRESH)
     }
 
     /// Asks the background to fetch the names and details of a linked title soon, when they are
     /// missing or old.
     pub fn want(&self, id: i64) {
         if id > 0 && !self.is_fresh(id) {
-            self.wanted.lock().unwrap().insert(id);
+            self.wanted.locked().insert(id);
             self.wake.notify_one();
         }
     }
@@ -493,7 +555,7 @@ impl AniList {
 
     async fn catch_up(&self, app: &App) {
         if !app.automation.config().await.anilist {
-            self.wanted.lock().unwrap().clear();
+            self.wanted.locked().clear();
             return;
         }
         // Titles in private categories only when someone opens them, as the discussion does.
@@ -505,12 +567,12 @@ impl AniList {
         queue.retain(|id| !self.is_fresh(*id));
         loop {
             if !app.automation.config().await.anilist {
-                self.wanted.lock().unwrap().clear();
+                self.wanted.locked().clear();
                 return;
             }
-            let first = self.wanted.lock().unwrap().iter().next().copied();
+            let first = self.wanted.locked().iter().next().copied();
             let Some(id) = first.or_else(|| queue.pop()) else { return };
-            self.wanted.lock().unwrap().remove(&id);
+            self.wanted.locked().remove(&id);
             if self.is_fresh(id) {
                 continue;
             }
@@ -535,10 +597,12 @@ impl AniList {
 
     /// For each title of `cards` linked to AniList: its AniList id and the names kept for it.
     pub fn linked_names(&self, cards: &[Card]) -> HashMap<i64, (i64, Vec<String>)> {
-        let saved = self.saved.lock().unwrap();
+        let saved = self.saved.locked();
         cards
             .iter()
-            .filter_map(|c| linked_id(&c.meta).map(|id| (c.id, (id, saved.info.get(&id).map(|(_, info)| info.names.clone()).unwrap_or_default()))))
+            .filter_map(|c| {
+                linked_id(&c.meta).map(|id| (c.id, (id, saved.info.get(&id).map(|(_, info)| info.names.clone()).unwrap_or_default())))
+            })
             .collect()
     }
 
@@ -549,7 +613,7 @@ impl AniList {
         if wanted.is_empty() {
             return Vec::new();
         }
-        let saved = self.saved.lock().unwrap();
+        let saved = self.saved.locked();
         let linked: Vec<(&Card, &Info)> = cards.iter().filter_map(|c| Some((c, &saved.info.get(&linked_id(&c.meta)?)?.1))).collect();
         if let Some((card, info)) = linked.iter().find(|(card, info)| key(&card.title) == wanted || info.is_called(search)) {
             let mut names = info.names.clone();
@@ -563,7 +627,11 @@ impl AniList {
 
 /// Only links to AniList itself, whatever an answer says.
 fn on_anilist(url: String) -> String {
-    if url.starts_with("https://anilist.co/") { url } else { String::new() }
+    if url.starts_with("https://anilist.co/") {
+        url
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -598,7 +666,10 @@ mod tests {
         let details = Details::from(&data);
         assert_eq!((details.id, details.score, details.reviews.len()), (7, Some(88), 1));
         assert_eq!(details.reviews[0].helpful, 10);
-        assert_eq!(details.threads[0], Thread { title: "Chapter 12 Discussion".into(), replies: 4, url: "https://anilist.co/forum/thread/9".into(), at: 100 });
+        assert_eq!(
+            details.threads[0],
+            Thread { title: "Chapter 12 Discussion".into(), replies: 4, url: "https://anilist.co/forum/thread/9".into(), at: 100 }
+        );
     }
 
     #[test]
@@ -644,10 +715,16 @@ mod tests {
         assert_eq!(info.description, "A baker.\n\nKind & warm.");
         assert_eq!(info.tags, ["Drama", "Baking"]);
         assert_eq!((info.year, info.status.as_deref(), info.kind.as_deref()), (Some(2018), Some("releasing"), Some("manhwa")));
-        assert_eq!((status_text("releasing", false).as_deref(), status_text("releasing", true).as_deref(), kind_text("manhwa").as_deref()), (Some("still coming out"), Some("Still coming out"), Some("Manhwa")));
+        assert_eq!(
+            (status_text("releasing", false).as_deref(), status_text("releasing", true).as_deref(), kind_text("manhwa").as_deref()),
+            (Some("still coming out"), Some("Still coming out"), Some("Manhwa"))
+        );
         assert_eq!((info.story.as_slice(), info.art.as_slice()), (&["Ana Writer".to_string()][..], &["Bo Drawer".to_string()][..]));
         assert_eq!(info.related.len(), 1);
-        assert_eq!((info.related[0].relation.as_str(), info.related[0].title.name(), info.related[0].title.year), ("sequel", "Hikari no Pan 2", Some(2021)));
+        assert_eq!(
+            (info.related[0].relation.as_str(), info.related[0].title.name(), info.related[0].title.year),
+            ("sequel", "Hikari no Pan 2", Some(2021))
+        );
         assert_eq!(relation_text("sequel"), "Sequel");
         assert_eq!(info.similar.iter().map(|r| r.title.name()).collect::<Vec<_>>(), ["Flour Power"]);
         assert!(info.is_called("bread of light!") && !info.is_called("Bread"));
@@ -667,13 +744,16 @@ mod tests {
     fn kept_names_serve_other_names_without_asking() {
         let file = std::env::temp_dir().join(format!("anilist-test-{}.json", std::process::id()));
         let anilist = AniList::new(file.clone(), "http://127.0.0.1:9".into());
-        anilist.saved.lock().unwrap().info.insert(30, (now(), Info::from(&media())));
+        anilist.saved.locked().info.insert(30, (now(), Info::from(&media())));
         let card = |id: i64, title: &str, linked: Option<&str>| Card {
             id,
             title: title.into(),
             meta: linked.map(|v| Meta { key: META.into(), value: v.into() }).into_iter().collect(),
-            ..serde_json::from_value(json!({ "id": 0, "title": "", "unreadCount": 0, "downloadCount": 0, "lastReadChapter": null, "inLibraryAt": "0",
-                "categories": { "nodes": [] }, "status": "ONGOING", "source": null })).unwrap()
+            ..serde_json::from_value(
+                json!({ "id": 0, "title": "", "unreadCount": 0, "downloadCount": 0, "lastReadChapter": null, "inLibraryAt": "0",
+                "categories": { "nodes": [] }, "status": "ONGOING", "source": null }),
+            )
+            .unwrap()
         };
         let cards = [card(1, "Light Bread", Some("30")), card(2, "Unlinked", None)];
         let names = anilist.other_names(&cards, "hikari no pan");

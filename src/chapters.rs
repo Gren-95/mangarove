@@ -80,7 +80,8 @@ impl ChapterView {
         let by = BY.iter().find(|(by, ..)| *by == self.by).map_or("source", |(_, key, _)| key);
         // Always with the filters, also when there are none, so an address says all of the view
         // and never picks up filters remembered for the title.
-        let filters: Vec<String> = self.filters.iter().map(|(flag, keep)| format!("{}{}", if *keep { "" } else { "-" }, key(*flag))).collect();
+        let filters: Vec<String> =
+            self.filters.iter().map(|(flag, keep)| format!("{}{}", if *keep { "" } else { "-" }, key(*flag))).collect();
         format!("order={}&by={by}&f={}", if self.newest_first { "new" } else { "old" }, filters.join(","))
     }
 
@@ -158,7 +159,10 @@ fn key(flag: Flag) -> &'static str {
 fn parse_filters(text: &str) -> Vec<(Flag, bool)> {
     let mut filters: Vec<(Flag, bool)> = Vec::new();
     for part in text.split(',') {
-        let (name, keep) = match part.strip_prefix('-') { Some(name) => (name, false), None => (part, true) };
+        let (name, keep) = match part.strip_prefix('-') {
+            Some(name) => (name, false),
+            None => (part, true),
+        };
         if let Some((flag, ..)) = FLAGS.iter().find(|(_, key, _)| *key == name) {
             if !filters.iter().any(|(f, _)| f == flag) {
                 filters.push((*flag, keep));

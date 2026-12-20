@@ -35,11 +35,7 @@ fn is_spare(chapter: &Stored) -> bool {
 
 /// Chapters to delete: of one title or all, read ones only unless `all`.
 pub fn chosen(stored: &[Stored], manga: Option<i64>, all: bool) -> Vec<i64> {
-    stored
-        .iter()
-        .filter(|c| manga.is_none_or(|id| c.manga.id == id) && (all || is_spare(c)))
-        .map(|c| c.id)
-        .collect()
+    stored.iter().filter(|c| manga.is_none_or(|id| c.manga.id == id) && (all || is_spare(c))).map(|c| c.id).collect()
 }
 
 #[cfg(test)]

@@ -1,10 +1,11 @@
 //! Updates, history and bookmarks, and checking for new chapters.
 use crate::app::*;
-use crate::ui::*;
-use crate::{library, updates};
 use crate::library::View;
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::updates::Day;
+use crate::{library, updates};
 use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
@@ -14,7 +15,6 @@ use axum::{
 };
 use maud::{html, Html};
 use serde::Deserialize;
-use crate::updates::Day;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -55,7 +55,8 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
     }
     let now = jiff::ZonedDateTime::now();
     let days = updates::by_day(updates, now.time_zone(), now.date());
-    let skipped: Vec<(Titled, String)> = status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
+    let skipped: Vec<(Titled, String)> =
+        status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
     let what = what_is_checked(&rules, &categories, status.last, &skipped);
     Ok(updates_view(&days, &status, older, query.unread, what, &app.frame(settings).await).into_response())
 }
@@ -136,7 +137,11 @@ fn why_skipped(id: i64, cards: &[Card], categories: &[Category], rules: &CheckSe
     if rules.exclude_entry_with_unread_chapters && card.unread_count > 0 {
         why.push(tr!("lists-skipped-unread"));
     }
-    if why.is_empty() { tr!("lists-skipped-by-suwayomi") } else { capitalize(&why.join(", ")) }
+    if why.is_empty() {
+        tr!("lists-skipped-by-suwayomi")
+    } else {
+        capitalize(&why.join(", "))
+    }
 }
 
 fn capitalize(text: &str) -> String {
@@ -148,9 +153,11 @@ fn capitalize(text: &str) -> String {
 fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<i64>, skipped: &[(Titled, String)]) -> Html {
     let hours = rules.global_update_interval as u32;
     let next = last.filter(|_| hours > 0).and_then(|ms| jiff::Timestamp::from_millisecond(ms + i64::from(hours) * 3_600_000).ok());
-    let rule = |name: &str, label: &str, on: bool| html! {
-        label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-            input type="checkbox" class="size-5 accent-brand" data-rule=(name) checked[on] autocomplete="off"; (label)
+    let rule = |name: &str, label: &str, on: bool| {
+        html! {
+            label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                input type="checkbox" class="size-5 accent-brand" data-rule=(name) checked[on] autocomplete="off"; (label)
+            }
         }
     };
     html! {
@@ -233,28 +240,35 @@ pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Respons
 }
 
 pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Html, frame: &Frame) -> Html {
-    layout(&tr!("lists-updates"), Place::Updates, frame, &View::default(), &["updates.js"], html! {
-        main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
-            div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
-            (what)
-            div class="mt-3" { (unread_toggle("/updates", only_unread)) }
-            @if days.is_empty() {
-                p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
-            }
-            @for day in days {
-                section class="mt-8" {
-                    h2 class="border-b border-line pb-2 font-bold" { (day.label) }
-                    ul class="gap-x-8 lg:grid lg:grid-cols-2" {
-                        @for group in &day.groups { (update_row(group)) }
+    layout(
+        &tr!("lists-updates"),
+        Place::Updates,
+        frame,
+        &View::default(),
+        &["updates.js"],
+        html! {
+            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
+                div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
+                (what)
+                div class="mt-3" { (unread_toggle("/updates", only_unread)) }
+                @if days.is_empty() {
+                    p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
+                }
+                @for day in days {
+                    section class="mt-8" {
+                        h2 class="border-b border-line pb-2 font-bold" { (day.label) }
+                        ul class="gap-x-8 lg:grid lg:grid-cols-2" {
+                            @for group in &day.groups { (update_row(group)) }
+                        }
                     }
                 }
+                @if let Some(from) = older {
+                    p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) (tr!("lists-show-older")) } }
+                }
             }
-            @if let Some(from) = older {
-                p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) (tr!("lists-show-older")) } }
-            }
-        }
-    })
+        },
+    )
 }
 
 pub const CHAPTERS_PER_UPDATE: usize = 3;
@@ -326,24 +340,38 @@ pub fn unread_toggle(path: &str, is_on: bool) -> Html {
 }
 
 pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
-    layout(&tr!("lists-history"), Place::History, frame, &Default::default(), &[], html! {
-        main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-history")) }
-            @if days.is_empty() { p class=(EMPTY) { (tr!("lists-history-none")) } }
-            (day_list(days))
-            @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) (tr!("lists-show-older")) } } }
-        }
-    })
+    layout(
+        &tr!("lists-history"),
+        Place::History,
+        frame,
+        &Default::default(),
+        &[],
+        html! {
+            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-history")) }
+                @if days.is_empty() { p class=(EMPTY) { (tr!("lists-history-none")) } }
+                (day_list(days))
+                @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) (tr!("lists-show-older")) } } }
+            }
+        },
+    )
 }
 
 pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Html {
-    layout(&tr!("lists-bookmarks"), Place::Bookmarks, frame, &Default::default(), &[], html! {
-        main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-bookmarks")) }
-            @if days.is_empty() { p class=(EMPTY) { (tr!("lists-bookmarks-none")) } }
-            (day_list(days))
-        }
-    })
+    layout(
+        &tr!("lists-bookmarks"),
+        Place::Bookmarks,
+        frame,
+        &Default::default(),
+        &[],
+        html! {
+            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-bookmarks")) }
+                @if days.is_empty() { p class=(EMPTY) { (tr!("lists-bookmarks-none")) } }
+                (day_list(days))
+            }
+        },
+    )
 }
 
 pub fn day_list(days: &[Day]) -> Html {

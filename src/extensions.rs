@@ -1,11 +1,15 @@
 //! Updating sources. Sources break when their site changes, and an update of the extension
 //! usually fixes that. Suwayomi installs them; this keeps track and does it one at a time.
+use crate::locked::Locked;
 use crate::suwayomi::{Card, Offered, Res, SourceOf};
 use crate::App;
 use serde::Deserialize;
 use std::{
     collections::HashMap,
-    sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -41,11 +45,11 @@ pub struct Updates {
 
 impl Updates {
     pub fn states(&self) -> HashMap<String, State> {
-        self.states.lock().unwrap().clone()
+        self.states.locked().clone()
     }
 
     pub fn last_look(&self) -> Option<i64> {
-        *self.last_look.lock().unwrap()
+        *self.last_look.locked()
     }
 
     pub fn is_busy(&self) -> bool {
@@ -55,7 +59,7 @@ impl Updates {
     /// Asks the extension stores for new versions.
     pub async fn look(&self, app: &App) -> Res<()> {
         app.api.fetch_extensions().await?;
-        *self.last_look.lock().unwrap() = Some(jiff::Timestamp::now().as_second());
+        *self.last_look.locked() = Some(jiff::Timestamp::now().as_second());
         Ok(())
     }
 
@@ -63,7 +67,7 @@ impl Updates {
     /// runs only adds to the list.
     pub fn start(app: Arc<App>, ids: Vec<String>) {
         {
-            let mut states = app.source_updates.states.lock().unwrap();
+            let mut states = app.source_updates.states.locked();
             for id in &ids {
                 states.insert(id.clone(), State::Waiting);
             }
@@ -73,14 +77,14 @@ impl Updates {
         }
         tokio::spawn(async move {
             loop {
-                let next = app.source_updates.states.lock().unwrap().iter().find(|(_, s)| **s == State::Waiting).map(|(id, _)| id.clone());
+                let next = app.source_updates.states.locked().iter().find(|(_, s)| **s == State::Waiting).map(|(id, _)| id.clone());
                 let Some(id) = next else { break };
-                app.source_updates.states.lock().unwrap().insert(id.clone(), State::Updating);
+                app.source_updates.states.locked().insert(id.clone(), State::Updating);
                 let result = match wait_until_free(&app, &id).await {
                     Ok(()) => app.api.update_extensions(std::slice::from_ref(&id)).await,
                     Err(cause) => Err(cause),
                 };
-                let mut states = app.source_updates.states.lock().unwrap();
+                let mut states = app.source_updates.states.locked();
                 match result {
                     Ok(()) => drop(states.remove(&id)),
                     Err(cause) => {
@@ -91,7 +95,7 @@ impl Updates {
             }
             // Filters, results and the list of sources can all change with an extension.
             app.sources.forget();
-            app.filters.lock().unwrap().clear();
+            app.filters.locked().clear();
             app.results.clear();
             app.forget();
             app.source_updates.running.store(false, Ordering::SeqCst);
@@ -259,7 +263,11 @@ pub fn check_address(text: &str) -> Result<String, String> {
 /// when none is.
 pub fn first_choice<'a>(sources: &[&'a SourceOf], in_use: &[String]) -> Vec<&'a str> {
     let fitting: Vec<&str> = sources.iter().filter(|s| in_use.contains(&s.info.lang)).map(|s| s.info.id.as_str()).collect();
-    if fitting.is_empty() { sources.iter().map(|s| s.info.id.as_str()).collect() } else { fitting }
+    if fitting.is_empty() {
+        sources.iter().map(|s| s.info.id.as_str()).collect()
+    } else {
+        fitting
+    }
 }
 
 #[cfg(test)]
@@ -292,7 +300,14 @@ mod tests {
     }
 
     fn offered(pkg: &str, name: &str, lang: &str, installed: bool, warning: &str) -> Offered {
-        Offered { pkg_name: pkg.into(), name: name.into(), lang: lang.into(), is_installed: installed, content_warning: warning.into(), ..Default::default() }
+        Offered {
+            pkg_name: pkg.into(),
+            name: name.into(),
+            lang: lang.into(),
+            is_installed: installed,
+            content_warning: warning.into(),
+            ..Default::default()
+        }
     }
 
     fn source(id: &str, lang: &str, pkg: Option<&str>, enabled: bool) -> SourceOf {
@@ -314,7 +329,11 @@ mod tests {
         ];
         let names = |wanted: &Wanted, in_use: &[String]| find(&all, wanted, in_use).iter().map(|e| e.name.as_str()).collect::<Vec<_>>();
         let en = ["en".to_string()];
-        assert_eq!(names(&Wanted::default(), &en), ["Harbor Comics", "Atlas Reader", "Kettle Comics"], "installed first, many languages kept");
+        assert_eq!(
+            names(&Wanted::default(), &en),
+            ["Harbor Comics", "Atlas Reader", "Kettle Comics"],
+            "installed first, many languages kept"
+        );
         assert_eq!(names(&Wanted::default(), &[]).len(), 4, "nothing in use yet: every language");
         assert_eq!(names(&Wanted { search: "comics".into(), ..Default::default() }, &en), ["Harbor Comics", "Kettle Comics"]);
         assert_eq!(names(&Wanted { search: "kett com".into(), ..Default::default() }, &en), ["Kettle Comics"], "every word, anywhere");
@@ -326,7 +345,12 @@ mod tests {
 
     #[test]
     fn languages_in_use_come_from_suwayomi_or_the_sources_switched_on() {
-        let sources = [source("1", "en", Some("a"), true), source("2", "ja", Some("b"), false), source("3", "fr", Some("c"), true), source("0", "localsourcelang", None, true)];
+        let sources = [
+            source("1", "en", Some("a"), true),
+            source("2", "ja", Some("b"), false),
+            source("3", "fr", Some("c"), true),
+            source("0", "localsourcelang", None, true),
+        ];
         assert_eq!(languages_in_use(&sources, &[]), ["en", "fr"]);
         assert_eq!(languages_in_use(&sources, &["ko".into(), "all".into()]), ["ko"]);
     }

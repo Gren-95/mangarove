@@ -45,15 +45,32 @@ pub struct Filter {
 #[serde(tag = "__typename")]
 pub enum FilterKind {
     #[serde(rename = "CheckBoxFilter")]
-    CheckBox { #[serde(rename = "on")] default: bool },
+    CheckBox {
+        #[serde(rename = "on")]
+        default: bool,
+    },
     #[serde(rename = "TriStateFilter")]
-    TriState { #[serde(rename = "state")] default: String },
+    TriState {
+        #[serde(rename = "state")]
+        default: String,
+    },
     #[serde(rename = "SelectFilter")]
-    Select { values: Vec<String>, #[serde(rename = "index")] default: usize },
+    Select {
+        values: Vec<String>,
+        #[serde(rename = "index")]
+        default: usize,
+    },
     #[serde(rename = "TextFilter")]
-    Text { #[serde(rename = "text")] default: String },
+    Text {
+        #[serde(rename = "text")]
+        default: String,
+    },
     #[serde(rename = "SortFilter")]
-    Sort { values: Vec<String>, #[serde(rename = "sort")] default: Option<SortChoice> },
+    Sort {
+        values: Vec<String>,
+        #[serde(rename = "sort")]
+        default: Option<SortChoice>,
+    },
     #[serde(rename = "GroupFilter")]
     Group { filters: Vec<Filter> },
     /// Headings and separators.
@@ -93,10 +110,7 @@ impl Suwayomi {
             Listed::Latest => json!("LATEST"),
         };
         let data = self
-            .gql(
-                "mutation($i:FetchSourceMangaInput!){fetchSourceManga(input:$i){hasNextPage mangas{id title}}}",
-                json!({ "i": input }),
-            )
+            .gql("mutation($i:FetchSourceMangaInput!){fetchSourceManga(input:$i){hasNextPage mangas{id title}}}", json!({ "i": input }))
             .await?;
         parse(&data["fetchSourceManga"])
     }
@@ -118,9 +132,8 @@ impl Suwayomi {
 
     /// Installed extensions, with whether each has an update or no longer gets any.
     pub async fn extensions(&self) -> Res<Vec<crate::extensions::Extension>> {
-        let data = self
-            .gql("{extensions(condition:{isInstalled:true}){nodes{pkgName name versionName hasUpdate isObsolete}}}", json!({}))
-            .await?;
+        let data =
+            self.gql("{extensions(condition:{isInstalled:true}){nodes{pkgName name versionName hasUpdate isObsolete}}}", json!({})).await?;
         parse(&data["extensions"]["nodes"])
     }
 

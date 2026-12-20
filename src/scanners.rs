@@ -13,6 +13,7 @@
 //! name, as Suwayomi writes them. Chapters without a file are left out; downloaded ones that a
 //! server does not show yet wait for its next scan, a week at most.
 use crate::app::App;
+use crate::locked::Locked;
 use crate::suwayomi::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -133,19 +134,26 @@ impl Scanners {
             let url = setting(&format!("{prefix}_URL")).trim().trim_end_matches('/').to_string();
             let key = setting(&format!("{prefix}_API_KEY")).trim().to_string();
             if url.starts_with("http") && !key.is_empty() {
-                servers.push(Server { kind, url, key, only: list(&setting(&format!("{prefix}_LIBRARIES"))), last: Mutex::new(None), marked: Mutex::new(None) });
+                servers.push(Server {
+                    kind,
+                    url,
+                    key,
+                    only: list(&setting(&format!("{prefix}_LIBRARIES"))),
+                    last: Mutex::new(None),
+                    marked: Mutex::new(None),
+                });
             } else if !url.is_empty() || !key.is_empty() {
                 eprintln!("{}: both {prefix}_URL (http or https) and {prefix}_API_KEY are needed", kind.name());
             }
         }
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().expect("http client");
+        let http = crate::http_client(reqwest::Client::builder().timeout(Duration::from_secs(20)));
         let queue: Queue = crate::store::read(&file, &crate::store::PLAIN);
         Self { servers, http, every, file, queue: Mutex::new(queue.waiting), wake: tokio::sync::Notify::new() }
     }
 
     /// How the last scan went for a server: when, and its error if it failed.
     pub fn last(&self, server: &Server) -> Option<(i64, Result<(), String>)> {
-        server.last.lock().unwrap().clone()
+        server.last.locked().clone()
     }
 
     /// Asks every server to scan; the results are kept for Settings.
@@ -158,7 +166,7 @@ impl Scanners {
             if let Err(cause) = &result {
                 eprintln!("{}: {cause}", server.kind.name());
             }
-            *server.last.lock().unwrap() = Some((now(), result));
+            *server.last.locked() = Some((now(), result));
         }
     }
 
@@ -174,8 +182,12 @@ impl Scanners {
 
     async fn komga(&self, server: &Server) -> Res<()> {
         let get = self.http.get(format!("{}/api/v1/libraries", server.url)).header("X-API-Key", &server.key).send().await;
-        let libraries: Value = Self::check("Komga", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Komga"))?;
-        let ids: Vec<String> = libraries.as_array().into_iter().flatten()
+        let libraries: Value =
+            Self::check("Komga", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Komga"))?;
+        let ids: Vec<String> = libraries
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter(|l| chosen(&server.only, l["id"].as_str().unwrap_or(""), l["name"].as_str().unwrap_or("")))
             .filter_map(|l| l["id"].as_str().map(str::to_string))
             .collect();
@@ -190,11 +202,19 @@ impl Scanners {
     }
 
     async fn kavita_token(&self, server: &Server) -> Res<String> {
-        let address = reqwest::Url::parse_with_params(&format!("{}/api/Plugin/authenticate", server.url), &[("apiKey", server.key.as_str()), ("pluginName", "Mangarove")])
-            .map_err(|_| "KAVITA_URL is not an address".to_string())?;
+        let address = reqwest::Url::parse_with_params(
+            &format!("{}/api/Plugin/authenticate", server.url),
+            &[("apiKey", server.key.as_str()), ("pluginName", "Mangarove")],
+        )
+        .map_err(|_| "KAVITA_URL is not an address".to_string())?;
         let login = self.http.post(address).send().await;
-        let user: Value = Self::check("Kavita", login).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
-        Ok(user["token"].as_str().filter(|t| !t.is_empty()).ok_or_else(|| tr!("message-scanner-unexpected", server = "Kavita"))?.to_string())
+        let user: Value =
+            Self::check("Kavita", login).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
+        Ok(user["token"]
+            .as_str()
+            .filter(|t| !t.is_empty())
+            .ok_or_else(|| tr!("message-scanner-unexpected", server = "Kavita"))?
+            .to_string())
     }
 
     async fn kavita(&self, server: &Server) -> Res<()> {
@@ -204,8 +224,12 @@ impl Scanners {
             return Self::check("Kavita", scan).await.map(drop);
         }
         let get = self.http.get(format!("{}/api/Library/libraries", server.url)).bearer_auth(&token).send().await;
-        let libraries: Value = Self::check("Kavita", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
-        let ids: Vec<i64> = libraries.as_array().into_iter().flatten()
+        let libraries: Value =
+            Self::check("Kavita", get).await?.json().await.map_err(|_| tr!("message-scanner-unexpected", server = "Kavita"))?;
+        let ids: Vec<i64> = libraries
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter_map(|l| Some((l["id"].as_i64()?, l["name"].as_str().unwrap_or(""))))
             .filter(|(id, name)| chosen(&server.only, &id.to_string(), name))
             .map(|(id, _)| id)
@@ -222,12 +246,12 @@ impl Scanners {
 
     /// How chapters were last marked read on a server: when, and how many or why not.
     pub fn marked(&self, server: &Server) -> Option<(i64, Result<usize, String>)> {
-        server.marked.lock().unwrap().clone()
+        server.marked.locked().clone()
     }
 
     /// Chapters read in Mangarove that a server does not have yet.
     pub fn waiting(&self, server: &Server) -> usize {
-        self.queue.lock().unwrap().iter().filter(|w| w.left.iter().any(|name| name == server.kind.name())).count()
+        self.queue.locked().iter().filter(|w| w.left.iter().any(|name| name == server.kind.name())).count()
     }
 
     fn save(&self, waiting: &[Waiting]) {
@@ -242,7 +266,7 @@ impl Scanners {
             return;
         }
         let names: Vec<String> = self.servers.iter().map(|s| s.kind.name().to_string()).collect();
-        let mut queue = self.queue.lock().unwrap();
+        let mut queue = self.queue.locked();
         for &chapter in chapters {
             match queue.iter_mut().find(|w| w.chapter == chapter) {
                 Some(found) => found.left = names.clone(),
@@ -263,7 +287,7 @@ impl Scanners {
         loop {
             let _ = tokio::time::timeout(scanners.every, scanners.wake.notified()).await;
             tokio::time::sleep(GATHER).await;
-            if scanners.queue.lock().unwrap().is_empty() {
+            if scanners.queue.locked().is_empty() {
                 continue;
             }
             scanners.send_waiting(&app).await;
@@ -271,22 +295,27 @@ impl Scanners {
     }
 
     async fn send_waiting(&self, app: &App) {
-        let ids: Vec<i64> = self.queue.lock().unwrap().iter().map(|w| w.chapter).collect();
+        let ids: Vec<i64> = self.queue.locked().iter().map(|w| w.chapter).collect();
         let Ok(found) = app.api.chapter_files(&ids).await else { return };
-        let wanted: Vec<Wanted> = found.iter().filter_map(|n| Some(Wanted {
-            id: n["id"].as_i64()?,
-            title: n["manga"]["title"].as_str()?.to_string(),
-            file: file_name(n["name"].as_str()?, n["scanlator"].as_str()),
-            is_read: n["isRead"].as_bool().unwrap_or(false),
-            is_downloaded: n["isDownloaded"].as_bool().unwrap_or(false),
-        })).collect();
+        let wanted: Vec<Wanted> = found
+            .iter()
+            .filter_map(|n| {
+                Some(Wanted {
+                    id: n["id"].as_i64()?,
+                    title: n["manga"]["title"].as_str()?.to_string(),
+                    file: file_name(n["name"].as_str()?, n["scanlator"].as_str()),
+                    is_read: n["isRead"].as_bool().unwrap_or(false),
+                    is_downloaded: n["isDownloaded"].as_bool().unwrap_or(false),
+                })
+            })
+            .collect();
         // Gone, unread again or without a file: nothing to send.
         let sendable: Vec<&Wanted> = wanted.iter().filter(|w| w.is_read && w.is_downloaded).collect();
         let mut done: Vec<(Kind, i64)> = Vec::new();
         for server in &self.servers {
             let name = server.kind.name();
             let mine: Vec<&Wanted> = {
-                let queue = self.queue.lock().unwrap();
+                let queue = self.queue.locked();
                 sendable.iter().copied().filter(|w| queue.iter().any(|q| q.chapter == w.id && q.left.iter().any(|l| l == name))).collect()
             };
             if mine.is_empty() {
@@ -300,9 +329,9 @@ impl Scanners {
                 Ok(marked) => done.extend(marked.iter().map(|id| (server.kind, *id))),
                 Err(cause) => eprintln!("{name}: {cause}"),
             }
-            *server.marked.lock().unwrap() = Some((now(), result.map(|marked| marked.len())));
+            *server.marked.locked() = Some((now(), result.map(|marked| marked.len())));
         }
-        let mut queue = self.queue.lock().unwrap();
+        let mut queue = self.queue.locked();
         let before = queue.clone();
         let old = now() - KEEP;
         queue.retain_mut(|w| {
@@ -332,19 +361,30 @@ impl Scanners {
         let json = |e: reqwest::Error| tr!("message-scanner-unexpected-because", server = "Komga", why = e.without_url().to_string());
         let mut marked = Vec::new();
         for title in Self::titles(chapters) {
-            let search = reqwest::Url::parse_with_params(&format!("{}/api/v1/series", server.url), &[("search", title), ("unpaged", "true")])
-                .map_err(|_| "KOMGA_URL is not an address".to_string())?;
+            let search =
+                reqwest::Url::parse_with_params(&format!("{}/api/v1/series", server.url), &[("search", title), ("unpaged", "true")])
+                    .map_err(|_| "KOMGA_URL is not an address".to_string())?;
             let get = self.http.get(search).header("X-API-Key", &server.key).send().await;
             let series: Value = Self::check("Komga", get).await?.json().await.map_err(json)?;
             for id in series["content"].as_array().into_iter().flatten().filter_map(|s| s["id"].as_str()) {
-                let get = self.http.get(format!("{}/api/v1/series/{id}/books?unpaged=true", server.url)).header("X-API-Key", &server.key).send().await;
+                let get = self
+                    .http
+                    .get(format!("{}/api/v1/series/{id}/books?unpaged=true", server.url))
+                    .header("X-API-Key", &server.key)
+                    .send()
+                    .await;
                 let books: Value = Self::check("Komga", get).await?.json().await.map_err(json)?;
                 for book in books["content"].as_array().into_iter().flatten() {
                     let (Some(book_id), Some(path)) = (book["id"].as_str(), book["url"].as_str()) else { continue };
                     let Some(chapter) = chapters.iter().find(|w| w.title == title && is_file_of(path, &w.title, &w.file)) else { continue };
                     if book["readProgress"]["completed"].as_bool() != Some(true) {
-                        let patch = self.http.patch(format!("{}/api/v1/books/{book_id}/read-progress", server.url))
-                            .header("X-API-Key", &server.key).json(&json!({ "completed": true })).send().await;
+                        let patch = self
+                            .http
+                            .patch(format!("{}/api/v1/books/{book_id}/read-progress", server.url))
+                            .header("X-API-Key", &server.key)
+                            .json(&json!({ "completed": true }))
+                            .send()
+                            .await;
                         Self::check("Komga", patch).await?;
                     }
                     marked.push(chapter.id);
@@ -360,8 +400,11 @@ impl Scanners {
         let token = self.kavita_token(server).await?;
         let mut marked = Vec::new();
         for title in Self::titles(chapters) {
-            let search = reqwest::Url::parse_with_params(&format!("{}/api/Search/search", server.url), &[("queryString", title), ("includeChapterAndFiles", "false")])
-                .map_err(|_| "KAVITA_URL is not an address".to_string())?;
+            let search = reqwest::Url::parse_with_params(
+                &format!("{}/api/Search/search", server.url),
+                &[("queryString", title), ("includeChapterAndFiles", "false")],
+            )
+            .map_err(|_| "KAVITA_URL is not an address".to_string())?;
             let get = self.http.get(search).bearer_auth(&token).send().await;
             let found: Value = Self::check("Kavita", get).await?.json().await.map_err(json)?;
             for series in found["series"].as_array().into_iter().flatten().filter_map(|s| s["seriesId"].as_i64()) {
@@ -381,8 +424,13 @@ impl Scanners {
                     }
                 }
                 if !ids.is_empty() {
-                    let post = self.http.post(format!("{}/api/Reader/mark-multiple-read", server.url)).bearer_auth(&token)
-                        .json(&json!({ "seriesId": series, "volumeIds": [], "chapterIds": ids })).send().await;
+                    let post = self
+                        .http
+                        .post(format!("{}/api/Reader/mark-multiple-read", server.url))
+                        .bearer_auth(&token)
+                        .json(&json!({ "seriesId": series, "volumeIds": [], "chapterIds": ids }))
+                        .send()
+                        .await;
                     Self::check("Kavita", post).await?;
                 }
             }
@@ -421,10 +469,20 @@ mod tests {
 
     #[test]
     fn both_an_address_and_a_key_are_needed() {
-        let given = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(n, _)| *n == name).map_or(String::new(), |(_, v)| v.to_string());
-        let set = Scanners::new(given(&[("KOMGA_URL", "http://komga:25600/"), ("KOMGA_API_KEY", "k"), ("KAVITA_URL", "http://kavita:5000")]), Duration::from_secs(1), std::env::temp_dir().join("mangarove-no-read-sync.json"));
+        let given = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| pairs.iter().find(|(n, _)| *n == name).map_or(String::new(), |(_, v)| v.to_string())
+        };
+        let set = Scanners::new(
+            given(&[("KOMGA_URL", "http://komga:25600/"), ("KOMGA_API_KEY", "k"), ("KAVITA_URL", "http://kavita:5000")]),
+            Duration::from_secs(1),
+            std::env::temp_dir().join("mangarove-no-read-sync.json"),
+        );
         assert_eq!(set.servers.iter().map(|s| (s.kind, s.url.as_str())).collect::<Vec<_>>(), [(Kind::Komga, "http://komga:25600")]);
-        let none = Scanners::new(given(&[("KOMGA_URL", "komga:25600"), ("KOMGA_API_KEY", "k")]), Duration::from_secs(1), std::env::temp_dir().join("mangarove-no-read-sync.json"));
+        let none = Scanners::new(
+            given(&[("KOMGA_URL", "komga:25600"), ("KOMGA_API_KEY", "k")]),
+            Duration::from_secs(1),
+            std::env::temp_dir().join("mangarove-no-read-sync.json"),
+        );
         assert!(none.servers.is_empty());
     }
 

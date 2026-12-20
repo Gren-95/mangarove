@@ -86,16 +86,24 @@ mod tests {
 
     #[test]
     fn carries_over_what_was_read_and_started() {
-        let mut old = [chapter(1, 1.0, "", true, 0), chapter(2, 2.0, "", false, 0), chapter(3, 3.0, "", true, 0), chapter(4, 4.0, "", false, 7)];
+        let mut old =
+            [chapter(1, 1.0, "", true, 0), chapter(2, 2.0, "", false, 0), chapter(3, 3.0, "", true, 0), chapter(4, 4.0, "", false, 7)];
         old[1].is_bookmarked = true;
-        let new = [chapter(11, 1.0, "", false, 0), chapter(12, 2.0, "", false, 0), chapter(13, 2.5, "", false, 0), chapter(14, 4.0, "", false, 0), chapter(15, 5.0, "", false, 0)];
+        let new = [
+            chapter(11, 1.0, "", false, 0),
+            chapter(12, 2.0, "", false, 0),
+            chapter(13, 2.5, "", false, 0),
+            chapter(14, 4.0, "", false, 0),
+            chapter(15, 5.0, "", false, 0),
+        ];
         assert_eq!(plan(&old, &new), Plan { read: vec![11, 13], bookmarked: vec![12], started: vec![(14, 7)] });
     }
 
     #[test]
     fn merges_with_progress_that_is_already_there() {
         let old = [chapter(1, 1.0, "", true, 0), chapter(2, 2.0, "", false, 4), chapter(3, 3.0, "", false, 2)];
-        let mut new = [chapter(11, 1.0, "", true, 0), chapter(12, 2.0, "", false, 9), chapter(13, 3.0, "", false, 1), chapter(14, 4.0, "", true, 0)];
+        let mut new =
+            [chapter(11, 1.0, "", true, 0), chapter(12, 2.0, "", false, 9), chapter(13, 3.0, "", false, 1), chapter(14, 4.0, "", true, 0)];
         new[0].is_bookmarked = true;
         let mut bookmarked = old.clone();
         bookmarked[0].is_bookmarked = true;

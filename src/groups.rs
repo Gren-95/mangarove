@@ -126,7 +126,11 @@ impl Groups {
                 continue;
             }
             match counted.last_mut() {
-                Some(last) if same_chapter(&list[last[0]], chapter) && (last[last.len() - 1] + 1..i).all(|j| same_chapter(chapter, &list[j])) => last.push(i),
+                Some(last)
+                    if same_chapter(&list[last[0]], chapter) && (last[last.len() - 1] + 1..i).all(|j| same_chapter(chapter, &list[j])) =>
+                {
+                    last.push(i)
+                }
                 _ => counted.push(vec![i]),
             }
         }
@@ -201,9 +205,9 @@ pub fn unread_counts(mut unread: Vec<(i64, f64, i64, String)>, groups: &HashMap<
         let is_shown = !choice.hidden.iter().any(|hidden| hidden.as_str() == name.trim());
         let continues = run.is_some_and(|(t, n, o, _)| t == title && n == number && number >= 0.0 && order == o + 1);
         if !continues {
-            run = Some((title, number, order, false));
+            run = None;
         }
-        let (_, _, last, counted) = run.as_mut().expect("just set");
+        let (_, _, last, counted) = run.get_or_insert((title, number, order, false));
         *last = order;
         if is_shown && !*counted {
             *counted = true;
@@ -322,7 +326,8 @@ mod tests {
         let found = gaps(&list(), &Groups::default());
         assert_eq!(found, [Gap { after: 7, first: 5.0, last: 7.0 }]);
         assert_eq!(found[0].text(), "Chapters 5 to 7 are missing");
-        let half = vec![chapter(0, 12.0, "", false), chapter(1, 12.5, "", false), chapter(2, 14.0, "", false), chapter(3, 1000.0, "", false)];
+        let half =
+            vec![chapter(0, 12.0, "", false), chapter(1, 12.5, "", false), chapter(2, 14.0, "", false), chapter(3, 1000.0, "", false)];
         assert_eq!(gaps(&half, &Groups::default()), [Gap { after: 1, first: 13.0, last: 13.0 }]);
         assert_eq!(gaps(&half, &Groups::default())[0].text(), "Chapter 13 is missing");
     }
@@ -348,16 +353,29 @@ mod tests {
     fn new_chapters_count_once_and_leave_hidden_groups_out() {
         use crate::suwayomi::UpdateManga;
         let update = |id: i64, manga: i64, number: f64, group: &str| Update {
-            id, name: String::new(), fetched_at: "0".into(), is_read: false, last_page_read: 0,
+            id,
+            name: String::new(),
+            fetched_at: "0".into(),
+            is_read: false,
+            last_page_read: 0,
             manga: UpdateManga { id: manga, title: String::new(), in_library_at: "0".into() },
-            chapter_number: number, scanlator: Some(group.into()),
+            chapter_number: number,
+            scanlator: Some(group.into()),
         };
         let mut card: Card = serde_json::from_value(serde_json::json!({
             "id": 2, "title": "", "unreadCount": 0, "downloadCount": 0, "lastReadChapter": null, "inLibraryAt": "0",
             "categories": {"nodes": []}, "status": "", "source": null,
-        })).unwrap();
+        }))
+        .unwrap();
         card.meta = vec![Meta { key: META.into(), value: r#"{"hidden":["Gone"]}"#.into() }];
-        let feed = vec![update(1, 1, 5.0, "A"), update(2, 1, 5.0, "B"), update(3, 1, -1.0, ""), update(4, 1, -1.0, ""), update(5, 2, 5.0, "Gone"), update(6, 2, 6.0, "Kept")];
+        let feed = vec![
+            update(1, 1, 5.0, "A"),
+            update(2, 1, 5.0, "B"),
+            update(3, 1, -1.0, ""),
+            update(4, 1, -1.0, ""),
+            update(5, 2, 5.0, "Gone"),
+            update(6, 2, 6.0, "Kept"),
+        ];
         let kept: Vec<i64> = once(feed, &[card]).iter().map(|u| u.id).collect();
         assert_eq!(kept, [1, 3, 4, 6]);
     }

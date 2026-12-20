@@ -1,11 +1,16 @@
 //! Work the server does by itself: downloading ahead, cleaning up, and telling about new chapters.
-use crate::library::View;
 use crate::groups::Groups;
+use crate::library::View;
 use crate::space;
 use crate::suwayomi::{Card, Chapter, Res, Stored, Update};
 use crate::App;
 use serde::{Deserialize, Serialize};
-use std::{collections::{HashMap, HashSet}, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+    time::Duration,
+};
 use tokio::sync::Mutex;
 
 pub const AHEAD_CHOICES: [usize; 5] = [0, 2, 3, 5, 10];
@@ -88,10 +93,24 @@ impl Default for Config {
     /// A new install checks sources every hour, as an older file without the setting does.
     fn default() -> Self {
         Self {
-            ahead: 0, clean: false, notify: false, categories: vec![], quiet: false,
-            quiet_from: String::new(), quiet_to: String::new(), source_checks: hourly(), private_names: false,
-            download_new: false, download_new_most: new_most(), limit: 0, at_limit: space::AtLimit::Stop, anilist: false, mangaupdates: false,
-            read_sync: false, notes: crate::notes::Rule::Off, language: String::new(),
+            ahead: 0,
+            clean: false,
+            notify: false,
+            categories: vec![],
+            quiet: false,
+            quiet_from: String::new(),
+            quiet_to: String::new(),
+            source_checks: hourly(),
+            private_names: false,
+            download_new: false,
+            download_new_most: new_most(),
+            limit: 0,
+            at_limit: space::AtLimit::Stop,
+            anilist: false,
+            mangaupdates: false,
+            read_sync: false,
+            notes: crate::notes::Rule::Off,
+            language: String::new(),
         }
     }
 }
@@ -135,7 +154,11 @@ fn minutes(time: &str) -> Option<i64> {
 
 /// Whether `now` (minutes after midnight) is in the window; it may run past midnight.
 fn in_window(from: i64, to: i64, now: i64) -> bool {
-    if from <= to { from <= now && now < to } else { now >= from || now < to }
+    if from <= to {
+        from <= now && now < to
+    } else {
+        now >= from || now < to
+    }
 }
 
 fn local_minutes() -> i64 {
@@ -336,8 +359,13 @@ impl Automation {
             // Whoever opens the message must find the chapters on this site.
             app.refresh_lists().await?;
             if telegram || push {
-                let unnamed = if saved.config.private_names { HashSet::new() } else { app.privacy(&crate::settings::Settings::default()).await.titles };
-                let ours: Vec<Vec<Update>> = ready.iter().filter(|t| in_categories(t[0].manga.id, &cards, &saved.config.categories)).cloned().collect();
+                let unnamed = if saved.config.private_names {
+                    HashSet::new()
+                } else {
+                    app.privacy(&crate::settings::Settings::default()).await.titles
+                };
+                let ours: Vec<Vec<Update>> =
+                    ready.iter().filter(|t| in_categories(t[0].manga.id, &cards, &saved.config.categories)).cloned().collect();
                 if !ours.is_empty() && push {
                     // A device that does not answer must not hold up Telegram, nor send it twice.
                     if let Err(cause) = app.push.send(crate::push::note(&ours, &unnamed), None, now()).await {
@@ -476,7 +504,10 @@ fn downloads_done(
 
 /// Whether a title of the library is in one of the categories; with none, any title is.
 fn in_categories(manga: i64, cards: &[Card], categories: &[i64]) -> bool {
-    cards.iter().any(|card| card.id == manga && (categories.is_empty() || categories.iter().any(|c| View { category: Some(*c), ..View::default() }.admits(card))))
+    cards.iter().any(|card| {
+        card.id == manga
+            && (categories.is_empty() || categories.iter().any(|c| View { category: Some(*c), ..View::default() }.admits(card)))
+    })
 }
 
 /// New unread chapters in the chosen categories.
@@ -491,7 +522,10 @@ fn new_chapters(ready: &[Vec<Update>], not_saved: &HashSet<i64>) -> crate::webho
         .map(|title| crate::webhooks::Title {
             id: title[0].manga.id,
             title: title[0].manga.title.clone(),
-            chapters: title.iter().map(|c| (c.id, if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = &c.name) } else { c.name.clone() })).collect(),
+            chapters: title
+                .iter()
+                .map(|c| (c.id, if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = &c.name) } else { c.name.clone() }))
+                .collect(),
         })
         .collect();
     let count: usize = ready.iter().map(Vec::len).sum();
@@ -526,7 +560,11 @@ async fn notice(app: &App, seen: &mut Seen) -> Res<()> {
     if seen.started {
         if seen.was_checking && !check.is_running {
             let summary = tr!("message-event-check-done", titles = check.total, failed = check.failed.len());
-            app.emit(Event::new("check_done", summary).with(serde_json::json!({ "titles_checked": check.total, "titles_failed": check.failed.len() }))).await;
+            app.emit(
+                Event::new("check_done", summary)
+                    .with(serde_json::json!({ "titles_checked": check.total, "titles_failed": check.failed.len() })),
+            )
+            .await;
             if !check.failed.is_empty() {
                 let titles = check.failed.iter().map(|t| Title { id: t.id, title: t.title.clone(), chapters: vec![] }).collect();
                 app.emit(Event::new("failing", tr!("message-event-titles-failing")).with_titles(titles)).await;
@@ -538,14 +576,21 @@ async fn notice(app: &App, seen: &mut Seen) -> Res<()> {
             for item in &fresh {
                 match titles.iter_mut().find(|t| t.id == item.manga.id) {
                     Some(title) => title.chapters.push((item.chapter.id, item.chapter.name.clone())),
-                    None => titles.push(Title { id: item.manga.id, title: item.manga.title.clone(), chapters: vec![(item.chapter.id, item.chapter.name.clone())] }),
+                    None => titles.push(Title {
+                        id: item.manga.id,
+                        title: item.manga.title.clone(),
+                        chapters: vec![(item.chapter.id, item.chapter.name.clone())],
+                    }),
                 }
             }
             let summary = tr!("message-event-downloads-failed", count = fresh.len());
             app.emit(Event::new("download_failed", summary).with_titles(titles)).await;
         }
         if seen.downloading > 0 && downloading == 0 {
-            app.emit(Event::new("downloads_done", tr!("message-event-downloads-finished")).with(serde_json::json!({ "failed": failed.len() }))).await;
+            app.emit(
+                Event::new("downloads_done", tr!("message-event-downloads-finished")).with(serde_json::json!({ "failed": failed.len() })),
+            )
+            .await;
         }
     }
     *seen = Seen { started: true, was_checking: check.is_running, failed_downloads: failed, downloading };
@@ -596,7 +641,11 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not
     let site = public_url.trim_end_matches('/');
     let link = |path: String, label: &str| {
         let short: String = label.chars().take(MAX_LABEL).collect();
-        if site.is_empty() { escape(&short) } else { format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short)) }
+        if site.is_empty() {
+            escape(&short)
+        } else {
+            format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short))
+        }
     };
     let mut text = tr!("message-telegram-heading") + "\n";
     let titles = titles.as_slice();
@@ -604,15 +653,28 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not
         let manga = &title[0].manga;
         let chapter = |c: &Update| {
             let name = link(format!("/r/{}", c.id), &c.name);
-            if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = name) } else { name }
+            if not_saved.contains(&c.id) {
+                tr!("message-not-saved", chapter = name)
+            } else {
+                name
+            }
         };
         let chapters = match title.as_slice() {
-            [first, .., last] if title.len() > 3 => tr!("message-telegram-chapters", count = title.len(), first = chapter(first), last = chapter(last)),
+            [first, .., last] if title.len() > 3 => {
+                tr!("message-telegram-chapters", count = title.len(), first = chapter(first), last = chapter(last))
+            }
             few => few.iter().map(chapter).collect::<Vec<_>>().join(", "),
         };
         let line = format!("\n<b>{}</b>\n{chapters}\n", link(format!("/m/{}", manga.id), &manga.title));
         if text.chars().count() + line.chars().count() > MAX_MESSAGE {
-            text += &format!("\n{}", tr!("message-telegram-more-titles", count = titles.len() - i, link = link("/updates?unread=1".into(), &tr!("message-telegram-updates"))));
+            text += &format!(
+                "\n{}",
+                tr!(
+                    "message-telegram-more-titles",
+                    count = titles.len() - i,
+                    link = link("/updates?unread=1".into(), &tr!("message-telegram-updates"))
+                )
+            );
             break;
         }
         text += &line;
@@ -632,16 +694,36 @@ mod tests {
     use super::*;
 
     fn no_telegram() -> Arc<crate::telegram::Telegram> {
-        Arc::new(crate::telegram::Telegram::new(std::env::temp_dir().join("mangarove-no-telegram.json"), String::new(), String::new(), String::new()))
+        Arc::new(crate::telegram::Telegram::new(
+            std::env::temp_dir().join("mangarove-no-telegram.json"),
+            String::new(),
+            String::new(),
+            String::new(),
+        ))
     }
 
     /// automation.json as each earlier release wrote it.
     const EARLIER: [(&str, &str); 5] = [
-        ("first automation", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"downloaded":[20010,20011]}"#),
-        ("waiting chapters", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"waiting":[],"tried":1765000100,"downloaded":[20010,20011]}"#),
-        ("quiet hours", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":true,"quiet_from":"23:00","quiet_to":""},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
-        ("source checks", r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":6},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
-        ("private names", r#"{"version":1,"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":1,"private_names":false},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#),
+        (
+            "first automation",
+            r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"downloaded":[20010,20011]}"#,
+        ),
+        (
+            "waiting chapters",
+            r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2]},"told":1765000000,"waiting":[],"tried":1765000100,"downloaded":[20010,20011]}"#,
+        ),
+        (
+            "quiet hours",
+            r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":true,"quiet_from":"23:00","quiet_to":""},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#,
+        ),
+        (
+            "source checks",
+            r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":6},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#,
+        ),
+        (
+            "private names",
+            r#"{"version":1,"config":{"ahead":3,"clean":true,"notify":true,"categories":[2],"quiet":false,"quiet_from":"","quiet_to":"","source_checks":1,"private_names":false},"told":1765000000,"waiting":[],"tried":0,"downloaded":[20010,20011]}"#,
+        ),
     ];
 
     #[test]
@@ -702,12 +784,22 @@ mod tests {
 
     fn update(manga: i64, name: &str, at: i64, is_read: bool) -> Update {
         let title = format!("Title {manga}");
-        Update { id: at, name: name.into(), fetched_at: at.to_string(), is_read, last_page_read: 0, manga: UpdateManga { id: manga, title, in_library_at: "0".into() }, chapter_number: 1.0, scanlator: None }
+        Update {
+            id: at,
+            name: name.into(),
+            fetched_at: at.to_string(),
+            is_read,
+            last_page_read: 0,
+            manga: UpdateManga { id: manga, title, in_library_at: "0".into() },
+            chapter_number: 1.0,
+            scanlator: None,
+        }
     }
 
     #[test]
     fn keeps_the_next_unread_chapters_downloaded() {
-        let list = [chapter(1, true, false), chapter(2, true, false), chapter(3, false, true), chapter(4, false, false), chapter(5, false, false)];
+        let list =
+            [chapter(1, true, false), chapter(2, true, false), chapter(3, false, true), chapter(4, false, false), chapter(5, false, false)];
         assert_eq!(to_download(&list, 1, 2, &Groups::default()), [4]);
         assert_eq!(to_download(&list, 1, 3, &Groups::default()), [4, 5]);
         assert!(to_download(&list, 5, 3, &Groups::default()).is_empty());
@@ -716,7 +808,8 @@ mod tests {
 
     #[test]
     fn deletes_only_its_own_finished_downloads() {
-        let mut list = [chapter(1, true, true), chapter(2, true, true), chapter(3, true, true), chapter(4, true, true), chapter(5, false, true)];
+        let mut list =
+            [chapter(1, true, true), chapter(2, true, true), chapter(3, true, true), chapter(4, true, true), chapter(5, false, true)];
         list[2].is_bookmarked = true;
         // 1 was downloaded by hand, 3 is bookmarked, 4 is being read, 5 is unread.
         assert_eq!(to_delete(&list, 4, &HashSet::from([2, 3, 4, 5])), [2]);
@@ -724,7 +817,8 @@ mod tests {
 
     #[test]
     fn tells_only_what_is_new_unread_and_wanted() {
-        let updates = [update(1, "Ch. 3", 30, false), update(2, "Ch. 9", 28, false), update(1, "Ch. 1", 27, true), update(1, "Ch. 0", 10, false)];
+        let updates =
+            [update(1, "Ch. 3", 30, false), update(2, "Ch. 9", 28, false), update(1, "Ch. 1", 27, true), update(1, "Ch. 0", 10, false)];
         let cards = [card(1, 5), card(2, 6)];
         let names = |categories: &[i64], told| wanted(&updates, &cards, categories, told).into_iter().map(|u| u.name).collect::<Vec<_>>();
         assert_eq!(names(&[5], 20), ["Ch. 3"]);
@@ -755,7 +849,8 @@ mod tests {
 
     #[test]
     fn a_message_waits_for_its_downloads_but_not_for_ever() {
-        let titles = by_title(vec![update(1, "a", 30, false), update(1, "b", 31, false), update(2, "c", 32, false), update(3, "d", 33, false)]);
+        let titles =
+            by_title(vec![update(1, "a", 30, false), update(1, "b", 31, false), update(2, "c", 32, false), update(3, "d", 33, false)]);
         let asked = HashMap::from([(30, 1000), (31, 1000), (32, 1000), (33, 1000 - DOWNLOAD_WAIT)]);
         let (checked, not_saved) = downloads_done(titles, &asked, &HashSet::from([30]), &HashSet::from([32]), 1100);
         let done: Vec<bool> = checked.iter().map(|(_, done)| *done).collect();
@@ -804,7 +899,9 @@ mod tests {
 
     #[test]
     fn state_saved_before_chapters_could_wait_still_loads() {
-        let saved: Saved = serde_json::from_str(r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[98]},"told":7,"downloaded":[1]}"#).unwrap();
+        let saved: Saved =
+            serde_json::from_str(r#"{"config":{"ahead":3,"clean":true,"notify":true,"categories":[98]},"told":7,"downloaded":[1]}"#)
+                .unwrap();
         assert!(saved.waiting.is_empty() && saved.told == 7);
     }
 }

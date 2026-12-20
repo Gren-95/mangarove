@@ -41,9 +41,18 @@ fn tracker_icon(tracker: &Tracker) -> Html {
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Sign {
     /// The address the tracker sent the browser back to, which holds the sign in.
-    Oauth { tracker: i64, callback: String },
-    Login { tracker: i64, username: String, password: String },
-    Logout { tracker: i64 },
+    Oauth {
+        tracker: i64,
+        callback: String,
+    },
+    Login {
+        tracker: i64,
+        username: String,
+        password: String,
+    },
+    Logout {
+        tracker: i64,
+    },
 }
 
 /// Answers with a sentence to show when it did not work. What was typed never shows up again.
@@ -53,7 +62,9 @@ async fn sign(State(app): Shared, headers: HeaderMap, Json(sign): Json<Sign>) ->
     }
     let result = match sign {
         Sign::Oauth { tracker, callback } => app.api.login_tracker_oauth(tracker, &callback).await.and_then(signed),
-        Sign::Login { tracker, username, password } => app.api.login_tracker_credentials(tracker, &username, &password).await.and_then(signed),
+        Sign::Login { tracker, username, password } => {
+            app.api.login_tracker_credentials(tracker, &username, &password).await.and_then(signed)
+        }
         Sign::Logout { tracker } => app.api.logout_tracker(tracker).await,
     };
     app.tracking.forget();
@@ -64,18 +75,29 @@ async fn sign(State(app): Shared, headers: HeaderMap, Json(sign): Json<Sign>) ->
 }
 
 fn signed(is_in: bool) -> Res<()> {
-    if is_in { Ok(()) } else { Err(tr!("tracking-sign-in-refused")) }
+    if is_in {
+        Ok(())
+    } else {
+        Err(tr!("tracking-sign-in-refused"))
+    }
 }
 
 /// Where a tracker's site sends the browser back after signing in. web/settings.js hands the
 /// address to Suwayomi and goes on to Settings.
 async fn signed_in(State(app): Shared, settings: Settings) -> Response {
     let frame = app.frame(settings).await;
-    layout(&tr!("tracking-signing-in-title"), Place::Settings, &frame, &Default::default(), &["settings.js"], html! {
-        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            p id="tracker-callback" role="status" class="text-muted" { (tr!("tracking-signing-in")) }
-        }
-    })
+    layout(
+        &tr!("tracking-signing-in-title"),
+        Place::Settings,
+        &frame,
+        &Default::default(),
+        &["settings.js"],
+        html! {
+            main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                p id="tracker-callback" role="status" class="text-muted" { (tr!("tracking-signing-in")) }
+            }
+        },
+    )
     .into_response()
 }
 
@@ -132,9 +154,17 @@ pub fn trackers_settings(trackers: &Res<Vec<Tracker>>) -> Html {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Change {
-    Search { tracker: i64, q: String },
+    Search {
+        tracker: i64,
+        q: String,
+    },
     /// Links the title to what a search found; only ever asked for by a person.
-    Bind { tracker: i64, remote: String, #[serde(default)] private: bool },
+    Bind {
+        tracker: i64,
+        remote: String,
+        #[serde(default)]
+        private: bool,
+    },
     Update {
         record: i64,
         status: Option<i64>,
@@ -144,13 +174,21 @@ enum Change {
         finish: Option<String>,
         private: Option<bool>,
     },
-    Unbind { record: i64, #[serde(default)] remove: bool },
+    Unbind {
+        record: i64,
+        #[serde(default)]
+        remove: bool,
+    },
     /// Sends the progress again.
     Send,
     /// Reads a link again from its tracker.
-    Refresh { record: i64 },
+    Refresh {
+        record: i64,
+    },
     /// Marks chapters read up to a tracker's progress.
-    Take { upto: f64 },
+    Take {
+        upto: f64,
+    },
 }
 
 /// A search on one tracker, shown under it.
@@ -167,7 +205,13 @@ async fn part(State(app): Shared, settings: Settings, Path(id): Path<i64>) -> Re
     section(&app, id, None, None).await
 }
 
-async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, Path(id): Path<i64>, Json(change): Json<Change>) -> Result<Response, Failure> {
+async fn change(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(change): Json<Change>,
+) -> Result<Response, Failure> {
     if !is_own_request(&headers) || app.privacy(&settings).await.hides(id) {
         return Ok(StatusCode::BAD_REQUEST.into_response());
     }
@@ -224,7 +268,8 @@ async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, Path
 
 /// "2024-05-01" as ms at the start of that day here; empty for none.
 fn day_to_ms(day: &str) -> String {
-    let at = day.trim().parse::<jiff::civil::Date>().ok().and_then(|d| d.at(0, 0, 0, 0).to_zoned_datetime(jiff::tz::TimeZone::system()).ok());
+    let at =
+        day.trim().parse::<jiff::civil::Date>().ok().and_then(|d| d.at(0, 0, 0, 0).to_zoned_datetime(jiff::tz::TimeZone::system()).ok());
     at.map_or("0".into(), |z| z.timestamp().as_millisecond().to_string())
 }
 
@@ -254,7 +299,9 @@ fn summary(status: &str, record: &TrackRecord, score: Option<&str>) -> String {
         (false, None) => tr!("tracking-summary", status = status, chapter = chapter),
         (true, None) => tr!("tracking-summary-of", status = status, chapter = chapter, total = record.total_chapters),
         (false, Some(score)) => tr!("tracking-summary-score", status = status, chapter = chapter, score = score),
-        (true, Some(score)) => tr!("tracking-summary-of-score", status = status, chapter = chapter, total = record.total_chapters, score = score),
+        (true, Some(score)) => {
+            tr!("tracking-summary-of-score", status = status, chapter = chapter, total = record.total_chapters, score = score)
+        }
     }
 }
 
@@ -441,8 +488,14 @@ mod tests {
 
     fn found(title: &str) -> TrackSearch {
         TrackSearch {
-            remote_id: "1".into(), title: title.into(), total_chapters: 0, tracking_url: String::new(),
-            summary: String::new(), publishing_status: String::new(), publishing_type: String::new(), start_date: String::new(),
+            remote_id: "1".into(),
+            title: title.into(),
+            total_chapters: 0,
+            tracking_url: String::new(),
+            summary: String::new(),
+            publishing_status: String::new(),
+            publishing_type: String::new(),
+            start_date: String::new(),
         }
     }
 

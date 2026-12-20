@@ -60,19 +60,22 @@ impl Named {
 
 /// The chosen filters by name. Ones the list does not have are left out.
 pub fn named(filters: &[Filter], chosen: &Chosen) -> Vec<Named> {
-    chosen.iter().filter_map(|(param, value)| {
-        let kind = param.chars().next()?;
-        let mut places = param[1..].split('.').map(|p| p.parse::<usize>().ok());
-        let outer = filters.get(places.next()??)?;
-        let path = match places.next() {
-            Some(inner) => match &outer.kind {
-                FilterKind::Group { filters } => vec![outer.name.clone(), filters.get(inner?)?.name.clone()],
-                _ => return None,
-            },
-            None => vec![outer.name.clone()],
-        };
-        Some(Named { path, kind: kind.to_string(), value: value.clone() })
-    }).collect()
+    chosen
+        .iter()
+        .filter_map(|(param, value)| {
+            let kind = param.chars().next()?;
+            let mut places = param[1..].split('.').map(|p| p.parse::<usize>().ok());
+            let outer = filters.get(places.next()??)?;
+            let path = match places.next() {
+                Some(inner) => match &outer.kind {
+                    FilterKind::Group { filters } => vec![outer.name.clone(), filters.get(inner?)?.name.clone()],
+                    _ => return None,
+                },
+                None => vec![outer.name.clone()],
+            };
+            Some(Named { path, kind: kind.to_string(), value: value.clone() })
+        })
+        .collect()
 }
 
 /// Finds saved filters in the source's list as it is now. Returns the address parameters, and the
@@ -83,14 +86,17 @@ pub fn find_again(filters: &[Filter], saved: &[Named]) -> (Chosen, Vec<String>) 
     for item in saved {
         let place = filters.iter().enumerate().find_map(|(i, outer)| match (item.path.as_slice(), &outer.kind) {
             ([name], _) if *name == outer.name => Some((outer, format!("{}{i}", item.kind))),
-            ([group, name], FilterKind::Group { filters }) if *group == outer.name => filters.iter().enumerate()
-                .find(|(_, inner)| inner.name == *name).map(|(j, inner)| (inner, format!("{}{i}.{j}", item.kind))),
+            ([group, name], FilterKind::Group { filters }) if *group == outer.name => {
+                filters.iter().enumerate().find(|(_, inner)| inner.name == *name).map(|(j, inner)| (inner, format!("{}{i}.{j}", item.kind)))
+            }
             _ => None,
         });
         let fits = |filter: &Filter| match (&filter.kind, item.kind.as_str()) {
             (FilterKind::CheckBox { .. }, "c") | (FilterKind::TriState { .. }, "t") | (FilterKind::Text { .. }, "x") => true,
             (FilterKind::Select { values, .. }, "s") => item.value.parse::<usize>().is_ok_and(|i| i < values.len()),
-            (FilterKind::Sort { values, .. }, "o") => item.value.split_once('-').and_then(|(i, _)| i.parse::<usize>().ok()).is_some_and(|i| i < values.len()),
+            (FilterKind::Sort { values, .. }, "o") => {
+                item.value.split_once('-').and_then(|(i, _)| i.parse::<usize>().ok()).is_some_and(|i| i < values.len())
+            }
             _ => false,
         };
         match place {
@@ -164,7 +170,11 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Html {
     match &filter.kind {
         FilterKind::CheckBox { default } => cycle(2, value(u8::from(*default).to_string())),
         FilterKind::TriState { default } => {
-            let state = match default.as_str() { "INCLUDE" => "1", "EXCLUDE" => "2", _ => "0" };
+            let state = match default.as_str() {
+                "INCLUDE" => "1",
+                "EXCLUDE" => "2",
+                _ => "0",
+            };
             cycle(3, value(state.into()))
         }
         FilterKind::Select { values, default } => {
@@ -172,7 +182,9 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Html {
         }
         FilterKind::Sort { values, default } => {
             let key = |index: usize, up: bool| format!("{index}-{}", if up { "up" } else { "down" });
-            let options = values.iter().enumerate().flat_map(|(i, v)| [(key(i, false), tr!("common-filter-descending", name = v)), (key(i, true), tr!("common-filter-ascending", name = v))]);
+            let options = values.iter().enumerate().flat_map(|(i, v)| {
+                [(key(i, false), tr!("common-filter-descending", name = v)), (key(i, true), tr!("common-filter-ascending", name = v))]
+            });
             let start = default.as_ref().map(|d| key(d.index, d.ascending));
             let none = start.is_none().then(|| (String::new(), tr!("common-filter-default")));
             pick(none.into_iter().chain(options).collect(), value(start.unwrap_or_default()))
@@ -238,7 +250,9 @@ mod tests {
         assert_eq!(found, [("t1.0".to_string(), "2".to_string())].into());
         assert_eq!(lost, vec!["Status".to_string(), "Genres: Comedy".to_string()]);
         // A choice past the end of a shorter list is lost too.
-        let shorter = list(json!([{ "__typename": "HeaderFilter", "name": "Note" }, { "__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing"], "index": 0 }]));
+        let shorter = list(
+            json!([{ "__typename": "HeaderFilter", "name": "Note" }, { "__typename": "SelectFilter", "name": "Status", "values": ["Any", "Ongoing"], "index": 0 }]),
+        );
         assert_eq!(find_again(&shorter, &named[..1]).1, vec!["Status".to_string()]);
     }
 

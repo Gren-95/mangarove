@@ -3,6 +3,7 @@
 //! So after reading, Mangarove asks it once per title (`trackProgress`); Suwayomi reads the
 //! tracker first and only moves it forward, so rereading an old chapter changes nothing there.
 //! Titles whose progress did not get through are asked again now and then.
+use crate::locked::Locked;
 use crate::suwayomi::{Chapter, Res, Suwayomi, TrackRecord, Tracker};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -41,19 +42,19 @@ impl Tracking {
 
     /// The trackers Suwayomi has, read again after a minute.
     pub async fn trackers(&self, api: &Suwayomi) -> Res<Vec<Tracker>> {
-        if let Some((at, list)) = &*self.trackers.lock().unwrap() {
+        if let Some((at, list)) = &*self.trackers.locked() {
             if at.elapsed() < FRESH {
                 return Ok(list.clone());
             }
         }
         let list = api.trackers().await?;
-        *self.trackers.lock().unwrap() = Some((Instant::now(), list.clone()));
+        *self.trackers.locked() = Some((Instant::now(), list.clone()));
         Ok(list)
     }
 
     /// After signing in or out.
     pub fn forget(&self) {
-        *self.trackers.lock().unwrap() = None;
+        *self.trackers.locked() = None;
     }
 
     /// Asks Suwayomi to send a title's progress, and notes whether every tracker has it after.
@@ -62,16 +63,16 @@ impl Tracking {
         let records = match records {
             Ok(records) => records,
             Err(cause) => {
-                self.unsent.lock().unwrap().insert(manga);
+                self.unsent.locked().insert(manga);
                 return Err(cause);
             }
         };
         if records.is_empty() {
-            self.unsent.lock().unwrap().remove(&manga);
+            self.unsent.locked().remove(&manga);
             return Ok(records);
         }
         let last = last_read(api.read_numbers(manga).await?);
-        let mut unsent = self.unsent.lock().unwrap();
+        let mut unsent = self.unsent.locked();
         if behind(&records, last).is_empty() {
             unsent.remove(&manga);
         } else {
@@ -106,7 +107,7 @@ impl Tracking {
     pub async fn watch(tracking: Arc<Self>, api: Suwayomi) {
         loop {
             tokio::time::sleep(tracking.every).await;
-            let waiting: Vec<i64> = tracking.unsent.lock().unwrap().iter().copied().collect();
+            let waiting: Vec<i64> = tracking.unsent.locked().iter().copied().collect();
             for manga in waiting {
                 let _ = tracking.send(&api, manga).await;
             }
@@ -120,15 +121,33 @@ mod tests {
 
     fn record(last: f64) -> TrackRecord {
         TrackRecord {
-            id: 1, tracker_id: 1, title: String::new(), last_chapter_read: last, total_chapters: 0, status: 1,
-            display_score: String::new(), remote_url: String::new(), start_date: 0, finish_date: 0, private: false,
+            id: 1,
+            tracker_id: 1,
+            title: String::new(),
+            last_chapter_read: last,
+            total_chapters: 0,
+            status: 1,
+            display_score: String::new(),
+            remote_url: String::new(),
+            start_date: 0,
+            finish_date: 0,
+            private: false,
         }
     }
 
     fn chapter(id: i64, number: f64, is_read: bool) -> Chapter {
         Chapter {
-            id, name: String::new(), chapter_number: number, source_order: id, is_read, is_downloaded: false, is_bookmarked: false,
-            last_page_read: 0, scanlator: None, upload_date: String::new(), page_count: -1,
+            id,
+            name: String::new(),
+            chapter_number: number,
+            source_order: id,
+            is_read,
+            is_downloaded: false,
+            is_bookmarked: false,
+            last_page_read: 0,
+            scanlator: None,
+            upload_date: String::new(),
+            page_count: -1,
         }
     }
 
@@ -147,7 +166,8 @@ mod tests {
 
     #[test]
     fn taking_over_marks_unread_numbered_chapters_up_to_it() {
-        let chapters = [chapter(1, 1.0, true), chapter(2, 2.0, false), chapter(3, 2.5, false), chapter(4, 3.0, false), chapter(5, -1.0, false)];
+        let chapters =
+            [chapter(1, 1.0, true), chapter(2, 2.0, false), chapter(3, 2.5, false), chapter(4, 3.0, false), chapter(5, -1.0, false)];
         assert_eq!(to_take_over(&chapters, 2.5).iter().map(|c| c.id).collect::<Vec<_>>(), [2, 3]);
     }
 }

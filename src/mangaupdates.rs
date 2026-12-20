@@ -6,6 +6,7 @@
 //! A linked title is kept for weeks and fetched again in the background, one every few seconds,
 //! with only its MangaUpdates number going out. Everything else works when MangaUpdates is down.
 use crate::app::App;
+use crate::locked::Locked;
 use crate::suwayomi::{Meta, Res};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -99,22 +100,43 @@ fn text(value: &Value) -> String {
 
 /// Only links to MangaUpdates itself.
 fn own_link(url: String) -> String {
-    if url.starts_with("https://www.mangaupdates.com/") { url } else { String::new() }
+    if url.starts_with("https://www.mangaupdates.com/") {
+        url
+    } else {
+        String::new()
+    }
 }
 
 impl Info {
     fn from(series: &Value, groups: &Value) -> Self {
-        let mut list: Vec<Group> = groups["group_list"].as_array().into_iter().flatten()
+        let mut list: Vec<Group> = groups["group_list"]
+            .as_array()
+            .into_iter()
+            .flatten()
             .map(|g| Group { name: text(&g["name"]), url: own_link(text(&g["url"])), active: g["active"].as_bool().unwrap_or(false) })
             .filter(|g| !g.name.is_empty())
             .collect();
         list.sort_by_key(|g| !g.active); // the ones still at it first
         list.truncate(GROUPS);
-        let releases = groups["release_list"].as_array().into_iter().flatten().take(RELEASES).map(|r| Release {
-            chapter: text(&r["chapter"]),
-            groups: r["groups"].as_array().into_iter().flatten().map(|g| text(&g["name"])).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(", "),
-            date: text(&r["release_date"]),
-        }).filter(|r| !r.chapter.is_empty()).collect();
+        let releases = groups["release_list"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(RELEASES)
+            .map(|r| Release {
+                chapter: text(&r["chapter"]),
+                groups: r["groups"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|g| text(&g["name"]))
+                    .filter(|n| !n.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                date: text(&r["release_date"]),
+            })
+            .filter(|r| !r.chapter.is_empty())
+            .collect();
         Self {
             id: series["series_id"].as_i64().unwrap_or(0),
             url: own_link(text(&series["url"])),
@@ -141,7 +163,8 @@ fn plain(name: &str) -> String {
 /// the other name the search matched.
 pub fn clear_match(title: &str, candidates: &[Candidate]) -> Option<i64> {
     let wanted = plain(title);
-    let exact: Vec<&Candidate> = candidates.iter()
+    let exact: Vec<&Candidate> = candidates
+        .iter()
         .filter(|c| !wanted.is_empty() && (plain(&c.name) == wanted || c.matched.as_deref().is_some_and(|m| plain(m) == wanted)))
         .collect();
     match exact.as_slice() {
@@ -175,13 +198,21 @@ fn now() -> i64 {
 
 impl MangaUpdates {
     pub fn new(file: PathBuf, api: String) -> Self {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client");
+        let http = crate::http_client(reqwest::Client::builder().timeout(Duration::from_secs(15)));
         let saved = crate::store::read(&file, &crate::store::PLAIN);
-        Self { http, api: api.trim_end_matches('/').to_string(), file, saved: Mutex::new(saved), wanted: Mutex::default(), wake: tokio::sync::Notify::new(), paused: Mutex::new(0) }
+        Self {
+            http,
+            api: api.trim_end_matches('/').to_string(),
+            file,
+            saved: Mutex::new(saved),
+            wanted: Mutex::default(),
+            wake: tokio::sync::Notify::new(),
+            paused: Mutex::new(0),
+        }
     }
 
     async fn ask(&self, path: &str, body: Option<Value>) -> Res<Value> {
-        if now() < *self.paused.lock().unwrap() {
+        if now() < *self.paused.locked() {
             return Err("MangaUpdates asks to wait a moment".into());
         }
         let url = format!("{}{path}", self.api);
@@ -189,12 +220,16 @@ impl MangaUpdates {
             Some(body) => self.http.post(url).json(&body),
             None => self.http.get(url),
         };
-        let reply = request.header(reqwest::header::ACCEPT, "application/json").send().await
+        let reply = request
+            .header(reqwest::header::ACCEPT, "application/json")
+            .send()
+            .await
             .map_err(|e| format!("MangaUpdates did not answer: {}", e.without_url()))?;
         let status = reply.status();
         if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            let wait = reply.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()?.trim().parse::<i64>().ok()).unwrap_or(60);
-            *self.paused.lock().unwrap() = now() + wait.clamp(1, 3600);
+            let wait =
+                reply.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()?.trim().parse::<i64>().ok()).unwrap_or(60);
+            *self.paused.locked() = now() + wait.clamp(1, 3600);
             return Err("MangaUpdates asks to wait a moment".into());
         }
         if status == reqwest::StatusCode::NOT_FOUND {
@@ -217,7 +252,11 @@ impl MangaUpdates {
     /// Series called like `name`, comics only.
     pub async fn search(&self, name: &str) -> Res<Vec<Candidate>> {
         let answer = self.ask("/series/search", Some(json!({ "search": name, "perpage": CANDIDATES * 2 }))).await?;
-        Ok(answer["results"].as_array().into_iter().flatten().map(Candidate::from)
+        Ok(answer["results"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Candidate::from)
             .filter(|c| c.id > 0 && !c.kind.as_deref().is_some_and(|k| NOT_COMICS.contains(&k)))
             .take(CANDIDATES)
             .collect())
@@ -231,8 +270,8 @@ impl MangaUpdates {
         if info.id != id {
             return Err("MangaUpdates did not answer as expected".into());
         }
-        self.wanted.lock().unwrap().remove(&id);
-        let mut saved = self.saved.lock().unwrap();
+        self.wanted.locked().remove(&id);
+        let mut saved = self.saved.locked();
         saved.info.insert(id, (now(), info.clone()));
         self.save(&mut saved);
         Ok(info)
@@ -240,7 +279,7 @@ impl MangaUpdates {
 
     /// What is kept for a series, however old; nothing is fetched.
     pub fn kept(&self, id: i64) -> Option<Info> {
-        self.saved.lock().unwrap().info.get(&id).map(|(_, info)| info.clone())
+        self.saved.locked().info.get(&id).map(|(_, info)| info.clone())
     }
 
     /// What is kept, or fetched now when nothing is. An older copy is better than none.
@@ -255,13 +294,13 @@ impl MangaUpdates {
     }
 
     fn is_fresh(&self, id: i64) -> bool {
-        self.saved.lock().unwrap().info.get(&id).is_some_and(|(at, _)| now() - at < FRESH)
+        self.saved.locked().info.get(&id).is_some_and(|(at, _)| now() - at < FRESH)
     }
 
     /// Asks the background to fetch a linked series soon, when what is kept is missing or old.
     pub fn want(&self, id: i64) {
         if id > 0 && !self.is_fresh(id) {
-            self.wanted.lock().unwrap().insert(id);
+            self.wanted.locked().insert(id);
             self.wake.notify_one();
         }
     }
@@ -280,7 +319,7 @@ impl MangaUpdates {
     async fn catch_up(&self, app: &App) {
         let is_on = || async { app.automation.config().await.mangaupdates };
         if !is_on().await {
-            self.wanted.lock().unwrap().clear();
+            self.wanted.locked().clear();
             return;
         }
         // Titles in private categories only when someone opens them.
@@ -292,12 +331,12 @@ impl MangaUpdates {
         queue.retain(|id| !self.is_fresh(*id));
         loop {
             if !is_on().await {
-                self.wanted.lock().unwrap().clear();
+                self.wanted.locked().clear();
                 return;
             }
-            let first = self.wanted.lock().unwrap().iter().next().copied();
+            let first = self.wanted.locked().iter().next().copied();
             let Some(id) = first.or_else(|| queue.pop()) else { return };
-            self.wanted.lock().unwrap().remove(&id);
+            self.wanted.locked().remove(&id);
             if self.is_fresh(id) {
                 continue;
             }
@@ -324,7 +363,10 @@ mod tests {
 
     #[test]
     fn a_clear_match_is_the_only_one_with_exactly_the_name() {
-        let one = [Candidate::from(&found(1, "Solo Leveling", "Solo Leveling", "Manhwa")), Candidate::from(&found(2, "Solo Leveling: Ragnarok", "Solo Leveling : Ragnarok", "Manhwa"))];
+        let one = [
+            Candidate::from(&found(1, "Solo Leveling", "Solo Leveling", "Manhwa")),
+            Candidate::from(&found(2, "Solo Leveling: Ragnarok", "Solo Leveling : Ragnarok", "Manhwa")),
+        ];
         assert_eq!(clear_match("solo leveling", &one), Some(1));
         // Matched on another of its names.
         let other = [Candidate::from(&found(3, "Ore dake Level Up na Ken", "Only I Level Up", "Manhwa"))];
@@ -347,7 +389,10 @@ mod tests {
         });
         let info = Info::from(&series, &groups);
         assert_eq!((info.latest, info.completed, info.url.as_str()), (Some(201.0), true, "https://www.mangaupdates.com/series/x/a"));
-        assert_eq!(info.groups.iter().map(|g| (g.name.as_str(), g.url.as_str())).collect::<Vec<_>>(), [("New", ""), ("Old", "https://www.mangaupdates.com/group/o")]);
+        assert_eq!(
+            info.groups.iter().map(|g| (g.name.as_str(), g.url.as_str())).collect::<Vec<_>>(),
+            [("New", ""), ("Old", "https://www.mangaupdates.com/group/o")]
+        );
         assert_eq!(info.releases, [Release { chapter: "200".into(), groups: "New, Old".into(), date: "2023-05-31".into() }]);
         assert_eq!(info.behind(180.0), Some(21.0));
         assert_eq!(info.behind(201.5), None);

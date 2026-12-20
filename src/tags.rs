@@ -17,10 +17,7 @@ const SPELLINGS: [(&str, &[&str]); 6] = [
 /// The key two spellings of a tag share.
 pub fn key(tag: &str) -> String {
     let plain = crate::search::key(tag);
-    SPELLINGS
-        .iter()
-        .find(|(_, others)| others.contains(&plain.as_str()))
-        .map_or(plain, |(main, _)| main.to_string())
+    SPELLINGS.iter().find(|(_, others)| others.contains(&plain.as_str())).map_or(plain, |(main, _)| main.to_string())
 }
 
 /// One tag on offer: its key, how it is mostly written, and how many titles have it.
@@ -63,7 +60,10 @@ pub fn has(card: &Card, wanted: &str) -> bool {
 pub fn parse(text: &str) -> Vec<(String, bool)> {
     let mut tags: Vec<(String, bool)> = Vec::new();
     for part in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
-        let (name, keep) = match part.strip_prefix('-') { Some(name) => (name, false), None => (part, true) };
+        let (name, keep) = match part.strip_prefix('-') {
+            Some(name) => (name, false),
+            None => (part, true),
+        };
         let name = key(name);
         if !name.is_empty() && !tags.iter().any(|(t, _)| *t == name) {
             tags.push((name, keep));
@@ -147,11 +147,14 @@ mod tests {
 
     #[test]
     fn finds_the_tag_among_the_filters_of_a_source() {
-        let filters: Vec<Filter> = serde_json::from_str(r#"[
+        let filters: Vec<Filter> = serde_json::from_str(
+            r#"[
             {"__typename":"HeaderFilter","name":"Note"},
             {"__typename":"GroupFilter","name":"Genres","filters":[
                 {"__typename":"TriStateFilter","name":"Action","state":"IGNORE"},
-                {"__typename":"TriStateFilter","name":"Sci Fi","state":"IGNORE"}]}]"#).unwrap();
+                {"__typename":"TriStateFilter","name":"Sci Fi","state":"IGNORE"}]}]"#,
+        )
+        .unwrap();
         assert_eq!(source_filter(&filters, "Science Fiction").as_deref(), Some("t1.1=1"));
         assert_eq!(source_filter(&filters, "Horror"), None);
     }

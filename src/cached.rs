@@ -1,5 +1,6 @@
 //! A value kept in memory so pages do not wait for Suwayomi. An old value is still shown
 //! while a fresh one is fetched in the background.
+use crate::locked::Locked;
 use crate::suwayomi::{Res, Suwayomi};
 use std::{
     future::Future,
@@ -32,13 +33,13 @@ impl<T: Clone + Send + 'static> Cached<T> {
         Fut: Future<Output = Res<T>> + Send + 'static,
     {
         let (known, version) = {
-            let state = self.state.lock().unwrap();
+            let state = self.state.locked();
             (state.value.clone().filter(|_| !state.is_stale), state.version)
         };
         let (state, job) = (self.state.clone(), fetch(api.clone()));
         let refresh = async move {
             let value = job.await?;
-            let mut state = state.lock().unwrap();
+            let mut state = state.locked();
             if state.version == version {
                 state.value = Some((Instant::now(), value.clone()));
                 state.is_stale = false;
@@ -57,12 +58,12 @@ impl<T: Clone + Send + 'static> Cached<T> {
 
     /// Whatever is known right now, without waiting.
     pub fn peek(&self) -> Option<T> {
-        self.state.lock().unwrap().value.as_ref().map(|(_, value)| value.clone())
+        self.state.locked().value.as_ref().map(|(_, value)| value.clone())
     }
 
     /// Applies a change made here without fetching everything again.
     pub fn edit(&self, change: impl FnOnce(&mut T)) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.locked();
         state.version += 1;
         if let Some((_, value)) = &mut state.value {
             change(value);
@@ -71,7 +72,7 @@ impl<T: Clone + Send + 'static> Cached<T> {
 
     /// After a change made here: the next visit must show it.
     pub fn forget(&self) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.locked();
         state.is_stale = true;
         state.version += 1;
     }

@@ -81,8 +81,7 @@ pub fn without_titles(text: &str, hidden: &[&str]) -> String {
 }
 
 fn when(seconds: i64) -> String {
-    jiff::Timestamp::from_second(seconds)
-        .map_or_else(|_| tr!("maintenance-some-time"), |t| crate::i18n::date_at("day-mon-time", t))
+    jiff::Timestamp::from_second(seconds).map_or_else(|_| tr!("maintenance-some-time"), |t| crate::i18n::date_at("day-mon-time", t))
 }
 
 pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
@@ -90,7 +89,13 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     let all = app.cards().await?;
     let (check, chapters, about) = tokio::join!(app.api.check(), app.api.dated_chapters(), app.api.about());
     let hidden: Vec<&str> = all.iter().filter(|c| privacy.hides(c.id)).map(|c| c.title.as_str()).collect();
-    let errors: Vec<_> = crate::failure::noted().into_iter().map(|mut e| { e.text = without_titles(&e.text, &hidden); e }).collect();
+    let errors: Vec<_> = crate::failure::noted()
+        .into_iter()
+        .map(|mut e| {
+            e.text = without_titles(&e.text, &hidden);
+            e
+        })
+        .collect();
     let cards = privacy.cards(all.clone());
     // Without the chapters, no title is said to have none.
     let with_chapters: HashSet<i64> = match &chapters {
@@ -102,9 +107,10 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     let (covers, covers_size) = app.covers.space();
     let dir = app.automation.downloads_dir().map(std::path::Path::to_path_buf);
     // Counting a large downloads folder never holds the page up for long.
-    let downloads = tokio::time::timeout(std::time::Duration::from_secs(3), tokio::task::spawn_blocking(move || {
-        dir.map(|dir| crate::space::per_title(&dir).iter().map(|(_, size)| size).sum::<u64>())
-    }))
+    let downloads = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        tokio::task::spawn_blocking(move || dir.map(|dir| crate::space::per_title(&dir).iter().map(|(_, size)| size).sum::<u64>())),
+    )
     .await
     .ok()
     .and_then(Result::ok)
@@ -112,8 +118,12 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     let frame = app.frame(settings).await;
     let link = |id: &str, label: &str| {
         let symbol = match id {
-            "backup" => icon!("database"), "clearing" => icon!("eraser"), "version" => icon!("info-circle"), "covers" => icon!("images"),
-            "attention" => icon!("exclamation-triangle"), _ => icon!("bug"),
+            "backup" => icon!("database"),
+            "clearing" => icon!("eraser"),
+            "version" => icon!("info-circle"),
+            "covers" => icon!("images"),
+            "attention" => icon!("exclamation-triangle"),
+            _ => icon!("bug"),
         };
         html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
     };
@@ -296,7 +306,11 @@ fn clearing_section() -> Html {
 pub fn file_name(path: &str) -> String {
     let last = path.rsplit('/').next().unwrap_or_default().split('?').next().unwrap_or_default();
     let name: String = last.chars().filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c)).take(100).collect();
-    if name.trim_matches('.').is_empty() { "suwayomi-backup.tachibk".into() } else { name }
+    if name.trim_matches('.').is_empty() {
+        "suwayomi-backup.tachibk".into()
+    } else {
+        name
+    }
 }
 
 pub async fn make_backup(State(app): Shared, headers: HeaderMap, Json(flags): Json<BackupFlags>) -> Response {
@@ -311,7 +325,8 @@ pub async fn make_backup(State(app): Shared, headers: HeaderMap, Json(flags): Js
         Ok((name, file)) => {
             // Only to the one who asked, as a download, and never kept by the browser.
             let disposition = format!("attachment; filename=\"{name}\"");
-            ([NO_STORE, (header::CONTENT_TYPE, "application/octet-stream"), (header::CONTENT_DISPOSITION, disposition.as_str())], file).into_response()
+            ([NO_STORE, (header::CONTENT_TYPE, "application/octet-stream"), (header::CONTENT_DISPOSITION, disposition.as_str())], file)
+                .into_response()
         }
         Err(cause) => outcome(Err(cause)),
     }
@@ -438,7 +453,9 @@ mod tests {
     use super::*;
 
     fn card(id: i64, has_source: bool) -> Card {
-        let source = has_source.then(|| serde_json::from_value(serde_json::json!({ "id": "1", "displayName": "S", "extension": { "pkgName": "p" } })).unwrap());
+        let source = has_source.then(|| {
+            serde_json::from_value(serde_json::json!({ "id": "1", "displayName": "S", "extension": { "pkgName": "p" } })).unwrap()
+        });
         Card {
             id,
             title: format!("t{id}"),

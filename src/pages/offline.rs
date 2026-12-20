@@ -1,20 +1,18 @@
 //! What is kept on the device, and moving to a new address.
 use crate::app::*;
-use crate::ui::*;
 use crate::settings::Settings;
+use crate::ui::*;
 use axum::{
     extract::{Path, RawQuery, State},
     response::{IntoResponse, Redirect, Response},
-    routing::get, Router,
+    routing::get,
+    Router,
 };
 use maud::{html, Html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new()
-        .route("/offline", get(offline))
-        .route("/moved", get(moved))
-        .route("/moved/{*path}", get(moved))
+    Router::new().route("/offline", get(offline)).route("/moved", get(moved)).route("/moved/{*path}", get(moved))
 }
 
 /// For an old address of the site: the proxy sends page loads here as `/moved/<path>`. Devices
@@ -34,69 +32,83 @@ pub async fn offline(State(app): Shared, settings: Settings) -> Response {
 }
 
 /// Limits for what this device keeps, in bytes; 0 is none (its label is a text).
-const DEVICE_LIMITS: [(u64, &str); 6] = [(0, ""), (250 << 20, "250 MB"), (500 << 20, "500 MB"), (1 << 30, "1 GB"), (2 << 30, "2 GB"), (5 << 30, "5 GB")];
+const DEVICE_LIMITS: [(u64, &str); 6] =
+    [(0, ""), (250 << 20, "250 MB"), (500 << 20, "500 MB"), (1 << 30, "1 GB"), (2 << 30, "2 GB"), (5 << 30, "5 GB")];
 
 /// The old address of the site: web/offline.js sends what it still holds, then goes on.
 pub fn moved_page(target: &str) -> Html {
-    document(&tr!("offline-moved-title"), &[], "", &Frame::default(), html! {
-        main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
-            h1 class="text-2xl font-bold" { (tr!("offline-moved-heading")) }
-            p class="text-muted" { (tr!("offline-moved-text")) }
-            a class=(PRIMARY) href=(target) { (icon!("arrow-right")) (tr!("offline-moved-go")) }
-        }
-    })
+    document(
+        &tr!("offline-moved-title"),
+        &[],
+        "",
+        &Frame::default(),
+        html! {
+            main id="moved" data-to=(target) class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+                h1 class="text-2xl font-bold" { (tr!("offline-moved-heading")) }
+                p class="text-muted" { (tr!("offline-moved-text")) }
+                a class=(PRIMARY) href=(target) { (icon!("arrow-right")) (tr!("offline-moved-go")) }
+            }
+        },
+    )
 }
 
 /// Filled in by web/offline.js. This page is also what the app shows without a connection.
 pub fn device_page(frame: &Frame) -> Html {
-    layout(&tr!("offline-title"), Place::Device, frame, &Default::default(), &[], html! {
-        // Kept by this browser, so it leaves out titles of private categories itself.
-        @let hidden: Vec<String> = if frame.privacy.is_shown { vec![] } else { frame.privacy.titles.iter().map(i64::to_string).collect() };
-        main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden.join(",")) {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("offline-title")) }
-            // web/offline.js fills in why, from what web/sw.js found.
-            div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
-                p class="min-w-0 flex-1" {
-                    span id="device-reason" {} " " (tr!("offline-still-works"))
+    layout(
+        &tr!("offline-title"),
+        Place::Device,
+        frame,
+        &Default::default(),
+        &[],
+        html! {
+            // Kept by this browser, so it leaves out titles of private categories itself.
+            @let hidden: Vec<String> = if frame.privacy.is_shown { vec![] } else { frame.privacy.titles.iter().map(i64::to_string).collect() };
+            main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden.join(",")) {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("offline-title")) }
+                // web/offline.js fills in why, from what web/sw.js found.
+                div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
+                    p class="min-w-0 flex-1" {
+                        span id="device-reason" {} " " (tr!("offline-still-works"))
+                    }
+                    button id="device-again" class={ (BUTTON) " border border-line" } { (icon!("arrow-repeat")) (tr!("offline-try-again")) }
                 }
-                button id="device-again" class={ (BUTTON) " border border-line" } { (icon!("arrow-repeat")) (tr!("offline-try-again")) }
-            }
-            p id="device-empty" hidden class=(EMPTY) { (tr!("offline-empty")) }
-            div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-muted" {
-                span id="device-total" {}
-                button id="device-read" class=(BUTTON) { (icon!("trash3")) (tr!("offline-remove-read")) }
-            }
-            div id="device-list" {}
-            // web/offline.js keeps these in this browser and fills in the space.
-            section id="device-rules" class="mt-10" {
-                h2 class="border-b border-line pb-2 font-bold" { (tr!("offline-space")) }
-                p id="device-space" class="mt-3 text-sm text-muted" {}
-                label class="mt-4 grid gap-1 text-sm font-semibold" {
-                    (tr!("offline-limit"))
-                    select id="device-limit" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
-                        @for (bytes, label) in DEVICE_LIMITS { option value=(bytes) { @if bytes == 0 { (tr!("offline-no-limit")) } @else { (label) } } }
+                p id="device-empty" hidden class=(EMPTY) { (tr!("offline-empty")) }
+                div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-muted" {
+                    span id="device-total" {}
+                    button id="device-read" class=(BUTTON) { (icon!("trash3")) (tr!("offline-remove-read")) }
+                }
+                div id="device-list" {}
+                // web/offline.js keeps these in this browser and fills in the space.
+                section id="device-rules" class="mt-10" {
+                    h2 class="border-b border-line pb-2 font-bold" { (tr!("offline-space")) }
+                    p id="device-space" class="mt-3 text-sm text-muted" {}
+                    label class="mt-4 grid gap-1 text-sm font-semibold" {
+                        (tr!("offline-limit"))
+                        select id="device-limit" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
+                            @for (bytes, label) in DEVICE_LIMITS { option value=(bytes) { @if bytes == 0 { (tr!("offline-no-limit")) } @else { (label) } } }
+                        }
+                    }
+                    fieldset class="mt-4" {
+                        legend class="setting-legend" { (icon!("exclamation-octagon")) (tr!("offline-when-full")) }
+                        div class="choices" {
+                            label { input type="radio" name="device-full" value="stop" autocomplete="off" checked; span { (tr!("offline-full-stop")) } }
+                            label { input type="radio" name="device-full" value="oldest" autocomplete="off"; span { (tr!("offline-full-oldest")) } }
+                        }
+                    }
+                    label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                        input id="device-drop-read" type="checkbox" class="size-5 accent-brand" autocomplete="off";
+                        (tr!("offline-drop-read"))
                     }
                 }
-                fieldset class="mt-4" {
-                    legend class="setting-legend" { (icon!("exclamation-octagon")) (tr!("offline-when-full")) }
-                    div class="choices" {
-                        label { input type="radio" name="device-full" value="stop" autocomplete="off" checked; span { (tr!("offline-full-stop")) } }
-                        label { input type="radio" name="device-full" value="oldest" autocomplete="off"; span { (tr!("offline-full-oldest")) } }
+                template id="device-row" {
+                    h2 class="mt-6 truncate border-b border-line pb-2 font-bold" {}
+                    div class="flex items-center" {
+                        a class="chapter-link flex min-h-12 min-w-0 flex-1 items-center gap-3 px-2" { span class="truncate" {} }
+                        span class="size text-xs tabular-nums text-muted" {}
+                        button class=(BUTTON) aria-label=(tr!("offline-remove")) { (icon!("trash3")) }
                     }
                 }
-                label class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                    input id="device-drop-read" type="checkbox" class="size-5 accent-brand" autocomplete="off";
-                    (tr!("offline-drop-read"))
-                }
             }
-            template id="device-row" {
-                h2 class="mt-6 truncate border-b border-line pb-2 font-bold" {}
-                div class="flex items-center" {
-                    a class="chapter-link flex min-h-12 min-w-0 flex-1 items-center gap-3 px-2" { span class="truncate" {} }
-                    span class="size text-xs tabular-nums text-muted" {}
-                    button class=(BUTTON) aria-label=(tr!("offline-remove")) { (icon!("trash3")) }
-                }
-            }
-        }
-    })
+        },
+    )
 }

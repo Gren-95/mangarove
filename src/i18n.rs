@@ -4,6 +4,7 @@
 //! Scripts get their texts from the page (`js-` keys, see `texts_json`).
 //!
 //! Titles, chapter names and tags come from the sources and are never translated.
+use crate::locked::Locked;
 use fluent_bundle::{concurrent::FluentBundle, FluentArgs, FluentResource, FluentValue};
 use std::sync::LazyLock;
 
@@ -25,7 +26,8 @@ macro_rules! files {
     };
 }
 
-/// The areas every language has a file for, in the order they are read.
+/// The areas every language has a file for; the tests check each language has them all.
+#[cfg(test)]
 pub const AREAS: [&str; 12] =
     ["common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"];
 
@@ -42,7 +44,8 @@ static BUNDLES: LazyLock<Vec<Bundle>> = LazyLock::new(|| {
     LANGUAGES
         .iter()
         .map(|language| {
-            let id: unic_langid::LanguageIdentifier = language.code.parse().expect("a language code");
+            // The codes are written in LANGUAGES; the tests read every bundle.
+            let id: unic_langid::LanguageIdentifier = language.code.parse().unwrap_or_default();
             let mut bundle = Bundle::new_concurrent(vec![id]);
             // No invisible marks around inserted words: titles are kept apart by the markup.
             bundle.set_use_isolating(false);
@@ -243,7 +246,7 @@ pub fn weekday(number: i64, short: bool) -> String {
 pub fn texts_json() -> String {
     static CACHE: LazyLock<std::sync::Mutex<std::collections::HashMap<usize, String>>> = LazyLock::new(Default::default);
     let index = CURRENT.try_with(|index| *index).unwrap_or(0);
-    if let Some(json) = CACHE.lock().unwrap().get(&index) {
+    if let Some(json) = CACHE.locked().get(&index) {
         return json.clone();
     }
     let mut texts = serde_json::Map::new();
@@ -272,7 +275,7 @@ pub fn texts_json() -> String {
     }
     // Safe inside <script>: no "</" can end it early.
     let json = serde_json::Value::Object(texts).to_string().replace("</", "<\\/");
-    CACHE.lock().unwrap().insert(index, json.clone());
+    CACHE.locked().insert(index, json.clone());
     json
 }
 
@@ -286,8 +289,10 @@ fn keys_in(text: &'static str) -> impl Iterator<Item = &'static str> {
     text.lines().filter_map(|line| {
         let (key, _) = line.split_once('=')?;
         let key = key.trim_end();
-        (!line.starts_with([' ', '#', '-', '.', '\t']) && !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-            .then_some(key)
+        (!line.starts_with([' ', '#', '-', '.', '\t'])
+            && !key.is_empty()
+            && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .then_some(key)
     })
 }
 

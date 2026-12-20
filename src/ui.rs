@@ -1,10 +1,15 @@
 //! The frame around every page, its dialogs, and the parts pages share. Tailwind reads the class names here.
-use crate::settings;
 use crate::library::View;
+use crate::locked::Locked;
+use crate::settings;
 use crate::settings::{Settings, Start};
 use crate::suwayomi::*;
 use maud::{html, Html, DOCTYPE};
-use std::{collections::hash_map::DefaultHasher, hash::{Hash, Hasher}, sync::LazyLock};
+use std::{
+    collections::hash_map::DefaultHasher,
+    hash::{Hash, Hasher},
+    sync::LazyLock,
+};
 
 /// Icons a category can have. Each needs its file in assets/icons.
 macro_rules! icon_set {
@@ -17,9 +22,35 @@ macro_rules! icon_set {
 }
 
 icon_set!(
-    "book", "journal-bookmark", "bookmark", "heart", "star", "stars", "fire", "lightning", "hourglass-split", "check2-circle",
-    "pause-circle", "archive", "emoji-smile", "emoji-laughing", "trophy", "flag", "tag", "palette", "rocket", "cup-hot",
-    "droplet", "tree", "flower1", "gem", "moon-stars", "music-note-beamed", "controller", "globe2", "eye",
+    "book",
+    "journal-bookmark",
+    "bookmark",
+    "heart",
+    "star",
+    "stars",
+    "fire",
+    "lightning",
+    "hourglass-split",
+    "check2-circle",
+    "pause-circle",
+    "archive",
+    "emoji-smile",
+    "emoji-laughing",
+    "trophy",
+    "flag",
+    "tag",
+    "palette",
+    "rocket",
+    "cup-hot",
+    "droplet",
+    "tree",
+    "flower1",
+    "gem",
+    "moon-stars",
+    "music-note-beamed",
+    "controller",
+    "globe2",
+    "eye",
 );
 
 pub const CSS: &str = include_str!("../web/app.css");
@@ -215,73 +246,79 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
     let view = if in_library { view } else { &frame.settings.library };
     let shown: Vec<_> = frame.settings.shown_places().map(place_link).collect();
     let tree_open = frame.settings.tree_open || (in_library && view.category.is_some());
-    document(title, &[&["app.js"], scripts].concat(), "pb-20 md:pb-0 md:pl-60", frame, html! {
-        // web/nav.js moves the focus to the page's main part.
-        a class="skip" href="#main" data-skip { (tr!("common-skip")) }
-        aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
-            a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="32" height="32" class="size-8"; "Mangarove"
-            }
-            nav aria-label=(tr!("common-nav-main")) class="text-sm" {
-                div class="flex items-center" {
-                    a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
-                        (icon!("collection")) span class="flex-1" { (tr!("common-library")) } span class="tabular-nums" { (frame.total) }
-                    }
-                    @if !frame.tabs.is_empty() {
-                        button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
-                            aria-label=(tr!("common-show-categories")) title=(tr!("common-show-categories-title")) { (icon!("chevron-down")) }
-                    }
+    document(
+        title,
+        &[&["app.js"], scripts].concat(),
+        "pb-20 md:pb-0 md:pl-60",
+        frame,
+        html! {
+            // web/nav.js moves the focus to the page's main part.
+            a class="skip" href="#main" data-skip { (tr!("common-skip")) }
+            aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
+                a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
+                    img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="32" height="32" class="size-8"; "Mangarove"
                 }
-                div id="shelves" class="tree" hidden[!tree_open] {
-                    @for (count, shelf) in &frame.tabs {
-                        a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
-                            aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
-                            @if let Some(icon) = shelf_icon(shelf) { span class="text-muted" { (icon) } }
-                            span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                nav aria-label=(tr!("common-nav-main")) class="text-sm" {
+                    div class="flex items-center" {
+                        a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
+                            (icon!("collection")) span class="flex-1" { (tr!("common-library")) } span class="tabular-nums" { (frame.total) }
+                        }
+                        @if !frame.tabs.is_empty() {
+                            button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
+                                aria-label=(tr!("common-show-categories")) title=(tr!("common-show-categories-title")) { (icon!("chevron-down")) }
                         }
                     }
-                }
-                div class="mt-4" {
-                    @for (label, path, icon, target) in &shown {
-                        a class="side-link" href=(path) aria-current=[is_here(*target)] {
-                            (icon) span class="flex-1" { (label) }
-                            @if *target == Place::Downloads && frame.downloads != (0, 0) {
-                                span class="tabular-nums" title=(tr!("common-downloads-waiting-failed", waiting = frame.downloads.0, failed = frame.downloads.1)) {
-                                    (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (tr!("common-downloads-failed", count = frame.downloads.1)) } }
+                    div id="shelves" class="tree" hidden[!tree_open] {
+                        @for (count, shelf) in &frame.tabs {
+                            a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
+                                aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
+                                @if let Some(icon) = shelf_icon(shelf) { span class="text-muted" { (icon) } }
+                                span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                            }
+                        }
+                    }
+                    div class="mt-4" {
+                        @for (label, path, icon, target) in &shown {
+                            a class="side-link" href=(path) aria-current=[is_here(*target)] {
+                                (icon) span class="flex-1" { (label) }
+                                @if *target == Place::Downloads && frame.downloads != (0, 0) {
+                                    span class="tabular-nums" title=(tr!("common-downloads-waiting-failed", waiting = frame.downloads.0, failed = frame.downloads.1)) {
+                                        (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (tr!("common-downloads-failed", count = frame.downloads.1)) } }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            div class="mt-auto pt-6 text-sm" {
-                (privacy_switches(frame))
-                a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) (tr!("common-settings")) }
-                a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
-            }
-        }
-        (body)
-        nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
-            (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library)))
-            @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
-                (tab(path, label, icon.clone(), is_here(*target)))
-            }
-            @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
-            button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } (tr!("common-more")) }
-        }
-        // The places that do not fit in the bottom bar.
-        (dialog("more", &tr!("common-more"), html! {
-            nav aria-label=(tr!("common-more")) class="-mx-2" {
-                @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
-                    a class="side-link" href=(path) { (icon) (label) }
+                div class="mt-auto pt-6 text-sm" {
+                    (privacy_switches(frame))
+                    a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) (tr!("common-settings")) }
+                    a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
                 }
-                (privacy_switches(frame))
-                a class="side-link" href="/settings" { (icon!("gear")) (tr!("common-settings")) }
-                a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
             }
-        }))
-        @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
-    })
+            (body)
+            nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
+                (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library)))
+                @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
+                    (tab(path, label, icon.clone(), is_here(*target)))
+                }
+                @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
+                button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } (tr!("common-more")) }
+            }
+            // The places that do not fit in the bottom bar.
+            (dialog("more", &tr!("common-more"), html! {
+                nav aria-label=(tr!("common-more")) class="-mx-2" {
+                    @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
+                        a class="side-link" href=(path) { (icon) (label) }
+                    }
+                    (privacy_switches(frame))
+                    a class="side-link" href="/settings" { (icon!("gear")) (tr!("common-settings")) }
+                    a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
+                }
+            }))
+            @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
+        },
+    )
 }
 
 /// Quick switches for a shared screen: private categories, and blurred covers.
@@ -304,32 +341,37 @@ fn privacy_switches(frame: &Frame) -> Html {
 
 /// Shows private categories again, with the PIN when one is set.
 fn show_private_dialog(frame: &Frame) -> Html {
-    dialog("show-private", &tr!("common-show-private"), html! {
-        form id="show-private-form" {
-            @if frame.privacy.has_pin {
-                label class="grid gap-1 text-sm" {
-                    "PIN"
-                    input name="pin" type="password" inputmode="numeric" required maxlength=(crate::privacy::LONGEST_PIN) autocomplete="off" class={ (FIELD) " w-full" };
-                }
-            }
-            fieldset class="mt-4" {
-                legend class="mb-2 text-sm font-semibold" { (tr!("common-show-private-for")) }
-                div class="choices" {
-                    @for (i, minutes) in crate::privacy::DURATIONS.iter().enumerate() {
-                        label { input type="radio" name="minutes" value=(minutes) checked[i == 0]; span { @match minutes { 0 => (tr!("common-show-private-visit")), m => (tr!("common-minutes", count = *m)) } } }
+    dialog(
+        "show-private",
+        &tr!("common-show-private"),
+        html! {
+            form id="show-private-form" {
+                @if frame.privacy.has_pin {
+                    label class="grid gap-1 text-sm" {
+                        "PIN"
+                        input name="pin" type="password" inputmode="numeric" required maxlength=(crate::privacy::LONGEST_PIN) autocomplete="off" class={ (FIELD) " w-full" };
                     }
                 }
+                fieldset class="mt-4" {
+                    legend class="mb-2 text-sm font-semibold" { (tr!("common-show-private-for")) }
+                    div class="choices" {
+                        @for (i, minutes) in crate::privacy::DURATIONS.iter().enumerate() {
+                            label { input type="radio" name="minutes" value=(minutes) checked[i == 0]; span { @match minutes { 0 => (tr!("common-show-private-visit")), m => (tr!("common-minutes", count = *m)) } } }
+                        }
+                    }
+                }
+                p id="show-private-error" role="alert" hidden class="mt-3 text-sm text-highlight" {}
+                div class="mt-5 flex justify-end gap-2" {
+                    button type="button" class=(BUTTON) data-close { (tr!("common-cancel")) }
+                    button class=(PRIMARY) { (icon!("eye")) (tr!("common-show")) }
+                }
             }
-            p id="show-private-error" role="alert" hidden class="mt-3 text-sm text-highlight" {}
-            div class="mt-5 flex justify-end gap-2" {
-                button type="button" class=(BUTTON) data-close { (tr!("common-cancel")) }
-                button class=(PRIMARY) { (icon!("eye")) (tr!("common-show")) }
-            }
-        }
-    })
+        },
+    )
 }
 
-pub const TAB: &str = "flex min-h-14 flex-col items-center justify-center gap-1 text-muted aria-[current]:font-semibold aria-[current]:text-highlight";
+pub const TAB: &str =
+    "flex min-h-14 flex-col items-center justify-center gap-1 text-muted aria-[current]:font-semibold aria-[current]:text-highlight";
 
 pub fn tab(href: &str, label: &str, icon: Html, current: Option<&str>) -> Html {
     html! {
@@ -370,27 +412,51 @@ fn ask_dialog() -> Html {
 
 /// A title from a private category, while those are out of sight. Says nothing about the title.
 pub fn out_of_sight(frame: &Frame) -> Html {
-    layout(&tr!("common-out-of-sight"), Place::Manga, frame, &crate::library::View::default(), &[], html! {
-        main class="max-w-xl px-3 pt-6 sm:px-6" {
-            h1 class="text-xl font-bold" { (tr!("common-out-of-sight")) }
-            p class="mt-2 text-muted" { (tr!("common-out-of-sight-text")) }
-            div class="mt-4 flex gap-2" {
-                button class=(PRIMARY) data-open="show-private" { (icon!("eye")) (tr!("common-show-private")) }
-                a class=(BUTTON) href=(frame.settings.library.address()) { (icon!("collection")) (tr!("common-go-to-library")) }
+    layout(
+        &tr!("common-out-of-sight"),
+        Place::Manga,
+        frame,
+        &crate::library::View::default(),
+        &[],
+        html! {
+            main class="max-w-xl px-3 pt-6 sm:px-6" {
+                h1 class="text-xl font-bold" { (tr!("common-out-of-sight")) }
+                p class="mt-2 text-muted" { (tr!("common-out-of-sight-text")) }
+                div class="mt-4 flex gap-2" {
+                    button class=(PRIMARY) data-open="show-private" { (icon!("eye")) (tr!("common-show-private")) }
+                    a class=(BUTTON) href=(frame.settings.library.address()) { (icon!("collection")) (tr!("common-go-to-library")) }
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 /// The symbol of each setting of `settings::ALL`, so the list reads at a glance.
 pub fn setting_icon(key: &str) -> Html {
     match key {
-        "theme" => icon!("circle-half"), "readerbg" => icon!("palette"), "quality" => icon!("image"),
-        "mode" => icon!("files"), "direction" => icon!("arrow-left-right"), "width" => icon!("arrows"), "gap" => icon!("distribute-vertical"),
-        "ahead" => icon!("skip-forward"), "bars" => icon!("window"), "covers" => icon!("grid"), "chapters" => icon!("sort-down"),
-        "speed" => icon!("speedometer2"), "autostop" => icon!("stopwatch"), "check" => icon!("wifi"), "blur" => icon!("eye-slash"),
-        "labels" => icon!("type"), "progress" => icon!("align-bottom"), "brightness" => icon!("brightness-high"), "warm" => icon!("thermometer-sun"),
-        "trim" => icon!("crop"), "awake" => icon!("display"), "letters" => icon!("keyboard"), "lang" => icon!("globe"),
+        "theme" => icon!("circle-half"),
+        "readerbg" => icon!("palette"),
+        "quality" => icon!("image"),
+        "mode" => icon!("files"),
+        "direction" => icon!("arrow-left-right"),
+        "width" => icon!("arrows"),
+        "gap" => icon!("distribute-vertical"),
+        "ahead" => icon!("skip-forward"),
+        "bars" => icon!("window"),
+        "covers" => icon!("grid"),
+        "chapters" => icon!("sort-down"),
+        "speed" => icon!("speedometer2"),
+        "autostop" => icon!("stopwatch"),
+        "check" => icon!("wifi"),
+        "blur" => icon!("eye-slash"),
+        "labels" => icon!("type"),
+        "progress" => icon!("align-bottom"),
+        "brightness" => icon!("brightness-high"),
+        "warm" => icon!("thermometer-sun"),
+        "trim" => icon!("crop"),
+        "awake" => icon!("display"),
+        "letters" => icon!("keyboard"),
+        "lang" => icon!("globe"),
         _ => icon!("sliders"),
     }
 }
@@ -435,15 +501,20 @@ fn group_summary(chosen: &settings::Settings, keys: &[&str]) -> String {
     keys.iter()
         .filter(|key| !(**key == "direction" && is_strip) && !(**key == "gap" && !is_strip))
         .filter_map(|key| settings::ALL.iter().find(|s| s.key == *key))
-        .filter_map(|setting| setting.options.iter().find(|(value, _)| *value == chosen.get(setting.key)).map(|(value, _)| summary_part(setting, value)))
+        .filter_map(|setting| {
+            setting.options.iter().find(|(value, _)| *value == chosen.get(setting.key)).map(|(value, _)| summary_part(setting, value))
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 fn group_icon(key: &str) -> Html {
     match key {
-        "pages" => icon!("files"), "light" => icon!("brightness-high"), "images" => icon!("image"),
-        "scroll" => icon!("speedometer2"), _ => icon!("display"),
+        "pages" => icon!("files"),
+        "light" => icon!("brightness-high"),
+        "images" => icon!("image"),
+        "scroll" => icon!("speedometer2"),
+        _ => icon!("display"),
     }
 }
 
@@ -451,43 +522,47 @@ fn group_icon(key: &str) -> Html {
 pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
     let start = chosen.start.value();
-    let field = |setting: &settings::Setting| html! {
-        fieldset class="mt-4" data-setting=(setting.key) {
-            legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
-            div class="choices" {
-                @for (value, _) in setting.options {
-                    label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
-                        data-summary=(summary_part(setting, value)); span { (setting.option_label(value)) } }
+    let field = |setting: &settings::Setting| {
+        html! {
+            fieldset class="mt-4" data-setting=(setting.key) {
+                legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
+                div class="choices" {
+                    @for (value, _) in setting.options {
+                        label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
+                            data-summary=(summary_part(setting, value)); span { (setting.option_label(value)) } }
+                    }
                 }
             }
         }
     };
-    let choices = |reader: bool| html! {
-        @if !reader {
-            @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
-        } @else {
-            @for (key, keys) in READER_GROUPS {
-                @let body = html! {
-                    @for setting in keys.iter().filter_map(|k| settings::ALL.iter().find(|s| s.key == *k)) { (field(setting)) }
-                    // In the reader, how the pages of this title look can be kept for it alone.
-                    @if let Some((title, own)) = chosen.title.filter(|_| reader_only && key == "pages") {
-                        label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
-                            input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
-                                data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
-                            span { (tr!("settings-own-layout")) }
+    let choices = |reader: bool| {
+        html! {
+            @if !reader {
+                @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
+            } @else {
+                @for (key, keys) in READER_GROUPS {
+                    @let body = html! {
+                        @for setting in keys.iter().filter_map(|k| settings::ALL.iter().find(|s| s.key == *k)) { (field(setting)) }
+                        // In the reader, how the pages of this title look can be kept for it alone.
+                        @if let Some((title, own)) = chosen.title.filter(|_| reader_only && key == "pages") {
+                            label class="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm" {
+                                input id="own-layout" type="checkbox" autocomplete="off" data-title=(title) checked[own]
+                                    data-defaults=(settings::PER_TITLE.map(|key| settings::ALL.iter().find(|s| s.key == key).map_or("", |s| s.default)).join("-"));
+                                span { (tr!("settings-own-layout")) }
+                            }
                         }
-                    }
-                };
-                details class="setting-group" data-group=(key) {
-                    summary {
-                        (group_icon(key))
-                        span class="min-w-0 flex-1" {
-                            span class="block" { (crate::i18n::text_of(&format!("group-{key}"))) }
-                            span class="group-summary block truncate text-xs font-normal text-muted" { (group_summary(chosen, keys)) }
+                    };
+                    details class="setting-group" data-group=(key) {
+                        summary {
+                            (group_icon(key))
+                            span class="min-w-0 flex-1" {
+                                span class="block" { (crate::i18n::text_of(&format!("group-{key}"))) }
+                                span class="group-summary block truncate text-xs font-normal text-muted" { (group_summary(chosen, keys)) }
+                            }
+                            (icon!("chevron-down"))
                         }
-                        (icon!("chevron-down"))
+                        div class="pb-4" { (body) }
                     }
-                    div class="pb-4" { (body) }
                 }
             }
         }
@@ -537,19 +612,23 @@ pub fn section_head(symbol: Html, title: &str) -> Html {
 
 /// The reader's short settings, so changing one does not leave the chapter.
 pub fn reader_settings_dialog(frame: &Frame) -> Html {
-    dialog("settings", &tr!("settings-reader-dialog"), html! {
-        // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
-        div id="reader-actions" class="-ml-3 mb-4 grid justify-items-start" {}
-        p class="text-sm text-muted" { (tr!("settings-reader-dialog-note")) }
-        (device_settings(frame, true))
-        // web/reader.js points it at the chapter being read.
-        a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("settings-reader-at-source")) }
-        button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) (tr!("settings-reader-keys")) }
-        div class="mt-6 flex items-center justify-between" {
-            a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) (tr!("settings-reader-all")) }
-            button class=(PRIMARY) data-close { (icon!("check2")) (tr!("common-done")) }
-        }
-    })
+    dialog(
+        "settings",
+        &tr!("settings-reader-dialog"),
+        html! {
+            // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
+            div id="reader-actions" class="-ml-3 mb-4 grid justify-items-start" {}
+            p class="text-sm text-muted" { (tr!("settings-reader-dialog-note")) }
+            (device_settings(frame, true))
+            // web/reader.js points it at the chapter being read.
+            a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("settings-reader-at-source")) }
+            button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) (tr!("settings-reader-keys")) }
+            div class="mt-6 flex items-center justify-between" {
+                a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) (tr!("settings-reader-all")) }
+                button class=(PRIMARY) data-close { (icon!("check2")) (tr!("common-done")) }
+            }
+        },
+    )
 }
 
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.
@@ -625,7 +704,7 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
                 (tr!("common-about-untested", oldest = crate::suwayomi::TESTED.0.to_string(), newest = crate::suwayomi::TESTED.1.to_string(), version = version))
             }
         }
-        @let missing = crate::suwayomi::NOT_UNDERSTOOD.lock().unwrap().clone();
+        @let missing = crate::suwayomi::NOT_UNDERSTOOD.locked().clone();
         @if !missing.is_empty() {
             dd class="col-span-2 text-left text-highlight" { (tr!("common-about-not-understood", fields = missing.join(", "))) }
         }
@@ -636,30 +715,40 @@ pub fn about_facts(server: Option<&str>, frame: &Frame) -> Html {
 pub fn failure(cause: &str) -> Html {
     use crate::failure::Why;
     let why = Why::of(cause);
-    let title = match why { Why::SuwayomiLogin => why.title().to_string(), Why::SuwayomiDown => tr!("common-failure-unreachable"), _ => tr!("common-failure-title") };
-    document(&title, &["app.js"], "", &Frame::default(), html! {
-        main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
-            h1 class="text-2xl font-bold" { (title) }
-            @match why {
-                Why::SuwayomiLogin => { p class="text-muted" { (why.advice()) } }
-                Why::SuwayomiDown => {
-                    p class="text-muted" {
-                        (tr_html!("common-failure-down", address = html! { code class="break-all text-fg" { (crate::app::suwayomi_address_shown()) } }))
+    let title = match why {
+        Why::SuwayomiLogin => why.title().to_string(),
+        Why::SuwayomiDown => tr!("common-failure-unreachable"),
+        _ => tr!("common-failure-title"),
+    };
+    document(
+        &title,
+        &["app.js"],
+        "",
+        &Frame::default(),
+        html! {
+            main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+                h1 class="text-2xl font-bold" { (title) }
+                @match why {
+                    Why::SuwayomiLogin => { p class="text-muted" { (why.advice()) } }
+                    Why::SuwayomiDown => {
+                        p class="text-muted" {
+                            (tr_html!("common-failure-down", address = html! { code class="break-all text-fg" { (crate::app::suwayomi_address_shown()) } }))
+                        }
+                        ul class="list-disc space-y-1 pl-5 text-sm text-muted" {
+                            li { (tr!("common-failure-down-starting")) }
+                            li { (tr!("common-failure-down-address")) }
+                            li { (tr!("common-failure-down-login")) }
+                        }
                     }
-                    ul class="list-disc space-y-1 pl-5 text-sm text-muted" {
-                        li { (tr!("common-failure-down-starting")) }
-                        li { (tr!("common-failure-down-address")) }
-                        li { (tr!("common-failure-down-login")) }
-                    }
+                    _ => { p class="text-muted" { (tr!("common-failure-text")) } }
                 }
-                _ => { p class="text-muted" { (tr!("common-failure-text")) } }
+                div class="flex gap-2" {
+                    button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) (tr!("common-try-again")) }
+                    a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("common-go-to-library")) }
+                }
             }
-            div class="flex gap-2" {
-                button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) (tr!("common-try-again")) }
-                a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("common-go-to-library")) }
-            }
-        }
-    })
+        },
+    )
 }
 
 pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-muted hover:text-fg \
@@ -667,7 +756,8 @@ pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded
 
 pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surface px-2 text-sm text-muted";
 
-pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
+pub const TOGGLE: &str =
+    "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand";
 
 /// A filter that is on or off: its own symbol when off, a tick when on.

@@ -19,7 +19,8 @@ pub enum Sort {
 }
 
 impl Sort {
-    pub const ALL: [(Sort, &'static str); 4] = [(Sort::Recent, "recent"), (Sort::Unread, "unread"), (Sort::Added, "added"), (Sort::Title, "title")];
+    pub const ALL: [(Sort, &'static str); 4] =
+        [(Sort::Recent, "recent"), (Sort::Unread, "unread"), (Sort::Added, "added"), (Sort::Title, "title")];
 
     fn key(self) -> &'static str {
         Self::ALL.iter().find(|(sort, _)| *sort == self).map_or("recent", |(_, key)| key)
@@ -39,8 +40,7 @@ impl Sort {
         let number = |text: &str| text.parse::<i64>().unwrap_or(0);
         cards.sort_by_cached_key(|c| c.title.to_lowercase());
         match self {
-            Sort::Recent => cards
-                .sort_by_key(|c| Reverse(c.last_read_chapter.as_ref().map_or(0, |r| number(&r.last_read_at)))),
+            Sort::Recent => cards.sort_by_key(|c| Reverse(c.last_read_chapter.as_ref().map_or(0, |r| number(&r.last_read_at)))),
             Sort::Unread => cards.sort_by_key(|c| Reverse(c.unread_count)),
             Sort::Added => cards.sort_by_key(|c| Reverse(number(&c.in_library_at))),
             Sort::Title => {}
@@ -138,18 +138,19 @@ impl View {
 
     /// The search is in the title, or in the note of one's own.
     pub fn matches(&self, card: &Card) -> bool {
-        crate::search::is_match(&card.title, &self.search, true) || card.note().is_some_and(|note| crate::search::is_match(note, &self.search, true))
+        crate::search::is_match(&card.title, &self.search, true)
+            || card.note().is_some_and(|note| crate::search::is_match(note, &self.search, true))
     }
 }
 
 /// A title's publishing status in the reader's language: as shown, and as the status filter holds it.
 pub fn status(raw: &str) -> String {
     crate::i18n::text_of(match raw {
-        "ONGOING" => "status-ongoing", // not text
+        "ONGOING" => "status-ongoing",                             // not text
         "COMPLETED" | "PUBLISHING_FINISHED" => "status-completed", // not text
-        "ON_HIATUS" => "status-hiatus", // not text
-        "CANCELLED" => "status-cancelled", // not text
-        "LICENSED" => "status-licensed", // not text
+        "ON_HIATUS" => "status-hiatus",                            // not text
+        "CANCELLED" => "status-cancelled",                         // not text
+        "LICENSED" => "status-licensed",                           // not text
         _ => "status-unknown",
     })
 }
@@ -170,9 +171,7 @@ pub fn choices<'a, T: AsRef<str> + PartialEq>(cards: &'a [Card], others: &View, 
 }
 
 pub fn encode(text: &str) -> String {
-    text.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") })
-        .collect()
+    text.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 pub struct Covers {
@@ -183,7 +182,10 @@ pub struct Covers {
 
 impl Covers {
     pub fn new(dir: PathBuf) -> Self {
-        std::fs::create_dir_all(&dir).expect("cover directory");
+        // Without it covers are fetched each time rather than kept.
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("cover folder {}: {e}", dir.display());
+        }
         Self { dir, fetching: Semaphore::new(8) }
     }
 
@@ -242,9 +244,7 @@ fn shrink(original: &[u8]) -> Res<Vec<u8>> {
     let cover = crate::decode::open(original)?;
     let small = crate::decode::resize(&cover, COVER_WIDTH, COVER_HEIGHT)?;
     let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
-        .encode_image(&small)
-        .map_err(|e| e.to_string())?;
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode_image(&small).map_err(|e| e.to_string())?;
     Ok(out)
 }
 
@@ -292,7 +292,9 @@ mod tests {
         let mut calm = card("b", 1);
         calm.genre = vec!["Slice of Life".into()];
         let cards = [action, calm, card("none", 1)];
-        let shown = |tag: &str| cards.iter().filter(|c| View { tag: tag.into(), ..View::default() }.admits(c)).map(|c| c.title.as_str()).collect::<Vec<_>>();
+        let shown = |tag: &str| {
+            cards.iter().filter(|c| View { tag: tag.into(), ..View::default() }.admits(c)).map(|c| c.title.as_str()).collect::<Vec<_>>()
+        };
         assert_eq!(shown("action"), ["a"]);
         assert_eq!(shown("-romance"), ["b", "none"]);
         assert_eq!(shown("action,-romance"), [""; 0]);

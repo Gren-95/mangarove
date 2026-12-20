@@ -1,15 +1,15 @@
 //! The reader: chapters, page images, progress, and why a chapter does not open.
 use crate::app::*;
-use crate::ui::*;
 use crate::groups::{self, Groups};
-use crate::{extensions, failure, quality, suwayomi};
 use crate::library::View;
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::{extensions, failure, quality, suwayomi};
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response, Redirect},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -36,10 +36,15 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Htm
     app.pages.warm_from(manga.id, list, index, &groups);
     app.places.note(list.iter().map(|c| (c.id, manga.id, c.chapter_number)));
     let (previous, next) = (groups.previous(list, index), groups.next(list, index));
-    let copies: Vec<(i64, &str)> = groups.copies(list, index).into_iter().filter(|i| *i != index).map(|i| (list[i].id, groups::group(&list[i]))).collect();
-    let gap = next.and_then(|n| groups::between(list[index].chapter_number, list[n].chapter_number))
-        .map(|(first, last)| groups::Gap { after: index, first, last });
-    let html = part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap });
+    let copies: Vec<(i64, &str)> =
+        groups.copies(list, index).into_iter().filter(|i| *i != index).map(|i| (list[i].id, groups::group(&list[i]))).collect();
+    let gap = next.and_then(|n| groups::between(list[index].chapter_number, list[n].chapter_number)).map(|(first, last)| groups::Gap {
+        after: index,
+        first,
+        last,
+    });
+    let html =
+        part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap });
     Ok((manga, html))
 }
 
@@ -125,11 +130,12 @@ pub async fn explain(app: &App, chapter: i64, cause: String) -> Explained {
             Err(_) => None,
         },
     };
-    let number = manga.as_ref().and_then(|m| m.chapters.nodes.iter().find(|c| c.id == chapter)).map(|c| c.chapter_number).filter(|n| *n >= 0.0);
+    let number =
+        manga.as_ref().and_then(|m| m.chapters.nodes.iter().find(|c| c.id == chapter)).map(|c| c.chapter_number).filter(|n| *n >= 0.0);
     let next = manga.as_ref().and_then(|manga| {
         let list = &manga.chapters.nodes;
         let index = list.iter().position(|c| c.id == chapter)?;
-        Groups::for_title(&manga).next(list, index).map(|i| list[i].id)
+        Groups::for_title(manga).next(list, index).map(|i| list[i].id)
     });
     let pkg = manga.as_ref().and_then(|m| m.source.as_ref()?.extension.as_ref().map(|e| e.pkg_name.clone()));
     let update = match (pkg, why) {
@@ -183,7 +189,11 @@ pub struct Made {
 /// Whether a page misses progress saved after it was made: "1" or "0". A page asks when it
 /// opened right after reading, as the last progress can reach the server after the page did.
 pub async fn stale(State(app): Shared, Query(page): Query<Made>) -> &'static str {
-    if app.saving.is_stale(page.made).await { "1" } else { "0" }
+    if app.saving.is_stale(page.made).await {
+        "1"
+    } else {
+        "0"
+    }
 }
 
 #[derive(Deserialize)]
@@ -203,7 +213,8 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
         let mut result = app.api.save_progress(body.id, body.page, body.read).await;
         // Copies of a finished chapter from other groups are read too.
         if body.read && result.is_ok() {
-            let copies: Vec<i64> = app.api.with_copies(&[body.id]).await.unwrap_or_default().into_iter().filter(|id| *id != body.id).collect();
+            let copies: Vec<i64> =
+                app.api.with_copies(&[body.id]).await.unwrap_or_default().into_iter().filter(|id| *id != body.id).collect();
             if !copies.is_empty() {
                 result = app.api.set_read(&copies, true).await;
                 read.extend(copies);
@@ -231,120 +242,126 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
 
 pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
     // Newest first, as on the page of the title. In the side list of wide screens, and in the drawer.
-    let choice = Groups::for_title(&manga);
+    let choice = Groups::for_title(manga);
     let chapter_links = html! {
         @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
             a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
         }
     };
-    document(&manga.title, &["reader.js"], "", frame, html! {
-        // Sits in the empty margin of wide screens, so the pages do not move.
-        aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
-            a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
-            nav id="toc" aria-label=(tr!("reader-chapters")) class="flex-1 overflow-y-auto p-3 text-sm" { (chapter_links) }
-        }
-        header id="top" class="bar top-0 border-b xl:pl-62" {
-            a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label=(tr!("reader-back")) { (icon!("arrow-left")) }
-            div class="min-w-0 flex-1" {
-                h1 class="truncate text-sm font-semibold" { (manga.title) }
-                p id="where" class="truncate text-xs text-muted" {}
+    document(
+        &manga.title,
+        &["reader.js"],
+        "",
+        frame,
+        html! {
+            // Sits in the empty margin of wide screens, so the pages do not move.
+            aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
+                a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
+                nav id="toc" aria-label=(tr!("reader-chapters")) class="flex-1 overflow-y-auto p-3 text-sm" { (chapter_links) }
             }
-            button id="auto" class=(BUTTON) aria-label=(tr!("reader-auto")) title=(tr!("reader-auto-key")) aria-pressed="false" { (icon!("play-fill")) }
-            // On phones web/reader.js moves these three into the reader settings, so the title has room.
-            span id="bar-actions" class="contents" {
-            button id="mark" class=(BUTTON) aria-label=(tr!("reader-bookmark")) aria-pressed="false" title=(tr!("reader-bookmark-short")) { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { (tr!("reader-bookmark")) } }
-            button id="keep" class=(BUTTON) aria-label=(tr!("reader-keep")) aria-pressed="false" title=(tr!("reader-keep")) { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { (tr!("reader-keep")) } }
-            // Shown by web/reader.js where the browser can do it.
-            button id="full" hidden class=(BUTTON) aria-label=(tr!("reader-full")) title=(tr!("reader-full-key")) aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { (tr!("reader-full")) } }
-            }
-            button class=(BUTTON) data-open="settings" aria-label=(tr!("reader-settings")) title=(tr!("reader-settings")) { (icon!("gear")) }
-        }
-        main id="strip" { (first) }
-        // Part of the page, reached by scrolling, with the way out in reach of a thumb.
-        div id="end" hidden class="end" {
-            p id="end-text" class="text-muted" {
-                @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { (tr!("reader-end-finished")) } @else { (tr!("reader-end-latest")) }
-            }
-            a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("reader-back")) }
-        }
-        // web/reader.js puts this in place of a page that did not load.
-        template id="failed-page" {
-            div class="page page-failed" role="group" aria-label=(tr!("reader-failed-page")) {
-                p class="failed-text text-sm text-muted" {}
-                div class="flex flex-wrap justify-center gap-2" {
-                    button type="button" class=(PRIMARY) data-retry hidden { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) }
-                    button type="button" class={ (BUTTON) " border border-line" } data-retry-all hidden { (tr!("reader-try-all-again")) }
-                }
-            }
-        }
-        div id="stuck" hidden class="p-12 text-center" {
-            div id="stuck-why" { p class="mb-4 text-muted" { (tr!("reader-stuck")) } }
-            button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) }
-        }
-        footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
-            a id="prev" class=(BUTTON) role="link" aria-disabled="true" aria-label=(tr!("reader-previous")) { (icon!("arrow-left")) }
-            div class="flex flex-1 justify-center" {
-                button id="count" class={ (BUTTON) " tabular-nums" } data-open="chapters-drawer" aria-label=(tr!("reader-count")) title=(tr!("reader-count-key")) {}
-            }
-            a id="next" class=(BUTTON) role="link" aria-disabled="true" aria-label=(tr!("reader-next")) { (icon!("arrow-right")) }
-        }
-        // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
-        div id="autoscroll" hidden role="group" aria-label=(tr!("reader-auto-bar")) {
-            button id="auto-stop" class=(BUTTON) aria-label=(tr!("reader-auto-stop")) title=(tr!("reader-auto-stop-key")) { (icon!("pause-circle")) }
-            button id="auto-slower" class=(BUTTON) aria-label=(tr!("reader-slower")) title=(tr!("reader-slower-key")) { (icon!("dash-lg")) }
-            span id="auto-speed" class="min-w-10 text-center text-sm tabular-nums" {}
-            button id="auto-faster" class=(BUTTON) aria-label=(tr!("reader-faster")) title=(tr!("reader-faster-key")) { (icon!("plus-lg")) }
-        }
-        // How far into the chapter, when chosen in the settings. Stays while the bars hide.
-        div id="progress" aria-hidden="true" { div {} }
-        // The first time the reader opens: what is where. web/reader.js shows it once per device.
-        div id="reader-hints" class="hints" role="note" aria-labelledby="hints-title" hidden {
-            p id="hints-title" class="font-bold" { (tr!("reader-hints-title")) }
-            ul class="mt-1 list-disc space-y-1 pl-5 text-sm" {
-                li { (tr!("reader-hint-bars")) }
-                li { (tr!("reader-hint-count")) }
-                li { (tr!("reader-hint-gear")) }
-            }
-            button type="button" class={ (PRIMARY) " mt-3" } id="hints-done" { (tr!("reader-hints-done")) }
-        }
-        // The chapters, from the page count: newest at the top, opened at the one being read.
-        dialog id="chapters-drawer" class="drawer" aria-labelledby="drawer-title" {
-            div class="drawer-head" {
+            header id="top" class="bar top-0 border-b xl:pl-62" {
+                a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label=(tr!("reader-back")) { (icon!("arrow-left")) }
                 div class="min-w-0 flex-1" {
-                    h2 id="drawer-title" class="truncate font-bold" { (manga.title) }
-                    p id="drawer-where" class="truncate text-xs text-muted" {}
+                    h1 class="truncate text-sm font-semibold" { (manga.title) }
+                    p id="where" class="truncate text-xs text-muted" {}
                 }
-                button class=(BUTTON) data-open="page" title=(tr!("reader-page-key")) { (icon!("hash")) (tr!("reader-page")) }
-                button class=(BUTTON) data-close aria-label=(tr!("reader-close")) { (icon!("x-lg")) }
-            }
-            nav id="drawer-toc" aria-label=(tr!("reader-chapters")) class="drawer-list text-sm" { (chapter_links) }
-        }
-        // Dims and warms the pages, as chosen in the settings; the bars stay as they are.
-        div id="shade" aria-hidden="true" {}
-        (dialog("page", &tr!("reader-page"), html! {
-            form id="jump" class="flex items-end gap-2" novalidate {
-                label class="grid flex-1 gap-1 text-sm" {
-                    span id="jump-label" { (tr!("reader-go-to-page")) }
-                    input id="jump-to" type="number" min="1" inputmode="numeric" required autocomplete="off" class={ (FIELD) " w-full" };
+                button id="auto" class=(BUTTON) aria-label=(tr!("reader-auto")) title=(tr!("reader-auto-key")) aria-pressed="false" { (icon!("play-fill")) }
+                // On phones web/reader.js moves these three into the reader settings, so the title has room.
+                span id="bar-actions" class="contents" {
+                button id="mark" class=(BUTTON) aria-label=(tr!("reader-bookmark")) aria-pressed="false" title=(tr!("reader-bookmark-short")) { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { (tr!("reader-bookmark")) } }
+                button id="keep" class=(BUTTON) aria-label=(tr!("reader-keep")) aria-pressed="false" title=(tr!("reader-keep")) { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { (tr!("reader-keep")) } }
+                // Shown by web/reader.js where the browser can do it.
+                button id="full" hidden class=(BUTTON) aria-label=(tr!("reader-full")) title=(tr!("reader-full-key")) aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { (tr!("reader-full")) } }
                 }
-                button class=(PRIMARY) { (icon!("arrow-right")) (tr!("reader-go")) }
+                button class=(BUTTON) data-open="settings" aria-label=(tr!("reader-settings")) title=(tr!("reader-settings")) { (icon!("gear")) }
             }
-            div class="mt-5 flex flex-wrap gap-2" {
-                button id="page-save" type="button" class={ (BUTTON) " border border-line" } { (icon!("download")) (tr!("reader-save-page")) }
-                button id="page-share" type="button" hidden class={ (BUTTON) " border border-line" } { (icon!("share")) (tr!("reader-share-page")) }
+            main id="strip" { (first) }
+            // Part of the page, reached by scrolling, with the way out in reach of a thumb.
+            div id="end" hidden class="end" {
+                p id="end-text" class="text-muted" {
+                    @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { (tr!("reader-end-finished")) } @else { (tr!("reader-end-latest")) }
+                }
+                a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("reader-back")) }
             }
-            p id="page-error" role="alert" hidden class="mt-3 text-sm text-muted" { (tr!("reader-page-error")) }
-        }))
-        (dialog("keys", &tr!("reader-keys"), html! {
-            dl class="facts" {
-                @for (keys, what) in keys() {
-                    dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (crate::ui::key_cap(key)) } } }
+            // web/reader.js puts this in place of a page that did not load.
+            template id="failed-page" {
+                div class="page page-failed" role="group" aria-label=(tr!("reader-failed-page")) {
+                    p class="failed-text text-sm text-muted" {}
+                    div class="flex flex-wrap justify-center gap-2" {
+                        button type="button" class=(PRIMARY) data-retry hidden { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) }
+                        button type="button" class={ (BUTTON) " border border-line" } data-retry-all hidden { (tr!("reader-try-all-again")) }
+                    }
                 }
             }
-            (crate::ui::letters_off_note())
-            p class="mt-4 text-sm text-muted" { (tr!("reader-zoom-note")) }
-        }))
-    })
+            div id="stuck" hidden class="p-12 text-center" {
+                div id="stuck-why" { p class="mb-4 text-muted" { (tr!("reader-stuck")) } }
+                button id="again" class=(PRIMARY) { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) }
+            }
+            footer id="bottom" class="bar bottom-0 border-t xl:pl-62" {
+                a id="prev" class=(BUTTON) role="link" aria-disabled="true" aria-label=(tr!("reader-previous")) { (icon!("arrow-left")) }
+                div class="flex flex-1 justify-center" {
+                    button id="count" class={ (BUTTON) " tabular-nums" } data-open="chapters-drawer" aria-label=(tr!("reader-count")) title=(tr!("reader-count-key")) {}
+                }
+                a id="next" class=(BUTTON) role="link" aria-disabled="true" aria-label=(tr!("reader-next")) { (icon!("arrow-right")) }
+            }
+            // While it scrolls by itself: stays when the bars hide, so it can be paused and adjusted.
+            div id="autoscroll" hidden role="group" aria-label=(tr!("reader-auto-bar")) {
+                button id="auto-stop" class=(BUTTON) aria-label=(tr!("reader-auto-stop")) title=(tr!("reader-auto-stop-key")) { (icon!("pause-circle")) }
+                button id="auto-slower" class=(BUTTON) aria-label=(tr!("reader-slower")) title=(tr!("reader-slower-key")) { (icon!("dash-lg")) }
+                span id="auto-speed" class="min-w-10 text-center text-sm tabular-nums" {}
+                button id="auto-faster" class=(BUTTON) aria-label=(tr!("reader-faster")) title=(tr!("reader-faster-key")) { (icon!("plus-lg")) }
+            }
+            // How far into the chapter, when chosen in the settings. Stays while the bars hide.
+            div id="progress" aria-hidden="true" { div {} }
+            // The first time the reader opens: what is where. web/reader.js shows it once per device.
+            div id="reader-hints" class="hints" role="note" aria-labelledby="hints-title" hidden {
+                p id="hints-title" class="font-bold" { (tr!("reader-hints-title")) }
+                ul class="mt-1 list-disc space-y-1 pl-5 text-sm" {
+                    li { (tr!("reader-hint-bars")) }
+                    li { (tr!("reader-hint-count")) }
+                    li { (tr!("reader-hint-gear")) }
+                }
+                button type="button" class={ (PRIMARY) " mt-3" } id="hints-done" { (tr!("reader-hints-done")) }
+            }
+            // The chapters, from the page count: newest at the top, opened at the one being read.
+            dialog id="chapters-drawer" class="drawer" aria-labelledby="drawer-title" {
+                div class="drawer-head" {
+                    div class="min-w-0 flex-1" {
+                        h2 id="drawer-title" class="truncate font-bold" { (manga.title) }
+                        p id="drawer-where" class="truncate text-xs text-muted" {}
+                    }
+                    button class=(BUTTON) data-open="page" title=(tr!("reader-page-key")) { (icon!("hash")) (tr!("reader-page")) }
+                    button class=(BUTTON) data-close aria-label=(tr!("reader-close")) { (icon!("x-lg")) }
+                }
+                nav id="drawer-toc" aria-label=(tr!("reader-chapters")) class="drawer-list text-sm" { (chapter_links) }
+            }
+            // Dims and warms the pages, as chosen in the settings; the bars stay as they are.
+            div id="shade" aria-hidden="true" {}
+            (dialog("page", &tr!("reader-page"), html! {
+                form id="jump" class="flex items-end gap-2" novalidate {
+                    label class="grid flex-1 gap-1 text-sm" {
+                        span id="jump-label" { (tr!("reader-go-to-page")) }
+                        input id="jump-to" type="number" min="1" inputmode="numeric" required autocomplete="off" class={ (FIELD) " w-full" };
+                    }
+                    button class=(PRIMARY) { (icon!("arrow-right")) (tr!("reader-go")) }
+                }
+                div class="mt-5 flex flex-wrap gap-2" {
+                    button id="page-save" type="button" class={ (BUTTON) " border border-line" } { (icon!("download")) (tr!("reader-save-page")) }
+                    button id="page-share" type="button" hidden class={ (BUTTON) " border border-line" } { (icon!("share")) (tr!("reader-share-page")) }
+                }
+                p id="page-error" role="alert" hidden class="mt-3 text-sm text-muted" { (tr!("reader-page-error")) }
+            }))
+            (dialog("keys", &tr!("reader-keys"), html! {
+                dl class="facts" {
+                    @for (keys, what) in keys() {
+                        dt { (what) } dd { @for (i, key) in keys.iter().enumerate() { @if i > 0 { " " } kbd { (crate::ui::key_cap(key)) } } }
+                    }
+                }
+                (crate::ui::letters_off_note())
+                p class="mt-4 text-sm text-muted" { (tr!("reader-zoom-note")) }
+            }))
+        },
+    )
 }
 
 /// The reader's keys, for the list opened with `?`. Keep in step with web/reader.js.
@@ -373,7 +390,11 @@ pub struct Around<'a> {
 }
 
 fn group_name(group: &str) -> String {
-    if group.is_empty() { tr!("reader-no-group") } else { group.to_string() }
+    if group.is_empty() {
+        tr!("reader-no-group")
+    } else {
+        group.to_string()
+    }
 }
 
 pub fn part_html(
@@ -426,43 +447,49 @@ pub fn chapter_failure(explained: &Explained) -> Html {
     use crate::failure::Why;
     let why = explained.why;
     let title = explained.manga.as_ref();
-    document(why.title(), &["app.js", "sources.js"], "", &Frame::default(), html! {
-        main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
-            @if let Some(manga) = title { p class="text-sm text-muted" { (manga.title) } }
-            h1 class="text-2xl font-bold" { (why.title()) }
-            p class="text-muted" { (why.advice()) }
-            @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
-                p class="break-words text-xs text-muted" { (tr!("reader-source-said", cause = crate::failure::short(&explained.cause))) }
-            }
-            @if let Some(extension) = &explained.update {
-                div class="flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
-                    p class="min-w-0 flex-1" { (tr!("reader-update-offer")) }
-                    button class=(PRIMARY) data-extensions="update" data-pkg=(extension.pkg_name) data-then-reload { (icon!("cloud-download")) (tr!("reader-update")) }
+    document(
+        why.title(),
+        &["app.js", "sources.js"],
+        "",
+        &Frame::default(),
+        html! {
+            main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
+                @if let Some(manga) = title { p class="text-sm text-muted" { (manga.title) } }
+                h1 class="text-2xl font-bold" { (why.title()) }
+                p class="text-muted" { (why.advice()) }
+                @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
+                    p class="break-words text-xs text-muted" { (tr!("reader-source-said", cause = crate::failure::short(&explained.cause))) }
                 }
-            }
-            div class="flex flex-wrap gap-2" {
-                @match (why, title) {
-                    (Why::GoneAtSource, Some(manga)) => {
-                        span data-id=(manga.id) {
-                            button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) (explained.number.map_or(String::new(), |n| format!("/number/{n}"))) } { (icon!("arrow-repeat")) (tr!("reader-refresh")) }
-                        }
+                @if let Some(extension) = &explained.update {
+                    div class="flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
+                        p class="min-w-0 flex-1" { (tr!("reader-update-offer")) }
+                        button class=(PRIMARY) data-extensions="update" data-pkg=(extension.pkg_name) data-then-reload { (icon!("cloud-download")) (tr!("reader-update")) }
                     }
-                    (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { (icon!("book")) (tr!("reader-open-title")) } }
-                    _ => { button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) } }
                 }
-                @if let Some(next) = explained.next {
-                    a class={ (BUTTON) " border border-line" } href={ "/r/" (next) } { (tr!("reader-next")) (icon!("arrow-right")) }
-                }
-                @if let Some(manga) = title.filter(|m| m.in_library && why != Why::SuwayomiDown) {
-                    a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("reader-move")) }
-                }
-                @match title {
-                    Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-left")) (tr!("reader-title")) } }
-                    None => { a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("reader-library")) } }
+                div class="flex flex-wrap gap-2" {
+                    @match (why, title) {
+                        (Why::GoneAtSource, Some(manga)) => {
+                            span data-id=(manga.id) {
+                                button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) (explained.number.map_or(String::new(), |n| format!("/number/{n}"))) } { (icon!("arrow-repeat")) (tr!("reader-refresh")) }
+                            }
+                        }
+                        (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { (icon!("book")) (tr!("reader-open-title")) } }
+                        _ => { button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) } }
+                    }
+                    @if let Some(next) = explained.next {
+                        a class={ (BUTTON) " border border-line" } href={ "/r/" (next) } { (tr!("reader-next")) (icon!("arrow-right")) }
+                    }
+                    @if let Some(manga) = title.filter(|m| m.in_library && why != Why::SuwayomiDown) {
+                        a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("reader-move")) }
+                    }
+                    @match title {
+                        Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-left")) (tr!("reader-title")) } }
+                        None => { a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("reader-library")) } }
+                    }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /// In the reader, where the next chapter should come: the same reasons, short.

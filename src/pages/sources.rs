@@ -3,9 +3,10 @@
 use crate::app::*;
 use crate::extensions::{self, Kept, Language, Wanted, PER_PAGE};
 use crate::library::encode;
+use crate::locked::Locked;
 use crate::settings::Settings;
-use crate::ui::*;
 use crate::suwayomi::*;
+use crate::ui::*;
 use axum::{
     extract::{Path, Query, State},
     http::{header, HeaderMap, StatusCode},
@@ -53,7 +54,7 @@ fn refuse(status: StatusCode, reason: impl Into<String>) -> Response {
 /// Lists, filters and results can all change with an extension.
 fn forget_sources(app: &App) {
     app.sources.forget();
-    app.filters.lock().unwrap().clear();
+    app.filters.locked().clear();
     app.results.clear();
     app.forget();
 }
@@ -135,7 +136,14 @@ fn extension_icon_img(pkg: &str) -> Html {
 /// Where an extension came from: the repository's name, or its address.
 fn origin(extension: &Offered, stores: &[Store]) -> Option<String> {
     let address = extension.store_index_url.as_deref().filter(|a| !a.is_empty())?;
-    Some(stores.iter().find(|s| s.index_url == address).map(|s| s.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| extensions::repo_label(address)))
+    Some(
+        stores
+            .iter()
+            .find(|s| s.index_url == address)
+            .map(|s| s.name.clone())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| extensions::repo_label(address)),
+    )
 }
 
 fn titles_text(count: usize) -> String {
@@ -146,66 +154,73 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
     let titles_of_source = |id: &str| cards.iter().filter(|c| c.source.as_ref().is_some_and(|s| s.id == id)).count();
     let mut shown: Vec<(&Offered, usize)> = installed.iter().map(|e| (*e, extensions::titles_of(cards, &e.pkg_name).len())).collect();
     shown.sort_by_cached_key(|(e, titles)| (std::cmp::Reverse(*titles), e.name.to_lowercase()));
-    layout(&tr!("sources-title"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
-        main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            (heading("installed"))
-            @if shown.is_empty() {
-                div class=(EMPTY) {
-                    p class="mb-4" { (tr!("sources-no-extensions")) }
-                    a class=(PRIMARY) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
-                }
-            } @else {
-                p class="mt-3 text-sm text-muted" { (tr!("sources-installed-text")) }
-                ul id="installed" class="mt-2" {
-                    @for (extension, titles) in &shown {
-                        @let own: Vec<&SourceOf> = sources.iter().filter(|s| s.pkg() == Some(extension.pkg_name.as_str())).collect();
-                        li id={ "ext-" (extension.pkg_name) } data-pkg=(extension.pkg_name) class="border-b border-line py-3" {
-                            div class="flex items-center gap-3" {
-                                (extension_icon_img(&extension.pkg_name))
-                                div class="min-w-0 flex-1" {
-                                    p class="truncate font-medium" { (extension.name) span class="text-sm font-normal text-muted" { " " (extension.version_name) } }
-                                    p class="text-xs text-muted" {
-                                        (extensions::language_name(&extension.lang)) " · " (titles_text(*titles))
-                                        @if let Some(from) = origin(extension, stores) { " · " (tr!("sources-from", repo = from)) }
+    layout(
+        &tr!("sources-title"),
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["extensions.js"],
+        html! {
+            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                (heading("installed"))
+                @if shown.is_empty() {
+                    div class=(EMPTY) {
+                        p class="mb-4" { (tr!("sources-no-extensions")) }
+                        a class=(PRIMARY) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
+                    }
+                } @else {
+                    p class="mt-3 text-sm text-muted" { (tr!("sources-installed-text")) }
+                    ul id="installed" class="mt-2" {
+                        @for (extension, titles) in &shown {
+                            @let own: Vec<&SourceOf> = sources.iter().filter(|s| s.pkg() == Some(extension.pkg_name.as_str())).collect();
+                            li id={ "ext-" (extension.pkg_name) } data-pkg=(extension.pkg_name) class="border-b border-line py-3" {
+                                div class="flex items-center gap-3" {
+                                    (extension_icon_img(&extension.pkg_name))
+                                    div class="min-w-0 flex-1" {
+                                        p class="truncate font-medium" { (extension.name) span class="text-sm font-normal text-muted" { " " (extension.version_name) } }
+                                        p class="text-xs text-muted" {
+                                            (extensions::language_name(&extension.lang)) " · " (titles_text(*titles))
+                                            @if let Some(from) = origin(extension, stores) { " · " (tr!("sources-from", repo = from)) }
+                                        }
+                                        @if extension.is_obsolete { p class="text-xs text-highlight" { (tr!("sources-obsolete")) } }
                                     }
-                                    @if extension.is_obsolete { p class="text-xs text-highlight" { (tr!("sources-obsolete")) } }
                                 }
-                            }
-                            details class="mt-1 pl-11" open[open == extension.pkg_name] {
-                                summary class="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-fg" {
-                                    (tr!("sources-own", count = own.len()))
-                                }
-                                ul {
-                                    @for source in &own {
-                                        li class="flex min-h-11 flex-wrap items-center gap-x-2" data-source=(source.info.id) {
-                                            label class="flex min-h-11 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3" {
-                                                input type="checkbox" class="size-5 accent-brand" autocomplete="off" data-source-enable=(source.info.id) checked[source.info.is_enabled()]
-                                                    aria-label=(tr!("sources-switch-on", source = &source.info.display_name));
-                                                span class="min-w-0 truncate" {
-                                                    (source.info.display_name)
-                                                    span class="text-sm text-muted" { " " (extensions::language_name(&source.info.lang)) }
+                                details class="mt-1 pl-11" open[open == extension.pkg_name] {
+                                    summary class="flex min-h-11 cursor-pointer items-center text-sm text-muted hover:text-fg" {
+                                        (tr!("sources-own", count = own.len()))
+                                    }
+                                    ul {
+                                        @for source in &own {
+                                            li class="flex min-h-11 flex-wrap items-center gap-x-2" data-source=(source.info.id) {
+                                                label class="flex min-h-11 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3" {
+                                                    input type="checkbox" class="size-5 accent-brand" autocomplete="off" data-source-enable=(source.info.id) checked[source.info.is_enabled()]
+                                                        aria-label=(tr!("sources-switch-on", source = &source.info.display_name));
+                                                    span class="min-w-0 truncate" {
+                                                        (source.info.display_name)
+                                                        span class="text-sm text-muted" { " " (extensions::language_name(&source.info.lang)) }
+                                                    }
+                                                    @let count = titles_of_source(&source.info.id);
+                                                    @if count > 0 && own.len() > 1 { span class="text-xs text-muted" { (count) } }
                                                 }
-                                                @let count = titles_of_source(&source.info.id);
-                                                @if count > 0 && own.len() > 1 { span class="text-xs text-muted" { (count) } }
-                                            }
-                                            @if source.is_configurable {
-                                                a class=(BUTTON) href={ "/sources/s/" (source.info.id) } { (icon!("sliders")) (tr!("sources-settings")) }
-                                            }
-                                            @if source.info.is_enabled() {
-                                                a class=(BUTTON) href={ "/browse/" (source.info.id) } { (icon!("compass")) (tr!("sources-browse")) }
+                                                @if source.is_configurable {
+                                                    a class=(BUTTON) href={ "/sources/s/" (source.info.id) } { (icon!("sliders")) (tr!("sources-settings")) }
+                                                }
+                                                @if source.info.is_enabled() {
+                                                    a class=(BUTTON) href={ "/browse/" (source.info.id) } { (icon!("compass")) (tr!("sources-browse")) }
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                div class="mt-1" {
-                                    button class=(BUTTON) data-ext-remove="" data-titles=(titles) data-name=(extension.name) { (icon!("trash3")) (tr!("sources-remove")) }
-                                }
-                                div data-remove-warning hidden role="alert" class="mt-2 rounded-md bg-surface p-3 text-sm" {
-                                    p { (tr_html!("sources-remove-warning", titles = html! { b { (tr!("sources-titles-short", count = *titles)) } }; extension = &extension.name)) }
-                                    div class="mt-3 flex flex-wrap gap-2" {
-                                        a class=(PRIMARY) href={ "/move?extension=" (query_value(&extension.pkg_name)) } { (icon!("shuffle")) (tr!("sources-move-first")) }
-                                        button class=(BUTTON) data-ext-remove-anyway="" { (icon!("trash3")) (tr!("sources-remove-anyway")) }
-                                        button class=(BUTTON) data-remove-cancel="" { (icon!("x-lg")) (tr!("sources-cancel")) }
+                                    div class="mt-1" {
+                                        button class=(BUTTON) data-ext-remove="" data-titles=(titles) data-name=(extension.name) { (icon!("trash3")) (tr!("sources-remove")) }
+                                    }
+                                    div data-remove-warning hidden role="alert" class="mt-2 rounded-md bg-surface p-3 text-sm" {
+                                        p { (tr_html!("sources-remove-warning", titles = html! { b { (tr!("sources-titles-short", count = *titles)) } }; extension = &extension.name)) }
+                                        div class="mt-3 flex flex-wrap gap-2" {
+                                            a class=(PRIMARY) href={ "/move?extension=" (query_value(&extension.pkg_name)) } { (icon!("shuffle")) (tr!("sources-move-first")) }
+                                            button class=(BUTTON) data-ext-remove-anyway="" { (icon!("trash3")) (tr!("sources-remove-anyway")) }
+                                            button class=(BUTTON) data-remove-cancel="" { (icon!("x-lg")) (tr!("sources-cancel")) }
+                                        }
                                     }
                                 }
                             }
@@ -213,8 +228,8 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                     }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /* ---- adding ---- */
@@ -269,11 +284,20 @@ impl AddQuery {
 }
 
 fn remembered_warn(headers: &HeaderMap) -> Option<String> {
-    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
         .find_map(|c| c.trim().strip_prefix(&format!("{WARN_COOKIE}=")).map(str::to_string))
 }
 
-pub async fn add_page(State(app): Shared, settings: Settings, headers: HeaderMap, Query(query): Query<AddQuery>) -> Result<Response, Failure> {
+pub async fn add_page(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    Query(query): Query<AddQuery>,
+) -> Result<Response, Failure> {
     let warn = query.warn.clone().or_else(|| remembered_warn(&headers)).unwrap_or_default();
     let hide_warned = warn == "hide";
     let stores = app.api.stores().await?;
@@ -309,21 +333,28 @@ pub struct AddList<'a> {
 }
 
 fn add_view(query: &AddQuery, list: Option<AddList>, frame: &Frame) -> Html {
-    layout(&tr!("sources-add"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
-        main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            (heading("add"))
-            @match list {
-                None => {
-                    section id="no-repos" class="mt-6 max-w-md" {
-                        h2 class="text-lg font-bold" { (tr!("sources-need-repo")) }
-                        p class="mt-2 text-muted" { (tr!("sources-need-repo-text")) }
-                        a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) (tr!("sources-add-repo")) }
+    layout(
+        &tr!("sources-add"),
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["extensions.js"],
+        html! {
+            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                (heading("add"))
+                @match list {
+                    None => {
+                        section id="no-repos" class="mt-6 max-w-md" {
+                            h2 class="text-lg font-bold" { (tr!("sources-need-repo")) }
+                            p class="mt-2 text-muted" { (tr!("sources-need-repo-text")) }
+                            a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) (tr!("sources-add-repo")) }
+                        }
                     }
+                    Some(list) => { (offered_list(query, &list)) }
                 }
-                Some(list) => { (offered_list(query, &list)) }
             }
-        }
-    })
+        },
+    )
 }
 
 fn offered_list(query: &AddQuery, list: &AddList) -> Html {
@@ -586,24 +617,32 @@ pub async fn settings_page(State(app): Shared, settings: Settings, Path(id): Pat
 pub fn settings_view(configured: &Configured, frame: &Frame) -> Html {
     let source = &configured.source;
     let back = source.pkg().map_or("/sources".to_string(), manage_address);
-    let shown: Vec<(usize, &Preference)> = configured.preferences.iter().enumerate().filter(|(_, p)| p.visible && !matches!(p.kind, PreferenceKind::Other)).collect();
-    layout(&source.info.display_name, Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
-        main class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href=(back) data-back { (icon!("arrow-left")) (tr!("sources-title")) }
-            h1 class="text-2xl font-bold tracking-tight" {
-                (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
-            }
-            p class="mt-1 text-sm text-muted" { (tr!("sources-settings-text")) }
-            @if shown.is_empty() {
-                p class=(EMPTY) { (tr!("sources-no-settings")) }
-            } @else {
-                form id="source-settings" data-source=(source.info.id) class="mt-5 grid gap-6" {
-                    @for (position, preference) in &shown { (preference_field(*position, preference)) }
+    let shown: Vec<(usize, &Preference)> =
+        configured.preferences.iter().enumerate().filter(|(_, p)| p.visible && !matches!(p.kind, PreferenceKind::Other)).collect();
+    layout(
+        &source.info.display_name,
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["extensions.js"],
+        html! {
+            main class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href=(back) data-back { (icon!("arrow-left")) (tr!("sources-title")) }
+                h1 class="text-2xl font-bold tracking-tight" {
+                    (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
                 }
-                p id="settings-state" role="status" class="mt-4 min-h-5 text-sm text-muted" {}
+                p class="mt-1 text-sm text-muted" { (tr!("sources-settings-text")) }
+                @if shown.is_empty() {
+                    p class=(EMPTY) { (tr!("sources-no-settings")) }
+                } @else {
+                    form id="source-settings" data-source=(source.info.id) class="mt-5 grid gap-6" {
+                        @for (position, preference) in &shown { (preference_field(*position, preference)) }
+                    }
+                    p id="settings-state" role="status" class="mt-4 min-h-5 text-sm text-muted" {}
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 fn preference_field(position: usize, preference: &Preference) -> Html {
@@ -690,7 +729,7 @@ pub async fn change_preference(State(app): Shared, headers: HeaderMap, Json(body
     match app.api.set_preference(&body.source, body.position, change).await {
         Ok(()) => {
             // What a source lists can depend on its settings.
-            app.filters.lock().unwrap().remove(&body.source);
+            app.filters.locked().remove(&body.source);
             app.results.clear();
             StatusCode::NO_CONTENT.into_response()
         }
@@ -724,51 +763,58 @@ fn warning() -> Html {
 }
 
 pub fn repos_view(stores: &[Store], installed: &HashMap<&str, usize>, frame: &Frame) -> Html {
-    layout(&tr!("sources-repos"), Place::Browse, frame, &Default::default(), &["extensions.js"], html! {
-        main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            (heading("repos"))
-            @if stores.is_empty() {
-                section id="repo-warning" class="mt-4 rounded-md bg-surface p-4 text-sm" {
-                    h2 class="mb-2 text-base font-bold" { (tr!("sources-repo-before")) }
-                    (warning())
-                }
-            } @else {
-                ul id="repos" class="mt-3" {
-                    @for store in stores {
-                        @let count = installed.get(store.index_url.as_str()).copied().unwrap_or(0);
-                        li class="flex min-h-14 items-center gap-3 border-b border-line py-2" {
-                            div class="min-w-0 flex-1" {
-                                p class="font-medium" { @if store.name.is_empty() { (extensions::repo_label(&store.index_url)) } @else { (store.name) } }
-                                p class="break-all text-xs text-muted" { (store.index_url) }
-                                p class="text-xs text-muted" {
-                                    (tr!("sources-repo-used", count = count))
+    layout(
+        &tr!("sources-repos"),
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["extensions.js"],
+        html! {
+            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                (heading("repos"))
+                @if stores.is_empty() {
+                    section id="repo-warning" class="mt-4 rounded-md bg-surface p-4 text-sm" {
+                        h2 class="mb-2 text-base font-bold" { (tr!("sources-repo-before")) }
+                        (warning())
+                    }
+                } @else {
+                    ul id="repos" class="mt-3" {
+                        @for store in stores {
+                            @let count = installed.get(store.index_url.as_str()).copied().unwrap_or(0);
+                            li class="flex min-h-14 items-center gap-3 border-b border-line py-2" {
+                                div class="min-w-0 flex-1" {
+                                    p class="font-medium" { @if store.name.is_empty() { (extensions::repo_label(&store.index_url)) } @else { (store.name) } }
+                                    p class="break-all text-xs text-muted" { (store.index_url) }
+                                    p class="text-xs text-muted" {
+                                        (tr!("sources-repo-used", count = count))
+                                    }
                                 }
+                                button class=(BUTTON) data-repo-remove=(store.index_url) data-installed=(count) title=(tr!("sources-repo-remove-hint")) { (icon!("trash3")) (tr!("sources-remove")) }
                             }
-                            button class=(BUTTON) data-repo-remove=(store.index_url) data-installed=(count) title=(tr!("sources-repo-remove-hint")) { (icon!("trash3")) (tr!("sources-remove")) }
                         }
                     }
-                }
-                details class="mt-3 text-sm" {
-                    summary class="flex min-h-11 cursor-pointer items-center text-muted hover:text-fg" { (tr!("sources-repo-what")) }
-                    div class="pb-2 text-muted" { (warning()) }
-                }
-            }
-            form id="repo-add" class="mt-6 grid gap-2" {
-                label for="repo-url" class="text-sm font-semibold" { (tr!("sources-repo-add-label")) }
-                div class="flex gap-2" {
-                    input id="repo-url" name="url" type="text" inputmode="url" required autocomplete="off" spellcheck="false" placeholder="https://" class={ (FIELD) " min-w-0 flex-1" };
-                    button class=(PRIMARY) { (icon!("plus-lg")) span { (tr!("sources-repo-add")) } }
-                }
-                @if stores.is_empty() {
-                    label class="flex cursor-pointer items-start gap-3 text-sm" {
-                        input type="checkbox" name="understood" required class="mt-0.5 size-5 shrink-0 accent-brand" autocomplete="off";
-                        (tr!("sources-repo-understood"))
+                    details class="mt-3 text-sm" {
+                        summary class="flex min-h-11 cursor-pointer items-center text-muted hover:text-fg" { (tr!("sources-repo-what")) }
+                        div class="pb-2 text-muted" { (warning()) }
                     }
                 }
-                p id="repo-error" role="alert" hidden class="text-sm text-highlight" {}
+                form id="repo-add" class="mt-6 grid gap-2" {
+                    label for="repo-url" class="text-sm font-semibold" { (tr!("sources-repo-add-label")) }
+                    div class="flex gap-2" {
+                        input id="repo-url" name="url" type="text" inputmode="url" required autocomplete="off" spellcheck="false" placeholder="https://" class={ (FIELD) " min-w-0 flex-1" };
+                        button class=(PRIMARY) { (icon!("plus-lg")) span { (tr!("sources-repo-add")) } }
+                    }
+                    @if stores.is_empty() {
+                        label class="flex cursor-pointer items-start gap-3 text-sm" {
+                            input type="checkbox" name="understood" required class="mt-0.5 size-5 shrink-0 accent-brand" autocomplete="off";
+                            (tr!("sources-repo-understood"))
+                        }
+                    }
+                    p id="repo-error" role="alert" hidden class="text-sm text-highlight" {}
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 #[derive(Deserialize)]
@@ -789,7 +835,9 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
                 Err(reason) => return refuse(StatusCode::BAD_REQUEST, reason),
             };
             match app.api.stores().await {
-                Ok(stores) if stores.iter().any(|s| s.index_url == address) => return refuse(StatusCode::BAD_REQUEST, tr!("sources-repo-added-already")),
+                Ok(stores) if stores.iter().any(|s| s.index_url == address) => {
+                    return refuse(StatusCode::BAD_REQUEST, tr!("sources-repo-added-already"))
+                }
                 Ok(_) => {}
                 Err(cause) => return refuse(StatusCode::BAD_GATEWAY, cause),
             }
@@ -827,6 +875,9 @@ mod tests {
     fn the_add_address_keeps_the_choices() {
         let query = AddQuery { q: " kettle ".into(), lang: "es".into(), show: String::new(), warn: None, page: None };
         assert_eq!(query.address(true, 2), "/sources/add?q=kettle&lang=es&warn=hide&page=2");
-        assert_eq!(query.wanted(false), Wanted { search: "kettle".into(), language: Language::One("es".into()), kept: Kept::Either, hide_warned: false });
+        assert_eq!(
+            query.wanted(false),
+            Wanted { search: "kettle".into(), language: Language::One("es".into()), kept: Kept::Either, hide_warned: false }
+        );
     }
 }

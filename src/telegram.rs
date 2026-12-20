@@ -3,6 +3,7 @@
 //! The token gives full control over the bot: it is kept in a file only Mangarove can read, never
 //! sent back to the browser (only its last four characters), and never written to the log. The
 //! addresses of the Telegram API contain it, so errors are always made without them.
+use crate::locked::Locked;
 use crate::suwayomi::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -52,8 +53,17 @@ struct Connecting {
 pub enum State {
     /// From TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID: the page cannot change it.
     Server,
-    Connected { bot: String, chat: String, token_end: String },
-    Connecting { bot: String, link: String, code: String, problem: Option<String> },
+    Connected {
+        bot: String,
+        chat: String,
+        token_end: String,
+    },
+    Connecting {
+        bot: String,
+        link: String,
+        code: String,
+        problem: Option<String>,
+    },
     None,
 }
 
@@ -82,7 +92,11 @@ fn now() -> i64 {
 
 /// A reqwest error without the address, which holds the token.
 fn plain(error: reqwest::Error) -> String {
-    if error.is_timeout() { "Telegram did not answer in time".into() } else { format!("Telegram did not answer: {}", error.without_url()) }
+    if error.is_timeout() {
+        "Telegram did not answer in time".into()
+    } else {
+        format!("Telegram did not answer: {}", error.without_url()) // not text
+    }
 }
 
 impl Telegram {
@@ -94,33 +108,46 @@ impl Telegram {
         } else {
             crate::store::read::<Saved>(&file, &crate::store::PLAIN).bot
         };
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().expect("http client");
-        Self { http, api: api.trim_end_matches('/').to_string(), file, from_server, bot: Mutex::new(bot), connecting: Mutex::new(None), refused: Mutex::new(None) }
+        let http = crate::http_client(reqwest::Client::builder().timeout(Duration::from_secs(20)));
+        Self {
+            http,
+            api: api.trim_end_matches('/').to_string(),
+            file,
+            from_server,
+            bot: Mutex::new(bot),
+            connecting: Mutex::new(None),
+            refused: Mutex::new(None),
+        }
     }
 
     pub fn is_connected(&self) -> bool {
-        self.bot.lock().unwrap().is_some()
+        self.bot.locked().is_some()
     }
 
     pub fn refused(&self) -> Option<String> {
-        self.refused.lock().unwrap().clone()
+        self.refused.locked().clone()
     }
 
     pub fn state(&self) -> State {
         if self.from_server {
             return State::Server;
         }
-        if let Some(bot) = self.bot.lock().unwrap().as_ref() {
+        if let Some(bot) = self.bot.locked().as_ref() {
             return State::Connected { bot: bot.bot.clone(), chat: bot.chat_name.clone(), token_end: bot.token_end() };
         }
-        match self.connecting.lock().unwrap().as_ref() {
+        match self.connecting.locked().as_ref() {
             Some(c) if c.until > now() || c.problem.is_some() => State::Connecting {
                 bot: c.bot.clone(),
                 link: format!("https://t.me/{}?start={}", c.bot, c.code),
                 code: c.code.clone(),
                 problem: c.problem.clone().or_else(|| (c.until <= now()).then(|| tr!("automation-telegram-expired"))),
             },
-            Some(_) => State::Connecting { bot: String::new(), link: String::new(), code: String::new(), problem: Some(tr!("automation-telegram-expired")) },
+            Some(_) => State::Connecting {
+                bot: String::new(),
+                link: String::new(),
+                code: String::new(),
+                problem: Some(tr!("automation-telegram-expired")),
+            },
             None => State::None,
         }
     }
@@ -146,16 +173,18 @@ impl Telegram {
             return Err(tr!("automation-telegram-not-token"));
         }
         let me = self.call(token, "getMe", json!({})).await.map_err(|e| {
-            if e.contains("401") || e.contains("404") { tr!("automation-telegram-token-refused") } else { e }
+            if e.contains("401") || e.contains("404") {
+                tr!("automation-telegram-token-refused")
+            } else {
+                e
+            }
         })?;
         let bot = me["username"].as_str().unwrap_or_default().to_string();
         // A bot that sends its messages to an address cannot be read here.
         let hook = self.call(token, "getWebhookInfo", json!({})).await.unwrap_or_default();
-        let problem = hook["url"].as_str().filter(|u| !u.is_empty()).map(|_| {
-            tr!("automation-telegram-webhook")
-        });
+        let problem = hook["url"].as_str().filter(|u| !u.is_empty()).map(|_| tr!("automation-telegram-webhook"));
         let code = random_code()?;
-        *self.connecting.lock().unwrap() = Some(Connecting { token: token.into(), bot, code, until: now() + CODE_LIFE, problem: problem.clone() });
+        *self.connecting.locked() = Some(Connecting { token: token.into(), bot, code, until: now() + CODE_LIFE, problem: problem.clone() });
         if problem.is_none() {
             let telegram = self.clone();
             // What it finds is shown in the language of the page that started it.
@@ -169,18 +198,24 @@ impl Telegram {
     async fn look_for_code(&self) {
         let mut offset = 0i64;
         loop {
-            let Some(connecting) = self.connecting.lock().unwrap().clone() else { return };
+            let Some(connecting) = self.connecting.locked().clone() else { return };
             if connecting.until <= now() || connecting.problem.is_some() {
                 return;
             }
-            match self.call(&connecting.token, "getUpdates", json!({ "offset": offset, "timeout": 0, "allowed_updates": ["message"] })).await {
+            match self
+                .call(&connecting.token, "getUpdates", json!({ "offset": offset, "timeout": 0, "allowed_updates": ["message"] }))
+                .await
+            {
                 Ok(updates) => {
                     for update in updates.as_array().into_iter().flatten() {
                         offset = offset.max(update["update_id"].as_i64().unwrap_or(0) + 1);
                         let message = &update["message"];
                         if has_code(message["text"].as_str().unwrap_or(""), &connecting.code) {
                             let chat = &message["chat"];
-                            let name = chat["title"].as_str().or(chat["first_name"].as_str()).map_or_else(|| tr!("automation-telegram-your-chat"), str::to_string);
+                            let name = chat["title"]
+                                .as_str()
+                                .or(chat["first_name"].as_str())
+                                .map_or_else(|| tr!("automation-telegram-your-chat"), str::to_string);
                             let id = chat["id"].as_i64().map(|i| i.to_string()).unwrap_or_default();
                             if let Err(why) = self.finish(&connecting, &id, &name).await {
                                 self.problem(why);
@@ -199,7 +234,7 @@ impl Telegram {
     }
 
     fn problem(&self, why: String) {
-        if let Some(connecting) = self.connecting.lock().unwrap().as_mut() {
+        if let Some(connecting) = self.connecting.locked().as_mut() {
             connecting.problem = Some(why);
         }
     }
@@ -207,11 +242,13 @@ impl Telegram {
     /// The chat typed in by hand, for bots whose messages cannot be read here.
     pub async fn connect_chat(&self, chat: &str) -> Res<()> {
         let chat = chat.trim();
-        let valid = !chat.is_empty() && chat.len() <= 64 && (chat.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) || chat.starts_with('@'));
+        let valid = !chat.is_empty()
+            && chat.len() <= 64
+            && (chat.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) || chat.starts_with('@'));
         if !valid {
             return Err(tr!("automation-telegram-not-chat"));
         }
-        let connecting = self.connecting.lock().unwrap().clone().ok_or_else(|| tr!("automation-telegram-token-first"))?;
+        let connecting = self.connecting.locked().clone().ok_or_else(|| tr!("automation-telegram-token-first"))?;
         self.finish(&connecting, chat, chat).await
     }
 
@@ -224,9 +261,9 @@ impl Telegram {
         let bot = Bot { token: connecting.token.clone(), chat: chat.into(), bot: connecting.bot.clone(), chat_name: name.into() };
         crate::store::write(&self.file, &Saved { version: 0, bot: Some(bot.clone()) })?;
         keep_private(&self.file);
-        *self.bot.lock().unwrap() = Some(bot);
-        *self.connecting.lock().unwrap() = None;
-        *self.refused.lock().unwrap() = None;
+        *self.bot.locked() = Some(bot);
+        *self.connecting.locked() = None;
+        *self.refused.locked() = None;
         Ok(())
     }
 
@@ -235,21 +272,21 @@ impl Telegram {
             return Err(tr!("automation-telegram-on-server"));
         }
         let _ = std::fs::remove_file(&self.file);
-        *self.bot.lock().unwrap() = None;
-        *self.connecting.lock().unwrap() = None;
-        *self.refused.lock().unwrap() = None;
+        *self.bot.locked() = None;
+        *self.connecting.locked() = None;
+        *self.refused.locked() = None;
         Ok(())
     }
 
     /// Sends a message. A refusal for good (blocked bot, replaced token) is kept for the page.
     pub async fn send(&self, text: &str) -> Res<()> {
-        let bot = self.bot.lock().unwrap().clone().ok_or("Telegram is not set up")?;
+        let bot = self.bot.locked().clone().ok_or("Telegram is not set up")?;
         let body = json!({ "chat_id": bot.chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true });
         let result = self.call(&bot.token, "sendMessage", body).await;
         match &result {
-            Ok(_) => *self.refused.lock().unwrap() = None,
+            Ok(_) => *self.refused.locked() = None,
             Err(why) if why.contains(" 401") || why.contains(" 403") || why.contains("chat not found") => {
-                *self.refused.lock().unwrap() = Some(why.clone());
+                *self.refused.locked() = Some(why.clone());
             }
             Err(_) => {}
         }
@@ -291,13 +328,19 @@ mod tests {
     }
 
     fn telegram(api: &str) -> Telegram {
-        Telegram::new(std::env::temp_dir().join(format!("mangarove-telegram-{}.json", std::process::id())), api.into(), String::new(), String::new())
+        Telegram::new(
+            std::env::temp_dir().join(format!("mangarove-telegram-{}.json", std::process::id())),
+            api.into(),
+            String::new(),
+            String::new(),
+        )
     }
 
     #[test]
     fn an_expired_code_says_so() {
         let telegram = telegram("http://127.0.0.1:9");
-        *telegram.connecting.lock().unwrap() = Some(Connecting { token: "1:x".into(), bot: "b".into(), code: "c".into(), until: now() - 1, problem: None });
+        *telegram.connecting.locked() =
+            Some(Connecting { token: "1:x".into(), bot: "b".into(), code: "c".into(), until: now() - 1, problem: None });
         match telegram.state() {
             State::Connecting { problem: Some(why), .. } => assert!(why.contains("expired")),
             other => panic!("{other:?}"),
@@ -306,7 +349,12 @@ mod tests {
 
     #[test]
     fn settings_on_the_server_win_and_cannot_be_changed() {
-        let telegram = Telegram::new(std::env::temp_dir().join("mangarove-telegram-server.json"), "http://127.0.0.1:9".into(), "1:abc".into(), "42".into());
+        let telegram = Telegram::new(
+            std::env::temp_dir().join("mangarove-telegram-server.json"),
+            "http://127.0.0.1:9".into(),
+            "1:abc".into(),
+            "42".into(),
+        );
         assert_eq!(telegram.state(), State::Server);
         assert!(telegram.is_connected() && telegram.disconnect().is_err());
     }
@@ -314,9 +362,15 @@ mod tests {
     #[tokio::test]
     async fn the_token_never_shows_up_in_errors() {
         use axum::{routing::post, Json, Router};
-        let app = Router::new().route("/{*rest}", post(|| async {
-            (axum::http::StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error_code": 400, "description": "Bad Request: token 987:SECRETsecret is odd" })))
-        }));
+        let app = Router::new().route(
+            "/{*rest}",
+            post(|| async {
+                (
+                    axum::http::StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error_code": 400, "description": "Bad Request: token 987:SECRETsecret is odd" })),
+                )
+            }),
+        );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

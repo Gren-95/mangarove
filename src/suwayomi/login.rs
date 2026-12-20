@@ -132,7 +132,9 @@ impl Login {
         let cookie = session_cookie(&page).ok_or("Suwayomi's login page gave no session")?;
         let html = page.text().await.map_err(unreachable)?;
         let token = csrf_token(&html).unwrap_or_default();
-        let form = form_urlencoded::Serializer::new(String::new()).extend_pairs([("user", &self.user), ("pass", &self.password), ("csrf-token", &token)]).finish();
+        let form = form_urlencoded::Serializer::new(String::new())
+            .extend_pairs([("user", &self.user), ("pass", &self.password), ("csrf-token", &token)])
+            .finish();
         let reply = http
             .post(format!("{base}/login.html"))
             .header(reqwest::header::COOKIE, &cookie)
@@ -143,7 +145,10 @@ impl Login {
             .map_err(unreachable)?;
         // A new session may come with the answer; the page it ends on tells whether it worked.
         let cookie = session_cookie(&reply).unwrap_or(cookie);
-        if reply.url().path().ends_with("login.html") || reply.status() == StatusCode::UNAUTHORIZED || reply.status() == StatusCode::FORBIDDEN {
+        if reply.url().path().ends_with("login.html")
+            || reply.status() == StatusCode::UNAUTHORIZED
+            || reply.status() == StatusCode::FORBIDDEN
+        {
             return Err(format!("{REFUSED}check SUWAYOMI_USER and SUWAYOMI_PASSWORD"));
         }
         state.cookie = Some(cookie);
@@ -224,8 +229,15 @@ fn csrf_token(html: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::locked::Locked;
     use crate::suwayomi::Suwayomi;
-    use axum::{extract::State, http::{header, HeaderMap, StatusCode as Status}, response::{IntoResponse, Redirect, Response as Answer}, routing::{get, post}, Router};
+    use axum::{
+        extract::State,
+        http::{header, HeaderMap, StatusCode as Status},
+        response::{IntoResponse, Redirect, Response as Answer},
+        routing::{get, post},
+        Router,
+    };
     use std::sync::{Arc, Mutex as Plain};
 
     /// A stand-in for a Suwayomi that asks for a login, in one mode.
@@ -252,14 +264,18 @@ mod tests {
         let header = |name| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
         match server.mode {
             Some(Mode::Basic) if header(header::AUTHORIZATION) != BASIC => Err(Status::UNAUTHORIZED.into_response()),
-            Some(Mode::Simple) if !server.sessions.iter().any(|s| header(header::COOKIE).contains(s.as_str())) => Err(Redirect::to("/login.html").into_response()),
-            Some(Mode::Ui) if !server.tokens.iter().any(|t| header(header::AUTHORIZATION) == format!("Bearer {t}")) => Err(json(DENIED.into())),
+            Some(Mode::Simple) if !server.sessions.iter().any(|s| header(header::COOKIE).contains(s.as_str())) => {
+                Err(Redirect::to("/login.html").into_response())
+            }
+            Some(Mode::Ui) if !server.tokens.iter().any(|t| header(header::AUTHORIZATION) == format!("Bearer {t}")) => {
+                Err(json(DENIED.into()))
+            }
             _ => Ok(()),
         }
     }
 
     async fn graphql(State(server): Shared, headers: HeaderMap, body: String) -> Answer {
-        let mut server = server.lock().unwrap();
+        let mut server = server.locked();
         if body.contains("login(") {
             server.sign_ins += 1;
             if !body.contains("\"p\":\"right\"") {
@@ -288,24 +304,32 @@ mod tests {
     }
 
     async fn thumbnail(State(server): Shared, headers: HeaderMap) -> Answer {
-        match allowed(&server.lock().unwrap(), &headers) {
+        match allowed(&server.locked(), &headers) {
             Ok(()) => ([(header::CONTENT_TYPE, "image/png")], "png").into_response(),
             Err(answer) => answer,
         }
     }
 
     async fn login_page(State(server): Shared) -> Answer {
-        let mut server = server.lock().unwrap();
+        let mut server = server.locked();
         server.made += 1;
         let cookie = format!("JSESSIONID=s{}", server.made);
-        ([(header::SET_COOKIE, format!("{cookie}; Path=/; HttpOnly"))], r#"<form method="POST"><input type="hidden" name="csrf-token" value="tok"/></form>"#).into_response()
+        (
+            [(header::SET_COOKIE, format!("{cookie}; Path=/; HttpOnly"))],
+            r#"<form method="POST"><input type="hidden" name="csrf-token" value="tok"/></form>"#,
+        )
+            .into_response()
     }
 
     async fn login_form(State(server): Shared, headers: HeaderMap, body: String) -> Answer {
-        let mut server = server.lock().unwrap();
+        let mut server = server.locked();
         server.sign_ins += 1;
         let cookie = headers.get(header::COOKIE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-        if body.contains("user=reader") && body.contains("pass=right") && body.contains("csrf-token=tok") && cookie.starts_with("JSESSIONID=") {
+        if body.contains("user=reader")
+            && body.contains("pass=right")
+            && body.contains("csrf-token=tok")
+            && cookie.starts_with("JSESSIONID=")
+        {
             server.sessions.push(cookie);
             return Redirect::to("/").into_response();
         }
@@ -345,7 +369,7 @@ mod tests {
             assert_eq!(crate::failure::Why::of(&first), crate::failure::Why::SuwayomiLogin);
             let _ = api.gql("{ok}", json!({})).await;
             let _ = api.bytes("/api/v1/manga/1/thumbnail").await;
-            assert!(server.lock().unwrap().sign_ins <= 1, "{mode:?}: signed in {} times", server.lock().unwrap().sign_ins);
+            assert!(server.locked().sign_ins <= 1, "{mode:?}: signed in {} times", server.locked().sign_ins);
         }
     }
 
@@ -355,13 +379,13 @@ mod tests {
             let (api, server) = start(mode, "right").await;
             api.gql("{ok}", json!({})).await.unwrap();
             {
-                let mut server = server.lock().unwrap();
+                let mut server = server.locked();
                 server.sessions.clear();
                 server.tokens.clear();
             }
             assert_eq!(api.gql("{ok}", json!({})).await, Ok(json!({ "ok": true })), "{mode:?}");
             api.bytes("/api/v1/manga/1/thumbnail").await.unwrap();
-            let server = server.lock().unwrap();
+            let server = server.locked();
             // The simple login signs in anew; the user login renews its token with the refresh token.
             assert_eq!(server.sign_ins, if mode == Mode::Simple { 2 } else { 1 }, "{mode:?}");
         }

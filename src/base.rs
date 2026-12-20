@@ -23,8 +23,9 @@ pub fn normalize(raw: &str) -> Option<String> {
     if trimmed.is_empty() {
         return Some(String::new());
     }
-    let fits = trimmed.split('/').all(|part| !part.is_empty() && part != "." && part != ".."
-        && part.chars().all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c)));
+    let fits = trimmed.split('/').all(|part| {
+        !part.is_empty() && part != "." && part != ".." && part.chars().all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c))
+    });
     fits.then(|| format!("/{trimmed}"))
 }
 
@@ -70,7 +71,11 @@ fn rewrite_location(location: &str, base: &str) -> Option<String> {
 
 /// A cookie for the whole site, for this path only.
 fn rewrite_cookie(cookie: &str, base: &str) -> String {
-    cookie.split("; ").map(|part| if part.eq_ignore_ascii_case("path=/") { format!("Path={base}") } else { part.to_string() }).collect::<Vec<_>>().join("; ")
+    cookie
+        .split("; ")
+        .map(|part| if part.eq_ignore_ascii_case("path=/") { format!("Path={base}") } else { part.to_string() })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 pub async fn serve(mut request: Request, next: Next) -> Response {
@@ -91,8 +96,13 @@ pub async fn serve(mut request: Request, next: Next) -> Response {
             parts.headers.insert(header::LOCATION, value);
         }
     }
-    let cookies: Vec<HeaderValue> = parts.headers.get_all(header::SET_COOKIE).iter()
-        .filter_map(|v| v.to_str().ok()).filter_map(|v| HeaderValue::from_str(&rewrite_cookie(v, base)).ok()).collect();
+    let cookies: Vec<HeaderValue> = parts
+        .headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .filter_map(|v| HeaderValue::from_str(&rewrite_cookie(v, base)).ok())
+        .collect();
     if !cookies.is_empty() {
         parts.headers.remove(header::SET_COOKIE);
         for cookie in cookies {
@@ -139,8 +149,10 @@ mod tests {
     #[test]
     fn the_sites_own_addresses_get_the_base() {
         let page = r#"<html lang="en"><a href="/r/1">x</a><img src="//cdn.example/a.png"><a href="https://example.org/">y</a><option value="/?sort=a">"#;
-        assert_eq!(rewrite_html(page, "/manga"),
-            r#"<html data-base="/manga" lang="en"><a href="/manga/r/1">x</a><img src="//cdn.example/a.png"><a href="https://example.org/">y</a><option value="/manga/?sort=a">"#);
+        assert_eq!(
+            rewrite_html(page, "/manga"),
+            r#"<html data-base="/manga" lang="en"><a href="/manga/r/1">x</a><img src="//cdn.example/a.png"><a href="https://example.org/">y</a><option value="/manga/?sort=a">"#
+        );
         assert_eq!(rewrite_location("/settings#automation", "/manga").as_deref(), Some("/manga/settings#automation"));
         assert_eq!(rewrite_location("https://example.org/", "/manga"), None);
         assert_eq!(rewrite_cookie("a=1; Path=/; Max-Age=0", "/manga"), "a=1; Path=/manga; Max-Age=0");

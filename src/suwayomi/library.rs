@@ -185,7 +185,8 @@ impl Suwayomi {
     /// them in their title (see `groups`). Changes to many titles at once keep to the chapters given.
     pub async fn with_copies(&self, ids: &[i64]) -> Res<Vec<i64>> {
         let data = self.gql("query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{mangaId}}}", json!({ "ids": ids })).await?;
-        let mut titles: Vec<i64> = data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["mangaId"].as_i64()).collect();
+        let mut titles: Vec<i64> =
+            data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["mangaId"].as_i64()).collect();
         titles.sort_unstable();
         titles.dedup();
         if titles.is_empty() || titles.len() > COPIES_TITLES {
@@ -272,16 +273,19 @@ impl Suwayomi {
         };
         let choices = cards.iter().map(|c| (c.id, crate::groups::Groups::of(&c.meta))).filter(|(_, g)| !g.is_empty()).collect();
         // Notes between chapters that something follows are not counted (crate::notes).
-        let mut highest: std::collections::HashMap<i64, f64> = cards.iter().map(|c| (c.id, c.last_read_chapter.as_ref().and_then(|l| l.chapter_number).unwrap_or(-1.0))).collect();
+        let mut highest: std::collections::HashMap<i64, f64> =
+            cards.iter().map(|c| (c.id, c.last_read_chapter.as_ref().and_then(|l| l.chapter_number).unwrap_or(-1.0))).collect();
         for chapter in &unread {
             let known = highest.entry(chapter.manga_id).or_insert(-1.0);
             *known = known.max(chapter.chapter_number);
         }
         let by_id: std::collections::HashMap<i64, &Card> = cards.iter().map(|c| (c.id, c)).collect();
-        let is_left_out = |c: &UnreadChapter| by_id.get(&c.manga_id).is_some_and(|card| {
-            let later = crate::notes::is_finished(&card.status) || highest.get(&c.manga_id).is_some_and(|h| *h > c.chapter_number);
-            crate::notes::left_out(crate::notes::rule_for(&card.meta), c.chapter_number, &c.name, c.page_count, later)
-        });
+        let is_left_out = |c: &UnreadChapter| {
+            by_id.get(&c.manga_id).is_some_and(|card| {
+                let later = crate::notes::is_finished(&card.status) || highest.get(&c.manga_id).is_some_and(|h| *h > c.chapter_number);
+                crate::notes::left_out(crate::notes::rule_for(&card.meta), c.chapter_number, &c.name, c.page_count, later)
+            })
+        };
         let unread: Vec<UnreadChapter> = unread.into_iter().filter(|c| !is_left_out(c)).collect();
         let rows = unread.into_iter().map(|c| (c.manga_id, c.chapter_number, c.source_order, c.scanlator.unwrap_or_default())).collect();
         let counts = crate::groups::unread_counts(rows, &choices);
@@ -322,17 +326,14 @@ impl Suwayomi {
     }
 
     pub async fn categories(&self) -> Res<Vec<Category>> {
-        let data = self.gql("{categories(order:[{by:ORDER}]){nodes{id name includeInUpdate includeInDownload meta{key value}}}}", json!({})).await?;
+        let data = self
+            .gql("{categories(order:[{by:ORDER}]){nodes{id name includeInUpdate includeInDownload meta{key value}}}}", json!({}))
+            .await?;
         parse(&data["categories"]["nodes"])
     }
 
     pub async fn create_category(&self, name: &str) -> Res<()> {
-        self.gql(
-            "mutation($n:String!){createCategory(input:{name:$n}){category{id}}}",
-            json!({ "n": name }),
-        )
-        .await
-        .map(drop)
+        self.gql("mutation($n:String!){createCategory(input:{name:$n}){category{id}}}", json!({ "n": name })).await.map(drop)
     }
 
     /// `field` is includeInUpdate or includeInDownload; `value` INCLUDE, EXCLUDE or UNSET.
@@ -365,12 +366,7 @@ impl Suwayomi {
     }
 
     pub async fn delete_category(&self, id: i64) -> Res<()> {
-        self.gql(
-            "mutation($id:Int!){deleteCategory(input:{categoryId:$id}){category{id}}}",
-            json!({ "id": id }),
-        )
-        .await
-        .map(drop)
+        self.gql("mutation($id:Int!){deleteCategory(input:{categoryId:$id}){category{id}}}", json!({ "id": id })).await.map(drop)
     }
 
     pub async fn set_manga_meta(&self, id: i64, key: &str, value: &str) -> Res<()> {
@@ -389,18 +385,18 @@ impl Suwayomi {
     }
 
     pub async fn set_global_meta(&self, key: &str, value: &str) -> Res<()> {
-        self.gql("mutation($k:String!,$v:String!){setGlobalMeta(input:{meta:{key:$k,value:$v}}){meta{key}}}", json!({ "k": key, "v": value }))
-            .await
-            .map(drop)
-    }
-
-    pub async fn delete_manga_meta(&self, id: i64, key: &str) -> Res<()> {
         self.gql(
-            "mutation($id:Int!,$k:String!){deleteMangaMeta(input:{mangaId:$id,key:$k}){manga{id}}}",
-            json!({ "id": id, "k": key }),
+            "mutation($k:String!,$v:String!){setGlobalMeta(input:{meta:{key:$k,value:$v}}){meta{key}}}",
+            json!({ "k": key, "v": value }),
         )
         .await
         .map(drop)
+    }
+
+    pub async fn delete_manga_meta(&self, id: i64, key: &str) -> Res<()> {
+        self.gql("mutation($id:Int!,$k:String!){deleteMangaMeta(input:{mangaId:$id,key:$k}){manga{id}}}", json!({ "id": id, "k": key }))
+            .await
+            .map(drop)
     }
 
     /// Sets a value in the metadata of a category; an empty one removes it.
@@ -454,9 +450,7 @@ impl Suwayomi {
     }
 
     pub async fn thumbnail_url(&self, manga: i64) -> Res<String> {
-        let data = self
-            .gql("query($id:Int!){manga(id:$id){thumbnailUrl}}", json!({ "id": manga }))
-            .await?;
+        let data = self.gql("query($id:Int!){manga(id:$id){thumbnailUrl}}", json!({ "id": manga })).await?;
         data["manga"]["thumbnailUrl"].as_str().map(String::from).ok_or_else(|| "No cover".into())
     }
 }

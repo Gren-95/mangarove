@@ -24,7 +24,8 @@ pub struct CheckSettings {
     pub auto_download_new_chapters: bool,
 }
 
-const CHECK_SETTINGS: &str = "globalUpdateInterval excludeCompleted excludeNotStarted excludeEntryWithUnreadChapters autoDownloadNewChapters";
+const CHECK_SETTINGS: &str =
+    "globalUpdateInterval excludeCompleted excludeNotStarted excludeEntryWithUnreadChapters autoDownloadNewChapters";
 
 impl Suwayomi {
     pub async fn version(&self) -> Res<String> {
@@ -58,12 +59,9 @@ impl Suwayomi {
 
     /// Checks only the titles of these categories.
     pub async fn start_check_of(&self, categories: &[i64]) -> Res<()> {
-        self.gql(
-            "mutation($c:[Int!]){updateLibrary(input:{categories:$c}){updateStatus{jobsInfo{isRunning}}}}",
-            json!({ "c": categories }),
-        )
-        .await
-        .map(drop)
+        self.gql("mutation($c:[Int!]){updateLibrary(input:{categories:$c}){updateStatus{jobsInfo{isRunning}}}}", json!({ "c": categories }))
+            .await
+            .map(drop)
     }
 
     pub async fn check_settings(&self) -> Res<CheckSettings> {

@@ -11,7 +11,10 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use std::{hash::{Hash, Hasher}, sync::Arc};
+use std::{
+    hash::{Hash, Hasher},
+    sync::Arc,
+};
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
@@ -71,7 +74,11 @@ pub async fn updates_feed(State(app): Shared, Path(key): Path<String>, Query(que
         return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
     }
     let modified = jiff::Timestamp::from_second(newest).unwrap_or_default().strftime("%a, %d %b %Y %H:%M:%S GMT").to_string();
-    let headers = [(header::CONTENT_TYPE, "application/atom+xml; charset=utf-8".to_string()), (header::ETAG, etag), (header::LAST_MODIFIED, modified)];
+    let headers = [
+        (header::CONTENT_TYPE, "application/atom+xml; charset=utf-8".to_string()),
+        (header::ETAG, etag),
+        (header::LAST_MODIFIED, modified),
+    ];
     (headers, body).into_response()
 }
 
@@ -160,8 +167,19 @@ pub async fn calendar_feed(State(app): Shared, Path(key): Path<String>, Query(qu
         let number = plan.last_number.get(manga).copied().and_then(next_number);
         // Calendar apps have no reader to take a language from, so the events stay in English.
         let chapter = number.map_or("next chapter".to_string(), |n| format!("chapter {n}")); // not text
-        let how = if estimate.is_late { ", late" } else if estimate.is_certain { "" } else { ", around" }; // not text
-        entries.push(Entry { uid: uid(*manga, number, 0), day, summary: format!("{}, {chapter} expected{how}", shown[manga].title), url: format!("{site}/m/{manga}") }); // not text
+        let how = if estimate.is_late {
+            ", late"
+        } else if estimate.is_certain {
+            ""
+        } else {
+            ", around"
+        }; // not text
+        entries.push(Entry {
+            uid: uid(*manga, number, 0),
+            day,
+            summary: format!("{}, {chapter} expected{how}", shown[manga].title),
+            url: format!("{site}/m/{manga}"),
+        }); // not text
     }
     entries.sort_by_key(|e| e.day);
     let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ").to_string();
@@ -191,7 +209,9 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
     let site = site(&app, &headers);
     let today = jiff::ZonedDateTime::now().date();
     let cards = privacy.cards(cards.unwrap_or_default());
-    let count = |list: &[&crate::suwayomi::Card]| (list.iter().map(|c| c.unread_count).sum::<i64>(), list.iter().filter(|c| c.unread_count > 0).count());
+    let count = |list: &[&crate::suwayomi::Card]| {
+        (list.iter().map(|c| c.unread_count).sum::<i64>(), list.iter().filter(|c| c.unread_count > 0).count())
+    };
     let all: Vec<_> = cards.iter().collect();
     let (unread, with_unread) = count(&all);
     let status = Status {
@@ -200,8 +220,16 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
         titles: cards.len(),
         unread_chapters: unread,
         titles_with_unread: with_unread,
-        new_today: updates.iter().filter(|u| u.fetched_at.parse().ok().and_then(|s| jiff::Timestamp::from_second(s).ok())
-            .is_some_and(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).date() == today)).count(),
+        new_today: updates
+            .iter()
+            .filter(|u| {
+                u.fetched_at
+                    .parse()
+                    .ok()
+                    .and_then(|s| jiff::Timestamp::from_second(s).ok())
+                    .is_some_and(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).date() == today)
+            })
+            .count(),
         downloads_waiting: waiting,
         downloads_failed: failed,
         failing_titles: check.as_ref().map_or(0, |c| c.failed.len()),
@@ -211,7 +239,13 @@ pub async fn status(State(app): Shared, Path(key): Path<String>, headers: Header
             .map(|c| {
                 let own: Vec<_> = cards.iter().filter(|card| card.is_in(c.id)).collect();
                 let (unread, with_unread) = count(&own);
-                CategoryStatus { id: c.id, name: c.name.clone(), titles: own.len(), unread_chapters: unread, titles_with_unread: with_unread }
+                CategoryStatus {
+                    id: c.id,
+                    name: c.name.clone(),
+                    titles: own.len(),
+                    unread_chapters: unread,
+                    titles_with_unread: with_unread,
+                }
             })
             .collect(),
         latest: updates

@@ -1,17 +1,17 @@
 //! Work the server does by itself: its settings page.
 use crate::app::*;
-use crate::ui::*;
 use crate::automation;
+use crate::automation::{Config, AHEAD_CHOICES};
 use crate::suwayomi::*;
+use crate::ui::*;
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response, Redirect},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
     Json, Router,
 };
 use maud::{html, Html};
-use crate::automation::{Config, AHEAD_CHOICES};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -28,9 +28,13 @@ pub fn routes() -> Router<Arc<App>> {
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum TelegramChange {
     /// A bot's token: checked, then a code to connect a chat.
-    Token { token: String },
+    Token {
+        token: String,
+    },
     /// The chat typed in, for bots whose messages Mangarove cannot read.
-    Chat { chat: String },
+    Chat {
+        chat: String,
+    },
     Disconnect,
 }
 
@@ -58,10 +62,22 @@ pub async fn change_telegram(State(app): Shared, headers: HeaderMap, Json(change
 #[derive(serde::Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum WebhookChange {
-    Add { url: String, format: crate::webhooks::Format, events: Vec<String>, #[serde(default)] categories: Vec<i64> },
-    Remove { id: String },
-    Test { id: String },
-    On { id: String },
+    Add {
+        url: String,
+        format: crate::webhooks::Format,
+        events: Vec<String>,
+        #[serde(default)]
+        categories: Vec<i64>,
+    },
+    Remove {
+        id: String,
+    },
+    Test {
+        id: String,
+    },
+    On {
+        id: String,
+    },
 }
 
 pub async fn change_webhooks(State(app): Shared, headers: HeaderMap, Json(change): Json<WebhookChange>) -> Response {
@@ -193,7 +209,15 @@ fn scanners_part(scanners: &crate::scanners::Scanners, config: &Config) -> Html 
     }
 }
 
-pub fn automation_settings(config: &Config, categories: &[Category], telegram: &crate::telegram::Telegram, push: &crate::push::Push, hooks: &[crate::webhooks::Hook], privacy: &crate::privacy::Privacy, scanners: &crate::scanners::Scanners) -> Html {
+pub fn automation_settings(
+    config: &Config,
+    categories: &[Category],
+    telegram: &crate::telegram::Telegram,
+    push: &crate::push::Push,
+    hooks: &[crate::webhooks::Hook],
+    privacy: &crate::privacy::Privacy,
+    scanners: &crate::scanners::Scanners,
+) -> Html {
     use crate::telegram::State as Bot;
     // Private categories stay out of sight here too; chosen ones are kept as they are.
     let shown: Vec<Category> = privacy.categories(categories.to_vec());
@@ -415,7 +439,11 @@ fn telegram_setup(state: &crate::telegram::State) -> Html {
 fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -> Html {
     use crate::webhooks::{Format, EVENTS};
     let label = crate::webhooks::event_label;
-    let format = |f: Format| match f { Format::Json => "JSON", Format::Discord => "Discord", Format::Ntfy => "ntfy" }; // not text
+    let format = |f: Format| match f {
+        Format::Json => "JSON",
+        Format::Discord => "Discord",
+        Format::Ntfy => "ntfy",
+    };
     let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
         h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-webhooks")) }
@@ -459,7 +487,7 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
                     (tr!("automation-webhook-form"))
                     select name="format" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
                         option value="json" { (tr!("automation-webhook-json")) }
-                        option value="discord" { "Discord" } // not text
+                        option value="discord" { "Discord" }
                         option value="ntfy" { "ntfy" }
                     }
                 }

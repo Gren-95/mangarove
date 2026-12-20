@@ -1,7 +1,10 @@
 //! Settings of one device. They live in cookies, so the server sends pages that already match
 //! them and nothing moves after loading.
 use crate::library::View;
-use axum::{extract::{FromRequestParts, Query}, http::request::Parts};
+use axum::{
+    extract::{FromRequestParts, Query},
+    http::request::Parts,
+};
 use std::convert::Infallible;
 
 pub struct Setting {
@@ -219,7 +222,10 @@ fn layouts(value: &str) -> Vec<(i64, [Option<&'static str>; PER_TITLE.len()])> {
 fn sidebar(value: &str) -> Vec<(&'static str, bool)> {
     let mut order: Vec<(&'static str, bool)> = Vec::new();
     for entry in value.split('.') {
-        let (name, is_shown) = match entry.strip_prefix('-') { Some(name) => (name, false), None => (entry, true) };
+        let (name, is_shown) = match entry.strip_prefix('-') {
+            Some(name) => (name, false),
+            None => (entry, true),
+        };
         if let Some((key, ..)) = place(name) {
             if !order.iter().any(|(known, _)| *known == key) {
                 order.push((key, is_shown));
@@ -313,7 +319,9 @@ impl<S: Sync> FromRequestParts<S> for Settings {
         let cookies: Vec<_> = parts.headers.get_all("cookie").iter().filter_map(|c| c.to_str().ok()).collect();
         let mut settings = Self::from_cookies(&cookies.join(";"));
         // Proxies say they are there; a browser that comes straight in sends none of these.
-        settings.direct = !["x-forwarded-for", "forwarded", "x-real-ip", "remote-user", "x-forwarded-user"].iter().any(|h| parts.headers.contains_key(*h));
+        settings.direct = !["x-forwarded-for", "forwarded", "x-real-ip", "remote-user", "x-forwarded-user"]
+            .iter()
+            .any(|h| parts.headers.contains_key(*h));
         Ok(settings)
     }
 }
@@ -324,7 +332,8 @@ mod tests {
 
     #[test]
     fn reads_known_values_and_ignores_the_rest() {
-        let settings = Settings::from_cookies("other=1; mangarove_gap=small; mangarove_width=\"><script>; mangarove_nope=1; mangarove_quality=low");
+        let settings =
+            Settings::from_cookies("other=1; mangarove_gap=small; mangarove_width=\"><script>; mangarove_nope=1; mangarove_quality=low");
         assert_eq!((settings.get("gap"), settings.get("width"), settings.get("quality")), ("small", "normal", "low"));
     }
 

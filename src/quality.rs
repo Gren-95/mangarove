@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn noisy(width: u32, height: u32, format: ImageFormat) -> Bytes {
-        let pixels = RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 7 ^ y * 13) as u8, (x * y) as u8, (x + y * 3) as u8]));
+        let pixels = RgbImage::from_fn(width, height, |x, y| image::Rgb([((x * 7) ^ (y * 13)) as u8, (x * y) as u8, (x + y * 3) as u8]));
         let mut out = std::io::Cursor::new(Vec::new());
         DynamicImage::from(pixels).write_to(&mut out, format).unwrap();
         out.into_inner().into()
@@ -177,7 +177,7 @@ mod tests {
     }
 
     fn noisy_image(width: u32, height: u32) -> RgbImage {
-        RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 7 ^ y * 13) as u8, (x * y) as u8, (x + y * 3) as u8]))
+        RgbImage::from_fn(width, height, |x, y| image::Rgb([((x * 7) ^ (y * 13)) as u8, (x * y) as u8, (x + y * 3) as u8]))
     }
 
     #[test]

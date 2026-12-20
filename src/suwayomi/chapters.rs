@@ -25,8 +25,7 @@ fn unknown_pages() -> i64 {
     -1
 }
 
-pub const CHAPTER: &str =
-    "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate pageCount";
+pub const CHAPTER: &str = "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead scanlator uploadDate pageCount";
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -119,7 +118,8 @@ impl Suwayomi {
     pub async fn chapter_url(&self, chapter: i64) -> Res<Option<String>> {
         let data = self.gql("query($id:Int!){chapter(id:$id){realUrl manga{realUrl}}}", json!({ "id": chapter })).await?;
         let place = &data["chapter"];
-        let found = [&place["realUrl"], &place["manga"]["realUrl"]].into_iter()
+        let found = [&place["realUrl"], &place["manga"]["realUrl"]]
+            .into_iter()
             .filter_map(|url| url.as_str())
             .find(|url| url.starts_with("https://") || url.starts_with("http://"))
             .map(str::to_string);
@@ -137,17 +137,8 @@ impl Suwayomi {
 
     /// Asks the source for the page list and returns the number of pages.
     pub async fn page_count(&self, chapter: i64) -> Res<usize> {
-        let data = self
-            .gql(
-                "mutation($id:Int!){fetchChapterPages(input:{chapterId:$id}){pages}}",
-                json!({ "id": chapter }),
-            )
-            .await?;
-        data["fetchChapterPages"]["pages"]
-            .as_array()
-            .map(Vec::len)
-            .filter(|n| *n > 0)
-            .ok_or_else(|| "The source returned no pages".into())
+        let data = self.gql("mutation($id:Int!){fetchChapterPages(input:{chapterId:$id}){pages}}", json!({ "id": chapter })).await?;
+        data["fetchChapterPages"]["pages"].as_array().map(Vec::len).filter(|n| *n > 0).ok_or_else(|| "The source returned no pages".into())
     }
 
     pub async fn page(&self, manga: i64, order: i64, page: usize) -> Res<(String, axum::body::Bytes)> {
@@ -181,7 +172,10 @@ impl Suwayomi {
     /// title, name and group, and whether it is read and downloaded. Gone chapters are left out.
     pub async fn chapter_files(&self, ids: &[i64]) -> Res<Vec<Value>> {
         let data = self
-            .gql("query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{id name scanlator isRead isDownloaded manga{title}}}}", json!({ "ids": ids }))
+            .gql(
+                "query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{id name scanlator isRead isDownloaded manga{title}}}}",
+                json!({ "ids": ids }),
+            )
             .await?;
         Ok(data["chapters"]["nodes"].as_array().cloned().unwrap_or_default())
     }
@@ -207,7 +201,9 @@ impl Suwayomi {
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|n| Some((n["mangaId"].as_i64()?, n["lastReadAt"].as_str().and_then(|s| s.parse().ok()).or(n["lastReadAt"].as_i64())?)))
+            .filter_map(|n| {
+                Some((n["mangaId"].as_i64()?, n["lastReadAt"].as_str().and_then(|s| s.parse().ok()).or(n["lastReadAt"].as_i64())?))
+            })
             .filter(|(_, at)| *at > 0)
             .collect())
     }

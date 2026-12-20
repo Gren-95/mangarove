@@ -120,7 +120,7 @@ impl Moves {
         }
         tokio::spawn(async move {
             loop {
-                let next = app.moves.edit(|job| take_next(job)).await;
+                let next = app.moves.edit(take_next).await;
                 match next {
                     Some(Work::Look(batch)) => {
                         // Side by side: each mostly waits on its sources.
@@ -159,10 +159,16 @@ fn take_next(job: &mut Option<Job>) -> Option<Work> {
         item.state = State::Moving;
         return Some(Work::Move(item.old, item.candidates.first()?.id));
     }
-    let batch: Vec<i64> = job.items.iter_mut().filter(|i| i.state == State::Waiting).take(AT_ONCE).map(|i| {
-        i.state = State::Looking;
-        i.old
-    }).collect();
+    let batch: Vec<i64> = job
+        .items
+        .iter_mut()
+        .filter(|i| i.state == State::Waiting)
+        .take(AT_ONCE)
+        .map(|i| {
+            i.state = State::Looking;
+            i.old
+        })
+        .collect();
     (!batch.is_empty()).then_some(Work::Look(batch))
 }
 
@@ -186,14 +192,17 @@ async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
     // Its own name first, then its other names on AniList, for a source that lists it under one of those.
     let anilist = if app.automation.config().await.anilist { app.anilist.names_of(&manga.meta) } else { Vec::new() };
     let mut seen = std::collections::HashSet::new();
-    let titles: Vec<String> = [manga.title.clone()].into_iter().chain(anilist)
+    let titles: Vec<String> = [manga.title.clone()]
+        .into_iter()
+        .chain(anilist)
         .filter(|name| seen.insert(crate::search::key(name)))
         .take(1 + crate::pages::browse::MOVE_NAMES)
         .collect();
     'sources: for source in sources.iter().filter(|s| manga.source.as_ref().is_none_or(|own| own.id != **s)) {
         let mut same = Vec::new();
         for title in &titles {
-            let request = Request { source: source.clone(), listed: Listed::Popular, search: title.clone(), filters: Default::default(), page: 1 };
+            let request =
+                Request { source: source.clone(), listed: Listed::Popular, search: title.clone(), filters: Default::default(), page: 1 };
             let found = match tokio::time::timeout(std::time::Duration::from_secs(60), app.api.browse(&request)).await {
                 Ok(Ok(listing)) => listing.mangas,
                 Ok(Err(cause)) => {
@@ -258,7 +267,8 @@ pub fn missing(old: &[Chapter], new: &[Chapter]) -> usize {
 
 /// Same author first, then the fewest missing and the most chapters.
 pub fn rank(candidates: &mut [Candidate], author: Option<&str>) {
-    let same_author = |c: &Candidate| author.is_some_and(|a| c.author.as_deref().is_some_and(|b| crate::search::key(a) == crate::search::key(b)));
+    let same_author =
+        |c: &Candidate| author.is_some_and(|a| c.author.as_deref().is_some_and(|b| crate::search::key(a) == crate::search::key(b)));
     candidates.sort_by_key(|c| (!c.exact, !same_author(c), c.missing, std::cmp::Reverse(c.chapters)));
 }
 
@@ -293,14 +303,23 @@ mod tests {
 
     #[test]
     fn the_same_author_then_the_fewest_missing_and_most_chapters_win() {
-        let mut list = [found(1, "Other", 90, 0), found(2, "Mira Tanaka", 40, 2), found(3, "Mira Tanaka", 50, 0), found(4, "Mira Tanaka", 60, 0)];
+        let mut list =
+            [found(1, "Other", 90, 0), found(2, "Mira Tanaka", 40, 2), found(3, "Mira Tanaka", 50, 0), found(4, "Mira Tanaka", 60, 0)];
         rank(&mut list, Some("mira tanaka"));
         assert_eq!(list.iter().map(|c| c.id).collect::<Vec<_>>(), [4, 3, 2, 1]);
     }
 
     #[test]
     fn accept_all_takes_only_exact_matches_that_lose_nothing() {
-        let mut item = Item { old: 1, title: "T".into(), source: "S".into(), chapters: 3, read: 1, state: State::Found, candidates: vec![found(2, "A", 3, 0)] };
+        let mut item = Item {
+            old: 1,
+            title: "T".into(),
+            source: "S".into(),
+            chapters: 3,
+            read: 1,
+            state: State::Found,
+            candidates: vec![found(2, "A", 3, 0)],
+        };
         assert!(item.is_sure());
         item.candidates[0].missing = 1;
         assert!(!item.is_sure());
@@ -312,10 +331,13 @@ mod tests {
     #[test]
     fn work_cut_short_by_a_restart_starts_again() {
         let file = std::env::temp_dir().join(format!("moves-{}.json", std::process::id()));
-        let job = Job { sources: vec!["1".into()], items: vec![
-            Item { old: 1, title: "A".into(), source: "S".into(), chapters: 1, read: 0, state: State::Looking, candidates: vec![] },
-            Item { old: 2, title: "B".into(), source: "S".into(), chapters: 1, read: 0, state: State::Moving, candidates: vec![] },
-        ] };
+        let job = Job {
+            sources: vec!["1".into()],
+            items: vec![
+                Item { old: 1, title: "A".into(), source: "S".into(), chapters: 1, read: 0, state: State::Looking, candidates: vec![] },
+                Item { old: 2, title: "B".into(), source: "S".into(), chapters: 1, read: 0, state: State::Moving, candidates: vec![] },
+            ],
+        };
         std::fs::write(&file, serde_json::to_vec(&Some(job)).unwrap()).unwrap();
         let moves = Moves::new(file.clone());
         let states: Vec<State> = moves.job.try_lock().unwrap().as_ref().unwrap().items.iter().map(|i| i.state.clone()).collect();

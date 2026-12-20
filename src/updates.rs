@@ -13,13 +13,12 @@ pub fn by_day(updates: Vec<Update>, zone: &TimeZone, today: Date) -> Vec<Day> {
     for update in updates {
         let seconds = update.fetched_at.parse().unwrap_or(0);
         let date = Timestamp::from_second(seconds).unwrap_or_default().to_zoned_datetime(zone.clone()).date();
-        if days.last().is_none_or(|(last, _)| *last != date) {
-            days.push((date, Day { label: label(date, today), groups: Vec::new() }));
-        }
-        let groups = &mut days.last_mut().expect("just added").1.groups;
-        match groups.iter_mut().find(|g| g[0].manga.id == update.manga.id) {
-            Some(group) => group.push(update),
-            None => groups.push(vec![update]),
+        match days.last_mut() {
+            Some((last, day)) if *last == date => match day.groups.iter_mut().find(|g| g[0].manga.id == update.manga.id) {
+                Some(group) => group.push(update),
+                None => day.groups.push(vec![update]),
+            },
+            _ => days.push((date, Day { label: label(date, today), groups: vec![vec![update]] })),
         }
     }
     days.into_iter().map(|(_, day)| day).collect()
@@ -34,7 +33,11 @@ pub fn by_title(chapters: Vec<Update>) -> Vec<Day> {
             None => groups.push(vec![chapter]),
         }
     }
-    if groups.is_empty() { Vec::new() } else { vec![Day { label: String::new(), groups }] }
+    if groups.is_empty() {
+        Vec::new()
+    } else {
+        vec![Day { label: String::new(), groups }]
+    }
 }
 
 fn label(date: Date, today: Date) -> String {

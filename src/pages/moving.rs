@@ -1,9 +1,12 @@
 //! Moving a title to another source.
 use crate::app::*;
-use crate::ui::*;
-use crate::{migrate, suwayomi};
+use crate::library::encode;
+use crate::migrate::Plan;
+use crate::pages::browse::{exactness, Search};
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::{migrate, suwayomi};
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
@@ -13,9 +16,6 @@ use axum::{
 };
 use maud::{html, Html};
 use serde::Deserialize;
-use crate::migrate::Plan;
-use crate::pages::browse::{exactness, Search};
-use crate::library::encode;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -109,63 +109,87 @@ pub async fn move_manga(State(app): Shared, settings: Settings, headers: HeaderM
 
 /// Choosing the new source for a title. `others`: its other names, looked for in a source where
 /// this one finds nothing.
-pub fn move_search_page(manga: &Manga, search: &str, is_loose: bool, list: bool, sources: &[SourceInfo], others: &[String], frame: &Frame) -> Html {
+pub fn move_search_page(
+    manga: &Manga,
+    search: &str,
+    is_loose: bool,
+    list: bool,
+    sources: &[SourceInfo],
+    others: &[String],
+    frame: &Frame,
+) -> Html {
     let path = format!("/m/{}/move", manga.id);
-    layout(&tr!("moving-title"), Place::Manga, frame, &Default::default(), &["browse.js"], html! {
-        main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-            h1 class="text-2xl font-bold tracking-tight text-balance" { (tr!("moving-heading", title = &manga.title)) }
-            p class="mt-2 max-w-prose text-sm text-muted" { (tr!("moving-text")) }
-            form action=(path) role="search" class="mt-4 flex max-w-2xl gap-2" {
-                input name="q" type="search" required autocomplete="off" aria-label=(tr!("moving-look-for")) value=(search) class={ (FIELD) " flex-1" };
-                button class=(PRIMARY) aria-label=(tr!("browse-search")) { (icon!("search")) }
+    layout(
+        &tr!("moving-title"),
+        Place::Manga,
+        frame,
+        &Default::default(),
+        &["browse.js"],
+        html! {
+            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
+                h1 class="text-2xl font-bold tracking-tight text-balance" { (tr!("moving-heading", title = &manga.title)) }
+                p class="mt-2 max-w-prose text-sm text-muted" { (tr!("moving-text")) }
+                form action=(path) role="search" class="mt-4 flex max-w-2xl gap-2" {
+                    input name="q" type="search" required autocomplete="off" aria-label=(tr!("moving-look-for")) value=(search) class={ (FIELD) " flex-1" };
+                    button class=(PRIMARY) aria-label=(tr!("browse-search")) { (icon!("search")) }
+                }
+                (exactness(&format!("{path}?q={}", encode(search)), is_loose))
+                @if !others.is_empty() {
+                    p id="other-names" class="mt-1 text-sm text-muted" { (tr!("moving-other-names", names = others.join(", "))) }
+                }
+                p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
+                div id="search-results" {
+                    @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }
+                }
             }
-            (exactness(&format!("{path}?q={}", encode(search)), is_loose))
-            @if !others.is_empty() {
-                p id="other-names" class="mt-1 text-sm text-muted" { (tr!("moving-other-names", names = others.join(", "))) }
-            }
-            p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
-            div id="search-results" {
-                @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }
-            }
-        }
-    })
+        },
+    )
 }
 
 /// The last look before a title is moved.
 pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, frame: &Frame) -> Html {
-    let side = |manga: &Manga, label: &str| html! {
-        div class="min-w-0 flex-1" {
-            div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
-            p class="mt-3 text-sm text-muted" { (label) }
-            p class="font-semibold leading-snug" { (manga.title) }
-            p class="text-sm text-muted" { (manga.source.as_ref().map_or_else(|| tr!("moving-not-installed"), |s| s.display_name.clone())) }
-            p class="text-sm text-muted" { (tr!("moving-chapters", count = manga.chapters.nodes.len())) }
+    let side = |manga: &Manga, label: &str| {
+        html! {
+            div class="min-w-0 flex-1" {
+                div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
+                p class="mt-3 text-sm text-muted" { (label) }
+                p class="font-semibold leading-snug" { (manga.title) }
+                p class="text-sm text-muted" { (manga.source.as_ref().map_or_else(|| tr!("moving-not-installed"), |s| s.display_name.clone())) }
+                p class="text-sm text-muted" { (tr!("moving-chapters", count = manga.chapters.nodes.len())) }
+            }
         }
     };
     let was_read = old.chapters.nodes.iter().filter(|c| c.is_read).count();
-    layout(&tr!("moving-title"), Place::Manga, frame, &Default::default(), &["moving.js"], html! {
-        main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href={ "/m/" (old.id) "/move" } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-confirm")) }
-            div class="mt-5 flex gap-6" { (side(old, &tr!("moving-from"))) (side(new, &tr!("moving-to"))) }
-            ul class="mt-6 space-y-2 text-sm" {
-                li { (tr!("moving-plan-read", count = plan.read.len(), read = was_read)) }
-                @if !plan.started.is_empty() { li { (tr!("moving-plan-started", count = plan.started.len())) } }
-                @if !plan.bookmarked.is_empty() { li { (tr!("moving-plan-bookmarks", count = plan.bookmarked.len())) } }
-                li { (tr!("moving-plan-leaves")) }
-            }
-            @if new.chapters.nodes.is_empty() {
-                p class="mt-6 text-sm text-highlight" { (tr!("moving-no-chapters")) }
-            } @else {
-                @if list {
-                    button class={ (PRIMARY) " mt-6" } data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) (tr!("moving-use-in-list")) }
+    layout(
+        &tr!("moving-title"),
+        Place::Manga,
+        frame,
+        &Default::default(),
+        &["moving.js"],
+        html! {
+            main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href={ "/m/" (old.id) "/move" } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-confirm")) }
+                div class="mt-5 flex gap-6" { (side(old, &tr!("moving-from"))) (side(new, &tr!("moving-to"))) }
+                ul class="mt-6 space-y-2 text-sm" {
+                    li { (tr!("moving-plan-read", count = plan.read.len(), read = was_read)) }
+                    @if !plan.started.is_empty() { li { (tr!("moving-plan-started", count = plan.started.len())) } }
+                    @if !plan.bookmarked.is_empty() { li { (tr!("moving-plan-bookmarks", count = plan.bookmarked.len())) } }
+                    li { (tr!("moving-plan-leaves")) }
+                }
+                @if new.chapters.nodes.is_empty() {
+                    p class="mt-6 text-sm text-highlight" { (tr!("moving-no-chapters")) }
                 } @else {
-                    button class={ (PRIMARY) " mt-6" } data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) (tr!("moving-move")) }
+                    @if list {
+                        button class={ (PRIMARY) " mt-6" } data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) (tr!("moving-use-in-list")) }
+                    } @else {
+                        button class={ (PRIMARY) " mt-6" } data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) (tr!("moving-move")) }
+                    }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /* ---- many titles at once ---- */
@@ -204,36 +228,43 @@ pub async fn move_many(State(app): Shared, settings: Settings, Query(which): Que
 }
 
 pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -> Html {
-    layout(&tr!("moving-many-title"), Place::Manga, frame, &Default::default(), &["moving.js"], html! {
-        main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-many-heading", count = titles.len())) }
-            @if titles.is_empty() {
-                p class=(EMPTY) { (tr!("moving-many-none")) }
-            } @else {
-                p class="mt-2 text-sm text-muted" {
-                    @let first = titles.iter().take(5).map(|c| c.title.as_str()).collect::<Vec<_>>().join(", ");
-                    @if titles.len() > 5 { (tr!("moving-titles-and-more", titles = first, count = titles.len() - 5)) } @else { (first) }
-                }
-                form id="move-start" data-titles=(titles.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(",")) {
-                    h2 class="mt-6 font-semibold" { (tr!("moving-sources-order")) }
-                    p class="text-sm text-muted" { (tr!("moving-sources-order-text")) }
-                    ol id="move-sources" class="mt-3" {
-                        @for (i, source) in sources.iter().enumerate() {
-                            li class="flex items-center gap-1 border-b border-line" data-source=(source.id) {
-                                label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
-                                    input type="checkbox" class="size-5 accent-brand" checked[i < 5] autocomplete="off";
-                                    (source.display_name)
+    layout(
+        &tr!("moving-many-title"),
+        Place::Manga,
+        frame,
+        &Default::default(),
+        &["moving.js"],
+        html! {
+            main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-many-heading", count = titles.len())) }
+                @if titles.is_empty() {
+                    p class=(EMPTY) { (tr!("moving-many-none")) }
+                } @else {
+                    p class="mt-2 text-sm text-muted" {
+                        @let first = titles.iter().take(5).map(|c| c.title.as_str()).collect::<Vec<_>>().join(", ");
+                        @if titles.len() > 5 { (tr!("moving-titles-and-more", titles = first, count = titles.len() - 5)) } @else { (first) }
+                    }
+                    form id="move-start" data-titles=(titles.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(",")) {
+                        h2 class="mt-6 font-semibold" { (tr!("moving-sources-order")) }
+                        p class="text-sm text-muted" { (tr!("moving-sources-order-text")) }
+                        ol id="move-sources" class="mt-3" {
+                            @for (i, source) in sources.iter().enumerate() {
+                                li class="flex items-center gap-1 border-b border-line" data-source=(source.id) {
+                                    label class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                                        input type="checkbox" class="size-5 accent-brand" checked[i < 5] autocomplete="off";
+                                        (source.display_name)
+                                    }
+                                    button type="button" class=(BUTTON) data-step="-1" aria-label=(tr!("moving-source-up", source = &source.display_name)) { (icon!("arrow-up")) }
+                                    button type="button" class=(BUTTON) data-step="1" aria-label=(tr!("moving-source-down", source = &source.display_name)) { (icon!("arrow-down")) }
                                 }
-                                button type="button" class=(BUTTON) data-step="-1" aria-label=(tr!("moving-source-up", source = &source.display_name)) { (icon!("arrow-up")) }
-                                button type="button" class=(BUTTON) data-step="1" aria-label=(tr!("moving-source-down", source = &source.display_name)) { (icon!("arrow-down")) }
                             }
                         }
+                        button class={ (PRIMARY) " mt-6" } { (icon!("search")) (tr!("moving-look")) }
                     }
-                    button class={ (PRIMARY) " mt-6" } { (icon!("search")) (tr!("moving-look")) }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 #[derive(Deserialize)]
@@ -263,12 +294,19 @@ pub async fn start_moves(State(app): Shared, headers: HeaderMap, Json(body): Jso
 
 pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
     let job = visible_job(&app, &settings).await;
-    layout(&tr!("moving-list-title"), Place::Manga, &app.frame(settings).await, &Default::default(), &["moving.js"], html! {
-        main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-list-title")) }
-            div id="moves" data-poll="/moves/list" aria-live="polite" { (moves_html(job.as_ref())) }
-        }
-    })
+    layout(
+        &tr!("moving-list-title"),
+        Place::Manga,
+        &app.frame(settings).await,
+        &Default::default(),
+        &["moving.js"],
+        html! {
+            main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-list-title")) }
+                div id="moves" data-poll="/moves/list" aria-live="polite" { (moves_html(job.as_ref())) }
+            }
+        },
+    )
     .into_response()
 }
 

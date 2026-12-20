@@ -24,19 +24,19 @@ mod groups;
 mod health;
 mod images;
 mod library;
+mod locked;
 mod mangaupdates;
 mod migrate;
-mod notes;
 mod moves;
+mod notes;
 mod pages;
 mod places;
-mod push;
 mod privacy;
 mod prune;
+mod push;
 mod quality;
 mod saving;
 mod scanners;
-mod tracking;
 mod search;
 mod searches;
 mod settings;
@@ -47,6 +47,7 @@ mod store;
 mod suwayomi;
 mod tags;
 mod telegram;
+mod tracking;
 mod ui;
 mod updates;
 mod webhooks;
@@ -56,9 +57,12 @@ use axum::{
     http::{header, HeaderValue},
     Router,
 };
-use settings::Settings;
 use cached::Cached;
-use std::{path::PathBuf, sync::{atomic::AtomicI64, Arc, Mutex}};
+use settings::Settings;
+use std::{
+    path::PathBuf,
+    sync::{atomic::AtomicI64, Arc, Mutex},
+};
 use suwayomi::Suwayomi;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
 
@@ -142,9 +146,14 @@ async fn main() {
             std::time::Duration::from_secs(setting("SCAN_CHECK_EVERY", "120").parse::<u64>().unwrap_or(120).max(1)),
             data.join("read-sync.json"),
         ),
-        mangaupdates: mangaupdates::MangaUpdates::new(data.join("mangaupdates.json"), setting("MANGAUPDATES_API", "https://api.mangaupdates.com/v1")),
+        mangaupdates: mangaupdates::MangaUpdates::new(
+            data.join("mangaupdates.json"),
+            setting("MANGAUPDATES_API", "https://api.mangaupdates.com/v1"),
+        ),
         places: places::Places::new(data.join("chapters.json")),
-        tracking: Arc::new(tracking::Tracking::new(std::time::Duration::from_secs(setting("TRACK_RETRY_EVERY", "600").parse::<u64>().unwrap_or(600).max(1)))),
+        tracking: Arc::new(tracking::Tracking::new(std::time::Duration::from_secs(
+            setting("TRACK_RETRY_EVERY", "600").parse::<u64>().unwrap_or(600).max(1),
+        ))),
         api,
     });
     // Ready before the first visit.
@@ -186,14 +195,24 @@ async fn main() {
         async move {
             // Mangarove's read-only requests once, so a changed Suwayomi shows in the log right away.
             match api.version().await {
-                Ok(version) if !suwayomi::is_tested(&version) => eprintln!("Suwayomi {version} is outside the tested builds {:?}", suwayomi::TESTED),
+                Ok(version) if !suwayomi::is_tested(&version) => {
+                    eprintln!("Suwayomi {version} is outside the tested builds {:?}", suwayomi::TESTED)
+                }
                 Ok(_) => {}
                 Err(cause) => eprintln!("Suwayomi: {cause}"),
             }
             let checks = [
-                api.library().await.err(), api.categories().await.err(), api.sources().await.err(), api.check().await.err(),
-                api.downloads().await.err(), api.stored().await.err(), api.extensions().await.err(), api.check_settings().await.err(),
-                api.updates(0).await.err(), api.history(0).await.err(), api.downloader_running().await.err(),
+                api.library().await.err(),
+                api.categories().await.err(),
+                api.sources().await.err(),
+                api.check().await.err(),
+                api.downloads().await.err(),
+                api.stored().await.err(),
+                api.extensions().await.err(),
+                api.check_settings().await.err(),
+                api.updates(0).await.err(),
+                api.history(0).await.err(),
+                api.downloader_running().await.err(),
             ];
             let failed: Vec<String> = checks.into_iter().flatten().collect();
             if !failed.is_empty() {
@@ -233,29 +252,46 @@ async fn main() {
         .layer(header(header::CACHE_CONTROL, "private, no-cache"))
         .with_state(app);
     // Under a path, the path comes off before routing and goes back on the way out (src/base.rs).
-    let router = if base::get().is_empty() {
-        router
-    } else {
-        Router::new().fallback_service(router).layer(axum::middleware::from_fn(base::serve))
-    };
+    let router =
+        if base::get().is_empty() { router } else { Router::new().fallback_service(router).layer(axum::middleware::from_fn(base::serve)) };
     // Every answer in its reader's language (src/i18n.rs).
     let router = router.layer(axum::middleware::from_fn(i18n::serve)).layer(CompressionLayer::new());
 
     let stop = async {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");
-        tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut term) => tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} },
+            Err(e) => {
+                eprintln!("no stop signal, only Ctrl+C: {e}");
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
     };
     let listen = setting("LISTEN", "127.0.0.1:8080");
     app::LISTENS_OPENLY.store(app::is_open_address(&listen), std::sync::atomic::Ordering::Relaxed);
     if let Some(path) = listen.strip_prefix("unix:") {
         let _ = std::fs::remove_file(path);
-        let socket = tokio::net::UnixListener::bind(path).expect("bind socket");
+        let socket = tokio::net::UnixListener::bind(path).unwrap_or_else(|e| fatal(&format!("cannot listen on {listen}"), e));
         println!("listening on {listen}");
-        axum::serve(socket, router).with_graceful_shutdown(stop).await.expect("serve");
+        if let Err(e) = axum::serve(socket, router).with_graceful_shutdown(stop).await {
+            fatal("stopped serving", e);
+        }
     } else {
-        let socket = tokio::net::TcpListener::bind(&listen).await.expect("bind");
+        let socket = tokio::net::TcpListener::bind(&listen).await.unwrap_or_else(|e| fatal(&format!("cannot listen on {listen}"), e));
         println!("listening on {listen}");
-        axum::serve(socket, router).with_graceful_shutdown(stop).await.expect("serve");
+        if let Err(e) = axum::serve(socket, router).with_graceful_shutdown(stop).await {
+            fatal("stopped serving", e);
+        }
     }
 }
 
+/// Stops Mangarove with a message, for what it cannot do without: listening, or making requests at all.
+pub fn fatal(what: &str, error: impl std::fmt::Display) -> ! {
+    eprintln!("Mangarove stops: {what}: {error}");
+    std::process::exit(1)
+}
+
+/// An HTTP client from its settings. Building one fails only when TLS cannot start, and every
+/// client is made at start, so Mangarove stops then rather than later.
+pub fn http_client(builder: reqwest::ClientBuilder) -> reqwest::Client {
+    builder.build().unwrap_or_else(|e| fatal("cannot make an HTTP client", e))
+}

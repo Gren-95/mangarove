@@ -33,3 +33,9 @@ codegen-units = 1
 # A panic while decoding a broken picture ends that request, not the server.
 panic = "unwind"
 strip = true
+
+# No unwrap or expect outside tests: handle the error, or say why it cannot happen in a way the
+# compiler checks (src/locked.rs, fatal and http_client in src/main.rs).
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

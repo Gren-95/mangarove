@@ -4,6 +4,7 @@
 //!
 //! Showing them sets a cookie with an end time, signed with a key only this server knows. A PIN
 //! can be asked for first; it is kept in Suwayomi, salted and hashed.
+use crate::locked::Locked;
 use crate::suwayomi::{Card, Category, Res, Suwayomi};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
@@ -120,11 +121,11 @@ impl Keeper {
     }
 
     pub async fn pin(&self, api: &Suwayomi) -> Res<Option<String>> {
-        if let Some(known) = self.pin.lock().unwrap().clone() {
+        if let Some(known) = self.pin.locked().clone() {
             return Ok(known);
         }
         let stored = api.global_meta(PIN_META).await?.filter(|v| !v.is_empty());
-        *self.pin.lock().unwrap() = Some(stored.clone());
+        *self.pin.locked() = Some(stored.clone());
         Ok(stored)
     }
 
@@ -132,19 +133,19 @@ impl Keeper {
     pub async fn set_pin(&self, api: &Suwayomi, pin: &str) -> Res<()> {
         let value = if pin.is_empty() { String::new() } else { stored_pin(pin, &salt()?) };
         api.set_global_meta(PIN_META, &value).await?;
-        *self.pin.lock().unwrap() = Some(Some(value).filter(|v| !v.is_empty()));
+        *self.pin.locked() = Some(Some(value).filter(|v| !v.is_empty()));
         Ok(())
     }
 
     /// Too many wrong PINs lately.
     pub fn is_resting(&self, now: i64) -> bool {
-        let mut failures = self.failures.lock().unwrap();
+        let mut failures = self.failures.locked();
         failures.retain(|at| now - at < TRY_WINDOW);
         failures.len() >= MOST_TRIES
     }
 
     pub fn failed(&self, now: i64) {
-        self.failures.lock().unwrap().push(now);
+        self.failures.locked().push(now);
     }
 }
 

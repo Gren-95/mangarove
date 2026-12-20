@@ -53,19 +53,32 @@ struct Shown<'a> {
     past: Days<'a>,
 }
 
-pub async fn calendar_page(State(app): Shared, settings: Settings, headers: HeaderMap, RawQuery(raw): RawQuery, Query(query): Query<CalendarQuery>) -> Result<Response, Failure> {
+pub async fn calendar_page(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    RawQuery(raw): RawQuery,
+    Query(query): Query<CalendarQuery>,
+) -> Result<Response, Failure> {
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
     let plan = app.calendar().await;
     let privacy = app.privacy(&settings).await;
     let (cards, categories) = (privacy.cards(cards), privacy.categories(categories));
     // Without a query, the category it was last looked at with.
-    let remembered = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
+    let remembered = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
         .find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}=")).and_then(|v| v.parse::<i64>().ok()));
     let category = if raw.is_some() { query.cat } else { remembered }.filter(|id| categories.iter().any(|c| c.id == *id));
     let titles: HashMap<i64, &Card> = cards.iter().filter(|c| category.is_none_or(|id| c.is_in(id))).map(|c| (c.id, c)).collect();
     let today = plan.today.unwrap_or_else(|| jiff::ZonedDateTime::now().date());
     let shown = arrange(&plan, &titles, today);
-    let made = jiff::Timestamp::from_second(plan.made).ok().filter(|_| plan.made > 0).map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string());
+    let made = jiff::Timestamp::from_second(plan.made)
+        .ok()
+        .filter(|_| plan.made > 0)
+        .map(|t| t.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string());
     let frame = app.frame(settings).await;
     let page = calendar_view(&shown, &categories, category, today, made.as_deref(), &frame);
     let cookie = format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", category.map_or("all".into(), |c| c.to_string()));
@@ -159,81 +172,58 @@ fn how(item: &Item) -> String {
 fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, today: Date, made: Option<&str>, frame: &Frame) -> Html {
     let own: Vec<&Category> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY || categories.len() == 1).collect();
     let nothing = shown.week.iter().all(|(_, items)| items.is_empty()) && shown.coming.is_empty() && shown.late.is_empty();
-    layout(&tr!("calendar-title"), Place::Calendar, frame, &Default::default(), &[], html! {
-        main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-            div class="flex flex-wrap items-center gap-3" {
-                h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("calendar-title")) }
-                select class=(MENU) data-go aria-label=(tr!("calendar-which-titles")) autocomplete="off" {
-                    option value="/calendar?" selected[category.is_none()] { (tr!("calendar-whole-library")) }
-                    @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
-                }
-            }
-            p class="mt-1 max-w-prose text-sm text-muted" {
-                (tr!("calendar-estimated"))
-                @if let Some(made) = made { " " (tr!("calendar-worked-out", time = made)) }
-            }
-            ul class="cal-legend" aria-label=(tr!("calendar-legend")) {
-                li { span class="cal-swatch sure" {} (tr!("calendar-legend-sure")) }
-                li { span class="cal-swatch rough" {} (tr!("calendar-legend-rough")) }
-                li { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
-            }
-
-            section id="week" class="cal-week" aria-label=(tr!("calendar-this-week")) {
-                // Phones start at today; earlier days of the week open with this.
-                @if shown.week.iter().any(|(day, items)| *day < today && !items.is_empty()) {
-                    label class="cal-earlier" {
-                        input id="cal-earlier" type="checkbox" autocomplete="off" class="size-5 accent-brand";
-                        (tr!("calendar-earlier-this-week"))
+    layout(
+        &tr!("calendar-title"),
+        Place::Calendar,
+        frame,
+        &Default::default(),
+        &[],
+        html! {
+            main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                div class="flex flex-wrap items-center gap-3" {
+                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("calendar-title")) }
+                    select class=(MENU) data-go aria-label=(tr!("calendar-which-titles")) autocomplete="off" {
+                        option value="/calendar?" selected[category.is_none()] { (tr!("calendar-whole-library")) }
+                        @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
                     }
                 }
-                @for (day, items) in &shown.week {
-                    div class={ "cal-day" @if *day == today { " today" } @if *day < today { " past" } @if items.is_empty() { " empty" } }
-                        data-day=(day.to_string()) {
-                        h2 class="cal-date" {
-                            span class="cal-number" { (day.day()) }
-                            span class="cal-weekday" { @if *day == today { (tr!("calendar-today-heading")) } @else { (crate::i18n::weekday(i64::from(day.weekday().to_monday_one_offset()), true)) } }
+                p class="mt-1 max-w-prose text-sm text-muted" {
+                    (tr!("calendar-estimated"))
+                    @if let Some(made) = made { " " (tr!("calendar-worked-out", time = made)) }
+                }
+                ul class="cal-legend" aria-label=(tr!("calendar-legend")) {
+                    li { span class="cal-swatch sure" {} (tr!("calendar-legend-sure")) }
+                    li { span class="cal-swatch rough" {} (tr!("calendar-legend-rough")) }
+                    li { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
+                }
+
+                section id="week" class="cal-week" aria-label=(tr!("calendar-this-week")) {
+                    // Phones start at today; earlier days of the week open with this.
+                    @if shown.week.iter().any(|(day, items)| *day < today && !items.is_empty()) {
+                        label class="cal-earlier" {
+                            input id="cal-earlier" type="checkbox" autocomplete="off" class="size-5 accent-brand";
+                            (tr!("calendar-earlier-this-week"))
                         }
-                        @if items.is_empty() {
-                            p class="cal-none" { @if *day == today { (tr!("calendar-nothing-due")) } }
-                        }
-                        ul {
-                            @for item in items {
-                                li class={ "item " @if item.estimate.is_some() { "expected" } @else { "released" } } {
-                                    a class="cal-item" href={ "/m/" (item.card.id) } {
-                                        (cover(item, "small"))
-                                        span class="min-w-0" {
-                                            span class="cal-title" { (item.card.title) }
-                                            span class="cal-what" { (item.what) span class="sr-only" { ", " (how(item)) } }
-                                        }
-                                    }
-                                }
+                    }
+                    @for (day, items) in &shown.week {
+                        div class={ "cal-day" @if *day == today { " today" } @if *day < today { " past" } @if items.is_empty() { " empty" } }
+                            data-day=(day.to_string()) {
+                            h2 class="cal-date" {
+                                span class="cal-number" { (day.day()) }
+                                span class="cal-weekday" { @if *day == today { (tr!("calendar-today-heading")) } @else { (crate::i18n::weekday(i64::from(day.weekday().to_monday_one_offset()), true)) } }
                             }
-                        }
-                    }
-                }
-            }
-
-            @if nothing {
-                p class=(EMPTY) { (tr!("calendar-nothing")) }
-            }
-
-            div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" {
-                section id="coming" aria-labelledby="coming-title" {
-                    h2 id="coming-title" class="cal-heading" { (tr!("calendar-coming")) }
-                    @if shown.coming.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("calendar-coming-none")) } }
-                    @for (day, items) in &shown.coming {
-                        div class="cal-row-day" data-day=(day.to_string()) {
-                            h3 class="cal-row-date" {
-                                (on("wd-day-mon", *day))
-                                span class="text-muted font-normal" { (tr!("calendar-in-days", count = (*day - today).get_days())) }
+                            @if items.is_empty() {
+                                p class="cal-none" { @if *day == today { (tr!("calendar-nothing-due")) } }
                             }
                             ul {
                                 @for item in items {
-                                    li class="item expected" {
-                                        a class="cal-row" href={ "/m/" (item.card.id) } {
-                                            (cover(item, "tiny"))
-                                            span class="min-w-0 flex-1" { span class="cal-title" { (item.card.title) } span class="cal-what" { (item.what) } }
-                                            span class="cal-how" { (how(item)) }
+                                    li class={ "item " @if item.estimate.is_some() { "expected" } @else { "released" } } {
+                                        a class="cal-item" href={ "/m/" (item.card.id) } {
+                                            (cover(item, "small"))
+                                            span class="min-w-0" {
+                                                span class="cal-title" { (item.card.title) }
+                                                span class="cal-what" { (item.what) span class="sr-only" { ", " (how(item)) } }
+                                            }
                                         }
                                     }
                                 }
@@ -241,35 +231,65 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                         }
                     }
                 }
-                aside class="grid content-start gap-10" {
-                    @if !shown.late.is_empty() {
-                        section id="late" aria-labelledby="late-title" {
-                            h2 id="late-title" class="cal-heading" { (tr!("calendar-late")) }
-                            ul class="mt-2" {
-                                @for (card, estimate) in &shown.late {
-                                    @let behind = (today - estimate.next).get_days();
-                                    li {
-                                        a class="cal-row" href={ "/m/" (card.id) } {
-                                            span class="min-w-0 flex-1 cal-title" { (card.title) }
-                                            span class="cal-how text-highlight" { (tr!("calendar-days-late", count = behind)) }
+
+                @if nothing {
+                    p class=(EMPTY) { (tr!("calendar-nothing")) }
+                }
+
+                div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" {
+                    section id="coming" aria-labelledby="coming-title" {
+                        h2 id="coming-title" class="cal-heading" { (tr!("calendar-coming")) }
+                        @if shown.coming.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("calendar-coming-none")) } }
+                        @for (day, items) in &shown.coming {
+                            div class="cal-row-day" data-day=(day.to_string()) {
+                                h3 class="cal-row-date" {
+                                    (on("wd-day-mon", *day))
+                                    span class="text-muted font-normal" { (tr!("calendar-in-days", count = (*day - today).get_days())) }
+                                }
+                                ul {
+                                    @for item in items {
+                                        li class="item expected" {
+                                            a class="cal-row" href={ "/m/" (item.card.id) } {
+                                                (cover(item, "tiny"))
+                                                span class="min-w-0 flex-1" { span class="cal-title" { (item.card.title) } span class="cal-what" { (item.what) } }
+                                                span class="cal-how" { (how(item)) }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    @if !shown.past.is_empty() {
-                        details id="past" class="group" {
-                            summary class="cal-heading cursor-pointer" { (tr!("calendar-past")) }
-                            @for (day, items) in &shown.past {
-                                div class="cal-row-day" data-day=(day.to_string()) {
-                                    h3 class="cal-row-date" { (on("wd-day-mon", *day)) }
-                                    ul {
-                                        @for item in items {
-                                            li class="item released" {
-                                                a class="cal-row" href={ "/m/" (item.card.id) } {
-                                                    span class="min-w-0 flex-1 cal-title" { (item.card.title) }
-                                                    span class="cal-how" { (item.what) }
+                    aside class="grid content-start gap-10" {
+                        @if !shown.late.is_empty() {
+                            section id="late" aria-labelledby="late-title" {
+                                h2 id="late-title" class="cal-heading" { (tr!("calendar-late")) }
+                                ul class="mt-2" {
+                                    @for (card, estimate) in &shown.late {
+                                        @let behind = (today - estimate.next).get_days();
+                                        li {
+                                            a class="cal-row" href={ "/m/" (card.id) } {
+                                                span class="min-w-0 flex-1 cal-title" { (card.title) }
+                                                span class="cal-how text-highlight" { (tr!("calendar-days-late", count = behind)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        @if !shown.past.is_empty() {
+                            details id="past" class="group" {
+                                summary class="cal-heading cursor-pointer" { (tr!("calendar-past")) }
+                                @for (day, items) in &shown.past {
+                                    div class="cal-row-day" data-day=(day.to_string()) {
+                                        h3 class="cal-row-date" { (on("wd-day-mon", *day)) }
+                                        ul {
+                                            @for item in items {
+                                                li class="item released" {
+                                                    a class="cal-row" href={ "/m/" (item.card.id) } {
+                                                        span class="min-w-0 flex-1 cal-title" { (item.card.title) }
+                                                        span class="cal-how" { (item.what) }
+                                                    }
                                                 }
                                             }
                                         }
@@ -280,8 +300,8 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                     }
                 }
             }
-        }
-    })
+        },
+    )
 }
 
 /// "Next chapter: every Friday" for the page of a title, when there is an estimate.

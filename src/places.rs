@@ -1,6 +1,7 @@
 //! The title and number of chapters Mangarove has shown, so a link to a chapter that a refreshed
 //! chapter list replaced (Suwayomi then forgets the old one) still finds the chapter with that
 //! number. Kept in the data folder, at most `MOST` chapters, the oldest going first.
+use crate::locked::Locked;
 use std::{collections::HashMap, path::PathBuf, sync::Mutex};
 
 const MOST: usize = 20_000;
@@ -21,7 +22,7 @@ impl Places {
     /// Remembers chapters: (chapter, title, number). Numbers below 0 are unknown and skipped.
     pub fn note(&self, chapters: impl IntoIterator<Item = (i64, i64, f64)>) {
         let now = jiff::Timestamp::now().as_second() as u64;
-        let mut map = self.map.lock().unwrap();
+        let mut map = self.map.locked();
         for (chapter, manga, number) in chapters.into_iter().filter(|c| c.2 >= 0.0) {
             if map.insert(chapter, (manga, number, now)).is_none() {
                 self.unsaved.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -37,7 +38,7 @@ impl Places {
     }
 
     pub fn of(&self, chapter: i64) -> Option<(i64, f64)> {
-        self.map.lock().unwrap().get(&chapter).map(|(manga, number, _)| (*manga, *number))
+        self.map.locked().get(&chapter).map(|(manga, number, _)| (*manga, *number))
     }
 
     /// Writes what is new; called now and then, not on every chapter.
@@ -45,7 +46,7 @@ impl Places {
         if !self.unsaved.swap(false, std::sync::atomic::Ordering::Relaxed) {
             return;
         }
-        let text = serde_json::to_vec(&*self.map.lock().unwrap()).unwrap_or_default();
+        let text = serde_json::to_vec(&*self.map.locked()).unwrap_or_default();
         if let Err(cause) = crate::store::write_bytes(&self.file, &text) {
             eprintln!("{cause}");
             self.unsaved.store(true, std::sync::atomic::Ordering::Relaxed); // try again next time

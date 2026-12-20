@@ -1,5 +1,6 @@
 //! Why a chapter does not open, told apart so the page can offer what helps, and the last errors
 //! for the maintenance page.
+use crate::locked::Locked;
 use std::{collections::VecDeque, sync::Mutex};
 
 /// Errors where Suwayomi itself did not answer start with this; the rest came from it or a source.
@@ -38,7 +39,7 @@ pub fn remember(place: &'static str, cause: &str) {
         return;
     }
     let at = jiff::Timestamp::now().as_second();
-    let mut noted = NOTED.lock().unwrap();
+    let mut noted = NOTED.locked();
     // A page that fails because Suwayomi failed tells of the same error twice.
     if let Some(last) = noted.back_mut().filter(|last| last.text == text) {
         last.at = at;
@@ -53,7 +54,7 @@ pub fn remember(place: &'static str, cause: &str) {
 
 /// The errors kept, newest first.
 pub fn noted() -> Vec<Noted> {
-    NOTED.lock().unwrap().iter().rev().cloned().collect()
+    NOTED.locked().iter().rev().cloned().collect()
 }
 
 /// Words after which a secret follows, compared without case.
@@ -103,7 +104,10 @@ fn is_secret_name(name: &str) -> bool {
 
 /// An IP address or a host with a port, such as 10.0.0.5, 10.0.0.5:4567 or suwayomi:4567.
 fn is_address(word: &str) -> bool {
-    let host = word.rsplit_once(':').filter(|(_, port)| !port.is_empty() && port.chars().all(|c| c.is_ascii_digit())).map_or(word, |(host, _)| host);
+    let host = word
+        .rsplit_once(':')
+        .filter(|(_, port)| !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()))
+        .map_or(word, |(host, _)| host);
     let parts: Vec<&str> = host.split('.').collect();
     let is_ipv4 = parts.len() == 4 && parts.iter().all(|p| !p.is_empty() && p.len() <= 3 && p.chars().all(|c| c.is_ascii_digit()));
     let is_ipv6 = host.matches(':').count() >= 2 && host.chars().all(|c| c.is_ascii_hexdigit() || c == ':');
@@ -135,8 +139,16 @@ pub enum Why {
 
 /// Words sources use when a chapter is not there any more. Compared without case.
 const GONE: [&str; 10] = [
-    "404", "not found", "refresh chapter list", "refresh the chapter list", "no pages", "page list is empty", "removed",
-    "doesn't exist", "does not exist", "no longer available",
+    "404",
+    "not found",
+    "refresh chapter list",
+    "refresh the chapter list",
+    "no pages",
+    "page list is empty",
+    "removed",
+    "doesn't exist",
+    "does not exist",
+    "no longer available",
 ];
 
 impl Why {
@@ -146,7 +158,7 @@ impl Why {
             Self::SuwayomiDown
         } else if cause.starts_with(crate::suwayomi::login::REFUSED) {
             Self::SuwayomiLogin
-        } else if cause == "No such chapter" { // not text
+        } else if cause == "No such chapter" {
             Self::Unknown
         } else if GONE.iter().any(|words| lower.contains(words)) {
             Self::GoneAtSource
@@ -180,7 +192,7 @@ impl Why {
 /// Each text is kept once: a few per language.
 fn kept(text: String) -> &'static str {
     static KEPT: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-    let mut all = KEPT.lock().unwrap();
+    let mut all = KEPT.locked();
     if let Some(known) = all.iter().copied().find(|known| *known == text) {
         return known;
     }
@@ -211,8 +223,10 @@ mod tests {
         assert_eq!(scrub("refused token=abc123 and Bearer eyJhbGciOi.x"), "refused token=[hidden] and Bearer [hidden]");
         assert_eq!(scrub("feed key 3f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c"), "feed key [hidden]");
         assert_eq!(scrub("HTTP error 503 while refreshing 12"), "HTTP error 503 while refreshing 12");
-        assert_eq!(scrub("Validation error (FieldUndefined@[createBackup]) : Field 'createBackup' in type 'Mutation' is undefined"),
-            "Validation error (FieldUndefined@[createBackup]) : Field 'createBackup' in type 'Mutation' is undefined");
+        assert_eq!(
+            scrub("Validation error (FieldUndefined@[createBackup]) : Field 'createBackup' in type 'Mutation' is undefined"),
+            "Validation error (FieldUndefined@[createBackup]) : Field 'createBackup' in type 'Mutation' is undefined"
+        );
     }
 
     #[test]

@@ -1,11 +1,13 @@
 //! The page of a title: details, tags, the chapter list, and changes to them.
 use crate::app::*;
-use crate::ui::*;
+use crate::chapters::ChapterView;
 use crate::groups::{self, Groups};
-use crate::{chapters, library, suwayomi, tags};
 use crate::library::View;
+use crate::locked::Locked;
 use crate::settings::Settings;
 use crate::suwayomi::*;
+use crate::ui::*;
+use crate::{chapters, library, suwayomi, tags};
 use axum::{
     extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode},
@@ -15,7 +17,6 @@ use axum::{
 };
 use maud::{html, Html};
 use serde::Deserialize;
-use crate::chapters::ChapterView;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 pub fn routes() -> Router<Arc<App>> {
@@ -73,7 +74,11 @@ pub async fn set_note(State(app): Shared, headers: HeaderMap, Json(body): Json<N
     if !is_own_request(&headers) || note.chars().count() > NOTE_MOST {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let result = if note.is_empty() { app.api.delete_manga_meta(body.id, NOTE_META).await } else { app.api.set_manga_meta(body.id, NOTE_META, note).await };
+    let result = if note.is_empty() {
+        app.api.delete_manga_meta(body.id, NOTE_META).await
+    } else {
+        app.api.set_manga_meta(body.id, NOTE_META, note).await
+    };
     app.library.forget(); // the library searches notes too
     outcome(result)
 }
@@ -88,7 +93,10 @@ pub struct GroupChoice {
 /// Groups of a title: which are preferred, and which are hidden.
 pub async fn set_groups(State(app): Shared, headers: HeaderMap, Json(body): Json<GroupChoice>) -> Response {
     let names = body.groups.order.iter().chain(&body.groups.hidden);
-    if !is_own_request(&headers) || body.groups.order.len() + body.groups.hidden.len() > 200 || names.clone().any(|n| n.chars().count() > 200) {
+    if !is_own_request(&headers)
+        || body.groups.order.len() + body.groups.hidden.len() > 200
+        || names.clone().any(|n| n.chars().count() > 200)
+    {
         return StatusCode::BAD_REQUEST.into_response();
     }
     let result = if body.groups.is_empty() {
@@ -118,7 +126,13 @@ pub async fn discussion(State(app): Shared, settings: Settings, Path(id): Path<i
     discussion_of(&app, &settings, id, Look { find: false, q: String::new(), choose: false }).await
 }
 
-pub async fn find_on_anilist(State(app): Shared, settings: Settings, headers: HeaderMap, Path(id): Path<i64>, Json(look): Json<Look>) -> Result<Response, Failure> {
+pub async fn find_on_anilist(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(look): Json<Look>,
+) -> Result<Response, Failure> {
     if !is_own_request(&headers) {
         return Ok(StatusCode::BAD_REQUEST.into_response());
     }
@@ -175,7 +189,7 @@ pub async fn set_anilist(State(app): Shared, headers: HeaderMap, Json(body): Jso
         None => app.api.delete_manga_meta(body.manga, crate::anilist::META).await,
     };
     app.library.forget(); // its other names count in Browse and Duplicates
-    // Its names and details soon, in the background.
+                          // Its names and details soon, in the background.
     if let (Ok(()), Some(id)) = (&result, body.anilist) {
         if app.automation.config().await.anilist {
             app.anilist.want(id);
@@ -219,7 +233,12 @@ fn down(cause: &str) -> Html {
 fn discussion_html(state: &Discussion) -> Html {
     let ago = |seconds: i64| {
         let days = (jiff::Timestamp::now().as_second() - seconds).max(0) / 86400;
-        match days { 0 => tr!("title-ago-today"), 1 => tr!("title-ago-yesterday"), d if d < 60 => tr!("title-ago-days", count = d), d => tr!("title-ago-months", count = d / 30) }
+        match days {
+            0 => tr!("title-ago-today"),
+            1 => tr!("title-ago-yesterday"),
+            d if d < 60 => tr!("title-ago-days", count = d),
+            d => tr!("title-ago-months", count = d / 30),
+        }
     };
     html! {
         p class="text-xs text-muted" { (tr!("title-from", source = "AniList")) }
@@ -316,7 +335,13 @@ pub async fn mangaupdates_part(State(app): Shared, settings: Settings, Path(id):
     mangaupdates_of(&app, &settings, id, Look { find: false, q: String::new(), choose: false }).await
 }
 
-pub async fn find_on_mangaupdates(State(app): Shared, settings: Settings, headers: HeaderMap, Path(id): Path<i64>, Json(look): Json<Look>) -> Result<Response, Failure> {
+pub async fn find_on_mangaupdates(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(look): Json<Look>,
+) -> Result<Response, Failure> {
     if !is_own_request(&headers) {
         return Ok(StatusCode::BAD_REQUEST.into_response());
     }
@@ -352,13 +377,15 @@ async fn mangaupdates_of(app: &App, settings: &Settings, id: i64, look: Look) ->
             let name = if look.q.trim().is_empty() { manga.title.clone() } else { look.q.trim().chars().take(200).collect() };
             match app.mangaupdates.search(&name).await {
                 // Clear enough to use at once; it can still be changed.
-                Ok(candidates) => match crate::mangaupdates::clear_match(&name, &candidates).filter(|_| look.q.trim().is_empty() && !look.choose) {
-                    Some(series) => {
-                        app.api.set_manga_meta(id, crate::mangaupdates::META, &series.to_string()).await?;
-                        found(app.mangaupdates.fetch(series).await)
+                Ok(candidates) => {
+                    match crate::mangaupdates::clear_match(&name, &candidates).filter(|_| look.q.trim().is_empty() && !look.choose) {
+                        Some(series) => {
+                            app.api.set_manga_meta(id, crate::mangaupdates::META, &series.to_string()).await?;
+                            found(app.mangaupdates.fetch(series).await)
+                        }
+                        None => Updates::Choose(name, candidates),
                     }
-                    None => Updates::Choose(name, candidates),
-                },
+                }
                 Err(cause) => found(Err(cause)),
             }
         }
@@ -387,7 +414,11 @@ pub async fn set_mangaupdates(State(app): Shared, headers: HeaderMap, Json(body)
 
 /// A chapter number as people write it: 12, or 12.5.
 fn chapter_number(n: f64) -> String {
-    if n.fract() == 0.0 { format!("{}", n as i64) } else { format!("{n}") }
+    if n.fract() == 0.0 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n}")
+    }
 }
 
 fn mangaupdates_html(state: &Updates) -> Html {
@@ -488,11 +519,16 @@ fn mangaupdates_html(state: &Updates) -> Html {
 fn anilist_facts(info: &crate::anilist::Info) -> String {
     let kind = info.kind.as_deref().and_then(crate::anilist::kind_text);
     let status = info.status.as_deref().and_then(|code| crate::anilist::status_text(code, false));
-    let shape: String = [(kind.is_some(), 'k'), (info.year.is_some(), 'y'), (status.is_some(), 's')].iter().filter(|(has, _)| *has).map(|(_, letter)| *letter).collect();
+    let shape: String = [(kind.is_some(), 'k'), (info.year.is_some(), 'y'), (status.is_some(), 's')]
+        .iter()
+        .filter(|(has, _)| *has)
+        .map(|(_, letter)| *letter)
+        .collect();
     let first = if shape.is_empty() {
         String::new()
     } else {
-        tr!("title-facts-first",
+        tr!(
+            "title-facts-first",
             shape = shape,
             kind = kind.unwrap_or_default(),
             year = info.year.map(|y| y.to_string()).unwrap_or_default(),
@@ -543,9 +579,12 @@ fn anilist_about(manga: &Manga, info: Option<&crate::anilist::Info>) -> Html {
     let facts = anilist_facts(info);
     let source_about = manga.description.as_deref().unwrap_or("").trim();
     // The same text as the source's says nothing new.
-    let is_same_about = |a: &str, b: &str| crate::search::key(&a.chars().take(120).collect::<String>()) == crate::search::key(&b.chars().take(120).collect::<String>());
+    let is_same_about = |a: &str, b: &str| {
+        crate::search::key(&a.chars().take(120).collect::<String>()) == crate::search::key(&b.chars().take(120).collect::<String>())
+    };
     let about = Some(info.description.as_str()).filter(|d| !d.is_empty() && !is_same_about(d, source_about));
-    let has_more = (about.is_some() && !source_about.is_empty()) || !info.tags.is_empty() || !info.related.is_empty() || !info.similar.is_empty();
+    let has_more =
+        (about.is_some() && !source_about.is_empty()) || !info.tags.is_empty() || !info.related.is_empty() || !info.similar.is_empty();
     html! {
         p class="mt-4 text-xs text-muted" {
             @let source = html! { @if info.url.is_empty() { "AniList" } @else { a class="underline hover:text-fg" href=(info.url) target="_blank" rel="noopener noreferrer" { "AniList" } } };
@@ -588,13 +627,20 @@ pub async fn chapter_at_source(State(app): Shared, settings: Settings, Path(id):
         Some(url) => Redirect::to(&url).into_response(),
         None => {
             let frame = app.frame(settings).await;
-            layout(&tr!("title-not-on-web"), Place::Manga, &frame, &View::default(), &[], html! {
-                main class="max-w-xl px-3 pt-6 sm:px-6" {
-                    h1 class="text-xl font-bold" { (tr!("title-no-web-page")) }
-                    p class="mt-2 text-muted" { (tr!("title-no-web-address")) }
-                    a class={ (BUTTON) " mt-4 -ml-3" } href={ "/r/" (id) } { (icon!("arrow-left")) (tr!("title-back-to-chapter")) }
-                }
-            })
+            layout(
+                &tr!("title-not-on-web"),
+                Place::Manga,
+                &frame,
+                &View::default(),
+                &[],
+                html! {
+                    main class="max-w-xl px-3 pt-6 sm:px-6" {
+                        h1 class="text-xl font-bold" { (tr!("title-no-web-page")) }
+                        p class="mt-2 text-muted" { (tr!("title-no-web-address")) }
+                        a class={ (BUTTON) " mt-4 -ml-3" } href={ "/r/" (id) } { (icon!("arrow-left")) (tr!("title-back-to-chapter")) }
+                    }
+                },
+            )
             .into_response()
         }
     })
@@ -618,12 +664,7 @@ pub async fn full_cover(State(app): Shared, settings: Settings, Path(id): Path<i
 /// Where the chapter view of a title is remembered, in Suwayomi, so every device shares it.
 pub const CHAPTER_VIEW_META: &str = "mangarove_chapters";
 
-pub async fn manga(
-    State(app): Shared,
-    settings: Settings,
-    Path(id): Path<i64>,
-    RawQuery(query): RawQuery,
-) -> Result<Response, Failure> {
+pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, RawQuery(query): RawQuery) -> Result<Response, Failure> {
     app.settle().await;
     if let Some(page) = app.hidden(&settings, id).await {
         return Ok(page);
@@ -657,17 +698,22 @@ pub async fn manga(
     };
     let source_tags = source_tag_links(&app, &manga).await;
     // Before a title is added: whether it seems to be in the library already.
-    let same: Vec<(i64, String, String)> = if manga.in_library { Vec::new() } else {
+    let same: Vec<(i64, String, String)> = if manga.in_library {
+        Vec::new()
+    } else {
         let cards = app.privacy(&settings).await.cards(app.cards().await.unwrap_or_default());
         let anilist = crate::pages::duplicates::anilist_names(&app, &cards).await;
         crate::duplicates::likely(&crate::pages::duplicates::items(&cards, &anilist), id, &manga.title, manga.author.as_deref())
             .into_iter()
             .filter_map(|(other, _)| cards.iter().find(|c| c.id == other))
-            .map(|c| (c.id, c.title.clone(), if c.source.is_some() { c.source_name().to_string() } else { tr!("title-source-not-installed") }))
+            .map(|c| {
+                (c.id, c.title.clone(), if c.source.is_some() { c.source_name().to_string() } else { tr!("title-source-not-installed") })
+            })
             .collect()
     };
-    let plan = app.calendar.lock().unwrap().clone();
-    let next = plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
+    let plan = app.calendar.locked().clone();
+    let next =
+        plan.as_ref().and_then(|plan| plan.estimates.get(&id).map(|e| crate::pages::calendar::next_line(e, plan.today.unwrap_or(e.next))));
     let has_anilist = app.automation.config().await.anilist;
     // Only what is kept: AniList never holds the page up. Missing or old names are fetched in the background.
     let from_anilist = crate::anilist::linked_id(&manga.meta).filter(|_| has_anilist).and_then(|anilist| {
@@ -676,25 +722,40 @@ pub async fn manga(
     });
     let status = manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default();
     let has_updates = app.automation.config().await.mangaupdates;
-    Ok(title_page(&manga, &categories, &view, &source_tags, &status, next.as_deref(), has_anilist, has_updates, from_anilist.as_ref(), &same, &app.frame(settings).await).into_response())
+    Ok(title_page(
+        &manga,
+        &categories,
+        &view,
+        &source_tags,
+        &status,
+        next.as_deref(),
+        has_anilist,
+        has_updates,
+        from_anilist.as_ref(),
+        &same,
+        &app.frame(settings).await,
+    )
+    .into_response())
 }
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
 /// has a matching filter. Best effort: a slow source never holds the page up.
 pub async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<String, String> {
     let Some(source) = manga.source.as_ref().filter(|s| !s.id.is_empty() && !manga.genre.is_empty()) else { return HashMap::new() };
-    let known = app.filters.lock().unwrap().get(&source.id).cloned();
+    let known = app.filters.locked().get(&source.id).cloned();
     let filters = match known {
         Some(list) => list,
         None => match tokio::time::timeout(Duration::from_millis(1500), app.api.filters(&source.id)).await {
             Ok(Ok(list)) => {
-                app.filters.lock().unwrap().insert(source.id.clone(), list.clone());
+                app.filters.locked().insert(source.id.clone(), list.clone());
                 list
             }
             _ => return HashMap::new(),
         },
     };
-    manga.genre.iter()
+    manga
+        .genre
+        .iter()
         .filter_map(|tag| tags::source_filter(&filters, tag).map(|param| (tags::key(tag), format!("/browse/{}?{param}", source.id))))
         .collect()
 }
@@ -812,11 +873,22 @@ pub async fn chapters(State(app): Shared, headers: HeaderMap, Json(body): Json<C
     outcome(result)
 }
 
-
 #[allow(clippy::too_many_arguments)]
-pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, source_tags: &std::collections::HashMap<String, String>, source_status: &crate::status::Status, expected: Option<&str>, has_discussion: bool, has_updates: bool, from_anilist: Option<&crate::anilist::Info>, same: &[(i64, String, String)], frame: &Frame) -> Html {
+pub fn title_page(
+    manga: &Manga,
+    categories: &[Category],
+    view: &ChapterView,
+    source_tags: &std::collections::HashMap<String, String>,
+    source_status: &crate::status::Status,
+    expected: Option<&str>,
+    has_discussion: bool,
+    has_updates: bool,
+    from_anilist: Option<&crate::anilist::Info>,
+    same: &[(i64, String, String)],
+    frame: &Frame,
+) -> Html {
     let chapters = &manga.chapters.nodes;
-    let choice = Groups::for_title(&manga);
+    let choice = Groups::for_title(manga);
     let all_groups = groups::all(chapters);
     // Each chapter counts once, whichever groups made it.
     let unread = choice.unread(chapters);
@@ -827,7 +899,8 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
     let hidden_count = chapters.iter().filter(|c| !choice.is_group_shown(c)).count();
     // Notes between chapters (crate::notes) stay in the list, out of sight until asked for.
     let note_count = chapters.iter().filter(|c| choice.is_group_shown(c) && choice.is_note(c)).count();
-    let keeps_notes = crate::notes::keeps(&manga.meta) && crate::notes::rule() != crate::notes::Rule::Off
+    let keeps_notes = crate::notes::keeps(&manga.meta)
+        && crate::notes::rule() != crate::notes::Rule::Off
         && chapters.iter().any(|c| crate::notes::is_in_between(c.chapter_number));
     // Gaps only make sense in the whole list, in an order of chapters.
     let gaps = if view.filters.is_empty() && view.by != chapters::By::Date { groups::gaps(chapters, &choice) } else { Vec::new() };
@@ -836,263 +909,270 @@ pub fn title_page(manga: &Manga, categories: &[Category], view: &ChapterView, so
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let description = manga.description.as_deref().filter(|d| !d.is_empty());
     let note = note_in(&manga.meta);
-    layout(&manga.title, Place::Manga, frame, &View::default(), &["title.js"], html! {
-        main class="max-w-7xl px-3 pb-12 sm:px-6" {
-            div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
-                a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title=(tr!("title-back")) { (act(icon!("arrow-left"), &tr!("title-back"))) }
-            }
-            div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
-                // On large screens this column scrolls by itself, so a long description is
-                // always in reach and never waits for the end of the chapter list.
-                section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
-                    div class="flex gap-4 lg:block" {
-                        button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" title=(tr!("title-larger-cover")) {
-                            // Named by the picture's words and the unread count it shows.
-                            img src={ "/cover/" (manga.id) } alt=(tr!("title-larger-cover")) width="320" height="480";
-                            (obi(unread as i64))
-                        }
-                        div class="min-w-0 flex-1 lg:mt-5" {
-                            h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
-                            @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
-                            @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm text-muted" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
-                        }
-                    }
-                    @if let Some(chapter) = next.or(chapters.last()) {
-                        a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
-                            (icon!("play-fill"))
-                            span class="truncate" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
-                        }
-                    }
-                    div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
-                        @if manga.in_library {
-                            button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
-                        } @else {
-                            @if !same.is_empty() {
-                                div id="already-there" class="w-full rounded-md bg-surface p-3 text-sm" {
-                                    p { (tr!("title-already-there")) }
-                                    ul class="mt-1" {
-                                        @for (other, name, source) in same {
-                                            li { a class="underline hover:text-highlight" href={ "/m/" (other) } { (name) } span class="text-muted" { " " (tr!("title-already-from", source = source)) } }
-                                        }
-                                    }
-                                    a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
-                                }
+    layout(
+        &manga.title,
+        Place::Manga,
+        frame,
+        &View::default(),
+        &["title.js"],
+        html! {
+            main class="max-w-7xl px-3 pb-12 sm:px-6" {
+                div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
+                    a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title=(tr!("title-back")) { (act(icon!("arrow-left"), &tr!("title-back"))) }
+                }
+                div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
+                    // On large screens this column scrolls by itself, so a long description is
+                    // always in reach and never waits for the end of the chapter list.
+                    section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
+                        div class="flex gap-4 lg:block" {
+                            button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" title=(tr!("title-larger-cover")) {
+                                // Named by the picture's words and the unread count it shows.
+                                img src={ "/cover/" (manga.id) } alt=(tr!("title-larger-cover")) width="320" height="480";
+                                (obi(unread as i64))
                             }
-                            button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
-                        }
-                        @if manga.source.is_some() {
-                            button class=(BUTTON) data-manga-do="refresh" title=(tr!("title-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("title-refresh"))) }
-                        }
-                        button class=(BUTTON) data-share=(manga.title) title=(tr!("title-share-hint")) { (act(icon!("share"), &tr!("title-share"))) }
-                    }
-                    @if manga.source.is_none() {
-                        p class="mt-3 text-sm text-highlight" { (tr!("title-source-gone")) }
-                    }
-                    // About, comments and the rest, one at a time. web/title.js switches between them and
-                    // remembers the last one on this device.
-                    div class="title-tabs mt-5" {
-                        div class="tabs" role="tablist" aria-label=(tr!("title-tabs")) {
-                            @for (key, symbol, label) in [("about", icon!("info-circle"), tr!("title-tab-about")), ("comments", icon!("chat-left-text"), tr!("title-tab-comments")), ("other", icon!("three-dots"), tr!("title-tab-other"))] {
-                                button type="button" role="tab" id={ "tab-" (key) } aria-controls={ "panel-" (key) } aria-selected=(key == "about")
-                                    tabindex=(if key == "about" { "0" } else { "-1" }) data-tab=(key) { (symbol) (label) }
+                            div class="min-w-0 flex-1 lg:mt-5" {
+                                h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
+                                @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
+                                @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm text-muted" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
                             }
                         }
-                        div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel" {
-                            p id="status" class="text-sm text-muted" {
-                                @if let Some(source) = &manga.source {
-                                    (tr!("title-status-on", status = library::status(&manga.status), source = &source.display_name)) " " (source_dot(source_status))
-                                } @else {
-                                    (library::status(&manga.status))
-                                }
-                            }
-                            // A tag opens the library with it. Two rows at first; web/title.js offers the rest.
-                            div id="tags" class="folded mt-2 flex flex-wrap gap-1.5 text-sm" data-fold {
-                                @if manga.genre.is_empty() {
-                                    p class="text-muted" { (tr!("title-no-tags")) }
-                                    @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { (icon!("arrow-repeat")) (tr!("title-refresh")) } } }
-                                }
-                                @for tag in &manga.genre {
-                                    @let key = crate::tags::key(tag);
-                                    span class="inline-flex items-center rounded-full bg-surface" {
-                                        a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title=(tr!("title-tag-in-library", tag = tag)) { (tag) }
-                                        @if let Some(address) = source_tags.get(&key) {
-                                            a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label=(tr!("title-tag-in-source", tag = tag)) title=(tr!("title-tag-in-source-hint")) { (icon!("search")) }
-                                        }
-                                    }
-                                }
-                            }
-                            button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more=(tr!("title-show-all", count = manga.genre.len())) data-less=(tr!("title-show-fewer")) hidden {
-                                (icon!("chevron-down")) span class="fold-label" { (tr!("title-show-all", count = manga.genre.len())) }
-                            }
-                            @if let Some(text) = description {
-                                p id="about" class="folded mt-3 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
-                                button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more=(tr!("title-more")) data-less=(tr!("title-less")) hidden { (icon!("chevron-down")) span class="fold-label" { (tr!("title-more")) } }
-                            } @else if from_anilist.is_none_or(|info| info.description.is_empty()) {
-                                p class="mt-3 text-sm text-muted" { (tr!("title-no-description")) }
-                            }
-                            // Names and details from AniList beside the source's, when the title is linked there.
-                            @if has_discussion {
-                                section id="from-anilist" data-src={ "/m/" (manga.id) "/anilist/about" } data-linked=[from_anilist.map(|info| info.id)] {
-                                    (anilist_about(manga, from_anilist))
-                                }
-                            }
-                            // Filled in by web/title.js, so MangaUpdates never holds the page up.
-                            @if has_updates {
-                                section id="from-mangaupdates" class="mt-4" data-src={ "/m/" (manga.id) "/mangaupdates" } data-manga=(manga.id) aria-live="polite" {
-                                    p class="text-sm text-muted" { (tr!("title-loading")) }
-                                }
+                        @if let Some(chapter) = next.or(chapters.last()) {
+                            a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
+                                (icon!("play-fill"))
+                                span class="truncate" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
                             }
                         }
-                        div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="tab-panel" hidden {
-                            // Filled in by web/title.js from AniList when the tab is opened, so it never holds the page up.
-                            @if has_discussion {
-                                section id="discussion" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
-                                    p class="text-sm text-muted" { (tr!("title-loading")) }
-                                }
+                        div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
+                            @if manga.in_library {
+                                button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
                             } @else {
-                                p class="text-sm text-muted" {
-                                    (tr_html!("title-comments-off", link = html! { a class="underline hover:text-fg" href="/settings#automation" { (tr!("title-comments-off-link")) } }))
+                                @if !same.is_empty() {
+                                    div id="already-there" class="w-full rounded-md bg-surface p-3 text-sm" {
+                                        p { (tr!("title-already-there")) }
+                                        ul class="mt-1" {
+                                            @for (other, name, source) in same {
+                                                li { a class="underline hover:text-highlight" href={ "/m/" (other) } { (name) } span class="text-muted" { " " (tr!("title-already-from", source = source)) } }
+                                            }
+                                        }
+                                        a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
+                                    }
                                 }
+                                button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
                             }
+                            @if manga.source.is_some() {
+                                button class=(BUTTON) data-manga-do="refresh" title=(tr!("title-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("title-refresh"))) }
+                            }
+                            button class=(BUTTON) data-share=(manga.title) title=(tr!("title-share-hint")) { (act(icon!("share"), &tr!("title-share"))) }
                         }
-                        div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
-                            @if manga.in_library || at_source.is_some() || manga.source.is_some() {
-                                div id="other-actions" class="-ml-3 mb-3 flex flex-wrap gap-x-2" {
-                                    @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("title-move")) } }
-                                    @if let Some(url) = at_source {
-                                        a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("title-open-at-source")) }
-                                    }
-                                    // Covers are kept for good, so a new one at the source only comes when asked for.
-                                    @if manga.source.is_some() {
-                                        button class=(BUTTON) data-new-cover=(manga.id) title=(tr!("title-new-cover-hint")) { (icon!("image")) (tr!("title-new-cover")) }
-                                    }
+                        @if manga.source.is_none() {
+                            p class="mt-3 text-sm text-highlight" { (tr!("title-source-gone")) }
+                        }
+                        // About, comments and the rest, one at a time. web/title.js switches between them and
+                        // remembers the last one on this device.
+                        div class="title-tabs mt-5" {
+                            div class="tabs" role="tablist" aria-label=(tr!("title-tabs")) {
+                                @for (key, symbol, label) in [("about", icon!("info-circle"), tr!("title-tab-about")), ("comments", icon!("chat-left-text"), tr!("title-tab-comments")), ("other", icon!("three-dots"), tr!("title-tab-other"))] {
+                                    button type="button" role="tab" id={ "tab-" (key) } aria-controls={ "panel-" (key) } aria-selected=(key == "about")
+                                        tabindex=(if key == "about" { "0" } else { "-1" }) data-tab=(key) { (symbol) (label) }
                                 }
                             }
-                            @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
-                                fieldset id="categories" data-manga=(manga.id) class="mb-4" {
-                                    legend class="text-sm font-semibold" { (tr!("title-categories")) }
-                                    div class="flex flex-wrap gap-x-5" {
-                                        @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
-                                            label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
-                                                input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
-                                                    checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
-                                                @if let Some(icon) = shelf_icon(category) { (icon) }
-                                                (category.name)
+                            div id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="tab-panel" {
+                                p id="status" class="text-sm text-muted" {
+                                    @if let Some(source) = &manga.source {
+                                        (tr!("title-status-on", status = library::status(&manga.status), source = &source.display_name)) " " (source_dot(source_status))
+                                    } @else {
+                                        (library::status(&manga.status))
+                                    }
+                                }
+                                // A tag opens the library with it. Two rows at first; web/title.js offers the rest.
+                                div id="tags" class="folded mt-2 flex flex-wrap gap-1.5 text-sm" data-fold {
+                                    @if manga.genre.is_empty() {
+                                        p class="text-muted" { (tr!("title-no-tags")) }
+                                        @if manga.source.is_some() { span data-id=(manga.id) { button class={ (BUTTON) " min-h-8 py-0 text-xs" } data-manga-do="refresh" { (icon!("arrow-repeat")) (tr!("title-refresh")) } } }
+                                    }
+                                    @for tag in &manga.genre {
+                                        @let key = crate::tags::key(tag);
+                                        span class="inline-flex items-center rounded-full bg-surface" {
+                                            a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title=(tr!("title-tag-in-library", tag = tag)) { (tag) }
+                                            @if let Some(address) = source_tags.get(&key) {
+                                                a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label=(tr!("title-tag-in-source", tag = tag)) title=(tr!("title-tag-in-source-hint")) { (icon!("search")) }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            // Filled in by web/title.js when the tab opens, so trackers never hold the page up.
-                            section id="tracking" class="mb-4" data-src={ "/m/" (manga.id) "/tracking" } data-manga=(manga.id) aria-live="polite" {
-                                p class="text-sm text-muted" { (tr!("title-loading")) }
-                            }
-                            // A note of one's own; Suwayomi keeps it, so every device shows it.
-                            section id="note" data-manga=(manga.id) {
-                                div class="flex items-center justify-between gap-2" {
-                                    h2 class="text-sm font-semibold" hidden[note.is_none()] { (tr!("title-note")) }
-                                    button class={ (BUTTON) " -ml-3" } data-open="note-edit" title=(tr!("title-note-hint")) {
-                                        (icon!("pencil")) span id="note-button" { @if note.is_some() { (tr!("title-edit-note")) } @else { (tr!("title-add-note")) } }
+                                button class={ (BUTTON) " -ml-3" } data-unfold="tags" aria-controls="tags" aria-expanded="false" data-more=(tr!("title-show-all", count = manga.genre.len())) data-less=(tr!("title-show-fewer")) hidden {
+                                    (icon!("chevron-down")) span class="fold-label" { (tr!("title-show-all", count = manga.genre.len())) }
+                                }
+                                @if let Some(text) = description {
+                                    p id="about" class="folded mt-3 whitespace-pre-line text-sm leading-relaxed text-muted" data-fold { (text) }
+                                    button class={ (BUTTON) " -ml-3" } data-unfold="about" aria-controls="about" aria-expanded="false" data-more=(tr!("title-more")) data-less=(tr!("title-less")) hidden { (icon!("chevron-down")) span class="fold-label" { (tr!("title-more")) } }
+                                } @else if from_anilist.is_none_or(|info| info.description.is_empty()) {
+                                    p class="mt-3 text-sm text-muted" { (tr!("title-no-description")) }
+                                }
+                                // Names and details from AniList beside the source's, when the title is linked there.
+                                @if has_discussion {
+                                    section id="from-anilist" data-src={ "/m/" (manga.id) "/anilist/about" } data-linked=[from_anilist.map(|info| info.id)] {
+                                        (anilist_about(manga, from_anilist))
                                     }
                                 }
-                                p id="note-text" class="whitespace-pre-line break-words text-sm leading-relaxed" hidden[note.is_none()] { (note.unwrap_or_default()) }
+                                // Filled in by web/title.js, so MangaUpdates never holds the page up.
+                                @if has_updates {
+                                    section id="from-mangaupdates" class="mt-4" data-src={ "/m/" (manga.id) "/mangaupdates" } data-manga=(manga.id) aria-live="polite" {
+                                        p class="text-sm text-muted" { (tr!("title-loading")) }
+                                    }
+                                }
+                            }
+                            div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" class="tab-panel" hidden {
+                                // Filled in by web/title.js from AniList when the tab is opened, so it never holds the page up.
+                                @if has_discussion {
+                                    section id="discussion" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
+                                        p class="text-sm text-muted" { (tr!("title-loading")) }
+                                    }
+                                } @else {
+                                    p class="text-sm text-muted" {
+                                        (tr_html!("title-comments-off", link = html! { a class="underline hover:text-fg" href="/settings#automation" { (tr!("title-comments-off-link")) } }))
+                                    }
+                                }
+                            }
+                            div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
+                                @if manga.in_library || at_source.is_some() || manga.source.is_some() {
+                                    div id="other-actions" class="-ml-3 mb-3 flex flex-wrap gap-x-2" {
+                                        @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("title-move")) } }
+                                        @if let Some(url) = at_source {
+                                            a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("title-open-at-source")) }
+                                        }
+                                        // Covers are kept for good, so a new one at the source only comes when asked for.
+                                        @if manga.source.is_some() {
+                                            button class=(BUTTON) data-new-cover=(manga.id) title=(tr!("title-new-cover-hint")) { (icon!("image")) (tr!("title-new-cover")) }
+                                        }
+                                    }
+                                }
+                                @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                                    fieldset id="categories" data-manga=(manga.id) class="mb-4" {
+                                        legend class="text-sm font-semibold" { (tr!("title-categories")) }
+                                        div class="flex flex-wrap gap-x-5" {
+                                            @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
+                                                label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
+                                                    input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
+                                                        checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                                                    @if let Some(icon) = shelf_icon(category) { (icon) }
+                                                    (category.name)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                // Filled in by web/title.js when the tab opens, so trackers never hold the page up.
+                                section id="tracking" class="mb-4" data-src={ "/m/" (manga.id) "/tracking" } data-manga=(manga.id) aria-live="polite" {
+                                    p class="text-sm text-muted" { (tr!("title-loading")) }
+                                }
+                                // A note of one's own; Suwayomi keeps it, so every device shows it.
+                                section id="note" data-manga=(manga.id) {
+                                    div class="flex items-center justify-between gap-2" {
+                                        h2 class="text-sm font-semibold" hidden[note.is_none()] { (tr!("title-note")) }
+                                        button class={ (BUTTON) " -ml-3" } data-open="note-edit" title=(tr!("title-note-hint")) {
+                                            (icon!("pencil")) span id="note-button" { @if note.is_some() { (tr!("title-edit-note")) } @else { (tr!("title-add-note")) } }
+                                        }
+                                    }
+                                    p id="note-text" class="whitespace-pre-line break-words text-sm leading-relaxed" hidden[note.is_none()] { (note.unwrap_or_default()) }
+                                }
                             }
                         }
                     }
-                }
-                // On phones the ordering, filters and downloads open from one button.
-                section id="chapter-tools" class="tools mt-6 lg:mt-0" {
-                    @let listed = chapters.len() - hidden_count - note_count;
-                    @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
-                    div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                        h2 class="flex-1 text-lg font-bold" {
-                            (tr!("title-chapter-count", count = listed))
-                            @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (tr!("title-chapters-shown", count = shown)) } }
-                        }
-                        button type="button" class={ (BUTTON) " -mr-2 md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" {
-                            (icon!("sliders"))
-                            span { (if view.newest_first { tr!("title-newest-first") } else { tr!("title-oldest-first") }) @if !view.filters.is_empty() { span class="text-highlight" { ", " (tr!("title-filter-count", count = view.filters.len())) } } }
-                        }
-                        div id="chapter-options" class="phone-fold flex basis-full flex-wrap gap-1 md:basis-auto" {
-                            @if has_groups {
-                                button class=(BUTTON) data-open="groups-edit" title=(tr!("title-groups-hint")) { (act(icon!("people"), &tr!("title-groups"))) }
+                    // On phones the ordering, filters and downloads open from one button.
+                    section id="chapter-tools" class="tools mt-6 lg:mt-0" {
+                        @let listed = chapters.len() - hidden_count - note_count;
+                        @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
+                        div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
+                            h2 class="flex-1 text-lg font-bold" {
+                                (tr!("title-chapter-count", count = listed))
+                                @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (tr!("title-chapters-shown", count = shown)) } }
                             }
-                            button class=(BUTTON) data-download-next="5" title=(tr!("title-next-5-hint")) { (act(icon!("cloud-download"), &tr!("title-next-5"))) }
-                            button class=(BUTTON) data-download-next="9999" title=(tr!("title-all-unread-hint")) { (act(icon!("cloud-download"), &tr!("title-all-unread"))) }
+                            button type="button" class={ (BUTTON) " -mr-2 md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" {
+                                (icon!("sliders"))
+                                span { (if view.newest_first { tr!("title-newest-first") } else { tr!("title-oldest-first") }) @if !view.filters.is_empty() { span class="text-highlight" { ", " (tr!("title-filter-count", count = view.filters.len())) } } }
+                            }
+                            div id="chapter-options" class="phone-fold flex basis-full flex-wrap gap-1 md:basis-auto" {
+                                @if has_groups {
+                                    button class=(BUTTON) data-open="groups-edit" title=(tr!("title-groups-hint")) { (act(icon!("people"), &tr!("title-groups"))) }
+                                }
+                                button class=(BUTTON) data-download-next="5" title=(tr!("title-next-5-hint")) { (act(icon!("cloud-download"), &tr!("title-next-5"))) }
+                                button class=(BUTTON) data-download-next="9999" title=(tr!("title-all-unread-hint")) { (act(icon!("cloud-download"), &tr!("title-all-unread"))) }
+                            }
                         }
-                    }
-                    (chapter_controls(manga.id, view, next.is_some() || started))
-                    @if chapters.is_empty() { p class=(EMPTY) { (tr!("title-no-chapters")) } }
-                    // Every chapter is in the list, in reading order in data-order, so "Next 5" and
-                    // the chapter menu mean the same whatever is shown.
-                    @if hidden_count > 0 {
-                        p class="pt-2 text-sm text-muted" {
-                            (tr!("title-hidden-groups", count = hidden_count)) " "
-                            button class="underline hover:text-fg" data-open="groups-edit" { (tr!("title-groups")) }
+                        (chapter_controls(manga.id, view, next.is_some() || started))
+                        @if chapters.is_empty() { p class=(EMPTY) { (tr!("title-no-chapters")) } }
+                        // Every chapter is in the list, in reading order in data-order, so "Next 5" and
+                        // the chapter menu mean the same whatever is shown.
+                        @if hidden_count > 0 {
+                            p class="pt-2 text-sm text-muted" {
+                                (tr!("title-hidden-groups", count = hidden_count)) " "
+                                button class="underline hover:text-fg" data-open="groups-edit" { (tr!("title-groups")) }
+                            }
                         }
-                    }
-                    @if note_count > 0 {
-                        p id="notes-line" class="pt-2 text-sm text-muted" data-manga=(manga.id) {
-                            (tr!("title-notes-left-out", count = note_count)) " "
-                            button type="button" class="underline hover:text-fg" data-show-notes aria-controls="chapters" aria-expanded="false" { (tr!("title-show-notes")) }
-                            " · "
-                            button type="button" class="underline hover:text-fg" data-notes-keep="1" { (tr!("title-keep-notes")) }
+                        @if note_count > 0 {
+                            p id="notes-line" class="pt-2 text-sm text-muted" data-manga=(manga.id) {
+                                (tr!("title-notes-left-out", count = note_count)) " "
+                                button type="button" class="underline hover:text-fg" data-show-notes aria-controls="chapters" aria-expanded="false" { (tr!("title-show-notes")) }
+                                " · "
+                                button type="button" class="underline hover:text-fg" data-notes-keep="1" { (tr!("title-keep-notes")) }
+                            }
+                        } @else if keeps_notes {
+                            p id="notes-line" class="pt-2 text-sm text-muted" data-manga=(manga.id) {
+                                (tr!("title-notes-kept")) " "
+                                button type="button" class="underline hover:text-fg" data-notes-keep="" { (tr!("title-leave-notes-out")) }
+                            }
                         }
-                    } @else if keeps_notes {
-                        p id="notes-line" class="pt-2 text-sm text-muted" data-manga=(manga.id) {
-                            (tr!("title-notes-kept")) " "
-                            button type="button" class="underline hover:text-fg" data-notes-keep="" { (tr!("title-leave-notes-out")) }
+                        ul id="chapters" class="pt-2" data-device-filter=[view.state(chapters::Flag::Device).map(|keep| if keep { "only" } else { "out" })] {
+                            @for index in view.order(chapters).into_iter().filter(|i| choice.is_group_shown(&chapters[*i])) {
+                                @let chapter = &chapters[index];
+                                @if view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
+                                (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id), choice.is_note(chapter)))
+                                @if !view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
+                            }
                         }
-                    }
-                    ul id="chapters" class="pt-2" data-device-filter=[view.state(chapters::Flag::Device).map(|keep| if keep { "only" } else { "out" })] {
-                        @for index in view.order(chapters).into_iter().filter(|i| choice.is_group_shown(&chapters[*i])) {
-                            @let chapter = &chapters[index];
-                            @if view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
-                            (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id), choice.is_note(chapter)))
-                            @if !view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
+                        p id="chapters-none" class=(EMPTY) hidden[shown > 0 || chapters.is_empty()] {
+                            @if view.state(chapters::Flag::Unread) == Some(true) && unread == 0 { (tr!("title-all-read")) } @else { (tr!("title-none-match")) }
                         }
-                    }
-                    p id="chapters-none" class=(EMPTY) hidden[shown > 0 || chapters.is_empty()] {
-                        @if view.state(chapters::Flag::Unread) == Some(true) && unread == 0 { (tr!("title-all-read")) } @else { (tr!("title-none-match")) }
                     }
                 }
             }
-        }
-        (chapter_menu())
-        @if has_groups { (groups_dialog(manga.id, &all_groups, &choice)) }
-        (dialog("note-edit", &tr!("title-note"), html! {
-            form id="note-form" data-manga=(manga.id) {
-                label class="sr-only" for="note-field" { (tr!("title-note")) }
-                textarea id="note-field" name="note" rows="5" maxlength=(NOTE_MOST) autocomplete="off" class={ (FIELD) " w-full" }
-                    placeholder=(tr!("title-note-example")) { (note.unwrap_or_default()) }
-                p class="mt-1 text-xs text-muted" { (tr!("title-note-kept")) }
+            (chapter_menu())
+            @if has_groups { (groups_dialog(manga.id, &all_groups, &choice)) }
+            (dialog("note-edit", &tr!("title-note"), html! {
+                form id="note-form" data-manga=(manga.id) {
+                    label class="sr-only" for="note-field" { (tr!("title-note")) }
+                    textarea id="note-field" name="note" rows="5" maxlength=(NOTE_MOST) autocomplete="off" class={ (FIELD) " w-full" }
+                        placeholder=(tr!("title-note-example")) { (note.unwrap_or_default()) }
+                    p class="mt-1 text-xs text-muted" { (tr!("title-note-kept")) }
+                    div class="mt-4 flex justify-end gap-2" {
+                        button type="button" class=(BUTTON) data-close { (tr!("title-cancel")) }
+                        button class=(PRIMARY) { (icon!("check2")) (tr!("title-save")) }
+                    }
+                }
+            }))
+            (dialog("cover-view", &manga.title, html! {
+                img id="cover-full" data-src={ "/cover/" (manga.id) "/full" } alt=(tr!("title-cover-of", title = &manga.title)) class="mx-auto max-h-[75dvh] w-auto rounded";
                 div class="mt-4 flex justify-end gap-2" {
-                    button type="button" class=(BUTTON) data-close { (tr!("title-cancel")) }
-                    button class=(PRIMARY) { (icon!("check2")) (tr!("title-save")) }
+                    a class=(BUTTON) href={ "/cover/" (manga.id) "/full" } download=(tr!("title-cover-file", title = &manga.title)) { (icon!("download")) (tr!("title-save")) }
+                    button class=(PRIMARY) data-close { (icon!("check2")) (tr!("title-done")) }
                 }
+            }))
+            // Choosing several chapters: web/title.js shows this bar and does the work.
+            div id="selection" hidden role="toolbar" aria-label=(tr!("title-selected")) {
+                span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
+                button class=(BUTTON) data-select="all" title=(tr!("title-all-shown-hint")) { (act(icon!("check2-circle"), &tr!("title-all-shown"))) }
+                button class=(BUTTON) data-select="read" data-needs title=(tr!("title-mark-read")) { (act(icon!("check2"), &tr!("title-read"))) }
+                button class=(BUTTON) data-select="unread" data-needs title=(tr!("title-mark-unread")) { (act(icon!("arrow-counterclockwise"), &tr!("title-unread"))) }
+                button class=(BUTTON) data-select="bookmark" data-needs title=(tr!("title-bookmark")) { (act(icon!("bookmark"), &tr!("title-bookmark"))) }
+                button class=(BUTTON) data-select="unbookmark" data-needs title=(tr!("title-remove-bookmarks")) { (act(icon!("bookmark-fill"), &tr!("title-unbookmark"))) }
+                button class=(BUTTON) data-select="download" data-needs title=(tr!("title-download-to-server")) { (act(icon!("cloud-download"), &tr!("title-download"))) }
+                button class=(BUTTON) data-select="keep" data-needs title=(tr!("title-keep-on-device")) { (act(icon!("phone"), &tr!("title-keep-here"))) }
+                button class=(BUTTON) data-select="delete" data-needs title=(tr!("title-delete-from-server")) { (act(icon!("trash3"), &tr!("title-delete"))) }
+                button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) (tr!("title-done")) }
             }
-        }))
-        (dialog("cover-view", &manga.title, html! {
-            img id="cover-full" data-src={ "/cover/" (manga.id) "/full" } alt=(tr!("title-cover-of", title = &manga.title)) class="mx-auto max-h-[75dvh] w-auto rounded";
-            div class="mt-4 flex justify-end gap-2" {
-                a class=(BUTTON) href={ "/cover/" (manga.id) "/full" } download=(tr!("title-cover-file", title = &manga.title)) { (icon!("download")) (tr!("title-save")) }
-                button class=(PRIMARY) data-close { (icon!("check2")) (tr!("title-done")) }
-            }
-        }))
-        // Choosing several chapters: web/title.js shows this bar and does the work.
-        div id="selection" hidden role="toolbar" aria-label=(tr!("title-selected")) {
-            span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
-            button class=(BUTTON) data-select="all" title=(tr!("title-all-shown-hint")) { (act(icon!("check2-circle"), &tr!("title-all-shown"))) }
-            button class=(BUTTON) data-select="read" data-needs title=(tr!("title-mark-read")) { (act(icon!("check2"), &tr!("title-read"))) }
-            button class=(BUTTON) data-select="unread" data-needs title=(tr!("title-mark-unread")) { (act(icon!("arrow-counterclockwise"), &tr!("title-unread"))) }
-            button class=(BUTTON) data-select="bookmark" data-needs title=(tr!("title-bookmark")) { (act(icon!("bookmark"), &tr!("title-bookmark"))) }
-            button class=(BUTTON) data-select="unbookmark" data-needs title=(tr!("title-remove-bookmarks")) { (act(icon!("bookmark-fill"), &tr!("title-unbookmark"))) }
-            button class=(BUTTON) data-select="download" data-needs title=(tr!("title-download-to-server")) { (act(icon!("cloud-download"), &tr!("title-download"))) }
-            button class=(BUTTON) data-select="keep" data-needs title=(tr!("title-keep-on-device")) { (act(icon!("phone"), &tr!("title-keep-here"))) }
-            button class=(BUTTON) data-select="delete" data-needs title=(tr!("title-delete-from-server")) { (act(icon!("trash3"), &tr!("title-delete"))) }
-            button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) (tr!("title-done")) }
-        }
-    })
+        },
+    )
 }
 
 /// Order, filters and jumps for the chapter list of a title.
@@ -1143,7 +1223,9 @@ pub fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html
 }
 
 pub fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool, is_note: bool) -> Html {
-    let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter)).ok().filter(|_| chapters::upload(chapter) > 0)
+    let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter))
+        .ok()
+        .filter(|_| chapters::upload(chapter) > 0)
         .map(|t| crate::i18n::date("day-mon-year", &t.to_zoned_datetime(jiff::tz::TimeZone::system())));
     html! {
         li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
@@ -1189,42 +1271,50 @@ fn groups_dialog(manga: i64, all: &[&str], choice: &Groups) -> Html {
     let mut ordered: Vec<&str> = choice.order.iter().map(String::as_str).filter(|g| all.contains(g)).collect();
     let others: Vec<&str> = all.iter().copied().filter(|g| !ordered.contains(g)).collect();
     ordered.extend(others);
-    dialog("groups-edit", &tr!("title-groups"), html! {
-        p class="text-sm text-muted" { (tr!("title-groups-about")) }
-        ol id="group-order" class="mt-4" data-manga=(manga) {
-            @for name in &ordered {
-                @let label = if name.is_empty() { tr!("title-no-group") } else { name.to_string() };
-                li class="flex items-center gap-1 border-b border-line" data-group=(name) {
-                    label class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm" {
-                        input type="checkbox" class="size-5 accent-brand" autocomplete="off" checked[!choice.hidden.iter().any(|h| h == name)];
-                        span class="truncate" { (label) }
+    dialog(
+        "groups-edit",
+        &tr!("title-groups"),
+        html! {
+            p class="text-sm text-muted" { (tr!("title-groups-about")) }
+            ol id="group-order" class="mt-4" data-manga=(manga) {
+                @for name in &ordered {
+                    @let label = if name.is_empty() { tr!("title-no-group") } else { name.to_string() };
+                    li class="flex items-center gap-1 border-b border-line" data-group=(name) {
+                        label class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm" {
+                            input type="checkbox" class="size-5 accent-brand" autocomplete="off" checked[!choice.hidden.iter().any(|h| h == name)];
+                            span class="truncate" { (label) }
+                        }
+                        button type="button" class=(BUTTON) data-step="-1" aria-label=(tr!("title-group-up", group = &label)) { (icon!("arrow-up")) }
+                        button type="button" class=(BUTTON) data-step="1" aria-label=(tr!("title-group-down", group = &label)) { (icon!("arrow-down")) }
                     }
-                    button type="button" class=(BUTTON) data-step="-1" aria-label=(tr!("title-group-up", group = &label)) { (icon!("arrow-up")) }
-                    button type="button" class=(BUTTON) data-step="1" aria-label=(tr!("title-group-down", group = &label)) { (icon!("arrow-down")) }
                 }
             }
-        }
-        div class="mt-6 flex items-center justify-between" {
-            button type="button" class={ (BUTTON) " -ml-3" } id="groups-reset" { (tr!("title-reset")) }
-            button type="button" class=(PRIMARY) id="groups-save" { (tr!("title-save")) }
-        }
-    })
+            div class="mt-6 flex items-center justify-between" {
+                button type="button" class={ (BUTTON) " -ml-3" } id="groups-reset" { (tr!("title-reset")) }
+                button type="button" class=(PRIMARY) id="groups-save" { (tr!("title-save")) }
+            }
+        },
+    )
 }
 
 /// One menu for all rows; web/app.js points it at the row that opened it.
 pub fn chapter_menu() -> Html {
     let item = "side-link w-full";
-    dialog("chapter-menu", &tr!("title-chapter"), html! {
-        div id="chapter-actions" class="-mx-2" {
-            button class={ (item) " unless-marked" } data-act="bookmark" { (icon!("bookmark")) (tr!("title-bookmark")) }
-            button class={ (item) " if-marked" } data-act="unbookmark" { (icon!("bookmark-fill")) (tr!("title-remove-bookmark")) }
-            button class={ (item) " unless-device" } data-act="keep" { (icon!("phone")) (tr!("title-keep-on-device")) }
-            button class={ (item) " unless-device" } data-act="keep-5" { (icon!("phone")) (tr!("title-keep-next-5")) }
-            button class={ (item) " if-device" } data-act="drop" { (icon!("phone-fill")) (tr!("title-drop-from-device")) }
-            button class={ (item) " unless-saved" } data-act="download" { (icon!("cloud-download")) (tr!("title-download-to-server")) }
-            button class={ (item) " if-saved" } data-act="delete" { (icon!("trash3")) (tr!("title-delete-from-server")) }
-            button class=(item) data-act="read-before" { (icon!("check2")) (tr!("title-read-before")) }
-            a id="chapter-source" class=(item) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("title-open-at-source")) }
-        }
-    })
+    dialog(
+        "chapter-menu",
+        &tr!("title-chapter"),
+        html! {
+            div id="chapter-actions" class="-mx-2" {
+                button class={ (item) " unless-marked" } data-act="bookmark" { (icon!("bookmark")) (tr!("title-bookmark")) }
+                button class={ (item) " if-marked" } data-act="unbookmark" { (icon!("bookmark-fill")) (tr!("title-remove-bookmark")) }
+                button class={ (item) " unless-device" } data-act="keep" { (icon!("phone")) (tr!("title-keep-on-device")) }
+                button class={ (item) " unless-device" } data-act="keep-5" { (icon!("phone")) (tr!("title-keep-next-5")) }
+                button class={ (item) " if-device" } data-act="drop" { (icon!("phone-fill")) (tr!("title-drop-from-device")) }
+                button class={ (item) " unless-saved" } data-act="download" { (icon!("cloud-download")) (tr!("title-download-to-server")) }
+                button class={ (item) " if-saved" } data-act="delete" { (icon!("trash3")) (tr!("title-delete-from-server")) }
+                button class=(item) data-act="read-before" { (icon!("check2")) (tr!("title-read-before")) }
+                a id="chapter-source" class=(item) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("title-open-at-source")) }
+            }
+        },
+    )
 }

@@ -4,9 +4,13 @@
 //! that must not be flooded.
 use crate::app::App;
 use crate::browse::{Listed, Request};
+use crate::locked::Locked;
 use std::{
     collections::HashMap,
-    sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -48,7 +52,13 @@ impl Status {
     fn after(&self, result: Result<Duration, String>) -> Status {
         let checked = Some(jiff::Timestamp::now().as_second());
         match result {
-            Ok(took) => Status { health: if took > SLOW { Health::Slow } else { Health::Answering }, checked, took: Some(took), error: None, failures: 0 },
+            Ok(took) => Status {
+                health: if took > SLOW { Health::Slow } else { Health::Answering },
+                checked,
+                took: Some(took),
+                error: None,
+                failures: 0,
+            },
             Err(cause) => {
                 let failures = self.failures + 1;
                 let health = if failures >= 2 { Health::Failing } else { Health::Unsure };
@@ -66,7 +76,7 @@ pub struct Statuses {
 
 impl Statuses {
     pub fn of(&self, source: &str) -> Status {
-        self.map.lock().unwrap().get(source).cloned().unwrap_or_default()
+        self.map.locked().get(source).cloned().unwrap_or_default()
     }
 
     pub fn is_running(&self) -> bool {
@@ -75,7 +85,7 @@ impl Statuses {
 
     /// Keeps the answer. True when the source has just started failing.
     fn record(&self, source: &str, result: Result<Duration, String>) -> bool {
-        let mut map = self.map.lock().unwrap();
+        let mut map = self.map.locked();
         let before = map.get(source).cloned().unwrap_or_default();
         let next = before.after(result);
         let starts_failing = before.health != Health::Failing && next.health == Health::Failing;
@@ -118,7 +128,8 @@ async fn round(app: &App, only: Option<&str>) -> Result<(), String> {
             tokio::time::sleep(PAUSE).await;
         }
         wait_until_free(app).await?;
-        let request = Request { source: source.id.clone(), listed: Listed::Popular, search: String::new(), filters: Default::default(), page: 1 };
+        let request =
+            Request { source: source.id.clone(), listed: Listed::Popular, search: String::new(), filters: Default::default(), page: 1 };
         let started = Instant::now();
         let result = match tokio::time::timeout(LIMIT, app.api.browse(&request)).await {
             Ok(Ok(_)) => Ok(started.elapsed()),
@@ -127,8 +138,11 @@ async fn round(app: &App, only: Option<&str>) -> Result<(), String> {
         };
         let why = result.as_ref().err().map(|e| crate::failure::short(e));
         if app.source_status.record(&source.id, result) {
-            let event = crate::webhooks::Event::new("failing", tr!("message-source-failing", source = &source.display_name, why = why.unwrap_or_default()))
-                .with(serde_json::json!({ "source": { "id": source.id, "name": source.display_name } }));
+            let event = crate::webhooks::Event::new(
+                "failing",
+                tr!("message-source-failing", source = &source.display_name, why = why.unwrap_or_default()),
+            )
+            .with(serde_json::json!({ "source": { "id": source.id, "name": source.display_name } }));
             app.emit(event).await;
         }
     }

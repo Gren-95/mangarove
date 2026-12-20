@@ -1,20 +1,25 @@
 //! Files in the data folder. Written so that a full disk or a crash never leaves half a file, and
 //! read so that a damaged file, or one from a newer Mangarove, never stops the server and never
 //! loses what it held: a copy is kept, and Settings says so.
+use crate::locked::Locked;
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
-use std::{io::Write, path::{Path, PathBuf}, sync::Mutex};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 /// What went wrong with saved files since the start, for Settings.
 static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn notices() -> Vec<String> {
-    NOTICES.lock().unwrap().clone()
+    NOTICES.locked().clone()
 }
 
 fn notice(text: String) {
     eprintln!("{text}");
-    NOTICES.lock().unwrap().push(text);
+    NOTICES.locked().push(text);
 }
 
 fn name(file: &Path) -> String {

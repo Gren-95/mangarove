@@ -21,10 +21,16 @@ pub fn routes() -> Router<Arc<App>> {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum Change {
-    Show { #[serde(default)] pin: String, minutes: i64 },
+    Show {
+        #[serde(default)]
+        pin: String,
+        minutes: i64,
+    },
     Hide,
     /// A new PIN; empty for none.
-    Pin { pin: String },
+    Pin {
+        pin: String,
+    },
 }
 
 fn now() -> i64 {

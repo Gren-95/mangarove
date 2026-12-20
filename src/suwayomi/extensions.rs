@@ -86,11 +86,23 @@ fn yes() -> bool {
 #[serde(tag = "__typename")]
 pub enum PreferenceKind {
     #[serde(rename = "SwitchPreference")]
-    Switch { on: Option<bool>, #[serde(rename = "onDefault")] default: Option<bool> },
+    Switch {
+        on: Option<bool>,
+        #[serde(rename = "onDefault")]
+        default: Option<bool>,
+    },
     #[serde(rename = "CheckBoxPreference")]
-    CheckBox { on: Option<bool>, #[serde(rename = "onDefault")] default: Option<bool> },
+    CheckBox {
+        on: Option<bool>,
+        #[serde(rename = "onDefault")]
+        default: Option<bool>,
+    },
     #[serde(rename = "EditTextPreference")]
-    Text { value: Option<String>, #[serde(rename = "valueDefault")] default: Option<String> },
+    Text {
+        value: Option<String>,
+        #[serde(rename = "valueDefault")]
+        default: Option<String>,
+    },
     #[serde(rename = "ListPreference")]
     List {
         value: Option<String>,
@@ -136,7 +148,10 @@ impl Suwayomi {
     /// Every extension the repositories offer, and the installed ones.
     pub async fn offered(&self) -> Res<Vec<Offered>> {
         let data = self
-            .gql("{extensions{nodes{pkgName name lang versionName isInstalled hasUpdate isObsolete contentWarning storeIndexUrl}}}", json!({}))
+            .gql(
+                "{extensions{nodes{pkgName name lang versionName isInstalled hasUpdate isObsolete contentWarning storeIndexUrl}}}",
+                json!({}),
+            )
             .await?;
         parse(&data["extensions"]["nodes"])
     }

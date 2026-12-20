@@ -52,7 +52,11 @@ pub fn rule_for(meta: &[Meta]) -> Rule {
 }
 
 fn rule_with(meta: &[Meta], general: Rule) -> Rule {
-    if keeps(meta) { Rule::Off } else { general }
+    if keeps(meta) {
+        Rule::Off
+    } else {
+        general
+    }
 }
 
 pub fn keeps(meta: &[Meta]) -> bool {
@@ -65,7 +69,8 @@ pub fn is_in_between(number: f64) -> bool {
 }
 
 /// Words in the name of a note. Matched as whole words, case left aside.
-const NOTE_WORDS: &[&str] = &["break", "hiatus", "notice", "announcement", "announcements", "delay", "delayed", "teaser", "trailer", "preview", "pause"];
+const NOTE_WORDS: &[&str] =
+    &["break", "hiatus", "notice", "announcement", "announcements", "delay", "delayed", "teaser", "trailer", "preview", "pause"];
 
 /// Words that make it a real chapter, whatever else the name says.
 const STORY_WORDS: &[&str] = &["prologue", "epilogue", "side", "extra", "extras", "special", "bonus", "oneshot", "story", "chapter"];
@@ -76,7 +81,8 @@ pub fn looks_like_note(name: &str, pages: i64) -> bool {
     let key = crate::search::key(name);
     let words: Vec<&str> = key.split(' ').collect();
     // "Chapter 45.5" alone says nothing either way: its name is just its number.
-    let telling: Vec<&&str> = words.iter().filter(|w| !w.chars().all(|c| c.is_ascii_digit()) && **w != "chapter" && **w != "ch" && **w != "vol").collect();
+    let telling: Vec<&&str> =
+        words.iter().filter(|w| !w.chars().all(|c| c.is_ascii_digit()) && **w != "chapter" && **w != "ch" && **w != "vol").collect();
     if telling.iter().any(|w| STORY_WORDS.contains(w) && **w != "chapter") {
         return false;
     }

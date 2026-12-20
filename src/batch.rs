@@ -1,7 +1,12 @@
 //! Changing many titles at once, from the library.
 use crate::app::*;
 use crate::suwayomi::OfTitle;
-use axum::{extract::State, http::HeaderMap, response::{IntoResponse, Response}, Json};
+use axum::{
+    extract::State,
+    http::HeaderMap,
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde::{Deserialize, Serialize};
 
 /// The most titles one request may change.
@@ -10,17 +15,38 @@ const MOST: usize = 2000;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Batch {
-    AddToCategory { ids: Vec<i64>, category: i64 },
-    RemoveFromCategory { ids: Vec<i64>, category: i64 },
-    Read { ids: Vec<i64> },
-    Unread { ids: Vec<i64> },
+    AddToCategory {
+        ids: Vec<i64>,
+        category: i64,
+    },
+    RemoveFromCategory {
+        ids: Vec<i64>,
+        category: i64,
+    },
+    Read {
+        ids: Vec<i64>,
+    },
+    Unread {
+        ids: Vec<i64>,
+    },
     /// The next unread chapters of each, at most `limit` per title (0: all).
-    Download { ids: Vec<i64>, limit: usize },
-    DeleteDownloads { ids: Vec<i64> },
+    Download {
+        ids: Vec<i64>,
+        limit: usize,
+    },
+    DeleteDownloads {
+        ids: Vec<i64>,
+    },
     /// Goes to each title's source, so the page sends a few at a time.
-    Refresh { ids: Vec<i64> },
-    Remove { ids: Vec<i64> },
-    Add { ids: Vec<i64> },
+    Refresh {
+        ids: Vec<i64>,
+    },
+    Remove {
+        ids: Vec<i64>,
+    },
+    Add {
+        ids: Vec<i64>,
+    },
 }
 
 #[derive(Serialize)]
@@ -34,8 +60,15 @@ pub struct Outcome {
 impl Batch {
     fn ids(&self) -> &[i64] {
         match self {
-            Self::AddToCategory { ids, .. } | Self::RemoveFromCategory { ids, .. } | Self::Read { ids } | Self::Unread { ids }
-            | Self::Download { ids, .. } | Self::DeleteDownloads { ids } | Self::Refresh { ids } | Self::Remove { ids } | Self::Add { ids } => ids,
+            Self::AddToCategory { ids, .. }
+            | Self::RemoveFromCategory { ids, .. }
+            | Self::Read { ids }
+            | Self::Unread { ids }
+            | Self::Download { ids, .. }
+            | Self::DeleteDownloads { ids }
+            | Self::Refresh { ids }
+            | Self::Remove { ids }
+            | Self::Add { ids } => ids,
         }
     }
 }
@@ -125,8 +158,13 @@ mod tests {
 
     #[test]
     fn downloads_the_next_unread_of_each_title_up_to_the_limit() {
-        let list = [chapter(1, 1, 1, true, false), chapter(2, 1, 2, false, true), chapter(3, 1, 3, false, false), chapter(4, 1, 4, false, false),
-                    chapter(5, 2, 1, false, false)];
+        let list = [
+            chapter(1, 1, 1, true, false),
+            chapter(2, 1, 2, false, true),
+            chapter(3, 1, 3, false, false),
+            chapter(4, 1, 4, false, false),
+            chapter(5, 2, 1, false, false),
+        ];
         let ids = |limit| chapters_for(&Batch::Download { ids: vec![1, 2], limit }, &list);
         assert_eq!(ids(2), [3, 5]); // chapter 2 counts towards the limit but is there already
         assert_eq!(ids(0), [3, 4, 5]);

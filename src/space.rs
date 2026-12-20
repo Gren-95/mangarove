@@ -91,7 +91,7 @@ pub fn per_title(dir: &Path) -> Vec<(String, u64)> {
             }
         }
     }
-    sizes.sort_by(|a, b| b.1.cmp(&a.1));
+    sizes.sort_by_key(|&(_, used)| std::cmp::Reverse(used));
     sizes
 }
 

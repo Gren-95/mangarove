@@ -69,7 +69,8 @@ pub fn work_out(read: &[Read], titles: &[Title], today: Date) -> Stats {
         weekdays[day.weekday().to_monday_zero_offset() as usize] += 1;
     }
     let count_from = |from: Date, to: Date| per_day.iter().filter(|(d, _)| **d >= from && **d <= to).map(|(_, n)| n).sum::<usize>();
-    let days = (0..DAYS).rev().filter_map(|i| today.checked_sub(i.days()).ok()).map(|d| (d, per_day.get(&d).copied().unwrap_or(0))).collect();
+    let days =
+        (0..DAYS).rev().filter_map(|i| today.checked_sub(i.days()).ok()).map(|d| (d, per_day.get(&d).copied().unwrap_or(0))).collect();
     let this_monday = monday(today);
     let weeks = (0..WEEKS)
         .rev()
@@ -77,19 +78,20 @@ pub fn work_out(read: &[Read], titles: &[Title], today: Date) -> Stats {
         .map(|m| (m, count_from(m, m.checked_add(6.days()).unwrap_or(m))))
         .collect();
     let this_month = first_of_month(today);
-    let months = (0..MONTHS)
-        .rev()
-        .filter_map(|i| this_month.checked_sub(i.months()).ok())
-        .map(|m| (m, count_from(m, m.last_of_month())))
-        .collect();
+    let months =
+        (0..MONTHS).rev().filter_map(|i| this_month.checked_sub(i.months()).ok()).map(|m| (m, count_from(m, m.last_of_month()))).collect();
     let mut streak = 0;
     let mut day = if per_day.contains_key(&today) { today } else { today.yesterday().unwrap_or(today) };
     while per_day.contains_key(&day) {
         streak += 1;
-        day = match day.yesterday() { Ok(before) => before, Err(_) => break };
+        day = match day.yesterday() {
+            Ok(before) => before,
+            Err(_) => break,
+        };
     }
     let names: HashMap<i64, &Title> = titles.iter().map(|t| (t.id, t)).collect();
-    let mut top: Vec<(i64, String, usize)> = per_title.iter().filter_map(|(id, n)| names.get(id).map(|t| (*id, t.name.clone(), *n))).collect();
+    let mut top: Vec<(i64, String, usize)> =
+        per_title.iter().filter_map(|(id, n)| names.get(id).map(|t| (*id, t.name.clone(), *n))).collect();
     top.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
     let mut by_source: HashMap<&str, usize> = HashMap::new();
     for (id, n) in &per_title {
@@ -131,15 +133,27 @@ mod tests {
     use jiff::civil::date;
 
     fn title(id: i64, source: &str, is_complete: bool, unread: i64) -> Title {
-        Title { id, name: format!("Title {id}"), source: source.into(), is_complete, unread, tags: vec!["Drama".into(), format!("Tag {id}")] }
+        Title {
+            id,
+            name: format!("Title {id}"),
+            source: source.into(),
+            is_complete,
+            unread,
+            tags: vec!["Drama".into(), format!("Tag {id}")],
+        }
     }
 
     #[test]
     fn counts_days_weeks_months_and_the_streak() {
         let today = date(2026, 12, 18); // a Friday
         let read = [
-            (1, today, 22), (1, today, 23), (2, date(2026, 12, 17), 8), (1, date(2026, 12, 16), 22),
-            (2, date(2026, 12, 14), 12), (3, date(2026, 11, 30), 0), (3, date(2025, 12, 1), 22),
+            (1, today, 22),
+            (1, today, 23),
+            (2, date(2026, 12, 17), 8),
+            (1, date(2026, 12, 16), 22),
+            (2, date(2026, 12, 14), 12),
+            (3, date(2026, 11, 30), 0),
+            (3, date(2025, 12, 1), 22),
         ];
         let titles = [title(1, "A", true, 0), title(2, "B", true, 3), title(3, "A", false, 0)];
         let stats = work_out(&read, &titles, today);

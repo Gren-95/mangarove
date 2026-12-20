@@ -1,0 +1,5 @@
+# A page part takes the page's few settings as arguments rather than a struct of its own.
+too-many-arguments-threshold = 8
+# Tests may unwrap: a panic there is a failed test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

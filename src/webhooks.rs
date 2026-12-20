@@ -1,6 +1,7 @@
 //! Webhooks: Mangarove calls addresses when something happens, for Home Assistant, ntfy, Discord,
 //! n8n and others. Each is signed with its own secret. Addresses often hold secrets of their own,
 //! so they are shown shortened and never written to the log.
+use crate::locked::Locked;
 use crate::privacy::{hex, hmac};
 use crate::suwayomi::Res;
 use serde::{Deserialize, Serialize};
@@ -142,16 +143,16 @@ impl Webhooks {
     }
 
     pub fn list(&self) -> Vec<Hook> {
-        self.saved.lock().unwrap().hooks.clone()
+        self.saved.locked().hooks.clone()
     }
 
     /// Some webhook that is on wants this event.
     pub fn wants(&self, kind: &str) -> bool {
-        self.saved.lock().unwrap().hooks.iter().any(|h| h.off.is_none() && h.events.iter().any(|e| e == kind))
+        self.saved.locked().hooks.iter().any(|h| h.off.is_none() && h.events.iter().any(|e| e == kind))
     }
 
     fn edit<T>(&self, change: impl FnOnce(&mut Vec<Hook>) -> Res<T>) -> Res<T> {
-        let mut saved = self.saved.lock().unwrap();
+        let mut saved = self.saved.locked();
         let result = change(&mut saved.hooks)?;
         crate::store::write(&self.file, &*saved)?;
         Ok(result)
@@ -163,7 +164,8 @@ impl Webhooks {
         if events.is_empty() || !events.iter().all(|e| EVENTS.contains(&e.as_str())) {
             return Err(tr!("automation-webhook-choose-event"));
         }
-        let hook = Hook { id: random(8)?, url: url.into(), format, events, categories, secret: random(32)?, failing_since: None, off: None };
+        let hook =
+            Hook { id: random(8)?, url: url.into(), format, events, categories, secret: random(32)?, failing_since: None, off: None };
         self.edit(|hooks| {
             if hooks.len() >= MOST_HOOKS {
                 return Err(tr!("automation-webhook-most", count = MOST_HOOKS));
@@ -247,9 +249,13 @@ fn random(bytes: usize) -> Res<String> {
 fn client(timeout: Duration) -> reqwest::Client {
     let policy = reqwest::redirect::Policy::custom(|attempt| {
         let same = attempt.previous().first().and_then(|first| first.host_str()) == attempt.url().host_str();
-        if attempt.previous().len() > 3 || !same { attempt.stop() } else { attempt.follow() }
+        if attempt.previous().len() > 3 || !same {
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
     });
-    reqwest::Client::builder().timeout(timeout).redirect(policy).build().expect("http client")
+    crate::http_client(reqwest::Client::builder().timeout(timeout).redirect(policy))
 }
 
 pub fn check_url(url: &str) -> Res<()> {
@@ -279,8 +285,18 @@ pub fn is_local(url: &str) -> bool {
     let host = host(url).to_ascii_lowercase();
     let octets: Vec<u8> = host.split('.').filter_map(|p| p.parse().ok()).collect();
     let private_v4 = octets.len() == 4
-        && (octets[0] == 10 || octets[0] == 127 || (octets[0] == 192 && octets[1] == 168) || (octets[0] == 172 && (16..32).contains(&octets[1])) || (octets[0] == 169 && octets[1] == 254));
-    private_v4 || host == "localhost" || host.ends_with(".local") || host.ends_with(".lan") || host.ends_with(".home.arpa") || host == "::1" || !host.contains('.')
+        && (octets[0] == 10
+            || octets[0] == 127
+            || (octets[0] == 192 && octets[1] == 168)
+            || (octets[0] == 172 && (16..32).contains(&octets[1]))
+            || (octets[0] == 169 && octets[1] == 254));
+    private_v4
+        || host == "localhost"
+        || host.ends_with(".local")
+        || host.ends_with(".lan")
+        || host.ends_with(".home.arpa")
+        || host == "::1"
+        || !host.contains('.')
 }
 
 /// The state of a webhook after a delivery.
@@ -303,7 +319,9 @@ fn for_hook(hook: &Hook, event: &Event, context: &Context) -> Option<Event> {
     if event.titles.is_empty() {
         return Some(event.clone());
     }
-    let wanted = |id: &i64| hook.categories.is_empty() || context.categories_of.get(id).is_some_and(|c| c.iter().any(|c| hook.categories.contains(c)));
+    let wanted = |id: &i64| {
+        hook.categories.is_empty() || context.categories_of.get(id).is_some_and(|c| c.iter().any(|c| hook.categories.contains(c)))
+    };
     let titles: Vec<Title> = event.titles.iter().filter(|t| wanted(&t.id)).cloned().collect();
     (!titles.is_empty()).then(|| Event { titles, ..event.clone() })
 }
@@ -348,7 +366,8 @@ fn body(hook: &Hook, event: &Event, context: &Context, at: i64) -> (&'static str
                     if context.unnamed.contains(&t.id) {
                         return json!({ "private": true, "chapters": t.chapters.len() });
                     }
-                    let chapters: Vec<Value> = t.chapters.iter().map(|(id, name)| json!({ "id": id, "name": name, "url": url(format!("/r/{id}")) })).collect();
+                    let chapters: Vec<Value> =
+                        t.chapters.iter().map(|(id, name)| json!({ "id": id, "name": name, "url": url(format!("/r/{id}")) })).collect();
                     json!({ "id": t.id, "title": t.title, "url": url(format!("/m/{}", t.id)), "chapters": chapters })
                 })
                 .collect();
@@ -393,7 +412,11 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
         }
     }
     let reply = request.body(body).send().await.map_err(|e| {
-        if e.is_timeout() { tr!("automation-webhook-no-answer") } else { e.without_url().to_string() }
+        if e.is_timeout() {
+            tr!("automation-webhook-no-answer")
+        } else {
+            e.without_url().to_string()
+        }
     })?;
     match reply.status() {
         status if status.is_success() => Ok(()),
@@ -405,10 +428,24 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{http::{header, HeaderMap, StatusCode}, response::{IntoResponse, Redirect}, routing::post, Router};
+    use axum::{
+        http::{header, HeaderMap, StatusCode},
+        response::{IntoResponse, Redirect},
+        routing::post,
+        Router,
+    };
 
     fn hook(url: &str, format: Format) -> Hook {
-        Hook { id: "h".into(), url: url.into(), format, events: vec!["new_chapters".into()], categories: vec![], secret: "s3cret".into(), failing_since: None, off: None }
+        Hook {
+            id: "h".into(),
+            url: url.into(),
+            format,
+            events: vec!["new_chapters".into()],
+            categories: vec![],
+            secret: "s3cret".into(),
+            failing_since: None,
+            off: None,
+        }
     }
 
     fn chapters_event() -> Event {
@@ -438,7 +475,11 @@ mod tests {
 
     #[test]
     fn a_private_title_read_to_its_end_is_not_named() {
-        let event = Event::new("title_finished", "A title was read to its end").with_titles(vec![Title { id: 2, title: "Secret".into(), chapters: vec![] }]);
+        let event = Event::new("title_finished", "A title was read to its end").with_titles(vec![Title {
+            id: 2,
+            title: "Secret".into(),
+            chapters: vec![],
+        }]);
         for format in [Format::Json, Format::Discord, Format::Ntfy] {
             assert!(!body(&hook("https://x/", format), &event, &context(), 0).1.contains("Secret"));
         }
@@ -515,25 +556,35 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
         let kept = seen.clone();
         let app = Router::new()
-            .route("/ok", post(move |headers: HeaderMap, body: String| {
-                let kept = kept.clone();
-                async move {
-                    let signature = headers.get("x-mangarove-signature").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-                    let at: i64 = headers.get("x-mangarove-timestamp").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0);
-                    assert_eq!(signature, super::signature("s3cret", at, &body));
-                    kept.lock().unwrap().push((headers[header::CONTENT_TYPE].to_str().unwrap().into(), body));
-                    StatusCode::NO_CONTENT
-                }
-            }))
+            .route(
+                "/ok",
+                post(move |headers: HeaderMap, body: String| {
+                    let kept = kept.clone();
+                    async move {
+                        let signature = headers.get("x-mangarove-signature").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                        let at: i64 =
+                            headers.get("x-mangarove-timestamp").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0);
+                        assert_eq!(signature, super::signature("s3cret", at, &body));
+                        kept.locked().push((headers[header::CONTENT_TYPE].to_str().unwrap().into(), body));
+                        StatusCode::NO_CONTENT
+                    }
+                }),
+            )
             .route("/fail", post(|| async { StatusCode::INTERNAL_SERVER_ERROR }))
-            .route("/slow", post(|| async { tokio::time::sleep(Duration::from_secs(3)).await; StatusCode::OK }))
+            .route(
+                "/slow",
+                post(|| async {
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    StatusCode::OK
+                }),
+            )
             .route("/away", post(|| async { Redirect::temporary("http://other.invalid/ok").into_response() }))
             .route("/here", post(|| async { Redirect::temporary("/ok").into_response() }));
         let base = receiver(app).await;
         let http = client(Duration::from_secs(1));
         let event = chapters_event();
         assert_eq!(deliver(&http, &hook(&format!("{base}/ok"), Format::Json), &event, &context(), 5).await, Ok(()));
-        assert_eq!(seen.lock().unwrap().len(), 1);
+        assert_eq!(seen.locked().len(), 1);
         let failed = deliver(&http, &hook(&format!("{base}/fail"), Format::Json), &event, &context(), 5).await.unwrap_err();
         assert!(failed.contains("500") && !failed.contains(&base), "{failed}");
         let slow = deliver(&http, &hook(&format!("{base}/slow"), Format::Json), &event, &context(), 5).await.unwrap_err();
@@ -542,6 +593,6 @@ mod tests {
         assert!(away.contains("not followed"), "{away}");
         // A redirect on the same host is followed (as a 307, with the same body and signature).
         assert_eq!(deliver(&http, &hook(&format!("{base}/here"), Format::Json), &event, &context(), 5).await, Ok(()));
-        assert_eq!(seen.lock().unwrap().len(), 2);
+        assert_eq!(seen.locked().len(), 2);
     }
 }

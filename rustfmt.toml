@@ -1,0 +1,3 @@
+# Wide lines and compact layout, as the code was written before rustfmt; the CI checks it.
+max_width = 140
+use_small_heuristics = "Max"

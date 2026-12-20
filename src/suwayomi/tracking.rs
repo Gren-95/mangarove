@@ -106,7 +106,10 @@ fn tracker(n: &Value) -> Option<Tracker> {
         supports_track_deletion: n["supportsTrackDeletion"].as_bool().unwrap_or(false),
         supports_reading_dates: n["supportsReadingDates"].as_bool().unwrap_or(false),
         supports_private_tracking: n["supportsPrivateTracking"].as_bool().unwrap_or(false),
-        statuses: n["statuses"].as_array().into_iter().flatten()
+        statuses: n["statuses"]
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter_map(|s| Some(TrackStatus { value: s["value"].as_i64()?, name: s["name"].as_str()?.to_string() }))
             .collect(),
         scores: n["scores"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(str::to_string)).collect(),
@@ -122,7 +125,11 @@ fn record(n: &Value) -> Option<TrackRecord> {
         total_chapters: n["totalChapters"].as_i64().unwrap_or(0),
         status: n["status"].as_i64().unwrap_or(0),
         display_score: text(&n["displayScore"]),
-        remote_url: n["remoteUrl"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://")).unwrap_or_default().to_string(),
+        remote_url: n["remoteUrl"]
+            .as_str()
+            .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+            .unwrap_or_default()
+            .to_string(),
         start_date: long(&n["startDate"]),
         finish_date: long(&n["finishDate"]),
         private: n["private"].as_bool().unwrap_or(false),
@@ -175,7 +182,8 @@ impl Suwayomi {
 
     /// A title's links to trackers.
     pub async fn track_records(&self, manga: i64) -> Res<Vec<TrackRecord>> {
-        let data = self.gql(&format!("query($id:Int!){{manga(id:$id){{trackRecords{{nodes{{{RECORD}}}}}}}}}"), json!({ "id": manga })).await?;
+        let data =
+            self.gql(&format!("query($id:Int!){{manga(id:$id){{trackRecords{{nodes{{{RECORD}}}}}}}}}"), json!({ "id": manga })).await?;
         Ok(records(&data["manga"]["trackRecords"]["nodes"]))
     }
 
@@ -195,7 +203,11 @@ impl Suwayomi {
                     remote_id: n["remoteId"].as_str().map(str::to_string).or_else(|| n["remoteId"].as_i64().map(|id| id.to_string()))?,
                     title: n["title"].as_str()?.to_string(),
                     total_chapters: n["totalChapters"].as_i64().unwrap_or(0),
-                    tracking_url: n["trackingUrl"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://")).unwrap_or_default().to_string(),
+                    tracking_url: n["trackingUrl"]
+                        .as_str()
+                        .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+                        .unwrap_or_default()
+                        .to_string(),
                     summary: text(&n["summary"]),
                     publishing_status: text(&n["publishingStatus"]),
                     publishing_type: text(&n["publishingType"]),
@@ -257,7 +269,8 @@ impl Suwayomi {
     /// The titles of these chapters, each once.
     pub async fn titles_of(&self, chapters: &[i64]) -> Res<Vec<i64>> {
         let data = self.gql("query($ids:[Int!]!){chapters(filter:{id:{in:$ids}}){nodes{mangaId}}}", json!({ "ids": chapters })).await?;
-        let mut titles: Vec<i64> = data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["mangaId"].as_i64()).collect();
+        let mut titles: Vec<i64> =
+            data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["mangaId"].as_i64()).collect();
         titles.sort_unstable();
         titles.dedup();
         Ok(titles)
@@ -266,7 +279,10 @@ impl Suwayomi {
     /// The numbers of a title's read chapters.
     pub async fn read_numbers(&self, manga: i64) -> Res<Vec<f64>> {
         let data = self
-            .gql("query($m:Int!){chapters(filter:{mangaId:{equalTo:$m},isRead:{equalTo:true}}){nodes{chapterNumber}}}", json!({ "m": manga }))
+            .gql(
+                "query($m:Int!){chapters(filter:{mangaId:{equalTo:$m},isRead:{equalTo:true}}){nodes{chapterNumber}}}",
+                json!({ "m": manga }),
+            )
             .await?;
         Ok(data["chapters"]["nodes"].as_array().into_iter().flatten().filter_map(|n| n["chapterNumber"].as_f64()).collect())
     }

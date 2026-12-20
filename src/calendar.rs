@@ -77,7 +77,11 @@ pub fn day_label(day: Date, today: Date) -> String {
 fn median(values: &mut [i64]) -> f64 {
     values.sort_unstable();
     let middle = values.len() / 2;
-    if values.len() % 2 == 0 { (values[middle - 1] + values[middle]) as f64 / 2.0 } else { values[middle] as f64 }
+    if values.len().is_multiple_of(2) {
+        (values[middle - 1] + values[middle]) as f64 / 2.0
+    } else {
+        values[middle] as f64
+    }
 }
 
 /// The estimate from the days chapters came out (any order, repeats allowed: chapters released on
@@ -112,7 +116,8 @@ pub fn estimate(days: &[Date], status: &str, today: Date) -> Option<Estimate> {
         counts[day.weekday().to_monday_zero_offset() as usize] += 1;
     }
     let (best, count) = counts.iter().enumerate().max_by_key(|(_, c)| **c).map(|(i, c)| (i, *c)).unwrap_or((0, 0));
-    let weekday = (count as f64 >= SAME_WEEKDAY * recent.len() as f64).then(|| Weekday::from_monday_zero_offset(best as i8).unwrap_or(Weekday::Monday));
+    let weekday = (count as f64 >= SAME_WEEKDAY * recent.len() as f64)
+        .then(|| Weekday::from_monday_zero_offset(best as i8).unwrap_or(Weekday::Monday));
     let mut next = last.checked_add(gap.days()).ok()?;
     if let Some(day) = weekday.filter(|_| gap % 7 == 0) {
         // On the usual weekday, the closest to the usual gap.
@@ -195,7 +200,13 @@ pub fn plan(chapters: &[Dated], titles: &[(i64, String, i64)], zone: &jiff::tz::
         plan.last_number.insert(*id, top);
         for (at, chapter) in &dated {
             if let Some(day) = day_of(*at).filter(|d| *d >= first && *d <= today) {
-                plan.released.push(Released { day, manga: *id, id: chapter.id, name: chapter.name.clone(), number: chapter.chapter_number });
+                plan.released.push(Released {
+                    day,
+                    manga: *id,
+                    id: chapter.id,
+                    name: chapter.name.clone(),
+                    number: chapter.chapter_number,
+                });
             }
         }
     }
@@ -287,7 +298,10 @@ mod tests {
     fn weekly_titles_fall_on_their_weekday() {
         let days = every(7, 8, date(2026, 12, 11));
         let made = estimate(&days, "ONGOING", TODAY).unwrap();
-        assert_eq!((made.next, made.gap, made.weekday, made.is_certain, made.is_late), (date(2026, 12, 18), 7, Some(Weekday::Friday), true, false));
+        assert_eq!(
+            (made.next, made.gap, made.weekday, made.is_certain, made.is_late),
+            (date(2026, 12, 18), 7, Some(Weekday::Friday), true, false)
+        );
         assert_eq!(made.label(TODAY), "every Friday");
         assert_eq!(made.rhythm(), "every Friday");
     }
@@ -310,7 +324,8 @@ mod tests {
 
     #[test]
     fn irregular_finished_and_too_few_give_none() {
-        let irregular = [date(2026, 10, 1), date(2026, 10, 3), date(2026, 10, 20), date(2026, 10, 22), date(2026, 11, 30), date(2026, 12, 15)];
+        let irregular =
+            [date(2026, 10, 1), date(2026, 10, 3), date(2026, 10, 20), date(2026, 10, 22), date(2026, 11, 30), date(2026, 12, 15)];
         assert_eq!(estimate(&irregular, "ONGOING", TODAY), None);
         assert_eq!(estimate(&every(7, 8, date(2026, 12, 11)), "COMPLETED", TODAY), None);
         assert_eq!(estimate(&every(7, 8, date(2026, 12, 11)), "ON_HIATUS", TODAY), None);
@@ -333,7 +348,14 @@ mod tests {
     }
 
     fn dated(id: i64, manga: i64, number: f64, upload: i64, fetched: i64) -> Dated {
-        Dated { id, manga_id: manga, name: format!("Chapter {number}"), chapter_number: number, upload_date: (upload * 1000).to_string(), fetched_at: fetched.to_string() }
+        Dated {
+            id,
+            manga_id: manga,
+            name: format!("Chapter {number}"),
+            chapter_number: number,
+            upload_date: (upload * 1000).to_string(),
+            fetched_at: fetched.to_string(),
+        }
     }
 
     #[test]
@@ -358,7 +380,12 @@ mod tests {
     #[test]
     fn the_calendar_follows_the_rules_of_icalendar() {
         let long = "A very long title, with commas; semicolons and \\ backslashes, that goes on and on: 東京";
-        let entries = [Entry { uid: "m1-ch43".into(), day: date(2026, 12, 25), summary: format!("{long}, chapter 43 expected"), url: "https://x/m/1".into() }];
+        let entries = [Entry {
+            uid: "m1-ch43".into(),
+            day: date(2026, 12, 25),
+            summary: format!("{long}, chapter 43 expected"),
+            url: "https://x/m/1".into(),
+        }];
         let file = ics("Mangarove", &entries, "x", "20261218T100000Z");
         assert!(file.starts_with("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") && file.ends_with("END:VCALENDAR\r\n"));
         assert!(file.split("\r\n").all(|line| line.len() <= 75), "{file}");

@@ -1,5 +1,6 @@
 //! Read-only outputs for feed readers and dashboards, which cannot sign in through a login
 //! page: they get an address with a long random key in it. The key opens nothing but these.
+use crate::locked::Locked;
 use crate::suwayomi::{Card, Update};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -16,7 +17,7 @@ impl Key {
     }
 
     pub fn get(&self) -> Option<String> {
-        self.key.lock().unwrap().clone()
+        self.key.locked().clone()
     }
 
     /// A new key; the old address stops working.
@@ -26,13 +27,13 @@ impl Key {
         std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut bytes)).map_err(|e| e.to_string())?;
         let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         crate::store::write_bytes(&self.file, key.as_bytes())?;
-        *self.key.lock().unwrap() = Some(key.clone());
+        *self.key.locked() = Some(key.clone());
         Ok(key)
     }
 
     pub fn remove(&self) {
         let _ = std::fs::remove_file(&self.file);
-        *self.key.lock().unwrap() = None;
+        *self.key.locked() = None;
     }
 
     /// Compared in constant time, so the answer time tells nothing about the key.
@@ -72,8 +73,16 @@ pub fn atom(title: &str, updates: &[Update], site: &str, covers: &str, grouped: 
         let manga = &first.manga;
         let names: Vec<&str> = group.iter().rev().map(|u| u.name.as_str()).collect();
         // Feed readers have no reader language to go by, so the words of a feed stay in English.
-        let heading = if group.len() == 1 { format!("{}: {}", manga.title, first.name) } else { format!("{}: {} chapters, {} to {}", manga.title, group.len(), names[0], names[names.len() - 1]) }; // not text
-        let id = if group.len() == 1 { format!("urn:mangarove:chapter:{}", first.id) } else { format!("urn:mangarove:chapters:{}-{}", first.id, group[0].id) };
+        let heading = if group.len() == 1 {
+            format!("{}: {}", manga.title, first.name)
+        } else {
+            format!("{}: {} chapters, {} to {}", manga.title, group.len(), names[0], names[names.len() - 1])
+        }; // not text
+        let id = if group.len() == 1 {
+            format!("urn:mangarove:chapter:{}", first.id)
+        } else {
+            format!("urn:mangarove:chapters:{}-{}", first.id, group[0].id)
+        };
         out += &format!(
             "<entry>\n<id>{id}</id>\n<title>{}</title>\n<updated>{}</updated>\n<author><name>{}</name></author>\n<link rel=\"alternate\" href=\"{site}/r/{}\"/>\n<link rel=\"related\" href=\"{site}/m/{}\"/>\n<content type=\"html\">{}</content>\n</entry>\n",
             escape(&heading),
@@ -101,13 +110,27 @@ mod tests {
     use crate::suwayomi::UpdateManga;
 
     fn update(id: i64, manga: i64, title: &str, at: i64) -> Update {
-        Update { id, name: format!("Chapter {id}"), fetched_at: at.to_string(), is_read: false, last_page_read: 0,
-                 manga: UpdateManga { id: manga, title: title.into(), in_library_at: "0".into() }, chapter_number: 1.0, scanlator: None }
+        Update {
+            id,
+            name: format!("Chapter {id}"),
+            fetched_at: at.to_string(),
+            is_read: false,
+            last_page_read: 0,
+            manga: UpdateManga { id: manga, title: title.into(), in_library_at: "0".into() },
+            chapter_number: 1.0,
+            scanlator: None,
+        }
     }
 
     #[test]
     fn escapes_titles_and_keeps_ids() {
-        let (xml, newest) = atom("New chapters", &[update(2, 1, "Fish & <Chips> \"Deluxe\"", 200), update(1, 1, "Fish & <Chips> \"Deluxe\"", 100)], "https://x", "https://x/feed/k/cover", false);
+        let (xml, newest) = atom(
+            "New chapters",
+            &[update(2, 1, "Fish & <Chips> \"Deluxe\"", 200), update(1, 1, "Fish & <Chips> \"Deluxe\"", 100)],
+            "https://x",
+            "https://x/feed/k/cover",
+            false,
+        );
         assert_eq!(newest, 200);
         assert!(xml.contains("Fish &amp; &lt;Chips&gt; &quot;Deluxe&quot;: Chapter 2"));
         assert!(xml.contains("<id>urn:mangarove:chapter:1</id>") && xml.contains("<id>urn:mangarove:chapter:2</id>"));
