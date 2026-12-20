@@ -1,17 +1,17 @@
 {
-  "release": "0.39.1",
+  "release": "0.40.0",
   "figures": {
     "chromium": {
       "scripts_kb": 48.9,
       "styles_kb": 12.3,
       "library_ms": 1,
-      "title_ms": 23,
+      "title_ms": 22,
       "reader_ms": 2,
       "updates_ms": 1,
       "stats_ms": 1,
       "library_requests": 8,
       "slow_frames_pct": 0.0,
-      "memory_peak_mb": 131,
+      "memory_peak_mb": 129,
       "big_library_kb": 24.9,
       "big_library_raw_kb": 777.1,
       "big_library_ms": 13
