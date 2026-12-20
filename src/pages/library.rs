@@ -95,7 +95,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         input id="filter" type="search" placeholder=(tr!("library-search", count = cards.len())) aria-label=(tr!("library-search-label"))
                             autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
                     }
-                    @let active = [view.favourite_filter(), view.unread, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
+                    @let active = [view.favourite_filter(), view.unread || view.read, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
                         + crate::tags::parse(&view.tag).len();
                     button type="button" class={ (TOGGLE) " md:hidden" @if active > 0 { " border-brand! text-fg!" } } data-phone-fold="library-tools"
                         aria-controls="library-filters" aria-expanded="false" {
@@ -115,7 +115,9 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         @if crate::favourites::is_on() {
                             (toggle(icon!("star"), &tr!("library-favourites"), view.favourite, view.with(|v| v.favourite = !v.favourite)))
                         }
-                        (toggle(icon!("circle"), &tr!("library-unread"), view.unread, view.with(|v| v.unread = !v.unread)))
+                        // Pressed again it shows the titles read to the end, then nothing again.
+                        (toggle(icon!("circle"), &if view.read { tr!("library-read") } else { tr!("library-unread") }, view.unread || view.read,
+                            view.with(|v| (v.unread, v.read) = (!v.unread && !v.read, v.unread))))
                         (toggle(icon!("hourglass-split"), &tr!("library-not-started"), view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
                         (toggle(icon!("download"), &tr!("library-downloaded"), view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
                         (menu(&tr!("library-status"), &view.status, &statuses, |value| view.with(|v| v.status = value.into())))

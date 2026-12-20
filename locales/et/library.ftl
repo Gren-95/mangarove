@@ -25,6 +25,7 @@ library-favourite-hint = Märgi kõik valitud teosed lemmikuks
 library-unfavourite = Pole lemmik
 library-unfavourite-hint = Eemalda kõigilt valitud teostelt lemmiku märge
 library-unread = Lugemata
+library-read = Loetud
 library-not-started = Alustamata
 library-downloaded = Alla laaditud
 # Name of the filter menu of publishing status.

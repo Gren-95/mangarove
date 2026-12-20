@@ -25,6 +25,7 @@ library-favourite-hint = Mark every selected title as a favourite
 library-unfavourite = Not a favourite
 library-unfavourite-hint = Take the favourite mark off every selected title
 library-unread = Unread
+library-read = Read
 library-not-started = Not started
 library-downloaded = Downloaded
 # Name of the filter menu of publishing status.

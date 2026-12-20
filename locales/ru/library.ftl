@@ -27,6 +27,7 @@ library-favourite-hint = Отметить все выбранные тайтлы
 library-unfavourite = Из избранного
 library-unfavourite-hint = Снять отметку избранного со всех выбранных тайтлов
 library-unread = Не прочитано
+library-read = Прочитано
 library-not-started = Не начато
 library-downloaded = Скачано
 # Name of the filter menu of publishing status.

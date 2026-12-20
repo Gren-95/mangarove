@@ -59,6 +59,9 @@ pub struct View {
     pub search: String,
     #[serde(deserialize_with = "flag")]
     pub unread: bool,
+    /// Only titles read to the end: the Unread button pressed a second time.
+    #[serde(deserialize_with = "flag")]
+    pub read: bool,
     #[serde(deserialize_with = "flag")]
     pub unstarted: bool,
     #[serde(deserialize_with = "flag")]
@@ -83,9 +86,13 @@ impl View {
         if let Some(id) = self.category {
             address += &format!("&cat={id}");
         }
-        for (name, is_on) in
-            [("fav", self.favourite), ("unread", self.unread), ("unstarted", self.unstarted), ("downloaded", self.downloaded)]
-        {
+        for (name, is_on) in [
+            ("fav", self.favourite),
+            ("unread", self.unread),
+            ("read", self.read),
+            ("unstarted", self.unstarted),
+            ("downloaded", self.downloaded),
+        ] {
             if is_on {
                 address += &format!("&{name}=1");
             }
@@ -109,6 +116,7 @@ impl View {
     pub fn is_filtered(&self) -> bool {
         self.favourite_filter()
             || self.unread
+            || self.read
             || self.unstarted
             || self.downloaded
             || !self.status.is_empty()
@@ -130,6 +138,7 @@ impl View {
         self.category.is_none_or(|id| card.is_in(id))
             && (!self.favourite_filter() || card.is_favourite())
             && (!self.unread || card.unread_count > 0)
+            && (!self.read || card.unread_count == 0)
             && (!self.unstarted || card.last_read_chapter.is_none())
             && (!self.downloaded || card.download_count > 0)
             && (self.status.is_empty() || status(&card.status) == self.status)
@@ -328,6 +337,7 @@ mod tests {
         let shown = |view: View| cards.iter().filter(|c| view.admits(c)).map(|c| c.title.as_str()).collect::<Vec<_>>();
         assert_eq!(shown(View { unread: true, ..View::default() }), ["waiting", "saved"]);
         assert_eq!(shown(View { unread: true, downloaded: true, ..View::default() }), ["saved"]);
+        assert_eq!(shown(View { read: true, ..View::default() }), ["finished"]);
         assert_eq!(shown(View { status: "Completed".into(), ..View::default() }), [""; 0]);
     }
 
