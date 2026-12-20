@@ -12,6 +12,13 @@ there first, and other languages translate it.
 | Deutsch (German) | `de` | Machine translated, waiting for a fluent speaker to read it |
 | 日本語 (Japanese) | `ja` | Machine translated, waiting for a fluent speaker to read it |
 | Eesti (Estonian) | `et` | Machine translated, waiting for a fluent speaker to read it |
+| Español (Spanish) | `es` | Machine translated, waiting for a fluent speaker to read it |
+| Português, Brasil (Brazilian Portuguese) | `pt-BR` | Machine translated, waiting for a fluent speaker to read it |
+| Français (French) | `fr` | Machine translated, waiting for a fluent speaker to read it |
+| Русский (Russian) | `ru` | Machine translated, waiting for a fluent speaker to read it |
+| 简体中文 (Simplified Chinese) | `zh-Hans` | Machine translated, waiting for a fluent speaker to read it |
+| 한국어 (Korean) | `ko` | Machine translated, waiting for a fluent speaker to read it |
+| Bahasa Indonesia (Indonesian) | `id` | Machine translated, waiting for a fluent speaker to read it |
 
 Reading one of these is the most useful help: open the files in `locales/<code>/`, or choose the
 language under Settings, This device, and use Mangarove for a while. Fix what reads wrong, or open

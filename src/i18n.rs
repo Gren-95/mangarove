@@ -57,6 +57,48 @@ pub const LANGUAGES: &[Language] = &[
         finished: false,
         files: files!("et": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
+    Language {
+        code: "es",
+        name: "Español",
+        finished: false,
+        files: files!("es": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "pt-BR",
+        name: "Português (Brasil)",
+        finished: false,
+        files: files!("pt-BR": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "fr",
+        name: "Français",
+        finished: false,
+        files: files!("fr": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "ru",
+        name: "Русский",
+        finished: false,
+        files: files!("ru": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "zh-Hans",
+        name: "简体中文",
+        finished: false,
+        files: files!("zh-Hans": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "ko",
+        name: "한국어",
+        finished: false,
+        files: files!("ko": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
+    Language {
+        code: "id",
+        name: "Bahasa Indonesia",
+        finished: false,
+        files: files!("id": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
+    },
 ];
 
 type Bundle = FluentBundle<FluentResource>;
@@ -243,6 +285,10 @@ pub fn date(form: &str, when: &jiff::ZonedDateTime) -> String {
     args.set("year", FluentValue::from(when.year().to_string()));
     args.set("time", FluentValue::from(when.strftime("%H:%M").to_string()));
     args.set("month", FluentValue::from(text(&format!("month-{month}"), None)));
+    // The month standing alone ("Декабрь 2026" beside "1 декабря"), where the language has its own.
+    let index = CURRENT.try_with(|index| *index).unwrap_or(0);
+    let alone = format_in(index, &format!("month-alone-{month}"), None).unwrap_or_else(|| text(&format!("month-{month}"), None));
+    args.set("month_alone", FluentValue::from(alone));
     args.set("mon", FluentValue::from(text(&format!("month-short-{month}"), None)));
     args.set("weekday", FluentValue::from(text(&format!("weekday-{weekday}"), None)));
     args.set("wd", FluentValue::from(text(&format!("weekday-short-{weekday}"), None)));

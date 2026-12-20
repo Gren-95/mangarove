@@ -31,7 +31,12 @@ pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 pub const ALL: [Setting; 24] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
-    Setting { key: "lang", default: "auto", options: values!["auto", "en", "de", "ja", "et"], reader: false },
+    Setting {
+        key: "lang",
+        default: "auto",
+        options: values!["auto", "en", "de", "ja", "et", "es", "pt-BR", "fr", "ru", "zh-Hans", "ko", "id"],
+        reader: false,
+    },
     Setting { key: "theme", default: "system", options: values!["system", "light", "dark", "black", "paper"], reader: false },
     // The ready colours of `crate::accent::READY`, then the reader's own (`ACCENT_OWN_COOKIE`).
     Setting {
