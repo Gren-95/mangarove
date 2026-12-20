@@ -5,6 +5,7 @@ mod icons;
 // Before the other modules, so all of them have tr! and tr_html!.
 #[macro_use]
 mod i18n;
+mod accent;
 mod anilist;
 mod app;
 mod automation;

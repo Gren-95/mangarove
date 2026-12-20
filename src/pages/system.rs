@@ -88,6 +88,10 @@ pub async fn asset(Path(name): Path<String>) -> Response {
         return ([(header::CONTENT_TYPE, "application/manifest+json"), (header::CACHE_CONTROL, "private, no-cache")], manifest())
             .into_response();
     }
+    // The accent's shades: the same address always gets the same sheet (src/accent.rs).
+    if let Some(sheet) = name.strip_prefix("accent-").and_then(|n| n.strip_suffix(".css")).and_then(crate::accent::stylesheet) {
+        return ([(header::CONTENT_TYPE, "text/css"), (header::CACHE_CONTROL, FOREVER)], sheet).into_response();
+    }
     let (mime, body) = match name.as_str() {
         "app.css" => ("text/css", CSS),
         "icon.svg" => ("image/svg+xml", ICON),

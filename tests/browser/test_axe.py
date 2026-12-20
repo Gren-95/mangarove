@@ -9,6 +9,9 @@ from common import *
 PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/settings",
          "/downloads", "/calendar", "/stats", "/duplicates", "/sources", "/sources/add", "/maintenance"]
 THEMES = ["light", "dark", "black"]
+# Accents other than yellow (src/accent.rs), and the pages that show them most.
+ACCENTS = ["orange", "red", "pink", "purple", "blue", "teal", "green"]
+ACCENT_PAGES = ["/", f"/m/{MIXED}", "/settings", "/stats"]
 
 AXE = "/opt/axe/axe.min.js"
 TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
@@ -49,6 +52,17 @@ def test(browser):
             for path in PAGES + list(BEFORE)[1:]:
                 found = scan(g, path)
                 ok(f"axe finds nothing on {path}, {theme}, {size}", not found, found)
+            g.context.close()
+
+    # Every other accent colour, on the pages that use it most, in the light and dark themes.
+    for accent in ACCENTS:
+        for theme in ("light", "dark"):
+            g = browser.page()
+            g.context.add_cookies([{"name": "mangarove_theme", "value": theme, "url": APP}, {"name": "mangarove_accent", "value": accent, "url": APP},
+                                   {"name": "mangarove_open_ok", "value": "1", "url": APP}])
+            for path in ACCENT_PAGES:
+                found = scan(g, path)
+                ok(f"axe finds nothing on {path}, {accent} accent, {theme}", not found, found)
             g.context.close()
 
     # It does catch a change that adds a problem.
