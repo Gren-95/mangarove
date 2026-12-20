@@ -208,8 +208,8 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
                 (ask_dialog())
                 p id="toast" role="status" {}
-                // Only when Mangarove can tell: an open address, and a request that came without a proxy.
-                @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
+                // Only when Mangarove can tell: an open address, no login of its own, and a request that came without a proxy.
+                @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && crate::auth::get().is_none() && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
                     div id="open-warning" role="alert" {
                         p { (tr_html!("common-open-warning", first = html! { b { (tr!("common-open-warning-first")) } })) }
                         button type="button" class=(BUTTON) data-open-ok { (tr!("common-open-warning-ok")) }

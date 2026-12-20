@@ -280,3 +280,6 @@ js-settings-pin-failed = See ei õnnestunud. Näita kõigepealt privaatseid kate
 js-settings-pin-remove-confirm = Kas näidata privaatseid kategooriaid edaspidi ilma PIN-ita?
 js-settings-pin-remove = Eemalda PIN
 js-settings-back = Tagasi seadetesse
+
+settings-signed-in = Sisse logitud kui { $user }.
+settings-sign-out = Logi välja

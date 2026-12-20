@@ -280,3 +280,6 @@ js-settings-pin-failed = Das hat nicht geklappt. Zeig zuerst private Kategorien 
 js-settings-pin-remove-confirm = Private Kategorien ab jetzt ohne PIN anzeigen?
 js-settings-pin-remove = PIN entfernen
 js-settings-back = Zurück zu den Einstellungen
+
+settings-signed-in = Angemeldet als { $user }.
+settings-sign-out = Abmelden

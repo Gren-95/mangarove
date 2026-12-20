@@ -46,6 +46,42 @@ Every variable is optional. Most setups only need `SUWAYOMI_URL` and `LISTEN`.
   the space each title uses and what is left, and Mangarove stops downloading by itself when the
   disk is nearly full: less than 2 GB or 5% free.
 
+## Login
+
+| Variable | Default | Example |
+|---|---|---|
+| `AUTH_USER` | empty | `reader` |
+| `AUTH_PASSWORD_HASH` | empty | `$argon2id$v=19$m=19456,t=2,p=1$…` |
+
+With both set, Mangarove asks for this name and password before anything else: one account, for
+the one library. Make the hash with the image's own command, which reads the password from its
+input and prints the hash:
+
+```sh
+docker run --rm -i mangarove mangarove --hash-password
+```
+
+Type the password and press Enter (it shows as you type, so do it where nobody watches), then put
+the line it prints in `AUTH_PASSWORD_HASH`. The hash is full of `$` signs, which Compose would
+read as variables: in a Compose file or its env file, put it in single quotes,
+`AUTH_PASSWORD_HASH='$argon2id$…'`.
+
+- A login lasts 30 days, also across restarts. **Sign out** is at the top of Settings and ends that
+  session at once. Changing the password does not end other sessions: delete `sessions.json` in
+  the data folder for that.
+- After five wrong tries in 15 minutes, signing in waits until the first of them is 15 minutes old.
+  A wrong name and a wrong password get the same answer.
+- The session cookie is `HttpOnly` and `SameSite=Lax`, and `Secure` when `PUBLIC_URL` starts with
+  `https://` or the proxy says the page came over HTTPS. Over plain HTTP the password travels
+  readable, so use HTTPS for anything but your own network.
+- Without a session, opening a page goes to the login page and back; anything else (pictures,
+  scripts, the API) is refused, so a chapter kept for offline reading is never a login page, and
+  progress made offline waits for the next login. Only the health check, the login page with its
+  styles, and feeds (which have their own key in their address) stay open.
+- Neither set means no login, as before. Then keep Mangarove on `127.0.0.1` or behind a proxy that
+  asks for one: on an open address the server log and every page warn about it. Only one of them
+  set stops the server with a message.
+
 ## Address and time
 
 | Variable | Default | Example |

@@ -1,12 +1,13 @@
 # Reverse proxy and login
 
 > [!CAUTION]
-> **Mangarove has no login of its own.** Anyone who can open the page can read your library,
-> change progress, download and delete chapters, install sources (code that runs on the server)
-> and restore a Suwayomi backup. Never open it to the internet or a shared network without a
-> proxy in front that asks for a login.
+> **Without a login, anyone who can open the page can read your library,** change progress,
+> download and delete chapters, install sources (code that runs on the server) and restore a
+> Suwayomi backup. Never open it to the internet or a shared network without one.
 
-Mangarove is made for one reader and leaves signing in to the proxy you already trust. The proxy
+Mangarove has a simple login of its own, one name and password ([Configuration](configuration.md#login)),
+for when nothing else is in front of it. With a proxy that already signs you in, such as Authelia
+or Authentik, leave it off and let the proxy do it, as below. The proxy
 does three jobs:
 
 1. **Asks for a login** before anything reaches Mangarove.

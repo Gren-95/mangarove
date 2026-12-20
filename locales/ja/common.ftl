@@ -124,7 +124,7 @@ common-out-of-sight-text = この作品は非公開カテゴリにあります�
 ## The warning when Mangarove is open to anyone. $first is the first sentence, in bold.
 
 common-open-warning-first = このアドレスにアクセスできる人は誰でもMangaroveを使えます。
-common-open-warning = { $first }Mangaroveには独自のログインがありません。ログインを求めるプロキシを前段に置いてください。方法はMangaroveのリポジトリのdocs/reverse-proxy.mdにあります。
+common-open-warning = { $first }独自のログインを使うにはAUTH_USERとAUTH_PASSWORD_HASHを設定するか、ログインを求めるプロキシを前段に置いてください。方法はMangaroveのリポジトリのdocs/reverse-proxy.mdにあります。
 common-open-warning-ok = わかりました
 
 ## Filter menus. $menu is the name of the menu.
@@ -226,3 +226,18 @@ js-common-recent-remove = 「{ $search }」を最近の検索から削除
 
 # Under the app's name when installing it.
 common-manifest-description = あなたのマンガライブラリ
+
+## The built-in login (when AUTH_USER and AUTH_PASSWORD_HASH are set).
+common-login-title = ログイン
+common-login-user = 名前
+common-login-password = パスワード
+common-login-button = ログイン
+common-login-wrong = 名前とパスワードが一致しません。
+common-login-resting = { $minutes ->
+   *[other] 試行回数が多すぎます。{ $minutes }分後にもう一度お試しください。
+}
+# The form was sent from another site.
+common-login-elsewhere = Mangarove自身のページからログインしてください。
+common-login-failed = ログインできませんでした。サーバーがセッションを保存できませんでした。サーバーのログを確認してください。
+# Answer to a script that is not signed in; rarely seen.
+common-login-needed = 先にログインしてください。

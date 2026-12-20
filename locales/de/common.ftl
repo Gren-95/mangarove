@@ -126,7 +126,7 @@ common-out-of-sight-text = Das liegt in einer privaten Kategorie. Zeig private K
 ## The warning when Mangarove is open to anyone. $first is the first sentence, in bold.
 
 common-open-warning-first = Jeder, der diese Adresse erreicht, kann Mangarove benutzen.
-common-open-warning = { $first } Es hat keine eigene Anmeldung: Stell einen Proxy davor, der danach fragt. Wie das geht, steht in docs/reverse-proxy.md im Repository von Mangarove.
+common-open-warning = { $first } Setze AUTH_USER und AUTH_PASSWORD_HASH für die eigene Anmeldung, oder stell einen Proxy davor, der danach fragt. Wie das geht, steht in docs/reverse-proxy.md im Repository von Mangarove.
 common-open-warning-ok = Verstanden
 
 ## Filter menus. $menu is the name of the menu.
@@ -228,3 +228,19 @@ js-common-recent-remove = { $search } aus den letzten Suchen entfernen
 
 # Under the app's name when installing it.
 common-manifest-description = Deine Manga-Bibliothek
+
+## The built-in login (when AUTH_USER and AUTH_PASSWORD_HASH are set).
+common-login-title = Anmelden
+common-login-user = Name
+common-login-password = Passwort
+common-login-button = Anmelden
+common-login-wrong = Name und Passwort passen nicht zusammen.
+common-login-resting = { $minutes ->
+    [one] Zu viele Versuche. Versuch es in { $minutes } Minute noch einmal.
+   *[other] Zu viele Versuche. Versuch es in { $minutes } Minuten noch einmal.
+}
+# The form was sent from another site.
+common-login-elsewhere = Melde dich auf der Seite von Mangarove selbst an.
+common-login-failed = Anmelden hat nicht geklappt: Der Server konnte die Sitzung nicht speichern. Sieh in sein Protokoll.
+# Answer to a script that is not signed in; rarely seen.
+common-login-needed = Melde dich zuerst an.
