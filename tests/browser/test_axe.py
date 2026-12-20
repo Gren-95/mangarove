@@ -68,6 +68,32 @@ def test(browser):
                 ok(f"axe finds nothing on {path}, {accent} accent, {theme}", not found, found)
             g.context.close()
 
+    # Favourites (a row, stars, their page, the title's star) and the setup walkthrough, which are
+    # off or gone through on the app under test; switched on for these scans, then back.
+    post = "([path, body]) => fetch(path, {method: 'POST', headers: {'content-type': 'application/json', 'x-mangarove': '1'}, body: JSON.stringify(body)}).then(r => r.status)"
+    g = browser.page()
+    g.goto(APP + "/settings")
+    g.evaluate(post, [at("/api/setup"), {"favourites": True, "anilist": False, "mangaupdates": False}])
+    g.evaluate(post, [at("/api/manga"), {"id": MIXED, "action": "favourite"}])
+    g.context.close()
+    for size, width, height in SIZES:
+        for theme in ("light", "dark") if size == "desktop" else ["light"]:
+            g = browser.page(width, height)
+            g.context.add_cookies([{"name": "mangarove_theme", "value": theme, "url": APP}, {"name": "mangarove_open_ok", "value": "1", "url": APP}])
+            for path in ["/?sort=title", "/favourites", f"/m/{MIXED}"]:
+                found = scan(g, path)
+                ok(f"axe finds nothing on {path} with favourites, {theme}, {size}", not found, found)
+            g.evaluate(post, [at("/api/setup/again"), {}])
+            found = scan(g, "/")
+            ok(f"nor on the setup walkthrough, {theme}, {size}", g.locator("#setup[open]").count() == 1 and not found, found)
+            g.evaluate(post, [at("/api/setup"), {"favourites": True, "anilist": False, "mangaupdates": False}])
+            g.context.close()
+    g = browser.page()
+    g.goto(APP + "/settings")
+    g.evaluate(post, [at("/api/manga"), {"id": MIXED, "action": "unfavourite"}])
+    g.evaluate(post, [at("/api/setup"), {"favourites": False, "anilist": False, "mangaupdates": False}])
+    g.context.close()
+
     # It does catch a change that adds a problem.
     g = browser.page()
     g.goto(APP + "/")

@@ -268,6 +268,9 @@ settings-data-import = 가져오기
 settings-data-backups = 백업
 settings-data-backups-note = Mangarove는 자체 데이터를 데이터 폴더에 보관해요: 자동화, 직접 만든 다운로드 목록, 옮기는 중인 작품, 피드 키, 작은 표지. 백업하려면 이 폴더를 복사하세요. 읽기 진행 상황, 카테고리, 메모, 서재 자체는 Suwayomi가 보관하므로 Suwayomi도 백업하세요.
 settings-data-maintenance = Suwayomi 백업 및 기타 유지 관리
+settings-setup-again = 설정 안내
+settings-setup-again-note = 처음 시작할 때 묻는 질문들: 언어, 테마, 즐겨찾기, 다른 사이트의 정보.
+settings-setup-again-button = 다시 진행하기
 
 ## About
 

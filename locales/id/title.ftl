@@ -339,3 +339,8 @@ js-title-unlink = Lepas tautan
 js-title-remove-there-question = Hapus juga dari daftarmu di { $name }?
 js-title-remove-there = Hapus juga di sana
 js-title-keep-there = Tetap simpan di sana
+
+## Favourites
+
+title-favourite = Favorit
+title-favourite-hint = Tandai atau hapus tanda favorit judul ini. Judul tetap di kategorinya.

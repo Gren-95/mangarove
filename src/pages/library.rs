@@ -95,7 +95,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         input id="filter" type="search" placeholder=(tr!("library-search", count = cards.len())) aria-label=(tr!("library-search-label"))
                             autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
                     }
-                    @let active = [view.unread, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
+                    @let active = [view.favourite_filter(), view.unread, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
                         + crate::tags::parse(&view.tag).len();
                     button type="button" class={ (TOGGLE) " md:hidden" @if active > 0 { " border-brand! text-fg!" } } data-phone-fold="library-tools"
                         aria-controls="library-filters" aria-expanded="false" {
@@ -112,6 +112,9 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     }
                     nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label=(tr!("library-filters")) {
                         button id="select-start" class=(TOGGLE) title=(tr!("library-select-hint")) { (icon!("check2-circle")) (tr!("library-select")) }
+                        @if crate::favourites::is_on() {
+                            (toggle(icon!("star"), &tr!("library-favourites"), view.favourite, view.with(|v| v.favourite = !v.favourite)))
+                        }
                         (toggle(icon!("circle"), &tr!("library-unread"), view.unread, view.with(|v| v.unread = !v.unread)))
                         (toggle(icon!("hourglass-split"), &tr!("library-not-started"), view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
                         (toggle(icon!("download"), &tr!("library-downloaded"), view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
@@ -142,19 +145,18 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         }
                     }
                 }
+                // Favourites first, under their own heading, when there are others too; the filter
+                // shows them alone.
+                @let (favourites, others): (Vec<&Card>, Vec<&Card>) = cards.iter().partition(|card| card.is_favourite());
+                @let split = !favourites.is_empty() && !others.is_empty();
                 ul id="cards" class="grid-covers" {
-                    @for (i, card) in cards.iter().enumerate() {
-                        li class="card" data-id=(card.id) data-cats=(card.categories.nodes.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))
-                            data-title=(crate::search::key(&card.title)) data-note=[card.note().map(crate::search::key)] hidden[!view.matches(card)] {
-                            a href={ "/m/" (card.id) } class="block" title=(card.title) {
-                                div class="cover" {
-                                    img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];
-                                    (obi(card.unread_count))
-                                }
-                                p class="mt-2 line-clamp-2 text-sm leading-snug" { (card.title) }
-                                @if card.download_count > 0 { p class="text-xs text-muted" { (tr!("library-download-count", count = card.download_count)) } }
-                            }
-                        }
+                    @if split {
+                        li class="shelf-head" data-head="fav" { (icon!("star-fill")) (tr!("library-favourites")) }
+                        @for (i, card) in favourites.iter().enumerate() { (card_item(card, i, view, Some("fav"))) }
+                        li class="shelf-head" data-head="rest" { (tr!("library-other-titles")) }
+                        @for (i, card) in others.iter().enumerate() { (card_item(card, favourites.len() + i, view, Some("rest"))) }
+                    } @else {
+                        @for (i, card) in cards.iter().enumerate() { (card_item(card, i, view, None)) }
                     }
                 }
                 (dialog("tags", &tr!("library-tags"), html! {
@@ -172,6 +174,10 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                     span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
                     button class=(BUTTON) data-select="all" title=(tr!("library-select-all")) { (act(icon!("check2-circle"), &tr!("library-all-shown"))) }
                     button class=(BUTTON) data-select="categories" data-needs title=(tr!("library-categories")) { (act(icon!("collection"), &tr!("library-categories"))) }
+                    @if crate::favourites::is_on() {
+                        button class=(BUTTON) data-select="favourite" data-needs title=(tr!("library-favourite-hint")) { (act(icon!("star-fill"), &tr!("library-favourite"))) }
+                        button class=(BUTTON) data-select="unfavourite" data-needs title=(tr!("library-unfavourite-hint")) { (act(icon!("star"), &tr!("library-unfavourite"))) }
+                    }
                     button class=(BUTTON) data-select="read" data-needs title=(tr!("library-mark-read-hint")) { (act(icon!("check2"), &tr!("library-mark-read"))) }
                     button class=(BUTTON) data-select="unread" data-needs title=(tr!("library-mark-unread-hint")) { (act(icon!("arrow-counterclockwise"), &tr!("library-mark-unread"))) }
                     button class=(BUTTON) data-select="download" data-needs title=(tr!("library-download-hint")) { (act(icon!("cloud-download"), &tr!("library-download"))) }
@@ -222,6 +228,27 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             }
         },
     )
+}
+
+/// A title in a grid of covers, with its unread count and, for a favourite, a star. `group` sorts
+/// it under a heading of the library, which hides when the search leaves none of its titles.
+pub fn card_item(card: &Card, i: usize, view: &View, group: Option<&str>) -> Html {
+    html! {
+        li class="card" data-id=(card.id) data-cats=(card.categories.nodes.iter().map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))
+            data-title=(crate::search::key(&card.title)) data-note=[card.note().map(crate::search::key)] data-group=[group] hidden[!view.matches(card)] {
+            a href={ "/m/" (card.id) } class="block" title=(card.title) {
+                div class="cover" {
+                    img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async" loading=[(i >= 18).then_some("lazy")];
+                    (obi(card.unread_count))
+                    @if card.is_favourite() {
+                        span class="fav-mark" { (icon!("star-fill")) span class="sr-only" { (tr!("library-favourite")) } }
+                    }
+                }
+                p class="mt-2 line-clamp-2 text-sm leading-snug" { (card.title) }
+                @if card.download_count > 0 { p class="text-xs text-muted" { (tr!("library-download-count", count = card.download_count)) } }
+            }
+        }
+    }
 }
 
 pub fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Html {

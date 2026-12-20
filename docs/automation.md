@@ -20,6 +20,8 @@ Downloads are saved by Suwayomi on the server. Mangarove decides what to ask for
 
 - **While reading, keep the next chapters downloaded:** off, 2, 3, 5 or 10. Works for titles in
   your library.
+- **For favourites** (with [favourites](features.md#favourites) on): as many as above, or 2, 3, 5
+  or 10 in their place, so the titles you follow most are always ready.
 - **Delete those chapters after reading.** Chapters you downloaded yourself or bookmarked are
   never deleted.
 - **Download new chapters before telling about them.** New chapters in the categories chosen under
@@ -55,6 +57,8 @@ Mangarove notices what came in and tells you, once the chapters really open:
 - **Tell me about new chapters:** as notifications on the devices switched on, and in Telegram
   when it is connected. One message per check.
 - **Only for these categories:** tick none to hear about the whole library.
+- **Only about favourites** (with [favourites](features.md#favourites) on): only new chapters of
+  favourites, in the chosen categories.
 - **Do not disturb:** messages wait during the hours you choose, and the chapters that came in the
   meantime arrive in one message. Times are the server's, from `TZ`.
 - **Private categories:** count only ("1 new chapter in private categories"), or name the titles.

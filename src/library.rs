@@ -67,6 +67,9 @@ pub struct View {
     pub source: String,
     /// Tags to keep or leave out: `action,-romance` (see tags.rs).
     pub tag: String,
+    /// Only favourites; nothing while favourites are off.
+    #[serde(rename = "fav", deserialize_with = "flag")]
+    pub favourite: bool,
 }
 
 /// Present and "1" means on.
@@ -80,7 +83,9 @@ impl View {
         if let Some(id) = self.category {
             address += &format!("&cat={id}");
         }
-        for (name, is_on) in [("unread", self.unread), ("unstarted", self.unstarted), ("downloaded", self.downloaded)] {
+        for (name, is_on) in
+            [("fav", self.favourite), ("unread", self.unread), ("unstarted", self.unstarted), ("downloaded", self.downloaded)]
+        {
             if is_on {
                 address += &format!("&{name}=1");
             }
@@ -102,16 +107,28 @@ impl View {
     }
 
     pub fn is_filtered(&self) -> bool {
-        self.unread || self.unstarted || self.downloaded || !self.status.is_empty() || !self.source.is_empty() || !self.tag.is_empty()
+        self.favourite_filter()
+            || self.unread
+            || self.unstarted
+            || self.downloaded
+            || !self.status.is_empty()
+            || !self.source.is_empty()
+            || !self.tag.is_empty()
     }
 
     pub fn clear_filters(&mut self) {
         *self = Self { category: self.category, sort: self.sort, search: std::mem::take(&mut self.search), ..Self::default() };
     }
 
+    /// The favourites filter, when favourites are on.
+    pub fn favourite_filter(&self) -> bool {
+        self.favourite && crate::favourites::is_on()
+    }
+
     /// The category and filters. The search is separate, because the browser repeats it while typing.
     pub fn admits(&self, card: &Card) -> bool {
         self.category.is_none_or(|id| card.is_in(id))
+            && (!self.favourite_filter() || card.is_favourite())
             && (!self.unread || card.unread_count > 0)
             && (!self.unstarted || card.last_read_chapter.is_none())
             && (!self.downloaded || card.download_count > 0)

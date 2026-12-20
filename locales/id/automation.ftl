@@ -221,3 +221,14 @@ js-automation-webhook-sent = Terkirim. Penerima menjawab.
 js-automation-webhook-failed = Tidak sampai: { $why }
 js-automation-telegram-stop = Berhenti mengirim pesan ke Telegram? Bot-nya sendiri tetap seperti semula.
 js-automation-telegram-stop-yes = Berhenti
+
+## Favourites
+
+automation-favourites-heading = Favorit
+automation-favourites = Favorit
+automation-favourites-help = Bintang untuk judul yang paling kamu suka, baris dan filter untuknya di pustaka, dan halaman sendiri. Judul tetap di kategorinya.
+automation-favourite-ahead = Bab yang tetap diunduh untuk favorit
+automation-favourite-ahead-same = Sama seperti lainnya
+automation-favourite-ahead-help = Untuk favorit, menggantikan angka di atas, jadi judul yang paling sering kamu ikuti selalu siap.
+automation-favourites-only = Hanya soal favorit
+automation-favourites-only-help = Pesan dan notifikasi hanya memberi tahu soal bab baru dari favorit, di kategori yang dipilih.

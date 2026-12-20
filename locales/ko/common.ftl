@@ -118,6 +118,7 @@ place-downloads = 다운로드
 place-device = 이 기기
 place-calendar = 캘린더
 place-stats = 통계
+place-favourites = 즐겨찾기
 
 ## Private categories and blurred covers, switched in the menu
 

@@ -93,7 +93,8 @@ const LAYOUT_COOKIE: &str = "mangarove_layout";
 
 /// Places in the sidebar after the library, in their first order: key and address. The page names
 /// each `place-<key>` (locales/en/common.ftl).
-pub const PLACES: [(&str, &str); 8] = [
+pub const PLACES: [(&str, &str); 9] = [
+    ("favourites", "/favourites"),
     ("browse", "/browse"),
     ("updates", "/updates"),
     ("history", "/history"),
@@ -125,7 +126,7 @@ pub enum Start {
 }
 
 /// Places that make sense to open on.
-pub const START_PLACES: [&str; 6] = ["browse", "updates", "history", "bookmarks", "device", "calendar"];
+pub const START_PLACES: [&str; 7] = ["favourites", "browse", "updates", "history", "bookmarks", "device", "calendar"];
 
 impl Start {
     fn parse(value: &str) -> Self {
@@ -339,8 +340,13 @@ impl Settings {
 
     /// Places shown in the sidebar, in order.
     pub fn shown_places(&self) -> impl Iterator<Item = &'static str> + '_ {
-        self.sidebar.iter().filter(|(_, is_shown)| *is_shown).map(|(key, _)| *key)
+        self.sidebar.iter().filter(|(key, is_shown)| *is_shown && offered(key)).map(|(key, _)| *key)
     }
+}
+
+/// Places that exist now: Favourites only while favourites are on.
+pub fn offered(key: &str) -> bool {
+    key != "favourites" || crate::favourites::is_on()
 }
 
 impl<S: Sync> FromRequestParts<S> for Settings {
@@ -381,7 +387,7 @@ mod tests {
     fn sidebar_keeps_known_places_once_and_adds_missing_ones() {
         let settings = Settings::from_cookies("mangarove_sidebar=updates.-browse.nope.updates.-history; mangarove_tree=closed");
         let order: Vec<_> = settings.sidebar.iter().map(|(k, shown)| format!("{}{k}", if *shown { "" } else { "-" })).collect();
-        assert_eq!(order[..4], ["updates", "-browse", "-history", "bookmarks"]);
+        assert_eq!(order[..5], ["updates", "-browse", "-history", "favourites", "bookmarks"]);
         assert_eq!(order.len(), PLACES.len());
         assert!(!settings.tree_open);
         assert_eq!(settings.shown_places().next(), Some("updates"));

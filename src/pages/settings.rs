@@ -101,6 +101,11 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
                     p class="mt-1 text-sm text-muted" { (tr!("settings-data-backups-note")) }
                     a id="maintenance-link" class={ (BUTTON) " -ml-3 mt-2" } href="/maintenance" { (icon!("tools")) (tr!("settings-data-maintenance")) }
                 }
+                div data-unit {
+                    h3 class="setting-legend mt-5" { (icon!("compass")) (tr!("settings-setup-again")) }
+                    p class="mt-1 text-sm text-muted" { (tr!("settings-setup-again-note")) }
+                    button type="button" class={ (BUTTON) " -ml-3 mt-2" } id="setup-again" { (icon!("arrow-counterclockwise")) (tr!("settings-setup-again-button")) }
+                }
             }
             details id="about" class="settings-section" {
                 (section_head(icon!("info-circle"), &tr!("settings-section-about")))

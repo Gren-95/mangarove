@@ -118,6 +118,7 @@ place-downloads = 下载
 place-device = 本设备
 place-calendar = 日历
 place-stats = 统计
+place-favourites = 最爱
 
 ## Private categories and blurred covers, switched in the menu
 

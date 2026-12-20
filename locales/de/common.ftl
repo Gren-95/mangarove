@@ -120,6 +120,7 @@ place-downloads = Downloads
 place-device = Auf diesem Gerät
 place-calendar = Kalender
 place-stats = Statistik
+place-favourites = Favoriten
 
 ## Private categories and blurred covers, switched in the menu
 

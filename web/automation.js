@@ -21,7 +21,9 @@ if (automation) {
       download_new: !!form.get("download_new"), download_new_most: +(form.get("download_new_most") ?? 10),
       limit: +(form.get("limit") ?? 0), at_limit: form.get("at_limit") ?? "stop", anilist: !!form.get("anilist"), mangaupdates: !!form.get("mangaupdates"), read_sync: !!form.get("read_sync"), notes: form.get("notes") ?? "off",
       language: form.get("language") ?? "",
+      favourites: !!form.get("favourites"), favourite_ahead: +(form.get("favourite_ahead") ?? 0), favourites_only: !!form.get("favourites_only"),
     }), tx("js-automation-saved"));
+    for (const part of automation.querySelectorAll("[data-favourites]")) part.hidden = !form.get("favourites");
   });
   document.getElementById("test-message")?.addEventListener("click", () => attempt(send(at("/api/automation/test"), {}), tx("js-automation-sent-telegram")));
 }

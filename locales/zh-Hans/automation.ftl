@@ -221,3 +221,14 @@ js-automation-webhook-sent = 已发送。接收方已响应。
 js-automation-webhook-failed = 未送达：{ $why }
 js-automation-telegram-stop = 停止向 Telegram 发送消息？机器人本身保持不变。
 js-automation-telegram-stop-yes = 停止
+
+## Favourites
+
+automation-favourites-heading = 最爱
+automation-favourites = 最爱
+automation-favourites-help = 给你最喜欢的作品加上星标，在书库中为它们提供单独的一行和筛选，还有专属页面。作品仍留在原来的分类中。
+automation-favourite-ahead = 最爱作品保持已下载的章节数
+automation-favourite-ahead-same = 与其他作品相同
+automation-favourite-ahead-help = 对最爱作品用这个数值代替上面的数值，让你最常追的作品随时可读。
+automation-favourites-only = 只通知最爱
+automation-favourites-only-help = 消息和通知只告知所选分类中最爱作品的新章节。

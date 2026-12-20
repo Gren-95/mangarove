@@ -221,3 +221,14 @@ js-automation-webhook-sent = 送信しました。受信側が応答しました
 js-automation-webhook-failed = 届きませんでした：{ $why }
 js-automation-telegram-stop = Telegramへのメッセージ送信を停止しますか？ボット自体はそのまま残ります。
 js-automation-telegram-stop-yes = 停止
+
+## Favourites
+
+automation-favourites-heading = お気に入り
+automation-favourites = お気に入り
+automation-favourites-help = 特に好きな作品に星を付けます。ライブラリに専用の行とフィルター、そして専用のページができます。作品は元のカテゴリに残ります。
+automation-favourite-ahead = お気に入りでダウンロードしておく話数
+automation-favourite-ahead-same = 他の作品と同じ
+automation-favourite-ahead-help = お気に入りには上の数の代わりにこちらを使います。よく読む作品をいつでもすぐ読めるようにします。
+automation-favourites-only = お気に入りのみ
+automation-favourites-only-help = メッセージと通知は、選んだカテゴリにあるお気に入りの新しい話だけを知らせます。

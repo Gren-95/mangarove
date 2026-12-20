@@ -222,3 +222,14 @@ js-automation-webhook-sent = Saadetud. Vastuvõtja vastas.
 js-automation-webhook-failed = See ei jõudnud kohale: { $why }
 js-automation-telegram-stop = Kas lõpetada teadete saatmine Telegrami? Bot ise jääb nii, nagu on.
 js-automation-telegram-stop-yes = Lõpeta
+
+## Favourites
+
+automation-favourites-heading = Lemmikud
+automation-favourites = Lemmikud
+automation-favourites-help = Täht teostel, mis sulle kõige rohkem meeldivad, nende jaoks rida ja filter kogus ning oma lehekülg. Teosed jäävad oma kategooriatesse.
+automation-favourite-ahead = Lemmikute jaoks alla laaditud peatükid
+automation-favourite-ahead-same = Nagu teistel
+automation-favourite-ahead-help = Lemmikutele ülaltoodud arvu asemel, et teosed, mida sa kõige rohkem jälgid, oleksid alati valmis.
+automation-favourites-only = Ainult lemmikutest
+automation-favourites-only-help = Teated ja teavitused räägivad ainult lemmikute uutest peatükkidest valitud kategooriates.

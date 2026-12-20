@@ -120,6 +120,7 @@ place-downloads = Allalaadimised
 place-device = Selles seadmes
 place-calendar = Kalender
 place-stats = Statistika
+place-favourites = Lemmikud
 
 ## Private categories and blurred covers, switched in the menu
 

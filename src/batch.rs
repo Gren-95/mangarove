@@ -47,6 +47,12 @@ pub enum Batch {
     Add {
         ids: Vec<i64>,
     },
+    Favourite {
+        ids: Vec<i64>,
+    },
+    Unfavourite {
+        ids: Vec<i64>,
+    },
 }
 
 #[derive(Serialize)]
@@ -68,7 +74,9 @@ impl Batch {
             | Self::DeleteDownloads { ids }
             | Self::Refresh { ids }
             | Self::Remove { ids }
-            | Self::Add { ids } => ids,
+            | Self::Add { ids }
+            | Self::Favourite { ids }
+            | Self::Unfavourite { ids } => ids,
         }
     }
 }
@@ -92,6 +100,17 @@ pub async fn change_titles(State(app): Shared, headers: HeaderMap, Json(batch): 
                 Ok(chapters) => all(chapter_change(&app, &batch, &chapters).await),
                 Err(cause) => all(Err(cause)),
             }
+        }
+        Batch::Favourite { .. } | Batch::Unfavourite { .. } => {
+            let on = matches!(batch, Batch::Favourite { .. });
+            let mut outcome = Outcome { failed: vec![], reasons: vec![] };
+            for id in &ids {
+                if let Err(cause) = crate::pages::title::set_favourite(&app, *id, on).await {
+                    outcome.failed.push(*id);
+                    outcome.reasons.push(cause);
+                }
+            }
+            outcome
         }
         Batch::Refresh { .. } => {
             let mut outcome = Outcome { failed: vec![], reasons: vec![] };
