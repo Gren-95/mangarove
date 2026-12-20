@@ -6,6 +6,17 @@ const BASE = document.documentElement.dataset.base || "";
 const at = (path) => BASE + path;
 const here = () => location.pathname.slice(BASE.length) || "/";
 const COOKIE_PATH = BASE || "/";
+// Signed out of Mangarove's own login (src/auth.rs): whatever a script asks for is refused. Go to
+// the login page, and back to this page after, rather than putting the refusal on the page.
+{
+  const ask = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const reply = await ask(...args);
+    if (reply.status !== 401 || !reply.headers.has("x-mangarove-login")) return reply;
+    location.assign(at(`/login?next=${encodeURIComponent(here() + location.search)}`));
+    return new Promise(() => {}); // the page goes, and what asked never sees the refusal
+  };
+}
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library";
