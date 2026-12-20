@@ -1,5 +1,10 @@
 # Changes
 
+## 0.42.1
+
+- **Read titles in the library:** pressing Unread a second time shows only titles read to the end,
+  a third time neither.
+
 ## 0.42.0
 
 - **Favourites.** A star on a title's page, or Select in the library for several, marks the titles
