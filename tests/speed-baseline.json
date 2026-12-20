@@ -1,32 +1,32 @@
 {
-  "release": "0.38.0",
+  "release": "0.38.1",
   "figures": {
     "chromium": {
-      "scripts_kb": 48.7,
+      "scripts_kb": 48.9,
       "styles_kb": 12.3,
       "library_ms": 1,
-      "title_ms": 23,
-      "reader_ms": 2,
+      "title_ms": 20,
+      "reader_ms": 1,
       "updates_ms": 1,
       "stats_ms": 1,
       "library_requests": 8,
       "slow_frames_pct": 0.0,
-      "memory_peak_mb": 122,
+      "memory_peak_mb": 129,
       "big_library_kb": 24.9,
       "big_library_raw_kb": 777.1,
-      "big_library_ms": 11
+      "big_library_ms": 12
     },
     "firefox": {
-      "scripts_kb": 48.7,
+      "scripts_kb": 48.9,
       "styles_kb": 12.3,
       "library_ms": 1,
-      "title_ms": 21,
+      "title_ms": 22,
       "reader_ms": 2,
       "updates_ms": 1,
       "stats_ms": 1,
       "library_requests": 10,
       "slow_frames_pct": 0.0,
-      "memory_peak_mb": 124,
+      "memory_peak_mb": 131,
       "big_library_kb": 24.9,
       "big_library_raw_kb": 777.1,
       "big_library_ms": 10

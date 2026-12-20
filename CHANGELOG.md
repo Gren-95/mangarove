@@ -1,5 +1,10 @@
 # Changes
 
+## 0.38.1
+
+- Signed out with a page open, a piece a script asks for (the reader's next chapter, a tab, a
+  list) now goes to the login page and back, rather than showing "Sign in first." on the page.
+
 ## 0.38.0
 
 - **Sign in through your identity provider** (#2): Authelia, Authentik, Keycloak, Pocket ID or any
