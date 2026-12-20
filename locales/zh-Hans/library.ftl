@@ -24,6 +24,7 @@ library-favourite-hint = 将所有选中的作品设为最爱
 library-unfavourite = 取消最爱
 library-unfavourite-hint = 去掉所有选中作品的最爱标记
 library-unread = 未读
+library-read = 已读
 library-not-started = 未开始
 library-downloaded = 已下载
 # Name of the filter menu of publishing status.

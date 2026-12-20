@@ -33,8 +33,8 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
 
 ![The library: a grid of placeholder covers with unread counts, filters above, and categories in the sidebar](screenshots/library.webp)
 
-- **Categories, sorting, instant search, and filters** for unread, not started, downloaded, status,
-  source and tags. All of it is kept in the address, and remembered on the device.
+- **Categories, sorting, instant search, and filters** for unread (pressed again: only titles read
+  to the end), not started, downloaded, status, source and tags. All of it is kept in the address, and remembered on the device.
 - **Sidebar.** Categories fold under the library and can have an icon; the other places can be
   reordered and hidden. Phones get a bottom bar instead.
 - **Select** several titles to change them at once: categories, mark read or unread, download,

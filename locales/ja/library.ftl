@@ -24,6 +24,7 @@ library-favourite-hint = 選択したすべての作品をお気に入りにす�
 library-unfavourite = お気に入り解除
 library-unfavourite-hint = 選択したすべての作品のお気に入りを外す
 library-unread = 未読
+library-read = 既読
 library-not-started = 読み始めていない
 library-downloaded = ダウンロード済み
 # Name of the filter menu of publishing status.

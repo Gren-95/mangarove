@@ -24,6 +24,7 @@ library-favourite-hint = 선택한 작품을 모두 즐겨찾기에 추가해요
 library-unfavourite = 즐겨찾기 해제
 library-unfavourite-hint = 선택한 작품을 모두 즐겨찾기에서 빼요
 library-unread = 안 읽음
+library-read = 읽음
 library-not-started = 시작 안 함
 library-downloaded = 다운로드됨
 # Name of the filter menu of publishing status.

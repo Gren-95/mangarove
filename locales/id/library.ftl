@@ -24,6 +24,7 @@ library-favourite-hint = Tandai semua judul terpilih sebagai favorit
 library-unfavourite = Hapus favorit
 library-unfavourite-hint = Hapus tanda favorit dari semua judul terpilih
 library-unread = Belum dibaca
+library-read = Sudah dibaca
 library-not-started = Belum dimulai
 library-downloaded = Diunduh
 # Name of the filter menu of publishing status.
