@@ -32,25 +32,37 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
-const savedFirst = async (request) => (await caches.match(keyOf(request.url))) ?? fetch(request);
+/** When the server last answered anything through this worker (ms). */
+let lastAnswer = 0;
+const answered = (reply) => { lastAnswer = Date.now(); return reply; };
+
+const savedFirst = async (request) => (await caches.match(keyOf(request.url))) ?? fetch(request).then(answered);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** True when the server answers at all. A sign in redirect is an answer too. */
-async function isReachable() {
+/** Whether the server answers at all: "yes" (a sign in redirect is an answer too), "no", or
+ *  "late" when the question itself took too long. */
+async function probe() {
   try {
-    const reply = await fetch(at("/healthz"), { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(PROBE_LIMIT) });
-    return reply.type === "opaqueredirect" || reply.ok;
-  } catch {
-    return false;
+    const reply = await fetch(at("/healthz"), { cache: "no-store", redirect: "manual", priority: "high", signal: AbortSignal.timeout(PROBE_LIMIT) });
+    answered();
+    return reply.type === "opaqueredirect" || reply.ok ? "yes" : "no";
+  } catch (error) {
+    return error.name === "TimeoutError" ? "late" : "no";
   }
 }
 
 /** Rejects once the server is known to be out of reach; never settles while it answers. */
 async function unreachable() {
+  const since = Date.now();
   await wait(PROBE_AFTER);
-  if (await isReachable()) return new Promise(() => {}); // slow for a reason, such as a first visit to a title
-  throw new Error("unreachable");
+  for (;;) {
+    const answer = await probe();
+    if (answer === "yes") return new Promise(() => {}); // slow for a reason, such as a source behind a browser check
+    // A late answer while other requests still get theirs is a busy connection, such as a phone
+    // loading many covers at once, not a lost one: ask again. With no answers at all, it is lost.
+    if (answer === "no" || lastAnswer < since) throw new Error("unreachable");
+  }
 }
 
 /** The page with the kept chapters, saying what went wrong. */
@@ -64,7 +76,7 @@ async function offlinePage(reason) {
 async function networkFirst(request) {
   const saved = await caches.match(keyOf(request.url));
   const network = fetch(request);
-  network.catch(() => {});
+  network.then(answered, () => {});
   let reply = null, reason;
   try {
     const racers = [network, unreachable()];

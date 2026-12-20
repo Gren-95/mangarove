@@ -48,6 +48,13 @@ def test(browser):
     started = time.time()
     g.goto(PROXY + "/history", timeout=30000)
     ok("a slow page is not cut off while the server answers", g.locator("#device").count() == 0 and time.time() - started > 5.5, f"{time.time() - started:.1f}s")
+    # A full connection: the question whether the server is there comes back late, while covers
+    # still arrive. As when moving a title, with every source's results loading.
+    mode("busy")
+    g.evaluate(f"setInterval(() => fetch('{at('/cover/1')}?n=' + Math.random()), 300)")
+    started = time.time()
+    g.goto(PROXY + "/history", timeout=30000)
+    ok("nor on a busy connection whose answers come late", g.locator("#device").count() == 0 and time.time() - started > 5.5, f"{time.time() - started:.1f}s")
     mode("ok")
     g.goto(PROXY + "/m/999999")
     ok("the app's own error page is still shown", g.locator("h1").first.inner_text() != "On this device", g.inner_text("h1"))
