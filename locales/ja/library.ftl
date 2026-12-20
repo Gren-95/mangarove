@@ -137,7 +137,9 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = 削除
 js-library-compare-count = 比較する作品を2〜6つ選んでください。
-js-library-asking = ソースに問い合わせ中：{ $total }件中{ $done }件
+js-library-refreshing = { $count ->
+   *[other] バックグラウンドで{ $count }作品を更新しています。進み具合はメニューに表示されます。
+}
 js-library-removed = { $count ->
    *[other] { $count }作品をライブラリから削除しました。
 }

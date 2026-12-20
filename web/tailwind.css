@@ -205,6 +205,16 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
     border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); color: var(--color-fg); }
   dialog::backdrop { background: rgb(10 12 20 / .7); }
   dialog.setup { width: min(32rem, calc(100vw - 1.5rem)); }
+  /* Background work: a line in the menu, and above the bottom bar on phones. */
+  .work { margin-bottom: .5rem; padding: .5rem .75rem; border-radius: 8px; background: var(--color-canvas); font-size: .8125rem; }
+  .work-strip { position: fixed; z-index: 9; left: .75rem; right: .75rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); margin: 0;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .3); border: 1px solid var(--color-line); }
+  .work-line { display: flex; gap: .5rem; align-items: flex-start; padding: .15rem 0; }
+  .work-icon { flex: none; margin-top: .15rem; }
+  .work-icon.spin svg { animation: work-spin 1.2s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .work-icon.spin svg { animation: none; } }
+  @keyframes work-spin { to { transform: rotate(360deg); } }
+  .work-bar { display: block; width: 100%; height: .3rem; margin-top: .3rem; accent-color: var(--color-brand); }
   dialog.setup h2:focus { outline: none; }
   .choices { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: 8px; background: var(--color-canvas); }
   .choices label { flex: 1 1 auto; cursor: pointer; }

@@ -38,3 +38,29 @@ setup-ready-text = É só isso. Adicione fontes em Navegar para encontrar títul
 setup-back = Voltar
 setup-next = Avançar
 setup-finish = Começar a ler
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Atualizando { $title }
+work-refreshing = Atualizando títulos: { $done } de { $total }
+work-refreshed = { $count ->
+    [one] Um título atualizado
+   *[other] { $count } títulos atualizados
+}
+work-refresh-failed = { $count ->
+    [one] Um de { $total } não atualizado: { $reason }
+   *[other] { $count } de { $total } não atualizados: { $reason }
+}
+work-refresh-failed-one = Não atualizado: { $reason }
+work-moving = Migrando { $title }
+work-moving-a-title = Migrando um título
+work-moved = Migrado para a nova fonte
+work-move-failed = Não migrado: { $reason }
+work-looking = Pedindo novas fontes aos repositórios
+work-looked = A lista de fontes está em dia
+work-look-failed = Os repositórios não responderam: { $reason }
+work-downloading = Baixando capítulos: { $done } de { $total }
+work-downloaded = Downloads concluídos
+work-wait-details = Buscando detalhes e capítulos de { $source }
+work-wait-chapters = Buscando os capítulos de { $source }
+work-wait-note = Isso continua se você sair da página, e o menu mostra o progresso.

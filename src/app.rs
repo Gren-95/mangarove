@@ -51,6 +51,8 @@ pub struct App {
     pub queue_counts: Cached<(usize, usize)>,
     /// Moving many titles to other sources.
     pub moves: crate::moves::Moves,
+    /// Refreshing, moving and asking for sources, after the page that started it is closed.
+    pub work: crate::work::Work,
     /// Whether each source answers.
     pub source_status: crate::status::Statuses,
     /// Address of this site, from `PUBLIC_URL`.
@@ -99,7 +101,9 @@ impl App {
         };
         let privacy = self.privacy_of(&cards, &categories, &settings).await;
         let mut frame = shelve(&privacy.cards(cards), privacy.categories(categories), settings);
-        frame.downloads = self.queue_count().await;
+        let queue = self.queue_known().await;
+        frame.downloads = queue.unwrap_or_default();
+        frame.work = self.work_lines(&privacy, queue.map(|q| q.0));
         frame.privacy = privacy;
         frame
     }
@@ -177,13 +181,19 @@ impl App {
 
     /// Waiting and failed downloads. A value known already is used at once (and refreshed in the
     /// background when old); only the very first answer is waited for, and not long.
-    async fn queue_count(&self) -> (usize, usize) {
+    /// Background work for the menu, with downloads that are waiting.
+    pub fn work_lines(&self, privacy: &Privacy, waiting: Option<usize>) -> Vec<crate::work::Line> {
+        crate::work::download_line(waiting).into_iter().chain(crate::work::lines(&self.work, privacy)).collect()
+    }
+
+    /// Chapters waiting and failed in the download queue, or None when Suwayomi did not say in time.
+    pub async fn queue_known(&self) -> Option<(usize, usize)> {
         let fetch = self.queue_counts.get(&self.api, |api| async move {
             let queue = api.downloads().await?;
             let failed = queue.iter().filter(|d| d.state == "ERROR").count();
             Ok((queue.len() - failed, failed))
         });
-        tokio::time::timeout(std::time::Duration::from_millis(300), fetch).await.ok().and_then(Result::ok).unwrap_or_default()
+        tokio::time::timeout(std::time::Duration::from_millis(300), fetch).await.ok().and_then(Result::ok)
     }
 
     pub fn forget(&self) {
@@ -255,7 +265,7 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default() }
+    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default(), work: vec![] }
 }
 
 pub type Shared = State<Arc<App>>;

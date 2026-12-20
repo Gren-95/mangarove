@@ -136,7 +136,9 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = 删除
 js-library-compare-count = 请选择两到六部作品进行比较。
-js-library-asking = 正在查询图源：{ $done } / { $total }
+js-library-refreshing = { $count ->
+   *[other] 正在后台刷新 { $count } 部作品。进度显示在菜单中。
+}
 js-library-removed = { $count ->
    *[other] 已从书库中移除 { $count } 部作品。
 }

@@ -38,3 +38,29 @@ setup-ready-text = That is all. Add sources under Browse to find titles, and loo
 setup-back = Back
 setup-next = Next
 setup-finish = Start reading
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Refreshing { $title }
+work-refreshing = Refreshing titles: { $done } of { $total }
+work-refreshed = { $count ->
+    [one] Refreshed one title
+   *[other] Refreshed { $count } titles
+}
+work-refresh-failed = { $count ->
+    [one] One of { $total } not refreshed: { $reason }
+   *[other] { $count } of { $total } not refreshed: { $reason }
+}
+work-refresh-failed-one = Not refreshed: { $reason }
+work-moving = Moving { $title }
+work-moving-a-title = Moving a title
+work-moved = Moved to the new source
+work-move-failed = Not moved: { $reason }
+work-looking = Asking the repositories for new sources
+work-looked = The list of sources is up to date
+work-look-failed = The repositories did not answer: { $reason }
+work-downloading = Downloading chapters: { $done } of { $total }
+work-downloaded = Downloads finished
+work-wait-details = Getting details and chapters from { $source }
+work-wait-chapters = Getting the chapters from { $source }
+work-wait-note = This goes on if you leave the page, and the menu shows how far it is.

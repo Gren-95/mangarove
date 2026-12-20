@@ -1,7 +1,9 @@
 "use strict";
 // Moving a title to another source.
+// On the server, which goes on when the page is closed; the new title's page shows how far it is
+// and loads again once it is done.
 actions.moveFrom = async (button) => {
-  await send(at("/api/move"), { from: +button.dataset.moveFrom, to: +button.dataset.moveTo });
+  await startWork({ action: "move", from: +button.dataset.moveFrom, to: +button.dataset.moveTo });
   location.replace(at(`/m/${button.dataset.moveTo}`));
   return "keep";
 };

@@ -50,13 +50,13 @@ pub async fn move_search(
     Ok(move_search_page(&manga, &text, search.loose, search.list, &sources, &others, &app.frame(settings).await).into_response())
 }
 
-/// Both titles, with the chapters of the new one loaded.
-pub async fn move_pair(app: &App, old: i64, new: i64) -> Result<(suwayomi::Manga, suwayomi::Manga), String> {
+/// Both titles, with the chapters of the new one loaded when `ask`, from its source.
+pub async fn move_pair(app: &App, old: i64, new: i64, ask: bool) -> Result<(suwayomi::Manga, suwayomi::Manga), String> {
     if old == new {
         return Err(tr!("moving-to-itself"));
     }
     let (from, mut to) = tokio::try_join!(app.api.manga(old), app.api.manga(new))?;
-    if to.chapters.nodes.is_empty() {
+    if ask && to.chapters.nodes.is_empty() {
         // Without chapters the page explains that this one cannot be used.
         match app.api.refresh(new).await {
             Ok(()) => to = app.api.manga(new).await?,
@@ -78,7 +78,29 @@ pub async fn move_confirm(
             return Ok(page);
         }
     }
-    let (from, to) = move_pair(&app, old, new).await?;
+    // The new title's chapters come from its source: asked in the background, as for a title's page.
+    let fresh = app.api.manga(new).await?;
+    if fresh.chapters.nodes.is_empty() {
+        let task = match app.work.about(crate::work::Kind::Refresh, new) {
+            Some(task) if task.is_running() => Some(task.id),
+            Some(_) => None,
+            None => Some(crate::work::Work::start(&app, crate::work::Kind::Refresh, vec![new], fresh.title.clone())),
+        };
+        if let Some(task) = task {
+            let source = fresh.source.as_ref().map_or_else(String::new, |s| s.display_name.clone());
+            let text = tr!("work-wait-chapters", source = source);
+            return Ok(crate::pages::work::waiting_page(
+                &tr!("moving-title"),
+                Place::Manga,
+                &app.frame(settings).await,
+                task,
+                &text,
+                Some(new),
+            )
+            .into_response());
+        }
+    }
+    let (from, to) = move_pair(&app, old, new, false).await?;
     let plan = migrate::plan(&from.chapters.nodes, &to.chapters.nodes);
     Ok(move_confirm_page(&from, &to, &plan, search.list, &app.frame(settings).await).into_response())
 }
@@ -97,7 +119,7 @@ pub async fn move_manga(State(app): Shared, settings: Settings, headers: HeaderM
     if privacy.hides(body.from) || privacy.hides(body.to) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let result = match move_pair(&app, body.from, body.to).await {
+    let result = match move_pair(&app, body.from, body.to, true).await {
         Ok((_, to)) if to.chapters.nodes.is_empty() => Err(tr!("moving-no-chapters-short")),
         Ok((from, to)) => migrate::run(&app.api, &from, &to).await,
         Err(cause) => Err(cause),

@@ -27,6 +27,9 @@ Test hooks (not part of Suwayomi):
         "renumber": [<chapter id>]    the source renumbered these: each leaves its title's list, and a
                                       new chapter with the same number takes its place
         "fail_refresh": [<title id>]  asking these titles' source for new details fails
+        "fresh": [<title id>]         these only have a name so far, as fresh from a source's results,
+                                      until their source is asked (fetchMangaAndChapters)
+        "refresh_delay": <seconds>    asking a source for a title's details takes this long
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
@@ -601,7 +604,8 @@ def chapters_of(mid):
 
 
 def manga_obj(m, with_chapters):
-    own = chapters_of(m["id"])
+    fresh = m["id"] in STATE["faults"].get("fresh", [])
+    own = [] if fresh else chapters_of(m["id"])
     read = [c for c in own if c["lastReadAt"] != "0"]
     last = max(read, key=lambda c: int(c["lastReadAt"]), default=None)
     out = {k: v for k, v in m.items() if k not in ("categories", "sourceId")}
@@ -611,6 +615,8 @@ def manga_obj(m, with_chapters):
         "unreadCount": sum(not c["isRead"] for c in own), "downloadCount": sum(c["isDownloaded"] for c in own),
         "lastReadChapter": {"lastReadAt": last["lastReadAt"], "chapterNumber": last["chapterNumber"]} if last else None,
     }
+    if fresh:
+        out["initialized"] = False
     if with_chapters:
         out["chapters"] = {"nodes": [{k: v for k, v in c.items() if k != "pages"} | {"pageCount": c["pages"]} for c in own]}
     return out
@@ -927,6 +933,8 @@ def answer(query, v):
     if "fetchMangaAndChapters" in q:
         if v["id"] in faults.get("fail_refresh", []):
             return None, f"HTTP error 503 while refreshing {v['id']}"
+        if v["id"] in faults.get("fresh", []):
+            faults["fresh"] = [i for i in faults["fresh"] if i != v["id"]]
         return {"fetchMangaAndChapters": {"manga": {"id": v["id"]}}}, None
     if "updateMangasCategories" in q:
         for mid in v["ids"]:
@@ -1337,6 +1345,8 @@ class Handler(BaseHTTPRequestHandler):
         query, variables = request.get("query", ""), request.get("variables") or {}
         if "fetchSourceManga" in query:
             return self.source_list(query, variables)
+        if "fetchMangaAndChapters" in query:  # a slow source, outside the lock as a slow site would be
+            time.sleep(STATE["faults"].get("refresh_delay", 0))
         with LOCK:
             data, error = answer(query, variables)
         self.send(200, {"data": data, "errors": [{"message": error}]} if error else {"data": data})

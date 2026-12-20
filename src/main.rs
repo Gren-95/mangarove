@@ -55,6 +55,7 @@ mod tracking;
 mod ui;
 mod updates;
 mod webhooks;
+mod work;
 
 use app::{App, CSP};
 use axum::{
@@ -166,6 +167,7 @@ async fn main() {
         source_updates: extensions::Updates::default(),
         source_status: status::Statuses::default(),
         moves: moves::Moves::new(data.join("moves.json")),
+        work: work::Work::default(),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
         keeper: privacy::Keeper::new(data.join("privacy-key")),
@@ -272,6 +274,7 @@ async fn main() {
         .merge(pages::system::routes())
         .merge(pages::settings::routes())
         .merge(pages::setup::routes())
+        .merge(pages::work::routes())
         .merge(pages::feeds::routes())
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())

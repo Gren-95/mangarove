@@ -3,7 +3,7 @@
 const send = (url, body) =>
   fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) })
     .then((reply) => { if (!reply.ok) throw new Error(reply.status); markChanged(); });
-const change = (ids, action) => send(at("/api/chapters"), { ids, action });
+const change = (ids, action) => send(at("/api/chapters"), { ids, action }).then(() => { if (action === "download") window.watchWork?.(true); });
 
 const category = (body) => send(at("/api/category"), body);
 
@@ -11,6 +11,11 @@ const category = (body) => send(at("/api/category"), body);
 // An action returns "keep" to leave the button disabled, for example while it is queued.
 const actions = {
   reload: () => location.reload(),
+  // From the title's source, on the server: the page loads again once it is done.
+  refreshWork: async (button, row) => {
+    await startWork({ action: "refresh", ids: [+row.dataset.id] });
+    return "keep";
+  },
   mangaDo: async (button, row) => {
     if (button.dataset.confirm && !(await sure(button.dataset.confirm, button.dataset.yes))) return;
     await send(at("/api/manga"), { id: +row.dataset.id, action: button.dataset.mangaDo });
@@ -137,3 +142,47 @@ document.addEventListener("click", (e) => {
   const isOpen = document.getElementById(button.dataset.phoneFold).classList.toggle("tools-open");
   button.setAttribute("aria-expanded", String(isOpen));
 });
+
+/* ---- background work: the line in the menu (src/pages/work.rs) ---- */
+// While something runs it is asked for again. A page waiting for work (data-work-wait), or about a
+// title that work changes (data-work-title), loads again once that work is done.
+{
+  const boxes = [...document.querySelectorAll("[data-work]")];
+  const waitFor = document.querySelector("[data-work-wait]")?.dataset.workWait;
+  const title = document.querySelector("[data-work-title]")?.dataset.workTitle;
+  const lines = () => [...(boxes[0]?.querySelectorAll("[data-task]") ?? [])];
+  const about = (line) => title && line.dataset.titles.split(",").includes(title);
+  const seen = new Set(lines().filter((l) => l.dataset.running && about(l)).map((l) => l.dataset.task));
+  let watching = false;
+  window.watchWork = async (soon = false) => {
+    if (watching || !boxes.length) return;
+    watching = true;
+    let pause = soon || waitFor ? 400 : 2000;
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      pause = Math.min(pause * 1.5, 2000);
+      let html;
+      try {
+        const reply = await fetch(at("/work"), { headers: { "x-mangarove": "1" } });
+        if (!reply.ok) break;
+        html = await reply.text();
+      } catch { continue; }
+      for (const box of boxes) { box.innerHTML = html; box.hidden = !html.trim(); }
+      const now = lines();
+      if (waitFor && !now.some((l) => l.dataset.task === waitFor && l.dataset.running)) return location.reload();
+      for (const line of now) if (line.dataset.running && about(line)) seen.add(line.dataset.task);
+      if (now.some((l) => !l.dataset.running && seen.has(l.dataset.task))) return location.reload();
+      if (!now.some((l) => l.dataset.running)) break;
+    }
+    watching = false;
+  };
+  if (waitFor || document.querySelector("[data-work][data-running]")) watchWork();
+}
+
+/** Starts work on the server that goes on after this page is closed. */
+const startWork = async (body) => {
+  const reply = await fetch(at("/api/work"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  if (!reply.ok) throw new Error(reply.status);
+  watchWork(true);
+  return reply.json();
+};

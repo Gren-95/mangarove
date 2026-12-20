@@ -145,7 +145,10 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = Supprimer
 js-library-compare-count = Choisis de deux à six titres à comparer.
-js-library-asking = Interrogation des sources : { $done } sur { $total }
+js-library-refreshing = { $count ->
+    [one] Actualisation d’un titre en arrière-plan. Le menu affiche l’avancement.
+   *[other] Actualisation de { $count } titres en arrière-plan. Le menu affiche l’avancement.
+}
 js-library-removed = { $count ->
     [one] { $count } titre retiré de la bibliothèque.
    *[other] { $count } titres retirés de la bibliothèque.

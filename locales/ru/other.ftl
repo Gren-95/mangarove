@@ -38,3 +38,33 @@ setup-ready-text = Вот и всё. Добавьте источники в ра
 setup-back = Назад
 setup-next = Далее
 setup-finish = Начать чтение
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Обновление: { $title }
+work-refreshing = Обновление тайтлов: { $done } из { $total }
+work-refreshed = { $count ->
+    [one] Обновлён { $count } тайтл
+    [few] Обновлено { $count } тайтла
+    [many] Обновлено { $count } тайтлов
+   *[other] Обновлено { $count } тайтла
+}
+work-refresh-failed = { $count ->
+    [one] { $count } из { $total } не обновлён: { $reason }
+    [few] { $count } из { $total } не обновлены: { $reason }
+    [many] { $count } из { $total } не обновлены: { $reason }
+   *[other] { $count } из { $total } не обновлены: { $reason }
+}
+work-refresh-failed-one = Не обновлено: { $reason }
+work-moving = Перенос: { $title }
+work-moving-a-title = Перенос тайтла
+work-moved = Перенесено на новый источник
+work-move-failed = Не перенесено: { $reason }
+work-looking = Запрос новых источников у репозиториев
+work-looked = Список источников актуален
+work-look-failed = Репозитории не ответили: { $reason }
+work-downloading = Скачивание глав: { $done } из { $total }
+work-downloaded = Загрузки завершены
+work-wait-details = Получение данных и глав из { $source }
+work-wait-chapters = Получение глав из { $source }
+work-wait-note = Работа продолжится, даже если вы уйдёте со страницы, а прогресс виден в меню.

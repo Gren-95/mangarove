@@ -38,3 +38,29 @@ setup-ready-text = C’est tout. Ajoute des sources sous Parcourir pour trouver 
 setup-back = Retour
 setup-next = Suivant
 setup-finish = Commencer à lire
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Actualisation de { $title }
+work-refreshing = Actualisation des titres : { $done } sur { $total }
+work-refreshed = { $count ->
+    [one] Un titre actualisé
+   *[other] { $count } titres actualisés
+}
+work-refresh-failed = { $count ->
+    [one] Un sur { $total } non actualisé : { $reason }
+   *[other] { $count } sur { $total } non actualisés : { $reason }
+}
+work-refresh-failed-one = Non actualisé : { $reason }
+work-moving = Déplacement de { $title }
+work-moving-a-title = Déplacement d’un titre
+work-moved = Déplacé vers la nouvelle source
+work-move-failed = Non déplacé : { $reason }
+work-looking = Demande de nouvelles sources aux dépôts
+work-looked = La liste des sources est à jour
+work-look-failed = Les dépôts n’ont pas répondu : { $reason }
+work-downloading = Téléchargement des chapitres : { $done } sur { $total }
+work-downloaded = Téléchargements terminés
+work-wait-details = Récupération des détails et des chapitres depuis { $source }
+work-wait-chapters = Récupération des chapitres depuis { $source }
+work-wait-note = Cela continue si tu quittes la page, et le menu affiche l’avancement.

@@ -137,7 +137,9 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = Hapus
 js-library-compare-count = Pilih dua sampai enam judul untuk dibandingkan.
-js-library-asking = Menghubungi sumber: { $done } dari { $total }
+js-library-refreshing = { $count ->
+   *[other] Menyegarkan { $count } judul di latar belakang. Menu menunjukkan sejauh mana prosesnya.
+}
 js-library-removed = { $count ->
    *[other] { $count } judul dihapus dari pustaka.
 }

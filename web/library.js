@@ -208,16 +208,12 @@ if (bar) {
     if (what === "remove") return busy(() => remove(list));
   });
 
-  /** Each title goes to its source, so a few at a time, with progress. */
+  /** Each title goes to its source, on the server, which goes on when this page is closed; the
+   *  menu shows how far it is. */
   async function refresh(list) {
-    const failed = [], reasons = [];
-    for (let i = 0; i < list.length; i += 3) {
-      tell(tx("js-library-asking", { done: Math.min(i + 3, list.length), total: list.length }));
-      const outcome = await change({ action: "refresh", ids: list.slice(i, i + 3) });
-      failed.push(...outcome.failed);
-      reasons.push(...outcome.reasons);
-    }
-    if (!failures({ failed, reasons }, "refreshed")) location.reload();
+    await startWork({ action: "refresh", ids: list });
+    tell(tx("js-library-refreshing", { count: list.length }));
+    stop(false);
   }
 
   async function remove(list) {
@@ -280,7 +276,7 @@ if (bar) {
     const limit = +new FormData(document.getElementById("select-download-form")).get("limit");
     const list = ids();
     busy(async () => {
-      if (!failures(await change({ action: "download", ids: list, limit }), "queued")) tell(tx("js-library-downloading", { count: list.length }));
+      if (!failures(await change({ action: "download", ids: list, limit }), "queued")) { tell(tx("js-library-downloading", { count: list.length })); watchWork(true); }
     });
   });
 }

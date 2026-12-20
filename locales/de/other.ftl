@@ -38,3 +38,29 @@ setup-ready-text = Das war's. Füge unter Entdecken Quellen hinzu, um Titel zu f
 setup-back = Zurück
 setup-next = Weiter
 setup-finish = Jetzt lesen
+
+## Background work: a line in the menu, and pages that wait for it
+
+work-refreshing-one = Aktualisiere { $title }
+work-refreshing = Aktualisiere Titel: { $done } von { $total }
+work-refreshed = { $count ->
+    [one] Ein Titel aktualisiert
+   *[other] { $count } Titel aktualisiert
+}
+work-refresh-failed = { $count ->
+    [one] Einer von { $total } nicht aktualisiert: { $reason }
+   *[other] { $count } von { $total } nicht aktualisiert: { $reason }
+}
+work-refresh-failed-one = Nicht aktualisiert: { $reason }
+work-moving = Ziehe { $title } um
+work-moving-a-title = Ziehe einen Titel um
+work-moved = Zur neuen Quelle umgezogen
+work-move-failed = Nicht umgezogen: { $reason }
+work-looking = Frage die Repositorys nach neuen Quellen
+work-looked = Die Liste der Quellen ist aktuell
+work-look-failed = Die Repositorys haben nicht geantwortet: { $reason }
+work-downloading = Lade Kapitel herunter: { $done } von { $total }
+work-downloaded = Downloads fertig
+work-wait-details = Hole Details und Kapitel von { $source }
+work-wait-chapters = Hole die Kapitel von { $source }
+work-wait-note = Das läuft weiter, wenn du die Seite verlässt, und das Menü zeigt, wie weit es ist.

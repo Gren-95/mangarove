@@ -145,7 +145,10 @@ js-library-delete-question = { $count ->
 }
 js-library-delete = Kustuta
 js-library-compare-count = Vali võrdlemiseks kaks kuni kuus teost.
-js-library-asking = Küsin allikatelt: { $done }/{ $total }
+js-library-refreshing = { $count ->
+    [one] Värskendan taustal üht teost. Menüü näitab, kui kaugel see on.
+   *[other] Värskendan taustal { $count } teost. Menüü näitab, kui kaugel see on.
+}
 js-library-removed = { $count ->
     [one] Kogust eemaldati { $count } teos.
    *[other] Kogust eemaldati { $count } teost.
