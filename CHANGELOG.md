@@ -1,5 +1,17 @@
 # Changes
 
+## 0.38.0
+
+- **Sign in through your identity provider** (#2): Authelia, Authentik, Keycloak, Pocket ID or any
+  other that speaks OpenID Connect, with `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`;
+  `OIDC_ALLOWED_GROUPS` lets in only some. The login page gets a "Sign in with …" button, beside the
+  password form or instead of it. Authorization code flow with PKCE; the ID token's signature,
+  issuer, audience, expiry and nonce are checked with the `jsonwebtoken` crate, then the session
+  is Mangarove's own and the provider's tokens are dropped. When the provider is down, sessions
+  from before keep working and the login page says so. docs/configuration.md has an example for
+  Authelia.
+- Settings names who is signed in, for either way of signing in.
+
 ## 0.37.0
 
 - **A login of its own** (#1): with `AUTH_USER` and `AUTH_PASSWORD_HASH` set, Mangarove asks for
