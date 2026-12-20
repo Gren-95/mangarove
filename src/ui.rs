@@ -220,7 +220,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
         a class="skip" href="#main" data-skip { (tr!("common-skip")) }
         aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
             a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                span class="text-highlight" { (icon!("mangarove")) } "Mangarove"
+                img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="32" height="32" class="size-8"; "Mangarove"
             }
             nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                 div class="flex items-center" {

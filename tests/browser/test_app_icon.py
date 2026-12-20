@@ -25,7 +25,9 @@ def test(browser):
        all("?v=" in i["src"] for i in manifest["icons"]) and "?v=" in tab, (tab, manifest["icons"]))
     touch = g.evaluate("document.querySelector('link[rel=apple-touch-icon]').href")
     ok("iOS gets a 180 px icon", g.evaluate("url => new Promise(done => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = url })", touch) == 180, touch)
-    ok("the sidebar shows the Mangarove mark, not a borrowed book", g.locator("aside a svg").first.is_visible() and "bi-book-half" not in g.content())
+    logo = g.locator("aside a img").first
+    ok("the sidebar title shows the Mangarove icon in colour, not a borrowed book",
+       logo.is_visible() and "icon.svg" in logo.get_attribute("src") and g.evaluate("i => i.naturalWidth > 0", logo.element_handle()) and "bi-book-half" not in g.content())
 
 
 run(test)
