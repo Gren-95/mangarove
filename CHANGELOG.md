@@ -1,5 +1,13 @@
 # Changes
 
+## 0.35.0
+
+- **Accent colour** (#84): under Settings, This device, beside Theme: yellow, orange, red, pink,
+  purple, blue, teal, green, or your own. Each gets shades of its own for the dark, light and black
+  themes, so text on it and next to it keeps its contrast; your own is made lighter or darker where
+  it needs to be, and the page says so. The page arrives in the chosen colour, a page kept offline
+  follows a later choice, and the paper theme stays black and white. The app icon stays yellow.
+
 ## 0.34.0
 
 - **Sturdier:** an unexpected error in one request no longer leaves a cache or queue failing every
