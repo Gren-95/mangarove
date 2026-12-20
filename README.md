@@ -5,6 +5,10 @@
   </picture>
 </h1>
 
+[![CI](https://github.com/Gren-95/mangarove/actions/workflows/ci.yml/badge.svg)](https://github.com/Gren-95/mangarove/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Gren-95/mangarove)](https://github.com/Gren-95/mangarove/releases)
+[![License: GPL-3.0](https://img.shields.io/github/license/Gren-95/mangarove)](LICENSE)
+
 A fast web reader for your [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server) library.
 
 <picture>
@@ -69,7 +73,7 @@ backups.
 | [Development](docs/development.md) | Building, tests and the speed budget, screenshots, how the code is laid out |
 | [Translating](docs/translating.md) | Adding a language, plurals and dates, and how texts are named in the code |
 
-Security problems: see [SECURITY.md](SECURITY.md).
+Security problems: see [SECURITY.md](SECURITY.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Languages
 

@@ -1,0 +1,35 @@
+name: Something does not work
+description: A page that fails, looks wrong or does something unexpected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mangarove version
+      description: Under Settings, About.
+      placeholder: "0.33.1"
+    validations:
+      required: true
+  - type: input
+    id: suwayomi
+    attributes:
+      label: Suwayomi version
+      description: Under Settings, About, in Mangarove.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on a laptop, Chrome on Android, installed app on an iPhone
+  - type: textarea
+    id: logs
+    attributes:
+      label: From the log
+      description: "Lines from `docker logs mangarove` around the time it happened. Remove anything private first."
+      render: text

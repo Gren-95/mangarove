@@ -34,11 +34,27 @@ DATA_DIR=/tmp/mangarove cargo run --release
 
 The image is built for x86-64.
 
+## Checks
+
+`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` keep the code in one style,
+with the settings in `rustfmt.toml` and `clippy.toml`. Clippy also refuses `unwrap` and `expect`
+outside tests: a lock goes through `locked()` (`src/locked.rs`), which carries on after a panic
+elsewhere, and what Mangarove cannot start without stops it with a message (`fatal` in
+`src/main.rs`). The CI (`.github/workflows/ci.yml`) runs both, the unit tests and the image build
+on every push and pull request, and Dependabot proposes updates of crates, images and actions
+weekly.
+
+## Releasing
+
+Put the version in `Cargo.toml` and a part for it at the top of `CHANGELOG.md`, then push a tag
+`v` and the version, such as `v0.34.0`. `.github/workflows/release.yml` makes the GitHub release
+from that part of the changelog, and refuses if either is missing.
+
 ## Tests
 
 `cargo test` runs the unit tests; the Docker build runs them too.
 
-`bash tests/run.sh` runs the browser tests in Chromium and Firefox, in about a minute. They use
+`bash tests/run.sh` runs the browser tests in Chromium and Firefox, in about ten minutes. They use
 [a stand-in for the Suwayomi API](../tests/mock_suwayomi.py) with made-up titles, so they never
 touch a real library, and each file starts from the same data with a freshly started app. It needs
 Docker on Linux.

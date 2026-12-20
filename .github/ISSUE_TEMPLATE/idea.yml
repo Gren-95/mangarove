@@ -1,0 +1,19 @@
+name: An idea
+description: Something Mangarove could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Mangarove is made for one reader, so ideas for several people with their own libraries are out of its scope.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The situation and what gets in the way, more than a finished solution.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could work
+      description: Optional. Where in Mangarove it would go, and how other readers do it.

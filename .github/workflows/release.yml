@@ -1,0 +1,21 @@
+# A tag such as v0.34.0 becomes a GitHub release, with that version's part of CHANGELOG.md as notes.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## $version" '$0 == head { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no part for $version"; exit 1; }
+          grep -q "^version = \"$version\"$" Cargo.toml || { echo "Cargo.toml is not at $version"; exit 1; }
+      - run: gh release create "$GITHUB_REF_NAME" --title "Mangarove ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

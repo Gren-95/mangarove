@@ -1,0 +1,18 @@
+# Weekly updates, one pull request per kind, so they are few and CI checks each one.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      crates: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directories: [/, /tests]
+    schedule: { interval: weekly }
+    groups:
+      images: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }

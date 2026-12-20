@@ -1,0 +1,44 @@
+# Every push and pull request: the format, clippy, the unit tests, and the image as it is built.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup component add rustfmt clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Styles, with the Tailwind CLI the Dockerfile names
+        run: |
+          version=$(sed -n 's/^ARG TAILWIND_VERSION=//p' Dockerfile)
+          sum=$(sed -n 's/^ARG TAILWIND_SHA256=//p' Dockerfile)
+          curl -fsSLo "$RUNNER_TEMP/tailwindcss" "https://github.com/tailwindlabs/tailwindcss/releases/download/v$version/tailwindcss-linux-x64"
+          echo "$sum  $RUNNER_TEMP/tailwindcss" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tailwindcss"
+          "$RUNNER_TEMP/tailwindcss" -i web/tailwind.css -o web/app.css --minify
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image (it runs the tests too)
+        run: docker build -t mangarove:ci .
+      - name: It starts and answers, with no Suwayomi to talk to
+        run: |
+          docker run -d --name mangarove -e SUWAYOMI_URL=http://127.0.0.1:1 mangarove:ci
+          for i in $(seq 30); do docker exec mangarove mangarove --health && exit 0; sleep 1; done
+          docker logs mangarove; exit 1
