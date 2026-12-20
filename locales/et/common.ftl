@@ -244,3 +244,10 @@ common-login-elsewhere = Logi sisse Mangarove'i enda lehel.
 common-login-failed = Sisselogimine ei õnnestunud: server ei saanud seanssi salvestada. Vaata selle logi.
 # Answer to a script that is not signed in; rarely seen.
 common-login-needed = Logi esmalt sisse.
+# Signing in through an identity provider (OIDC_ISSUER). $provider is its name, such as auth.example.com.
+common-login-oidc = Logi sisse: { $provider }
+common-login-oidc-down = { $provider } ei vastanud, seega selle kaudu sisse logida praegu ei saa. Proovi hiljem uuesti.
+common-login-oidc-refused = { $provider } ei lasknud sind sisse või sisselogimine katkestati.
+common-login-oidc-stale = See sisselogimine alustati mujal või liiga ammu. Alusta siin uuesti.
+common-login-oidc-token = { $provider } vastas, kuid vastus ei olnud korras. Serveri logi ütleb, miks.
+common-login-oidc-group = Oled seal sisse logitud, aga mitte grupis, mis tohib Mangarove'i kasutada.

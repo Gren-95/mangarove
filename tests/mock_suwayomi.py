@@ -38,6 +38,7 @@ Test hooks (not part of Suwayomi):
 """
 import gzip, json, random, re, struct, sys, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import mock_oidc  # a stand-in identity provider at /oidc (tests/mock_oidc.py)
 
 NOW = int(time.time())
 DAY = 86400
@@ -1204,6 +1205,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global STATE
+        if mock_oidc.handle(self, "POST"):
+            return
         if self.path == "/anilist":
             request = self.body()
             if ANILIST["down"]:
@@ -1274,6 +1277,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self.send(204, b"")
         if self.path == "/__reset":
+            mock_oidc.reset()
             HOOKS.clear()
             PUSHES.clear()
             TELEGRAM.update({"updates": [], "sent": [], "blocked": False})
@@ -1367,6 +1371,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(404, {"error": "Not found"})
 
     def do_GET(self):
+        if mock_oidc.handle(self, "GET"):
+            return
         if self.path == "/__hooks":
             return self.send(200, HOOKS)
         if self.path == "/__push":

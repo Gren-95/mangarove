@@ -10,7 +10,8 @@ you prefer not to be.
 ## Scope
 
 Mangarove is a reader for one person. It signs that person in with its own login (one name and
-password, `AUTH_USER` and `AUTH_PASSWORD_HASH`) or runs behind a reverse proxy that does. In scope:
+password, or through an identity provider by OpenID Connect) or runs behind a reverse proxy that
+does. In scope:
 
 - Anything another web site can make a signed-in browser do: cross-site requests, script
   injection, clickjacking.
@@ -25,8 +26,9 @@ password, `AUTH_USER` and `AUTH_PASSWORD_HASH`) or runs behind a reverse proxy t
 
 Out of scope:
 
-- The built-in login: getting past it, guessing faster than its limit allows, or a session that
-  outlives signing out.
+- The built-in login: getting past it, guessing faster than its limit allows, a session that
+  outlives signing out, or an identity provider's answer taken that should not be (another
+  browser's sign in, a token for another client, an expired one, one outside the allowed groups).
 - Running Mangarove where it can be reached with neither login. The page warns about this.
 - What Suwayomi itself shows or allows.
 - Private categories as protection against someone who can use Suwayomi or the server. They keep

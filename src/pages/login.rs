@@ -1,5 +1,6 @@
-//! The login page and signing out (#1, src/auth.rs). The page stands alone: no scripts, nothing that
-//! needs a session, only the styles and the font.
+//! The login page, signing in through the identity provider (#2, src/oidc.rs) and signing out
+//! (#1, src/auth.rs). The page stands alone: no scripts, nothing that needs a session, only the
+//! styles and the font.
 use crate::app::*;
 use crate::auth;
 use crate::ui::*;
@@ -15,13 +16,41 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/login", get(page).post(sign_in)).route("/logout", post(sign_out))
+    Router::new()
+        .route("/login", get(page).post(sign_in))
+        .route("/login/oidc", get(provider_begin))
+        .route("/login/oidc/callback", get(provider_back))
+        .route("/logout", post(sign_out))
 }
 
 #[derive(Deserialize, Default)]
 pub struct Next {
     #[serde(default)]
     next: String,
+    /// What went wrong at the identity provider (`crate::oidc::Problem::code`).
+    #[serde(default)]
+    problem: String,
+}
+
+#[derive(Deserialize, Default)]
+pub struct Back {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    state: String,
+    #[serde(default)]
+    error: String,
+}
+
+fn problem_text(problem: crate::oidc::Problem, provider: &str) -> String {
+    use crate::oidc::Problem::*;
+    match problem {
+        Down => tr!("common-login-oidc-down", provider = provider),
+        Refused => tr!("common-login-oidc-refused", provider = provider),
+        Stale => tr!("common-login-oidc-stale"),
+        Token => tr!("common-login-oidc-token", provider = provider),
+        Group => tr!("common-login-oidc-group"),
+    }
 }
 
 #[derive(Default)]
@@ -48,6 +77,8 @@ impl Login {
 }
 
 fn login_page(headers: &HeaderMap, next: &str, problem: Option<String>, status: StatusCode) -> Response {
+    let (password, provider) = auth::get().map_or((true, None), |auth| (auth.has_password(), auth.oidc().map(|o| o.name.clone())));
+    let back: String = form_urlencoded::byte_serialize(auth::safe_next(next).as_bytes()).collect();
     // The theme and accent this device chose, from its cookies, as on every other page.
     let settings = crate::settings::Settings::from_cookies(headers.get(header::COOKIE).and_then(|c| c.to_str().ok()).unwrap_or(""));
     let page = html! {
@@ -69,19 +100,28 @@ fn login_page(headers: &HeaderMap, next: &str, problem: Option<String>, status: 
                         img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="40" height="40" class="size-10";
                         "Mangarove"
                     }
-                    form method="post" action="/login" class="grid gap-4 rounded-lg bg-surface p-5" {
+                    div class="grid gap-4 rounded-lg bg-surface p-5" {
                         h1 class="text-lg font-bold" { (tr!("common-login-title")) }
                         @if let Some(problem) = &problem { p role="alert" class="text-sm text-highlight" { (problem) } }
-                        input type="hidden" name="next" value=(auth::safe_next(next));
-                        label class="grid gap-1 text-sm" {
-                            span { (tr!("common-login-user")) }
-                            input class=(FIELD) name="user" autocomplete="username" required autofocus[problem.is_none()];
+                        @if let Some(provider) = &provider {
+                            a class={ (if password { BUTTON } else { PRIMARY }) " border border-line" } href={ "/login/oidc?next=" (back) } {
+                                (tr!("common-login-oidc", provider = provider))
+                            }
                         }
-                        label class="grid gap-1 text-sm" {
-                            span { (tr!("common-login-password")) }
-                            input class=(FIELD) type="password" name="password" autocomplete="current-password" required autofocus[problem.is_some()];
+                        @if password {
+                            form method="post" action="/login" class="grid gap-4" {
+                                input type="hidden" name="next" value=(auth::safe_next(next));
+                                label class="grid gap-1 text-sm" {
+                                    span { (tr!("common-login-user")) }
+                                    input class=(FIELD) name="user" autocomplete="username" required autofocus[problem.is_none() && provider.is_none()];
+                                }
+                                label class="grid gap-1 text-sm" {
+                                    span { (tr!("common-login-password")) }
+                                    input class=(FIELD) type="password" name="password" autocomplete="current-password" required autofocus[problem.is_some()];
+                                }
+                                button class=(PRIMARY) { (tr!("common-login-button")) }
+                            }
                         }
-                        button class=(PRIMARY) { (tr!("common-login-button")) }
                     }
                 }
             }
@@ -94,7 +134,68 @@ async fn page(headers: HeaderMap, Query(ask): Query<Next>) -> Response {
     match auth::get() {
         None => Redirect::to("/").into_response(),
         Some(_) if auth::is_signed_in(&headers) => Redirect::to(auth::safe_next(&ask.next)).into_response(),
-        Some(_) => login_page(&headers, &ask.next, None, StatusCode::OK),
+        Some(auth) => {
+            let problem =
+                crate::oidc::Problem::from_code(&ask.problem).zip(auth.oidc()).map(|(problem, oidc)| problem_text(problem, &oidc.name));
+            login_page(&headers, &ask.next, problem, StatusCode::OK)
+        }
+    }
+}
+
+/// Back to the login page, saying what went wrong at the identity provider.
+fn provider_problem(headers: &HeaderMap, problem: crate::oidc::Problem, next: &str) -> Response {
+    let flow = auth::get().map(|auth| auth.flow_cookie("", headers)).unwrap_or_default();
+    let back: String = form_urlencoded::byte_serialize(auth::safe_next(next).as_bytes()).collect();
+    let location = format!("/login?problem={}&next={back}", problem.code());
+    (StatusCode::SEE_OTHER, [(header::SET_COOKIE, flow), (header::LOCATION, location)]).into_response()
+}
+
+/// Off to the identity provider, with a state this browser keeps in a cookie for the way back.
+async fn provider_begin(headers: HeaderMap, Query(ask): Query<Next>) -> Response {
+    let Some((auth, oidc)) = auth::get().and_then(|auth| auth.oidc().map(|oidc| (auth, oidc))) else {
+        return Redirect::to("/login").into_response();
+    };
+    match oidc.begin(auth::safe_next(&ask.next)).await {
+        Ok((address, state)) => {
+            (StatusCode::SEE_OTHER, [(header::SET_COOKIE, auth.flow_cookie(&state, &headers)), (header::LOCATION, address)]).into_response()
+        }
+        Err(problem) => provider_problem(&headers, problem, &ask.next),
+    }
+}
+
+/// Back from the identity provider: its answer must belong to a sign in this browser started.
+async fn provider_back(headers: HeaderMap, Query(back): Query<Back>) -> Response {
+    let Some((auth, oidc)) = auth::get().and_then(|auth| auth.oidc().map(|oidc| (auth, oidc))) else {
+        return Redirect::to("/login").into_response();
+    };
+    use crate::oidc::Problem;
+    if !back.error.is_empty() {
+        eprintln!("oidc: the provider answered {}", back.error.chars().take(60).collect::<String>());
+        return provider_problem(&headers, Problem::Refused, "/");
+    }
+    let ours = !back.state.is_empty() && auth::cookies_named(&headers, auth::FLOW_COOKIE).contains(&back.state);
+    if !ours {
+        eprintln!("oidc: an answer for a sign in this browser did not start");
+        return provider_problem(&headers, Problem::Stale, "/");
+    }
+    match oidc.finish(&back.code, &back.state).await {
+        Ok((name, next)) => match auth.begin(&name) {
+            Ok(token) => {
+                let cookies = [auth.cookie(&token, &headers), auth.flow_cookie("", &headers)];
+                let mut response = (StatusCode::SEE_OTHER, [(header::LOCATION, auth::safe_next(&next).to_string())]).into_response();
+                for cookie in cookies {
+                    if let Ok(value) = cookie.parse() {
+                        response.headers_mut().append(header::SET_COOKIE, value);
+                    }
+                }
+                response
+            }
+            Err(cause) => {
+                eprintln!("login: {cause}");
+                login_page(&headers, &next, Some(tr!("common-login-failed")), StatusCode::INTERNAL_SERVER_ERROR)
+            }
+        },
+        Err(problem) => provider_problem(&headers, problem, "/"),
     }
 }
 
@@ -117,7 +218,7 @@ async fn sign_in(headers: HeaderMap, body: axum::body::Bytes) -> Response {
         eprintln!("login: wrong name or password");
         return login_page(&headers, &login.next, Some(tr!("common-login-wrong")), StatusCode::UNAUTHORIZED);
     }
-    match auth.begin() {
+    match auth.begin(&login.user) {
         Ok(token) => {
             let back = auth::safe_next(&login.next).to_string();
             (StatusCode::SEE_OTHER, [(header::SET_COOKIE, auth.cookie(&token, &headers)), (header::LOCATION, back)]).into_response()

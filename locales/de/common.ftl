@@ -244,3 +244,10 @@ common-login-elsewhere = Melde dich auf der Seite von Mangarove selbst an.
 common-login-failed = Anmelden hat nicht geklappt: Der Server konnte die Sitzung nicht speichern. Sieh in sein Protokoll.
 # Answer to a script that is not signed in; rarely seen.
 common-login-needed = Melde dich zuerst an.
+# Signing in through an identity provider (OIDC_ISSUER). $provider is its name, such as auth.example.com.
+common-login-oidc = Mit { $provider } anmelden
+common-login-oidc-down = { $provider } hat nicht geantwortet, darum geht die Anmeldung darüber gerade nicht. Versuch es später noch einmal.
+common-login-oidc-refused = { $provider } hat dich nicht hereingelassen, oder die Anmeldung wurde abgebrochen.
+common-login-oidc-stale = Diese Anmeldung wurde woanders oder vor zu langer Zeit begonnen. Fang sie hier neu an.
+common-login-oidc-token = { $provider } hat geantwortet, aber die Antwort war nicht in Ordnung. Das Protokoll des Servers sagt, warum.
+common-login-oidc-group = Du bist dort angemeldet, aber in keiner Gruppe, die Mangarove benutzen darf.

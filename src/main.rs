@@ -31,6 +31,7 @@ mod mangaupdates;
 mod migrate;
 mod moves;
 mod notes;
+mod oidc;
 mod pages;
 mod places;
 mod privacy;
@@ -123,9 +124,18 @@ async fn main() {
     }
     let api = Suwayomi::new(setting("SUWAYOMI_URL", "http://127.0.0.1:4567"), suwayomi_login());
     let data = PathBuf::from(setting("DATA_DIR", "/data"));
-    match auth::start(&setting("AUTH_USER", ""), &setting("AUTH_PASSWORD_HASH", ""), &setting("PUBLIC_URL", ""), data.join("sessions.json"))
-    {
-        Ok(true) => println!("login: on, for {}", setting("AUTH_USER", "")),
+    let provider = oidc::start(
+        &setting("OIDC_ISSUER", ""),
+        &setting("OIDC_CLIENT_ID", ""),
+        &setting("OIDC_CLIENT_SECRET", ""),
+        &setting("PUBLIC_URL", ""),
+        &setting("OIDC_ALLOWED_GROUPS", ""),
+        &setting("OIDC_PROVIDER_NAME", ""),
+    )
+    .unwrap_or_else(|cause| fatal("signing in through the provider is set up wrong", cause));
+    let sessions = data.join("sessions.json");
+    match auth::start(&setting("AUTH_USER", ""), &setting("AUTH_PASSWORD_HASH", ""), &setting("PUBLIC_URL", ""), sessions, provider) {
+        Ok(true) => println!("login: on"),
         Ok(false) => {}
         Err(cause) => fatal("the login is set up wrong", cause),
     }

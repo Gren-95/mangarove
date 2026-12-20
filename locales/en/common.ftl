@@ -244,3 +244,10 @@ common-login-elsewhere = Sign in from Mangarove's own page.
 common-login-failed = Signing in did not work: the server could not save the session. See its log.
 # Answer to a script that is not signed in; rarely seen.
 common-login-needed = Sign in first.
+# Signing in through an identity provider (OIDC_ISSUER). $provider is its name, such as auth.example.com.
+common-login-oidc = Sign in with { $provider }
+common-login-oidc-down = { $provider } did not answer, so signing in through it does not work now. Try again later.
+common-login-oidc-refused = { $provider } did not let you in, or signing in was stopped.
+common-login-oidc-stale = That sign in was started elsewhere or too long ago. Start it again here.
+common-login-oidc-token = { $provider } answered, but its answer did not check out. The server's log says why.
+common-login-oidc-group = You are signed in there, but not in a group that may use Mangarove.

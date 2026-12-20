@@ -241,3 +241,10 @@ common-login-elsewhere = Mangarove自身のページからログインしてく�
 common-login-failed = ログインできませんでした。サーバーがセッションを保存できませんでした。サーバーのログを確認してください。
 # Answer to a script that is not signed in; rarely seen.
 common-login-needed = 先にログインしてください。
+# Signing in through an identity provider (OIDC_ISSUER). $provider is its name, such as auth.example.com.
+common-login-oidc = { $provider }でログイン
+common-login-oidc-down = { $provider }が応答しないため、現在はこの方法でログインできません。後でもう一度お試しください。
+common-login-oidc-refused = { $provider }でログインが許可されなかったか、ログインが中止されました。
+common-login-oidc-stale = このログインは別の場所で、または時間が経ちすぎてから開始されました。ここからもう一度始めてください。
+common-login-oidc-token = { $provider }から応答がありましたが、内容を確認できませんでした。理由はサーバーのログにあります。
+common-login-oidc-group = ログインはできていますが、Mangaroveを使えるグループに入っていません。
