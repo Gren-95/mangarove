@@ -281,7 +281,9 @@ data**:
 
 ## On a phone
 
-The same site, laid out for a phone, with a bottom bar instead of the sidebar.
+The same site, laid out for a phone, with a bottom bar instead of the sidebar. On a long page a
+handle shows at the right edge while scrolling; drag it to move through the page quickly, since the
+browser's own scrollbar on a touch screen is too thin to grab.
 
 <p>
 <img src="screenshots/phone-library.webp" width="195" alt="The library on a phone: three covers in a row, category tabs above and a bottom bar">

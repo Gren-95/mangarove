@@ -194,6 +194,14 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .choices input:checked + span { background: var(--color-raised); color: var(--color-fg); font-weight: 600; }
   .choices input:focus-visible + span { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
   /* The accent colours, as src/accent.rs READY has them; the reader's own shows a colour wheel. */
+  /* A handle to drag through long pages on a touch screen, where the browser's own scrollbar is a
+     hairline that cannot be grabbed (web/nav.js). Shown while scrolling. */
+  .scroll-handle { position: fixed; top: 0; right: 0; z-index: 30; width: 2.75rem; height: 3.5rem; touch-action: none;
+    opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .scroll-handle.shown { opacity: 1; pointer-events: auto; }
+  .scroll-handle span { position: absolute; inset: 0 4px 0 auto; width: 10px; border-radius: 999px; background: var(--color-brand);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / .3); }
+  .scroll-handle.dragging span { width: 14px; }
   .swatch { flex: none; inline-size: 1.1rem; block-size: 1.1rem; margin-inline-end: .5rem; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); }
   .swatch[data-swatch="yellow"] { background: #f2cf5b; } .swatch[data-swatch="orange"] { background: #f5a25d; }
   .swatch[data-swatch="red"] { background: #f28b82; } .swatch[data-swatch="pink"] { background: #f48fc4; }
