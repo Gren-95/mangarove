@@ -1,10 +1,18 @@
-# ---- CSS: the Tailwind standalone CLI, no Node
-FROM debian:trixie-slim AS css
+# ---- CSS: the Tailwind standalone CLI, no Node. The CSS is the same for every platform, so it is
+# made on the machine that builds, amd64 or arm64.
+FROM --platform=$BUILDPLATFORM debian:trixie-slim AS css
+ARG BUILDARCH
 ARG TAILWIND_VERSION=4.3.5
-ARG TAILWIND_SHA256=e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
- && curl -fsSLo /usr/local/bin/tailwindcss "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64" \
- && echo "${TAILWIND_SHA256}  /usr/local/bin/tailwindcss" | sha256sum -c - && chmod +x /usr/local/bin/tailwindcss
+ARG TAILWIND_SHA256_AMD64=e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc
+ARG TAILWIND_SHA256_ARM64=ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad
+RUN case "$BUILDARCH" in \
+      amd64) file=tailwindcss-linux-x64; sum="$TAILWIND_SHA256_AMD64" ;; \
+      arm64) file=tailwindcss-linux-arm64; sum="$TAILWIND_SHA256_ARM64" ;; \
+      *) echo "no Tailwind for $BUILDARCH"; exit 1 ;; \
+    esac \
+ && apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+ && curl -fsSLo /usr/local/bin/tailwindcss "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/$file" \
+ && echo "$sum  /usr/local/bin/tailwindcss" | sha256sum -c - && chmod +x /usr/local/bin/tailwindcss
 WORKDIR /build
 COPY src/ src/
 COPY web/ web/
