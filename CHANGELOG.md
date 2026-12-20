@@ -1,5 +1,12 @@
 # Changes
 
+## 0.42.2
+
+- **No more "On this device" on a busy connection.** When a page took long and the app's question
+  whether the server is there came back late too, as on a phone loading many covers while moving a
+  title, the app took the server for gone. A late answer now counts as a busy connection while other
+  answers still arrive; with no answers at all the kept chapters still show within a few seconds.
+
 ## 0.42.1
 
 - **Read titles in the library:** pressing Unread a second time shows only titles read to the end,
