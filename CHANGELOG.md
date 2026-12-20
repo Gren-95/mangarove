@@ -1,5 +1,13 @@
 # Changes
 
+## 0.33.0
+
+- **An icon of its own** (#20): a manga volume with its obi, in place of the Bootstrap book. It is
+  in the browser tab, the sidebar and the installed app, with a separate maskable picture for
+  Android, which cuts icons into its own shape. One SVG in `assets/logo` is the source, and
+  `make-icons.sh` draws every size from it, the README wordmark and the repository's social
+  preview too.
+
 ## 0.32.0
 
 - **Ready for translation** (#32): every text Mangarove shows now comes from Fluent files in
