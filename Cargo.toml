@@ -30,6 +30,12 @@ unicode-normalization = "0.1"
 unic-langid = "0.9"
 tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "set-header"] }
 
+# For tests/run.sh: about as fast at run time as release, built in a fraction of the time.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.release]
 opt-level = 3
 lto = "thin"

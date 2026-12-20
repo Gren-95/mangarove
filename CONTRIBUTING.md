@@ -21,7 +21,7 @@ the code is laid out. In short:
 cargo fmt
 cargo clippy --all-targets -- -D warnings
 cargo test
-bash tests/run.sh            # the browser tests, in Chromium and Firefox; needs Docker
+bash tests/run.sh            # the browser tests, in Chromium; needs Docker
 ```
 
 The CI runs the first three and builds the image on every pull request.

@@ -3,3 +3,4 @@ web/app.css
 tests/shots
 __pycache__
 tests/speed-latest-*.json
+tests/.timings

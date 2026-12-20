@@ -54,12 +54,20 @@ from that part of the changelog, and refuses if either is missing.
 
 `cargo test` runs the unit tests; the Docker build runs them too.
 
-`bash tests/run.sh` runs the browser tests in Chromium and Firefox, in about ten minutes. They use
+`bash tests/run.sh` runs the browser tests in Chromium, in about four minutes. They use
 [a stand-in for the Suwayomi API](../tests/mock_suwayomi.py) with made-up titles, so they never
 touch a real library, and each file starts from the same data with a freshly started app. It needs
 Docker on Linux.
 
-- `bash tests/run.sh test_reader` runs one file of `tests/browser/`.
+It builds the app with the `quick` profile (no link-time optimisation, no unit tests in the image),
+and keeps what was compiled between builds, so a change is built again in about a minute. The
+files run in three lanes at once, each with its own stand-in and apps, shared out by how long
+each took last time (`tests/.timings`, not in git).
+
+- `bash tests/run.sh test_reader` runs one file of `tests/browser/`: the quickest way to check a
+  change while working on it.
+- `BROWSERS="chromium firefox" bash tests/run.sh` runs them in Firefox too, for a bug that may be one
+  browser's. `LANES=4` runs more at once.
 - `SHOTS=1 bash tests/run.sh` also saves screenshots of the tests in `tests/shots/`.
 - `BASE_PATH=/manga bash tests/run.sh` runs them with Mangarove under a path. Tests write the
   app's own paths with `at()` and compare what a page shows with `own()`, from
