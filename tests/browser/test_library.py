@@ -54,6 +54,7 @@ def test(browser):
     ok("every section starts folded", folded() == [], folded())
     g.click("#about > summary")
     ok("a section opens by its heading", folded() == ["about"], folded())
+    g.wait_for_function("Object.values(sessionStorage).some(v => v.includes('about'))")  # kept on its toggle event, a moment later
     g.reload()
     ok("and it stays open after a reload", folded() == ["about"], folded())
     ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
