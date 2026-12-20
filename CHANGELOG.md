@@ -1,5 +1,19 @@
 # Changes
 
+## 0.36.0
+
+- **German, Japanese and Estonian** (#32), as machine translations: they can be chosen under
+  Settings, This device, marked as unfinished, and are never picked from the browser's languages
+  until a fluent speaker has read them. Every page was checked in all three on a small phone, and a
+  test keeps checking that nothing is cut off or wider than the screen.
+- Letters beyond Latin-1, such as Estonian š and ž, are in the site's own font too; the browser
+  loads that part only for a page that uses them. Japanese breaks lines between phrases.
+- A test checks that every translation keeps the variables of its English text;
+  `cargo test missing -- --nocapture` lists what each language still misses.
+- **Fixes:** the last date under a chart no longer turns "20. Dez." into ".Dez .20", and the heading
+  of the chart on Statistics and the summary on Downloads move above their buttons when long,
+  rather than squeezing into a narrow column.
+
 ## 0.35.2
 
 - Settings no longer has the row of section shortcuts at the top: every section is folded under
