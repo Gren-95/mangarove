@@ -13,8 +13,7 @@ def scenario(g, **what):
 
 
 def provider_sign_in(g, path=f"/m/{MIXED}"):
-    g.goto(APP_OIDC + path)
-    g.click("a[href*='/login/oidc']")
+    g.goto(APP_OIDC + path)  # with only the provider, the login page sends the browser straight there
     g.wait_for_load_state()
 
 
@@ -25,11 +24,10 @@ def test(browser):
     ok("a provider that is down: the login page says so", "did not answer" in g.inner_text("main") and "/login" in g.url, g.url)
     scenario(g)
 
-    g.goto(APP_OIDC + f"/m/{MIXED}")
-    ok("the login page offers the provider, and no password form without AUTH_USER",
+    ok("after a problem the login page stays, with the provider's button and no password form",
        "Sign in with Test ID" in g.inner_text("main") and g.locator("input[type=password]").count() == 0)
     provider_sign_in(g)
-    ok("signing in there comes back to the page asked for", g.url.endswith(f"/m/{MIXED}"), g.url)
+    ok("with only the provider, opening a page goes there and back without a login page in between", g.url.endswith(f"/m/{MIXED}"), g.url)
     seen = g.request.get(MOCK + "/__oidc").json()
     asked = seen.get("authorize", {})
     ok("it asked with PKCE (S256), a state, a nonce and the groups scope",
@@ -46,7 +44,8 @@ def test(browser):
     g.goto(APP_OIDC + "/settings")
     g.click("form[action$='/logout'] button")
     g.wait_for_load_state()
-    ok("signing out goes back to the login page", "/login" in g.url)
+    ok("signing out stays on the login page, rather than going straight back to the provider",
+       "/login" in g.url and "You are signed out." in g.inner_text("main") and "Sign in with Test ID" in g.inner_text("main"), g.url)
 
     for what, words, settings in [
         ("a wrong state", "started elsewhere", {"state": "wrong"}),

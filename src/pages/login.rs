@@ -30,6 +30,9 @@ pub struct Next {
     /// What went wrong at the identity provider (`crate::oidc::Problem::code`).
     #[serde(default)]
     problem: String,
+    /// Just signed out: stay on the page rather than going straight back to the provider.
+    #[serde(default)]
+    out: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -137,6 +140,13 @@ async fn page(headers: HeaderMap, Query(ask): Query<Next>) -> Response {
         Some(auth) => {
             let problem =
                 crate::oidc::Problem::from_code(&ask.problem).zip(auth.oidc()).map(|(problem, oidc)| problem_text(problem, &oidc.name));
+            // Only the identity provider signs in here: straight there. After a problem, the page
+            // says what it was, so this never goes round in circles.
+            let problem = problem.or_else(|| (!ask.out.is_empty()).then(|| tr!("common-login-signed-out")));
+            if problem.is_none() && auth.oidc().is_some() && !auth.has_password() {
+                let back: String = form_urlencoded::byte_serialize(auth::safe_next(&ask.next).as_bytes()).collect();
+                return Redirect::to(&format!("/login/oidc?next={back}")).into_response();
+            }
             login_page(&headers, &ask.next, problem, StatusCode::OK)
         }
     }
@@ -238,5 +248,6 @@ async fn sign_out(headers: HeaderMap) -> Response {
     for token in auth::tokens(&headers) {
         auth.end(&token);
     }
-    (StatusCode::SEE_OTHER, [(header::SET_COOKIE, auth.cookie("", &headers)), (header::LOCATION, "/login".to_string())]).into_response()
+    (StatusCode::SEE_OTHER, [(header::SET_COOKIE, auth.cookie("", &headers)), (header::LOCATION, "/login?out=1".to_string())])
+        .into_response()
 }

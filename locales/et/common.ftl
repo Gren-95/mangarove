@@ -251,3 +251,5 @@ common-login-oidc-refused = { $provider } ei lasknud sind sisse või sisselogimi
 common-login-oidc-stale = See sisselogimine alustati mujal või liiga ammu. Alusta siin uuesti.
 common-login-oidc-token = { $provider } vastas, kuid vastus ei olnud korras. Serveri logi ütleb, miks.
 common-login-oidc-group = Oled seal sisse logitud, aga mitte grupis, mis tohib Mangarove'i kasutada.
+# On the login page after signing out.
+common-login-signed-out = Oled välja logitud.

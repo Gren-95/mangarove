@@ -251,3 +251,5 @@ common-login-oidc-refused = { $provider } did not let you in, or signing in was 
 common-login-oidc-stale = That sign in was started elsewhere or too long ago. Start it again here.
 common-login-oidc-token = { $provider } answered, but its answer did not check out. The server's log says why.
 common-login-oidc-group = You are signed in there, but not in a group that may use Mangarove.
+# On the login page after signing out.
+common-login-signed-out = You are signed out.

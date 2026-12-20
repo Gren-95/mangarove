@@ -93,8 +93,9 @@ read as variables: in a Compose file or its env file, put it in single quotes,
 | `OIDC_PROVIDER_NAME` | the issuer's host | `Authelia` |
 
 Any provider that speaks OpenID Connect works: Authelia, Authentik, Keycloak, Pocket ID, Kanidm
-and others. The login page then has a **Sign in with …** button; with `AUTH_USER` set too, the
-password form is still there beside it. `PUBLIC_URL` is needed: the provider sends the browser
+and others. With only the provider set up, opening Mangarove goes straight to it and back; with
+`AUTH_USER` set too, the login page has a **Sign in with …** button beside the password form.
+After signing out, the login page stays, so the provider does not sign you straight back in. `PUBLIC_URL` is needed: the provider sends the browser
 back to `PUBLIC_URL/login/oidc/callback`, which is the redirect address to register with it.
 
 - Mangarove uses the authorization code flow with PKCE, and checks the ID token's signature against

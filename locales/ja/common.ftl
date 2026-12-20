@@ -248,3 +248,5 @@ common-login-oidc-refused = { $provider }でログインが許可されなかっ
 common-login-oidc-stale = このログインは別の場所で、または時間が経ちすぎてから開始されました。ここからもう一度始めてください。
 common-login-oidc-token = { $provider }から応答がありましたが、内容を確認できませんでした。理由はサーバーのログにあります。
 common-login-oidc-group = ログインはできていますが、Mangaroveを使えるグループに入っていません。
+# On the login page after signing out.
+common-login-signed-out = ログアウトしました。
