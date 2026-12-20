@@ -1,5 +1,13 @@
 # Changes
 
+## 0.40.0
+
+- **Ten languages, offered as they are** (#32): German, Japanese, Estonian, Spanish, Brazilian
+  Portuguese, French, Russian, Simplified Chinese, Korean and Indonesian are no longer marked as
+  unfinished, and Mangarove picks them from the browser's languages. They are machine translations
+  no fluent speaker has read yet: corrections are welcome, see docs/translating.md. A browser in
+  Traditional Chinese gets English rather than Simplified Chinese.
+
 ## 0.39.1
 
 - **Fixes the translations brought out:** an ntfy webhook's title in Russian, Chinese or with accents
