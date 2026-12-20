@@ -79,10 +79,11 @@ Security problems: see [SECURITY.md](SECURITY.md). To help, see [CONTRIBUTING.md
 
 ## Languages
 
-Mangarove is in English. German, Japanese, Estonian, Spanish, Brazilian Portuguese, French,
-Russian, Simplified Chinese, Korean and Indonesian are there as machine translations, which can be
-chosen under Settings, This device, marked as unfinished, until a fluent speaker has read them. Every text is in Fluent files in [`locales/`](locales/en). Reading a translation, or adding
-a language, is welcome: [Translating](docs/translating.md) says how, even without knowing Rust.
+Mangarove follows the browser's language, or the one chosen under Settings, This device: English,
+German, Japanese, Estonian, Spanish, Brazilian Portuguese, French, Russian, Simplified Chinese,
+Korean and Indonesian. All but English are machine translations that no fluent speaker has read
+yet, so corrections are very welcome: [Translating](docs/translating.md) says how, even without
+knowing Rust. Every text is in Fluent files in [`locales/`](locales/en).
 
 ## Support
 

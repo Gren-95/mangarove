@@ -339,9 +339,16 @@ fn words_are_told_from_code() {
 
 #[test]
 fn languages_are_chosen_from_the_setting_then_the_browser() {
-    assert_eq!(choose("en", "de-DE,de;q=0.9"), 0);
-    assert_eq!(choose("auto", "fr-CA,fr;q=0.9,en;q=0.5"), 0);
-    assert_eq!(choose("auto", ""), 0);
+    let code = |chosen: &str, browser: &str| LANGUAGES[choose(chosen, browser)].code;
+    assert_eq!(code("en", "de-DE,de;q=0.9"), "en", "the setting wins");
+    assert_eq!(code("auto", "fr-CA,fr;q=0.9,en;q=0.5"), "fr");
+    assert_eq!(code("auto", "nl-NL,nl;q=0.9,de;q=0.5"), "de", "the first language there is");
+    assert_eq!(code("auto", "nl-NL"), "en");
+    assert_eq!(code("auto", ""), "en");
+    assert_eq!(code("auto", "pt-PT"), "pt-BR", "the same language from another region");
+    assert_eq!(code("auto", "zh-CN"), "zh-Hans");
+    assert_eq!(code("auto", "zh-TW"), "en", "never Simplified Chinese for a reader of Traditional");
+    assert_eq!(code("auto", "zh-Hant-HK,zh;q=0.5"), "zh-Hans", "unless the browser takes any Chinese too");
 }
 
 #[test]

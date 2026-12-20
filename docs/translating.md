@@ -9,26 +9,26 @@ there first, and other languages translate it.
 | Language | Code | State |
 |---|---|---|
 | English | `en` | Finished |
-| Deutsch (German) | `de` | Machine translated, waiting for a fluent speaker to read it |
-| 日本語 (Japanese) | `ja` | Machine translated, waiting for a fluent speaker to read it |
-| Eesti (Estonian) | `et` | Machine translated, waiting for a fluent speaker to read it |
-| Español (Spanish) | `es` | Machine translated, waiting for a fluent speaker to read it |
-| Português, Brasil (Brazilian Portuguese) | `pt-BR` | Machine translated, waiting for a fluent speaker to read it |
-| Français (French) | `fr` | Machine translated, waiting for a fluent speaker to read it |
-| Русский (Russian) | `ru` | Machine translated, waiting for a fluent speaker to read it |
-| 简体中文 (Simplified Chinese) | `zh-Hans` | Machine translated, waiting for a fluent speaker to read it |
-| 한국어 (Korean) | `ko` | Machine translated, waiting for a fluent speaker to read it |
-| Bahasa Indonesia (Indonesian) | `id` | Machine translated, waiting for a fluent speaker to read it |
+| Deutsch (German) | `de` | Machine translated: corrections welcome |
+| 日本語 (Japanese) | `ja` | Machine translated: corrections welcome |
+| Eesti (Estonian) | `et` | Machine translated: corrections welcome |
+| Español (Spanish) | `es` | Machine translated: corrections welcome |
+| Português, Brasil (Brazilian Portuguese) | `pt-BR` | Machine translated: corrections welcome |
+| Français (French) | `fr` | Machine translated: corrections welcome |
+| Русский (Russian) | `ru` | Machine translated: corrections welcome |
+| 简体中文 (Simplified Chinese) | `zh-Hans` | Machine translated: corrections welcome |
+| 한국어 (Korean) | `ko` | Machine translated: corrections welcome |
+| Bahasa Indonesia (Indonesian) | `id` | Machine translated: corrections welcome |
 
-Reading one of these is the most useful help: open the files in `locales/<code>/`, or choose the
-language under Settings, This device, and use Mangarove for a while. Fix what reads wrong, or open
-an issue that quotes it. Once a fluent speaker has read all of it, the language is marked finished.
+Every language but English was machine translated, and none has been read by a fluent speaker yet.
+They are offered as they are, so the most useful help is reading one: use Mangarove in your
+language for a while, then fix what reads wrong in `locales/<code>/` (a pull request), or open an
+issue that quotes the text and how it should read.
 
 `cargo test missing -- --nocapture` lists what each language still misses.
 
-A language is offered once all of its text is translated and a fluent speaker has read it. Until
-then it can be chosen in Settings, marked as unfinished, but it is never picked from the browser's
-languages.
+A language is offered once all of its text is translated. A new language still missing texts can
+be chosen in Settings, marked as unfinished, but it is never picked from the browser's languages.
 
 ## How Mangarove picks a language
 
@@ -43,7 +43,8 @@ Titles, chapter names and tags come from the sources and stay as they are.
 1. Copy `locales/en/` to `locales/<code>/`, with the code as in `lang`: `de`, `pt-BR`, `zh-Hans`.
 2. Translate the text after each `=`. Keep the key before it, and keep `{ $name }` variables as they
    are: they are filled in, for example with a number or a title.
-3. Add the language to `LANGUAGES` in `src/i18n.rs`, with `finished: false`.
+3. Add the language to `LANGUAGES` in `src/i18n.rs`, with `finished: false` until every text is
+   translated.
 4. Add its code to the `lang` setting in `src/settings.rs`, and its name to `setting-lang-<code>` in
    `locales/en/settings.ftl` (the name in the language itself).
 5. Run the tests: they fail when a language has a key English no longer has, or when a text does

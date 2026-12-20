@@ -13,7 +13,7 @@ pub struct Language {
     pub code: &'static str,
     /// In the language itself.
     pub name: &'static str,
-    /// Every text translated and read by a fluent speaker. Others are only offered marked as
+    /// Every text translated. A language still missing texts is only offered marked as
     /// unfinished, and never picked from the browser's languages.
     pub finished: bool,
     files: &'static [(&'static str, &'static str)],
@@ -38,65 +38,65 @@ pub const LANGUAGES: &[Language] = &[
         finished: true,
         files: files!("en": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
-    // Machine translated: offered as unfinished until a fluent speaker has read them (docs/translating.md).
+    // Machine translated and offered as they are; fluent speakers' corrections are welcome (docs/translating.md).
     Language {
         code: "de",
         name: "Deutsch",
-        finished: false,
+        finished: true,
         files: files!("de": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "ja",
         name: "日本語",
-        finished: false,
+        finished: true,
         files: files!("ja": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "et",
         name: "Eesti",
-        finished: false,
+        finished: true,
         files: files!("et": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "es",
         name: "Español",
-        finished: false,
+        finished: true,
         files: files!("es": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "pt-BR",
         name: "Português (Brasil)",
-        finished: false,
+        finished: true,
         files: files!("pt-BR": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "fr",
         name: "Français",
-        finished: false,
+        finished: true,
         files: files!("fr": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "ru",
         name: "Русский",
-        finished: false,
+        finished: true,
         files: files!("ru": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "zh-Hans",
         name: "简体中文",
-        finished: false,
+        finished: true,
         files: files!("zh-Hans": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "ko",
         name: "한국어",
-        finished: false,
+        finished: true,
         files: files!("ko": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
     Language {
         code: "id",
         name: "Bahasa Indonesia",
-        finished: false,
+        finished: true,
         files: files!("id": "common", "library", "title", "reader", "settings", "automation", "browse", "lists", "maintenance", "messages", "tracking", "other"),
     },
 ];
@@ -162,7 +162,12 @@ pub fn choose(chosen: &str, accept_language: &str) -> usize {
         if let Some((index, _)) = finished().find(|(_, l)| l.code.eq_ignore_ascii_case(tag)) {
             return index;
         }
-        if let Some((index, _)) = finished().find(|(_, l)| primary(l.code) == primary(tag)) {
+        // The same language in another region, but never Simplified Chinese for a reader of Traditional.
+        let traditional = |tag: &str| {
+            let tag = tag.to_ascii_lowercase();
+            tag.contains("hant") || ["zh-tw", "zh-hk", "zh-mo"].iter().any(|t| tag.starts_with(t))
+        };
+        if let Some((index, _)) = finished().find(|(_, l)| primary(l.code) == primary(tag) && !(l.code == "zh-Hans" && traditional(tag))) {
             return index;
         }
     }
