@@ -28,7 +28,7 @@ wait_for() { for _ in $(seq 100); do curl -sf -o /dev/null "$1" && return 0; sle
 # One set per browser, on its own ports, so both run at the same time without meeting.
 suite() {
   local browser=$1 n=$2
-  local mock=$((18295 + n)) app=$((18280 + n)) proxy=$((18290 + n)) auth=$((18300 + n))
+  local mock=$((18295 + n)) app=$((18280 + n)) proxy=$((18290 + n)) auth=$((18300 + n)) oidc=$((18305 + n))
   docker run -d --label mangarove-tests --name "mt-mock-$browser" --network host -v "$root/tests":/t:ro \
     mangarove-tests python3 /t/mock_suwayomi.py $mock >/dev/null
   docker run -d --label mangarove-tests --name "mt-app-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 --tmpfs /downloads:size=16m \
@@ -41,11 +41,17 @@ suite() {
   docker run -d --label mangarove-tests --name "mt-auth-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
     -e LISTEN=127.0.0.1:$auth -e SUWAYOMI_URL=http://127.0.0.1:$mock -e AUTH_USER=reader -e "AUTH_PASSWORD_HASH=$auth_hash" \
     -e BASE_PATH="${BASE_PATH:-}" mangarove:test >/dev/null
+  # And with signing in through the stand-in identity provider, for test_oidc.
+  docker run -d --label mangarove-tests --name "mt-oidc-$browser" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
+    -e LISTEN=127.0.0.1:$oidc -e SUWAYOMI_URL=http://127.0.0.1:$mock -e PUBLIC_URL="http://127.0.0.1:$oidc${BASE_PATH:-}" \
+    -e OIDC_ISSUER=http://127.0.0.1:$mock/oidc -e OIDC_CLIENT_ID=mangarove -e OIDC_CLIENT_SECRET=client-secret \
+    -e OIDC_ALLOWED_GROUPS=readers -e OIDC_PROVIDER_NAME="Test ID" -e BASE_PATH="${BASE_PATH:-}" mangarove:test >/dev/null
   docker run -d --label mangarove-tests --name "mt-run-$browser" --network host --ipc host --memory 1500m -v "$root/tests":/t -v "$root/docs/screenshots":/screenshots \
-    -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e AUTH_APP=http://127.0.0.1:$auth -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
+    -e PYTHONDONTWRITEBYTECODE=1 -e BASE="${BASE_PATH:-}" -e APP=http://127.0.0.1:$app -e AUTH_APP=http://127.0.0.1:$auth -e OIDC_APP=http://127.0.0.1:$oidc -e MOCK=http://127.0.0.1:$mock -e PROXY=http://127.0.0.1:$proxy -e SHOTS=$shots \
     mangarove-tests sleep infinity >/dev/null
   wait_for http://127.0.0.1:$mock/__log || return
   wait_for http://127.0.0.1:$auth/healthz || return
+  wait_for http://127.0.0.1:$oidc/healthz || return
   for test in "${tests[@]}"; do
     # Every file starts from the same data, with an app that remembers nothing.
     curl -sf -X POST -d '{}' http://127.0.0.1:$mock/__reset >/dev/null

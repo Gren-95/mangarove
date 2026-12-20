@@ -82,6 +82,61 @@ read as variables: in a Compose file or its env file, put it in single quotes,
   asks for one: on an open address the server log and every page warn about it. Only one of them
   set stops the server with a message.
 
+### Signing in through your identity provider
+
+| Variable | Default | Example |
+|---|---|---|
+| `OIDC_ISSUER` | empty | `https://auth.example.com` |
+| `OIDC_CLIENT_ID` | empty | `mangarove` |
+| `OIDC_CLIENT_SECRET` | empty | the client's secret |
+| `OIDC_ALLOWED_GROUPS` | empty: anyone the provider signs in | `readers,admins` |
+| `OIDC_PROVIDER_NAME` | the issuer's host | `Authelia` |
+
+Any provider that speaks OpenID Connect works: Authelia, Authentik, Keycloak, Pocket ID, Kanidm
+and others. The login page then has a **Sign in with …** button; with `AUTH_USER` set too, the
+password form is still there beside it. `PUBLIC_URL` is needed: the provider sends the browser
+back to `PUBLIC_URL/login/oidc/callback`, which is the redirect address to register with it.
+
+- Mangarove uses the authorization code flow with PKCE, and checks the ID token's signature against
+  the provider's keys, its issuer, audience, expiry and nonce. After that the session is
+  Mangarove's own, as with the password: the provider's tokens are not kept.
+- `OIDC_ALLOWED_GROUPS` lets in only people in one of these groups, from the token's `groups`
+  claim (Mangarove asks for the `groups` scope then).
+- When the ID token holds no name or no groups, as Authelia's do since 4.39, Mangarove asks the
+  provider's userinfo endpoint for them, and checks that it answers for the same person.
+- The provider is only asked when someone signs in. When it is down, sessions from before keep
+  working and the login page says what is wrong.
+- Everyone who signs in shares the one library and its progress, as Suwayomi has only one.
+
+For example, with Authelia, a client in its `configuration.yml`:
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: mangarove
+        client_name: Mangarove
+        # A hash of the secret: authelia crypto hash generate pbkdf2 --random
+        client_secret: '$pbkdf2-sha512$...'
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://manga.example.com/login/oidc/callback
+        scopes: [openid, profile, email, groups]
+        token_endpoint_auth_method: client_secret_basic
+```
+
+and for Mangarove:
+
+```sh
+PUBLIC_URL=https://manga.example.com
+OIDC_ISSUER=https://auth.example.com
+OIDC_CLIENT_ID=mangarove
+OIDC_CLIENT_SECRET=the-secret-before-hashing
+OIDC_PROVIDER_NAME=Authelia
+```
+
 ## Address and time
 
 | Variable | Default | Example |

@@ -42,8 +42,9 @@ Formerly called Yomu. Updating from it? See [CHANGELOG.md](CHANGELOG.md).
 
 > [!CAUTION]
 > **Without a login, anyone who can reach Mangarove can read and change your library.** Keep it on
-> `127.0.0.1` until it has one: either its own, with `AUTH_USER` and `AUTH_PASSWORD_HASH`
-> ([Configuration](docs/configuration.md#login)), or a reverse proxy that asks for one, as
+> `127.0.0.1` until it has one: either its own, with a password or through your identity provider
+> such as Authelia, Authentik or Keycloak ([Configuration](docs/configuration.md#login)), or a
+> reverse proxy that asks for one, as
 > [Reverse proxy](docs/reverse-proxy.md) shows with Caddy, nginx or Traefik, and Authelia or
 > Authentik.
 
