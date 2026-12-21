@@ -1,5 +1,13 @@
 # Changes
 
+## 0.46.0
+
+- **Browse page after page:** scrolling to the end of a source's results brings the next page in
+  under them, at once because it was asked ahead; More titles does the same by hand, and says
+  Try again when the source does not answer. With Not in library chosen, pages load on until
+  titles show (eight in a row at most). Back from a title, the same pages are there, scrolled to
+  where they were.
+
 ## 0.45.1
 
 - **Browse: All, In library, Not in library.** On a source's page and in a search through all
