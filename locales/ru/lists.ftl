@@ -12,6 +12,22 @@ lists-unread-only = Только непрочитанные
 lists-chapter-read = (прочитано)
 # After the chapters shown of a title: how many more there are.
 lists-more = ещё { $count }
+lists-titles = { $count ->
+    [one] { $count } тайтл
+    [few] { $count } тайтла
+    [many] { $count } тайтлов
+   *[other] { $count } тайтла
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first } … { $last }
+lists-all-chapters = { $count ->
+    [one] Все { $count } глава
+    [few] Все { $count } главы
+    [many] Все { $count } глав
+   *[other] Все { $count } главы
+}
+lists-read = Читать
+lists-read-again = Перечитать
 # Headings of the days in Updates and History.
 lists-today = Сегодня
 lists-yesterday = Вчера
@@ -196,18 +212,16 @@ calendar-legend-rough = примерно тогда
 calendar-legend-out = вышла
 calendar-this-week = Эта неделя
 calendar-earlier-this-week = Ранее на этой неделе
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = Недели
+calendar-previous-week = Предыдущая неделя
+calendar-next-week = Следующая неделя
+calendar-week-range = С { $from } по { $to }
+calendar-week-empty = На этой неделе ничего не вышло и не ожидается.
 # Over today's column, in place of the weekday.
 calendar-today-heading = Сегодня
 calendar-nothing-due = Ничего не ожидается
 calendar-nothing = Пока ни один тайтл не выходит достаточно регулярно для оценки. Сначала нужно несколько релизов.
-calendar-coming = Скоро
-calendar-coming-none = После этой недели пока ничего не ожидается.
-calendar-in-days = { $count ->
-    [one] через { $count } день
-    [few] через { $count } дня
-    [many] через { $count } дней
-   *[other] через { $count } дня
-}
 calendar-late = Ожидалось раньше
 calendar-days-late = { $count ->
     [one] опоздание на { $count } день
@@ -215,7 +229,6 @@ calendar-days-late = { $count ->
     [many] опоздание на { $count } дней
    *[other] опоздание на { $count } дня
 }
-calendar-past = Вышло в прошлые недели
 # What is expected of a title.
 calendar-chapter = Глава { $number }
 calendar-next-chapter = Следующая глава

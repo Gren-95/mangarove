@@ -13,6 +13,9 @@ def dot(g, source):
 def check_all(g):
     g.goto(APP + "/browse")
     g.click("button[data-sources-check='']")
+    # First the round starts (the button stops saying Check now), then it ends: waiting only for the
+    # end could return before the start, and the next round would meet this one.
+    g.wait_for_function("!document.querySelector('button[data-sources-check=\"\"]')?.textContent.includes('Check now')", timeout=10000)
     g.wait_for_function("document.querySelector('button[data-sources-check=\"\"]') && document.querySelector('button[data-sources-check=\"\"]').textContent.includes('Check now')", timeout=60000)
 
 

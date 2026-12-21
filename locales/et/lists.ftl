@@ -12,6 +12,18 @@ lists-unread-only = Ainult lugemata
 lists-chapter-read = (loetud)
 # After the chapters shown of a title: how many more there are.
 lists-more = veel { $count }
+lists-titles = { $count ->
+    [one] { $count } teos
+   *[other] { $count } teost
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first } kuni { $last }
+lists-all-chapters = { $count ->
+    [one] { $count } peatükk
+   *[other] Kõik { $count } peatükki
+}
+lists-read = Loe
+lists-read-again = Loe uuesti
 # Headings of the days in Updates and History.
 lists-today = Täna
 lists-yesterday = Eile
@@ -146,22 +158,21 @@ calendar-legend-rough = umbes siis
 calendar-legend-out = ilmunud
 calendar-this-week = See nädal
 calendar-earlier-this-week = Varem sel nädalal
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = Nädalad
+calendar-previous-week = Eelmine nädal
+calendar-next-week = Järgmine nädal
+calendar-week-range = { $from } kuni { $to }
+calendar-week-empty = Sel nädalal ei ilmunud midagi ega oodata midagi.
 # Over today's column, in place of the weekday.
 calendar-today-heading = Täna
 calendar-nothing-due = Midagi pole oodata
 calendar-nothing = Ükski teos ei ilmu veel piisavalt regulaarselt, et hinnata. Teostel peab enne olema mõni väljalase.
-calendar-coming = Tulekul
-calendar-coming-none = Pärast seda nädalat pole veel midagi hinnatud.
-calendar-in-days = { $count ->
-    [one] { $count } päeva pärast
-   *[other] { $count } päeva pärast
-}
 calendar-late = Oodati varem
 calendar-days-late = { $count ->
     [one] { $count } päev hiljaks
    *[other] { $count } päeva hiljaks
 }
-calendar-past = Ilmunud eelnevatel nädalatel
 # What is expected of a title.
 calendar-chapter = Peatükk { $number }
 calendar-next-chapter = Järgmine peatükk

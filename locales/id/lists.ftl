@@ -12,6 +12,16 @@ lists-unread-only = Hanya belum dibaca
 lists-chapter-read = (sudah dibaca)
 # After the chapters shown of a title: how many more there are.
 lists-more = { $count } lagi
+lists-titles = { $count ->
+   *[other] { $count } judul
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first } sampai { $last }
+lists-all-chapters = { $count ->
+   *[other] Semua { $count } bab
+}
+lists-read = Baca
+lists-read-again = Baca lagi
 # Headings of the days in Updates and History.
 lists-today = Hari ini
 lists-yesterday = Kemarin
@@ -141,20 +151,20 @@ calendar-legend-rough = sekitar waktu itu
 calendar-legend-out = sudah rilis
 calendar-this-week = Minggu ini
 calendar-earlier-this-week = Awal minggu ini
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = Minggu
+calendar-previous-week = Minggu sebelumnya
+calendar-next-week = Minggu berikutnya
+calendar-week-range = { $from } sampai { $to }
+calendar-week-empty = Tidak ada yang terbit atau diperkirakan minggu ini.
 # Over today's column, in place of the weekday.
 calendar-today-heading = Hari ini
 calendar-nothing-due = Tidak ada jadwal
 calendar-nothing = Belum ada judul yang cukup teratur rilisnya untuk diperkirakan. Judul perlu beberapa rilis dulu.
-calendar-coming = Akan datang
-calendar-coming-none = Belum ada perkiraan setelah minggu ini.
-calendar-in-days = { $count ->
-   *[other] dalam { $count } hari
-}
 calendar-late = Seharusnya lebih awal
 calendar-days-late = { $count ->
    *[other] terlambat { $count } hari
 }
-calendar-past = Rilis di minggu-minggu sebelumnya
 # What is expected of a title.
 calendar-chapter = Bab { $number }
 calendar-next-chapter = Bab berikutnya

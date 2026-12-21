@@ -12,6 +12,18 @@ lists-unread-only = Solo sin leer
 lists-chapter-read = (leído)
 # After the chapters shown of a title: how many more there are.
 lists-more = { $count } más
+lists-titles = { $count ->
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first } a { $last }
+lists-all-chapters = { $count ->
+    [one] { $count } capítulo
+   *[other] Los { $count } capítulos
+}
+lists-read = Leer
+lists-read-again = Releer
 # Headings of the days in Updates and History.
 lists-today = Hoy
 lists-yesterday = Ayer
@@ -149,22 +161,21 @@ calendar-legend-rough = más o menos entonces
 calendar-legend-out = publicado
 calendar-this-week = Esta semana
 calendar-earlier-this-week = Antes esta semana
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = Semanas
+calendar-previous-week = Semana anterior
+calendar-next-week = Semana siguiente
+calendar-week-range = Del { $from } al { $to }
+calendar-week-empty = Esta semana no salió nada ni se espera nada.
 # Over today's column, in place of the weekday.
 calendar-today-heading = Hoy
 calendar-nothing-due = Nada previsto
 calendar-nothing = Aún ningún título sale con la regularidad suficiente para estimarlo. Los títulos necesitan antes unas cuantas publicaciones.
-calendar-coming = Próximamente
-calendar-coming-none = Aún no hay nada estimado después de esta semana.
-calendar-in-days = { $count ->
-    [one] en { $count } día
-   *[other] en { $count } días
-}
 calendar-late = Se esperaba antes
 calendar-days-late = { $count ->
     [one] { $count } día de retraso
    *[other] { $count } días de retraso
 }
-calendar-past = Publicados las semanas anteriores
 # What is expected of a title.
 calendar-chapter = Capítulo { $number }
 calendar-next-chapter = Próximo capítulo
