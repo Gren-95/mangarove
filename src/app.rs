@@ -53,6 +53,8 @@ pub struct App {
     pub queue_counts: Cached<(usize, usize)>,
     /// Moving many titles to other sources.
     pub moves: crate::moves::Moves,
+    /// Titles hidden from browsing by hand.
+    pub hidden: crate::hidden::Hidden,
     /// Refreshing, moving and asking for sources, after the page that started it is closed.
     pub work: crate::work::Work,
     /// Whether each source answers.

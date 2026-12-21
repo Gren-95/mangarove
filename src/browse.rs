@@ -137,11 +137,21 @@ pub struct Shown<'a> {
     pub hidden: usize,
     /// Results kept because they have another name of the title looked for.
     pub other_name: HashSet<i64>,
+    /// Results that are a title of the library by name, from another source: probably the same.
+    pub elsewhere: HashSet<i64>,
+}
+
+/// The names of the library's titles, and the other names AniList gave linked ones, in the form
+/// searches compare: to tell a result that is a title one has already, from another source.
+pub fn library_names(library: &[Card], linked: &crate::pages::duplicates::Linked) -> HashSet<String> {
+    let own = library.iter().map(|card| search::key(&card.title));
+    let other = linked.values().flat_map(|(_, names)| names.iter().map(|name| search::key(name)));
+    own.chain(other).filter(|key| !key.is_empty()).collect()
 }
 
 /// `exact` is the text that titles have to contain, if any. A title whose whole name is one of
 /// `also`, other names of the same title, matches too.
-pub fn show<'a>(found: &'a [Found], exact: Option<&str>, also: &[String], library: &[Card]) -> Shown<'a> {
+pub fn show<'a>(found: &'a [Found], exact: Option<&str>, also: &[String], library: &[Card], known: &HashSet<String>) -> Shown<'a> {
     let owned: HashSet<i64> = library.iter().map(|card| card.id).collect();
     let also: HashSet<String> = also.iter().map(|name| search::key(name)).filter(|k| !k.is_empty()).collect();
     let mut other_name = HashSet::new();
@@ -151,7 +161,9 @@ pub fn show<'a>(found: &'a [Found], exact: Option<&str>, also: &[String], librar
         Some(_) => also.contains(&search::key(&title.title)) && other_name.insert(title.id),
     });
     let titles: Vec<_> = matching.map(|title| (title, owned.contains(&title.id))).collect();
-    Shown { hidden: found.len() - titles.len(), titles, other_name }
+    let elsewhere =
+        titles.iter().filter(|(title, is_owned)| !is_owned && known.contains(&search::key(&title.title))).map(|(t, _)| t.id).collect();
+    Shown { hidden: found.len() - titles.len(), titles, other_name, elsewhere }
 }
 
 #[cfg(test)]
@@ -168,9 +180,24 @@ mod tests {
     fn exact_results_are_kept_and_the_rest_counted() {
         let found = |id, title: &str| Found { id, title: title.into() };
         let all = [found(1, "Solo Leveling"), found(2, "Leveling Up"), found(3, "Solo")];
-        let shown = show(&all, Some("solo leveling"), &[], &[]);
+        let shown = show(&all, Some("solo leveling"), &[], &[], &HashSet::new());
         assert_eq!((shown.titles.len(), shown.hidden), (1, 2));
-        assert_eq!(show(&all, None, &[], &[]).titles.len(), 3);
+        assert_eq!(show(&all, None, &[], &[], &HashSet::new()).titles.len(), 3);
+    }
+
+    #[test]
+    fn a_title_of_the_library_from_another_source_is_marked() {
+        let found = |id, title: &str| Found { id, title: title.into() };
+        let all = [found(50, "Ember Station"), found(51, "Another Story"), found(2, "Ember Station")];
+        let card: Card =
+            serde_json::from_value(serde_json::json!({"id": 2, "title": "Ember Station", "unreadCount": 0, "downloadCount": 0,
+            "lastReadChapter": null, "inLibraryAt": "0", "categories": {"nodes": []}, "status": "ONGOING", "source": null}))
+            .expect("a card");
+        let known = library_names(std::slice::from_ref(&card), &crate::pages::duplicates::Linked::new());
+        let shown = show(&all, None, &[], std::slice::from_ref(&card), &known);
+        assert!(shown.elsewhere.contains(&50), "same name, another source");
+        assert!(!shown.elsewhere.contains(&51));
+        assert!(!shown.elsewhere.contains(&2), "the title itself is in the library, not elsewhere");
     }
 
     #[test]
@@ -178,7 +205,7 @@ mod tests {
         let found = |id, title: &str| Found { id, title: title.into() };
         let all = [found(1, "Na Honjaman Level Up"), found(2, "Solo Leveling"), found(3, "Na Honjaman Level Up Ragnarok")];
         let also = ["Solo Leveling".to_string(), "Na Honjaman Level Up".to_string()];
-        let shown = show(&all, Some("solo leveling"), &also, &[]);
+        let shown = show(&all, Some("solo leveling"), &also, &[], &HashSet::new());
         assert_eq!(shown.titles.iter().map(|(t, _)| t.id).collect::<Vec<_>>(), [1, 2]);
         assert!(shown.other_name.contains(&1) && !shown.other_name.contains(&2));
     }

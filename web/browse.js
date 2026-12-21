@@ -98,10 +98,11 @@ if (resultsBox) {
     burst = 0;
     loadMore(link);
   });
-  // Changing the library filter can leave the screen empty: load on if so.
+  // Changing a filter can leave the screen empty: load on if so.
   document.addEventListener("change", (e) => {
     if (e.target.closest("[data-owned-choice]") && more() && near(more())) loadMore(more());
   });
+  document.addEventListener("browse-filtered", () => { if (more() && near(more())) loadMore(more()); });
 
   const start = async () => {
     // Back from a title: as many pages as before, then where it was.
@@ -172,6 +173,52 @@ if (resultsBox) {
     if (!e.target.closest("[data-owned-choice]")) return;
     localStorage.setItem(OWNED, e.target.value);
     apply(e.target.value);
+  });
+}
+
+/* ---- duplicates left out, and titles hidden by hand (src/pages/browse.rs) ---- */
+{
+  const root = document.documentElement;
+  const keys = { dupes: "browse-hide-dupes", "show-hidden": "browse-show-hidden" };
+  const set = (name, isOn) => {
+    root.toggleAttribute(`data-${name}`, isOn);
+    for (const button of document.querySelectorAll(`[data-browse-toggle="${name}"]`)) button.setAttribute("aria-pressed", String(isOn));
+  };
+  if (document.querySelector("[data-browse-toggle]")) {
+    for (const name of Object.keys(keys)) set(name, localStorage.getItem(keys[name]) === "on");
+  }
+  document.addEventListener("click", async (e) => {
+    const toggle = e.target.closest("[data-browse-toggle]");
+    if (toggle) {
+      const name = toggle.dataset.browseToggle, isOn = toggle.getAttribute("aria-pressed") !== "true";
+      localStorage.setItem(keys[name], isOn ? "on" : "off");
+      set(name, isOn);
+      // Leaving more out can empty the screen: the next page comes in if so.
+      document.dispatchEvent(new Event("browse-filtered"));
+      return;
+    }
+    const hide = e.target.closest("[data-hide]");
+    if (!hide) return;
+    const card = hide.closest(".card");
+    const change = async (hidden) => {
+      await send(at("/api/browse/hide"), { id: +hide.dataset.hide, hidden });
+      card.toggleAttribute("data-hidden", hidden);
+      hide.setAttribute("aria-pressed", String(hidden));
+      document.dispatchEvent(new Event("browse-filtered"));
+    };
+    try {
+      const hidden = hide.getAttribute("aria-pressed") !== "true";
+      await change(hidden);
+      if (hidden) {
+        toast.replaceChildren(tx("js-browse-hidden"));
+        const undo = document.createElement("button");
+        undo.className = "ml-3 font-semibold text-highlight underline";
+        undo.textContent = tx("js-library-undo");
+        undo.onclick = () => { toast.replaceChildren(); change(false).catch(() => {}); };
+        toast.append(undo);
+        clearToast(8000);
+      }
+    } catch { notice(tx("js-browse-failed")); }
   });
 }
 

@@ -106,6 +106,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/browse/{source}", get(browse_source))
         .route("/browse/{source}/part", get(browse_part))
         .route("/browse/{source}/results", get(browse_results))
+        .route("/api/browse/hide", post(hide_title))
         .route("/browse/{source}/filters", get(browse_filters))
         .route("/source-icon/{source}", get(source_icon))
         .route("/api/sources/check", post(check_sources))
@@ -290,8 +291,9 @@ async fn results_part(
     let cards = app.privacy(settings).await.cards(app.cards().await?);
     let exact = (!is_loose && !request.search.is_empty()).then_some(request.search.as_str());
     let also = other_names(app, &cards, exact.unwrap_or("")).await;
-    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards)).unwrap_or_default();
-    Ok(results_html(request, listing.as_ref().ok().map(|l| (l, &shown)), is_loose))
+    let known = browse::library_names(&cards, &crate::pages::duplicates::anilist_names(app, &cards).await);
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards, &known)).unwrap_or_default();
+    Ok(results_html(request, listing.as_ref().ok().map(|l| (l, &shown)), is_loose, &app.hidden))
 }
 
 /// Other names of the title looked for, from AniList, when a title of the library is linked
@@ -339,12 +341,13 @@ pub async fn browse_part(
     let cards = app.privacy(&settings).await.cards(app.cards().await?);
     let exact = (!search.loose).then_some(text.as_str());
     let also = other_names(&app, &cards, exact.unwrap_or("")).await;
-    let none_exact = browse::show(&listing.mangas, exact, &also, &cards).titles.is_empty();
+    let none = std::collections::HashSet::new();
+    let none_exact = browse::show(&listing.mangas, exact, &also, &cards, &none).titles.is_empty();
     // A title being moved may be listed under another of its names: each is asked in turn, until one is found.
     if let (Some(old), true, false) = (search.moving, none_exact, search.loose) {
         for name in names_to_move(&app, &cards, old, &text).await {
             let Ok(found) = app.results.get(&app.api, request(&name)).await else { continue };
-            if !browse::show(&found.mangas, Some(&name), &[], &cards).titles.is_empty() {
+            if !browse::show(&found.mangas, Some(&name), &[], &cards, &none).titles.is_empty() {
                 (text, listing) = (name, found);
                 break;
             }
@@ -352,9 +355,17 @@ pub async fn browse_part(
     }
     let exact = (!search.loose).then_some(text.as_str());
     let also = if exact == Some(search.q.trim()) { also } else { Vec::new() };
-    let shown = browse::show(&listing.mangas, exact, &also, &cards);
-    let html =
-        search_part(&source, &app.source_status.of(&source.id), &text, search.loose, &shown, search.moving.map(|old| (old, search.list)));
+    let known = browse::library_names(&cards, &crate::pages::duplicates::anilist_names(&app, &cards).await);
+    let shown = browse::show(&listing.mangas, exact, &also, &cards, &known);
+    let html = search_part(
+        &source,
+        &app.source_status.of(&source.id),
+        &text,
+        search.loose,
+        &shown,
+        search.moving.map(|old| (old, search.list)),
+        &app.hidden,
+    );
     Ok(([("x-hidden", shown.hidden.to_string())], html).into_response())
 }
 
@@ -409,14 +420,34 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
 
 /// All titles, only those in the library, or only those not in it yet: the results already
 /// shown are filtered at once, and the choice is kept on the device (web/browse.js).
-fn owned_choice() -> Html {
+/// Also: titles one has from another source can be left out, and titles hidden by hand shown
+/// again (to unhide them). All of it is kept on the device.
+fn result_filters() -> Html {
     html! {
-        div class="choices owned-choice" role="radiogroup" aria-label=(tr!("browse-show")) data-owned-choice {
-            @for (value, label) in [("all", tr!("browse-show-all")), ("yes", tr!("browse-show-owned")), ("no", tr!("browse-show-not-owned"))] {
-                label { input type="radio" name="owned" value=(value) checked[value == "all"] autocomplete="off"; span { (label) } }
+        div class="flex flex-wrap items-center gap-2" {
+            div class="choices owned-choice" role="radiogroup" aria-label=(tr!("browse-show")) data-owned-choice {
+                @for (value, label) in [("all", tr!("browse-show-all")), ("yes", tr!("browse-show-owned")), ("no", tr!("browse-show-not-owned"))] {
+                    label { input type="radio" name="owned" value=(value) checked[value == "all"] autocomplete="off"; span { (label) } }
+                }
             }
+            button type="button" class=(TOGGLE) data-browse-toggle="dupes" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) { (icon!("files")) (tr!("browse-hide-dupes")) }
+            button type="button" class=(TOGGLE) data-browse-toggle="show-hidden" aria-pressed="false" { (icon!("eye")) (tr!("browse-show-hidden")) }
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct HideTitle {
+    id: i64,
+    hidden: bool,
+}
+
+/// Hides a title from browsing, or shows it again.
+pub async fn hide_title(State(app): Shared, headers: axum::http::HeaderMap, axum::Json(body): axum::Json<HideTitle>) -> Response {
+    if !is_own_request(&headers) {
+        return axum::http::StatusCode::BAD_REQUEST.into_response();
+    }
+    outcome(app.hidden.set(body.id, body.hidden))
 }
 
 /// The list of sources, or a search through all of them.
@@ -487,7 +518,7 @@ pub fn browse_page(
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
-                    (owned_choice())
+                    (result_filters())
                     div id="search-results" {
                         @for source in sources {
                             section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
@@ -592,6 +623,7 @@ pub fn search_part(
     is_loose: bool,
     shown: &Shown,
     moving: Option<(i64, bool)>,
+    hidden: &crate::hidden::Hidden,
 ) -> Html {
     html! {
         @if !shown.titles.is_empty() {
@@ -600,25 +632,37 @@ pub fn search_part(
                     (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("arrow-right"))
                 }
             }
-            ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), moving)) } }
+            ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown, moving, hidden)) } }
         }
     }
 }
 
 /// `moving`: the title looking for a new source, and whether the choice is for the move list.
 /// `is_other_name`: found under another name of the title looked for, which AniList knows.
-pub fn found(title: &Found, is_owned: bool, is_other_name: bool, moving: Option<(i64, bool)>) -> Html {
+/// A title in the results. Browsing (not moving) marks the ones one has from another source and
+/// the ones hidden by hand, and offers to hide it; web/browse.js and the stylesheet act on that.
+pub fn found(title: &Found, is_owned: bool, shown: &Shown, moving: Option<(i64, bool)>, hidden: &crate::hidden::Hidden) -> Html {
     let address = moving.map_or_else(
         || format!("/m/{}", title.id),
         |(old, list)| format!("/m/{old}/move/{}{}", title.id, if list { "?list=1" } else { "" }),
     );
+    let is_browsing = moving.is_none();
+    let is_elsewhere = is_browsing && shown.elsewhere.contains(&title.id);
+    let is_hidden = is_browsing && hidden.has(title.id);
     html! {
-        li class="card" data-owned[is_owned] {
+        li class="card" data-owned[is_owned] data-elsewhere[is_elsewhere] data-hidden[is_hidden] {
             a href=(address) class="block" title=(title.title) {
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
                 @if is_owned { p class="text-xs text-muted" { (tr!("browse-in-library")) } }
-                @if is_other_name { p class="text-xs text-muted" data-other-name { (tr!("browse-other-name")) } }
+                @if is_elsewhere { p class="text-xs text-muted" { (tr!("browse-elsewhere")) } }
+                @if shown.other_name.contains(&title.id) { p class="text-xs text-muted" data-other-name { (tr!("browse-other-name")) } }
+            }
+            @if is_browsing && !is_owned {
+                button type="button" class="card-hide" data-hide=(title.id) aria-pressed=(is_hidden)
+                    aria-label=(tr!("browse-hide-title", title = title.title.as_str())) title=(tr!("browse-hide")) {
+                    (icon!("eye-slash"))
+                }
             }
         }
     }
@@ -650,7 +694,7 @@ fn results_address(request: &Request, page: u32) -> String {
 }
 
 /// A page of a source's results, or what to do when the source did not answer.
-fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool) -> Html {
+fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, hidden: &crate::hidden::Hidden) -> Html {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let kept = if is_loose { "&loose=1" } else { "" };
     html! {
@@ -666,7 +710,7 @@ fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose
                         div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
                     }
                     @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
-                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
+                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown, None, hidden)) } }
                     // The next page comes in under these when this is scrolled to (web/browse.js); the
                     // link is the way without scripts, and for the keyboard.
                     @if request.page > 1 || listing.has_next_page {
@@ -730,7 +774,7 @@ pub fn source_page(
                     p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
                 }
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
-                div class="pb-4" { (owned_choice()) }
+                div class="pb-4" { (result_filters()) }
                 // The results, or a place for them while the source is asked (web/browse.js).
                 div id="results" data-results=[results.is_none().then(|| format!("{}{}", results_address(request, request.page), kept))] aria-live="polite" {
                     @match results {
