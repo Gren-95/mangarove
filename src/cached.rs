@@ -70,6 +70,15 @@ impl<T: Clone + Send + 'static> Cached<T> {
         }
     }
 
+    /// Fetched again on the next visit, which still gets the value known now: for news that may
+    /// have come (a check for new chapters is running), not for a change made here.
+    pub fn expire(&self) {
+        let mut state = self.state.locked();
+        if let Some((at, _)) = &mut state.value {
+            *at = Instant::now().checked_sub(FRESH * 2).unwrap_or(*at);
+        }
+    }
+
     /// After a change made here: the next visit must show it.
     pub fn forget(&self) {
         let mut state = self.state.locked();

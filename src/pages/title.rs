@@ -865,7 +865,10 @@ pub async fn change_manga(State(app): Shared, headers: HeaderMap, Json(body): Js
         MangaAction::Unfavourite => set_favourite(&app, body.id, false).await,
     };
     app.forget();
-    app.updates.forget();
+    // A favourite changes no chapter, so the updates are kept.
+    if !matches!(body.action, MangaAction::Favourite | MangaAction::Unfavourite) {
+        app.updates.forget();
+    }
     outcome(result)
 }
 

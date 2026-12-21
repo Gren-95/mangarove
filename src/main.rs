@@ -199,6 +199,15 @@ async fn main() {
         let app = app.clone();
         async move { tokio::join!(app.frame(Settings::default()), app.latest_updates()) }
     });
+    // The updates take Suwayomi a second or more to put together: ready before the first visit.
+    tokio::spawn({
+        let app = app.clone();
+        async move {
+            if let Err(cause) = app.latest_updates().await {
+                eprintln!("updates at start: {cause}");
+            }
+        }
+    });
     tokio::spawn(automation::Automation::watch(app.clone()));
     tokio::spawn(status::Statuses::watch(app.clone()));
     tokio::spawn(anilist::AniList::watch(app.clone()));

@@ -70,9 +70,11 @@ fn out_of_sight(status: &mut Check, privacy: &crate::privacy::Privacy) {
 pub async fn update_status(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
     let mut status = app.api.check().await?;
     out_of_sight(&mut status, &app.privacy(&settings).await);
+    // New chapters come in while a check runs: fetched again in the background, the page shows
+    // what is known meanwhile instead of waiting.
     if status.is_running {
-        app.forget();
-        app.updates.forget();
+        app.library.expire();
+        app.updates.expire();
     }
     Ok(check_status(&status).into_response())
 }
