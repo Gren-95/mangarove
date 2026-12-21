@@ -59,7 +59,7 @@ def test(browser):
     before = len(changes("fetchSourceManga"))
     g.click(f"button[data-sources-check='{HARBOR}']")
     g.wait_for_load_state()
-    g.wait_for_function("document.querySelector('h1 .dot') && !document.querySelector('h1 button').disabled", timeout=30000)
+    g.wait_for_function("document.querySelector('h1 .dot') && !document.querySelector('[data-sources-check]').disabled", timeout=30000)
     asked = [e["variables"]["i"]["source"] for e in changes("fetchSourceManga")[before:]]
     ok("Check on a source asks only that one", LANTERN not in asked and HARBOR in asked, asked)
 

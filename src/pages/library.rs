@@ -148,7 +148,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             main class="p-3 sm:px-6 sm:pb-12" {
                 @if menus.duplicates > 0 && !view.is_filtered() && category.is_none() {
                     p id="duplicates-note" class="mb-3 text-sm text-muted" {
-                        a class="underline hover:text-fg" href="/duplicates" {
+                        a class="inline-flex min-h-6 items-center gap-2 underline hover:text-fg" href="/duplicates" {
                             (icon!("files")) " " (tr!("library-duplicates", count = menus.duplicates))
                         }
                     }
