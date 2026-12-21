@@ -1,5 +1,10 @@
 # Changes
 
+## 0.47.1
+
+- **Hide duplicates and Show hidden look switched on** when they are: yellow, with a tick in place
+  of their icon, like the library's filters.
+
 ## 0.47.0
 
 - **Duplicates in browse:** results that are a title of the library from another source, by name
