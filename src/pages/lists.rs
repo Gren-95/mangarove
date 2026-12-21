@@ -58,7 +58,8 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
     let skipped: Vec<(Titled, String)> =
         status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
     let what = what_is_checked(&rules, &categories, status.last, &skipped);
-    Ok(updates_view(&days, &status, older, query.unread, what, &app.frame(settings).await).into_response())
+    let stalled = app.stalled(&status);
+    Ok(updates_view(&days, &status, stalled, older, query.unread, what, &app.frame(settings).await).into_response())
 }
 
 /// Titles of private categories leave the state of a check too.
@@ -76,7 +77,8 @@ pub async fn update_status(State(app): Shared, settings: Settings) -> Result<Res
         app.library.expire();
         app.updates.expire();
     }
-    Ok(check_status(&status).into_response())
+    let stalled = app.stalled(&status);
+    Ok(check_status(&status, stalled).into_response())
 }
 
 #[derive(Deserialize)]
@@ -242,7 +244,15 @@ pub async fn bookmarks(State(app): Shared, settings: Settings) -> Result<Respons
     Ok(bookmarks_page(&days, &app.frame(settings).await).into_response())
 }
 
-pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unread: bool, what: Html, frame: &Frame) -> Html {
+pub fn updates_view(
+    days: &[Day],
+    status: &Check,
+    stalled: Option<std::time::Duration>,
+    older: Option<usize>,
+    only_unread: bool,
+    what: Html,
+    frame: &Frame,
+) -> Html {
     layout(
         &tr!("lists-updates"),
         Place::Updates,
@@ -255,7 +265,7 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
                     h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
                     (unread_toggle("/updates", only_unread))
                 }
-                div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
+                div id="check" aria-live="polite" class="mt-1" { (check_status(status, stalled)) }
                 (what)
                 @if days.is_empty() {
                     p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
@@ -328,7 +338,17 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
     }
 }
 
-pub fn check_status(status: &Check) -> Html {
+/// "25 minutes", "3 hours".
+fn time_span(time: std::time::Duration) -> String {
+    let minutes = time.as_secs() / 60;
+    if minutes < 120 {
+        tr!("common-minutes", count = minutes.max(1))
+    } else {
+        tr!("common-hours", count = minutes / 60)
+    }
+}
+
+pub fn check_status(status: &Check, stalled: Option<std::time::Duration>) -> Html {
     let last = status.last.and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok());
     html! {
         div class="flex items-center gap-3" data-running[status.is_running] {
@@ -336,6 +356,16 @@ pub fn check_status(status: &Check) -> Html {
                 @if status.is_running {
                     p { (tr!("lists-checking", finished = status.finished, total = status.total)) }
                     progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
+                    // Held up: on what, and what to do about it.
+                    @if let Some(stalled) = stalled {
+                        div class="mt-2 text-highlight" data-stalled role="status" {
+                            @for (title, source) in &status.running {
+                                p { (tr!("lists-stuck", time = time_span(stalled), title = title.title.as_str(), source = source.as_str())) }
+                            }
+                            @if status.running.is_empty() { p { (tr!("lists-stuck-unknown", time = time_span(stalled))) } }
+                            p class="text-muted" { (tr!("lists-stuck-hint")) }
+                        }
+                    }
                 } @else if let Some(last) = last {
                     p { (tr!("lists-last-checked", date = crate::i18n::date_at("day-mon-time", last))) }
                 } @else { p { (tr!("lists-not-checked")) } }

@@ -100,6 +100,12 @@ common-minutes = { $count ->
     [many] { $count } минут
    *[other] { $count } минуты
 }
+common-hours = { $count ->
+    [one] { $count } час
+    [few] { $count } часа
+    [many] { $count } часов
+   *[other] { $count } часа
+}
 # On a cover: how many chapters are unread. $count is the number in bold; $number is the same
 # number, to choose words by.
 # Short, to fit the band on a small cover.

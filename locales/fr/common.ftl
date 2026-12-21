@@ -95,6 +95,10 @@ common-minutes = { $count ->
     [one] { $count } minute
    *[other] { $count } minutes
 }
+common-hours = { $count ->
+    [one] { $count } heure
+   *[other] { $count } heures
+}
 # On a cover: how many chapters are unread. $count is the number in bold; $number is the same
 # number, to choose words by.
 common-unread = { $number ->

@@ -53,6 +53,8 @@ pub struct App {
     pub queue_counts: Cached<(usize, usize)>,
     /// Moving many titles to other sources.
     pub moves: crate::moves::Moves,
+    /// How far the running check was when last seen to move on, and since when (`App::stalled`).
+    pub check_progress: Mutex<Option<((i64, i64), std::time::Instant)>>,
     /// Titles hidden from browsing by hand.
     pub hidden: crate::hidden::Hidden,
     /// Refreshing, moving and asking for sources, after the page that started it is closed.
@@ -94,6 +96,25 @@ impl App {
     }
 
     /// Counts for the sidebar. They never hold a page up: known values are used as they are.
+    /// How long a running check has not moved on, once that is long: a source that never answers
+    /// holds up its other titles, and Suwayomi never gives up on it. Measured from when Mangarove
+    /// first saw it at that point, so it is at least that long.
+    pub fn stalled(&self, status: &suwayomi::Check) -> Option<Duration> {
+        let mut progress = self.check_progress.locked();
+        if !status.is_running {
+            *progress = None;
+            return None;
+        }
+        let now = (status.finished, status.total);
+        match *progress {
+            Some((seen, since)) if seen == now => Some(since.elapsed()).filter(|d| *d >= stuck_after()),
+            _ => {
+                *progress = Some((now, std::time::Instant::now()));
+                None
+            }
+        }
+    }
+
     /// Goes up with every change to the library, its categories or the updates, whoever made it:
     /// this browser, another device, work in the background, the Telegram bot. A page shown again
     /// (going back) compares it with the one it was made with, and loads again if they differ.
@@ -386,6 +407,12 @@ pub fn outcome(result: Result<(), String>) -> Response {
 
 /// Pause between preloaded pages, to stay polite to the sources.
 pub const WARM_PAUSE: Duration = Duration::from_millis(60);
+
+/// How long a check may go without moving on before the Updates page says so. CHECK_STUCK_AFTER
+/// (seconds) is for tests.
+fn stuck_after() -> Duration {
+    std::env::var("CHECK_STUCK_AFTER").ok().and_then(|s| s.parse().ok()).map_or(Duration::from_secs(600), Duration::from_secs)
+}
 
 /// What of the library pages show, in short, to tell a fetch that brings news (`Cached::watching`).
 #[allow(clippy::ptr_arg)] // the type of `Cached<Vec<Card>>`'s digest

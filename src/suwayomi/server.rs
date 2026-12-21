@@ -10,6 +10,8 @@ pub struct Check {
     pub failed: Vec<Titled>,
     /// Left out of the last check by the rules below or a category.
     pub skipped: Vec<Titled>,
+    /// Being checked right now, with the name of its source.
+    pub running: Vec<(Titled, String)>,
 }
 
 /// Suwayomi's own rules for checking for new chapters, and for downloading them.
@@ -37,7 +39,7 @@ impl Suwayomi {
         let data = self
             .gql(
                 "{lastUpdateTimestamp{timestamp} libraryUpdateStatus{jobsInfo{isRunning totalJobs finishedJobs} \
-                 mangaUpdates{status manga{id title}}}}",
+                 mangaUpdates{status manga{id title source{displayName}}}}}",
                 json!({}),
             )
             .await?;
@@ -49,7 +51,14 @@ impl Suwayomi {
             total: jobs["totalJobs"].as_i64().unwrap_or(0),
             last: data["lastUpdateTimestamp"]["timestamp"].as_str().and_then(|t| t.parse().ok()),
             failed: failed.clone().filter(|u| u["status"] == "FAILED").filter_map(|u| parse(&u["manga"]).ok()).collect(),
-            skipped: failed.filter(|u| u["status"] == "SKIPPED").filter_map(|u| parse(&u["manga"]).ok()).collect(),
+            skipped: failed.clone().filter(|u| u["status"] == "SKIPPED").filter_map(|u| parse(&u["manga"]).ok()).collect(),
+            running: failed
+                .filter(|u| u["status"] == "RUNNING")
+                .filter_map(|u| {
+                    let source = u["manga"]["source"]["displayName"].as_str().unwrap_or("").to_string();
+                    parse(&u["manga"]).ok().map(|title| (title, source))
+                })
+                .collect(),
         })
     }
 

@@ -31,6 +31,9 @@ lists-yesterday = Hier
 ## Checking for new chapters, at the top of Updates
 
 lists-checking = Vérification { $finished } sur { $total }
+lists-stuck = Aucun progrès depuis { $time } : en attente de { $title } ({ $source }).
+lists-stuck-unknown = Aucun progrès depuis { $time }.
+lists-stuck-hint = Une source qui ne répond jamais bloque ses autres titres, et Suwayomi n’abandonne pas. Arrête la vérification ; si cela se reproduit, redémarre Suwayomi.
 # $date is like "1 Dec, 14:05".
 lists-last-checked = Dernière vérification : { $date }
 lists-not-checked = Pas encore vérifié

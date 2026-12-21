@@ -29,6 +29,9 @@ lists-yesterday = 어제
 ## Checking for new chapters, at the top of Updates
 
 lists-checking = 확인 중 { $finished }/{ $total }
+lists-stuck = { $time } 동안 진행 없음: { $title }({ $source }) 대기 중.
+lists-stuck-unknown = { $time } 동안 진행 없음.
+lists-stuck-hint = 응답하지 않는 소스는 같은 소스의 다른 작품도 막고, Suwayomi는 포기하지 않아요. 확인을 멈추고, 다시 그러면 Suwayomi를 재시작하세요.
 # $date is like "1 Dec, 14:05".
 lists-last-checked = 마지막 확인: { $date }
 lists-not-checked = 아직 확인 안 함

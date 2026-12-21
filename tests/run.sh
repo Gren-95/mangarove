@@ -46,7 +46,7 @@ suite() {
     -e TELEGRAM_API=http://127.0.0.1:$mock/telegram -e ANILIST_API=http://127.0.0.1:$mock/anilist -e MANGAUPDATES_API=http://127.0.0.1:$mock/mangaupdates \
     -e KOMGA_URL=http://127.0.0.1:$mock/komga -e KOMGA_API_KEY=komga-key -e KAVITA_URL=http://127.0.0.1:$mock/kavita -e KAVITA_API_KEY=kavita-key \
     -e KAVITA_LIBRARIES=Manga -e SCAN_CHECK_EVERY=2 -e TRACK_RETRY_EVERY=2 -e DOWNLOADS_DIR=/downloads \
-    -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e BASE_PATH="${BASE_PATH:-}" "${seeded[@]}" >/dev/null
+    -e PUSH_ENDPOINTS=http://127.0.0.1:$mock/push/ -e NEW_CHAPTERS_EVERY=2 -e CHECK_STUCK_AFTER=2 -e BASE_PATH="${BASE_PATH:-}" "${seeded[@]}" >/dev/null
   # The same app with a login, for test_login.
   docker run -d --label mangarove-tests --name "mt-auth-$lane" --network host --memory 512m --read-only --tmpfs /data:uid=3000 \
     -e LISTEN=127.0.0.1:$auth -e SUWAYOMI_URL=http://127.0.0.1:$mock -e AUTH_USER=reader -e "AUTH_PASSWORD_HASH=$auth_hash" \

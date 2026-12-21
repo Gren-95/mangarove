@@ -29,6 +29,9 @@ lists-yesterday = Kemarin
 ## Checking for new chapters, at the top of Updates
 
 lists-checking = Mengecek { $finished } dari { $total }
+lists-stuck = Tidak ada kemajuan selama { $time }: menunggu { $title } ({ $source }).
+lists-stuck-unknown = Tidak ada kemajuan selama { $time }.
+lists-stuck-hint = Sumber yang tidak pernah menjawab menahan judul lain darinya, dan Suwayomi tidak menyerah. Hentikan pemeriksaan; jika terjadi lagi, mulai ulang Suwayomi.
 # $date is like "1 Dec, 14:05".
 lists-last-checked = Terakhir dicek { $date }
 lists-not-checked = Belum dicek

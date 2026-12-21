@@ -93,6 +93,7 @@ common-titles = { $count ->
 common-minutes = { $count ->
    *[other] { $count }분
 }
+common-hours = { $count }시간
 # On a cover: how many chapters are unread. $count is the number in bold; $number is the same
 # number, to choose words by.
 common-unread = 안 읽음 { $count }
