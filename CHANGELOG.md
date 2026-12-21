@@ -1,5 +1,26 @@
 # Changes
 
+## 0.50.0
+
+- **The library no longer loads again on every return to it.** Since 0.48 it said it was made
+  before any change, so going back to it always reloaded it, losing the browser's quick copy.
+- **Browse never pages through a whole source:** with a filter that hides everything, eight pages
+  in a row with nothing to show, then More titles waits to be pressed (it went on before).
+- **Each page of results is asked of its source once,** also when it is being asked ahead and
+  scrolled to at the same time, or open twice; results asked before an extension changed are not kept.
+- **Changes Suwayomi makes on its own count too,** such as a finished download or new chapters
+  found: a page you go back to loads again when the library, its categories or the updates differ.
+  Hiding a title counts as well, for other devices.
+- **A hidden title that joins the library** (by moving to it, say) shows in browse like the rest.
+- **Show hidden no longer overrides In library or Hide duplicates.**
+- **An empty last page ends the list** instead of offering Try again; a title already shown is not
+  added again when a list moved meanwhile.
+- The reader is never reloaded on coming back to the app.
+- Hiding: a failed save changes nothing, and a failed Undo says so.
+- Saved searches are kept for a minute, so a source's page does not wait for them each time.
+- Suwayomi's Java stack traces are left out of the log and of error texts.
+- Inside: one function sends changes from every script, and the browse switches share one.
+
 ## 0.49.0
 
 - **Titles hidden from browsing are listed in Settings**, by name and cover, with Show again.
