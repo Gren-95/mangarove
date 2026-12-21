@@ -138,14 +138,19 @@ impl Keeper {
     }
 
     /// Too many wrong PINs lately.
-    pub fn is_resting(&self, now: i64) -> bool {
+    /// Whether the PIN is right, or None while resting after too many wrong ones. The count is
+    /// held while comparing, so tries sent side by side cannot pass the limit together.
+    pub fn try_pin(&self, now: i64, stored: &str, given: &str) -> Option<bool> {
         let mut failures = self.failures.locked();
         failures.retain(|at| now - at < TRY_WINDOW);
-        failures.len() >= MOST_TRIES
-    }
-
-    pub fn failed(&self, now: i64) {
-        self.failures.locked().push(now);
+        if failures.len() >= MOST_TRIES {
+            return None;
+        }
+        let right = pin_matches(stored, given);
+        if !right {
+            failures.push(now);
+        }
+        Some(right)
     }
 }
 
@@ -236,12 +241,12 @@ mod tests {
     #[test]
     fn wrong_pins_are_limited() {
         let keeper = keeper();
+        let stored = stored_pin("2468", "abc");
         for _ in 0..MOST_TRIES {
-            assert!(!keeper.is_resting(100));
-            keeper.failed(100);
+            assert_eq!(keeper.try_pin(100, &stored, "1111"), Some(false));
         }
-        assert!(keeper.is_resting(100));
-        assert!(!keeper.is_resting(100 + TRY_WINDOW));
+        assert_eq!(keeper.try_pin(100, &stored, "2468"), None, "resting, even for the right one");
+        assert_eq!(keeper.try_pin(100 + TRY_WINDOW, &stored, "2468"), Some(true));
     }
 
     #[test]

@@ -51,13 +51,13 @@ pub async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, 
                 Err(cause) => return Failure(cause).into_response(),
             };
             if let Some(stored) = stored {
-                if app.keeper.is_resting(now()) {
-                    return StatusCode::TOO_MANY_REQUESTS.into_response();
-                }
-                if !privacy::pin_matches(&stored, &pin) {
-                    app.keeper.failed(now());
-                    eprintln!("privacy: a wrong PIN");
-                    return StatusCode::FORBIDDEN.into_response();
+                match app.keeper.try_pin(now(), &stored, &pin) {
+                    None => return StatusCode::TOO_MANY_REQUESTS.into_response(),
+                    Some(false) => {
+                        eprintln!("privacy: a wrong PIN");
+                        return StatusCode::FORBIDDEN.into_response();
+                    }
+                    Some(true) => {}
                 }
             }
             (StatusCode::NO_CONTENT, [(header::SET_COOKIE, app.keeper.cookie(minutes, now(), is_https(&headers)))]).into_response()

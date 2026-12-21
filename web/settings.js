@@ -136,7 +136,11 @@ trackers?.addEventListener("click", async (e) => {
   if ("trackerAuth" in button.dataset) {
     // As Suwayomi's own web interface does: the tracker's site sends the browser back through
     // Suwayomi's page to the address in `state`, with the sign in.
-    const state = { redirectUrl: location.origin + at("/trackers/signed-in"), clientName: "Mangarove", trackerId: tracker, trackerName: row.dataset.name };
+    // A random value this tab keeps: the page it comes back to only signs in when it matches, so
+    // a link from elsewhere cannot sign the trackers in to someone else's account.
+    const nonce = crypto.randomUUID();
+    sessionStorage.setItem("tracker-nonce", nonce);
+    const state = { redirectUrl: location.origin + at("/trackers/signed-in"), clientName: "Mangarove", trackerId: tracker, trackerName: row.dataset.name, nonce };
     location.href = `${button.dataset.trackerAuth}&state=${encodeURIComponent(JSON.stringify(state))}`;
     return;
   }
@@ -161,9 +165,13 @@ trackers?.addEventListener("submit", async (e) => {
 const callback = document.getElementById("tracker-callback");
 if (callback) {
   (async () => {
-    const { trackerId } = JSON.parse(new URL(location.href).searchParams.get("state") || "{}");
+    let state = {};
+    try { state = JSON.parse(new URL(location.href).searchParams.get("state") || "{}"); } catch { state = {}; }
+    const kept = sessionStorage.getItem("tracker-nonce");
+    sessionStorage.removeItem("tracker-nonce");
     try {
-      await signTracker({ op: "oauth", tracker: +trackerId, callback: location.href });
+      if (!kept || state.nonce !== kept) throw new Error(tx("js-settings-tracker-not-ours"));
+      await signTracker({ op: "oauth", tracker: +state.trackerId, callback: location.href });
       location.replace(at("/settings#trackers"));
     } catch (error) {
       callback.textContent = `${error.message} `;

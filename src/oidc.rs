@@ -95,6 +95,13 @@ pub struct Oidc {
     pending: Mutex<HashMap<String, Pending>>,
 }
 
+impl Oidc {
+    /// What sessions depend on: another provider, client or allowed groups ends them (`auth`).
+    pub fn fingerprint(&self) -> String {
+        format!("{}|{}|{}", self.issuer, self.client_id, self.allowed_groups.join(","))
+    }
+}
+
 fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
@@ -211,8 +218,10 @@ impl Oidc {
         let at = now();
         let mut pending = self.pending.locked();
         pending.retain(|_, p| at - p.at < PATIENCE);
-        if pending.len() >= MOST_PENDING {
-            return Err(Problem::Down);
+        // Full: the oldest sign in makes room, so strangers opening many cannot block the owner's.
+        while pending.len() >= MOST_PENDING {
+            let Some(oldest) = pending.iter().min_by_key(|(_, p)| p.at).map(|(state, _)| state.clone()) else { break };
+            pending.remove(&oldest);
         }
         pending.insert(state.clone(), Pending { nonce, verifier, next: next.to_string(), at });
         let joiner = if discovery.authorization_endpoint.contains('?') { '&' } else { '?' };

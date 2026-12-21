@@ -289,6 +289,7 @@ js-settings-pin-failed = 操作失败。请先显示私密分类，然后重试�
 js-settings-pin-remove-confirm = 今后无需 PIN 即可显示私密分类？
 js-settings-pin-remove = 移除 PIN
 js-settings-back = 返回设置
+js-settings-tracker-not-ours = 此登录不是从本页面发起的。请在设置中重新开始。
 
 settings-signed-in = 已以 { $user } 身份登录。
 settings-sign-out = 退出登录

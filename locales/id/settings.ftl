@@ -289,6 +289,7 @@ js-settings-pin-failed = Itu tidak berhasil. Tampilkan kategori privat dulu, lal
 js-settings-pin-remove-confirm = Tampilkan kategori privat tanpa PIN mulai sekarang?
 js-settings-pin-remove = Hapus PIN
 js-settings-back = Kembali ke Pengaturan
+js-settings-tracker-not-ours = Masuk ini tidak dimulai dari halaman ini. Mulai lagi di Pengaturan.
 
 settings-signed-in = Masuk sebagai { $user }.
 settings-sign-out = Keluar

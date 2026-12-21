@@ -78,6 +78,18 @@ def test(browser):
     ok("the site is asked to come back to Mangarove", asked.get("state", {}).get("redirectUrl", "").endswith(at("/trackers/signed-in")) and asked["state"]["trackerId"] == 1, asked)
     text = g.text_content("#trackers")
     ok("and back from it, it is signed in", text.count("Signed in") == 2 and "access_token" not in g.content(), text)
+    # A link from elsewhere with a sign in of someone else's: not started in this tab, so refused.
+    with g.expect_navigation():
+        g.click("#trackers li[data-name=Tracklist] [data-tracker-logout]")
+    before = len(changes("loginTrackerOAuth") or [])
+    foreign = quote(json.dumps({"redirectUrl": APP + "/trackers/signed-in", "trackerId": 1}))
+    g.goto(APP + f"/trackers/signed-in?state={foreign}&access_token=theirs")
+    g.wait_for_function("document.getElementById('tracker-callback').textContent.includes('not started')")
+    ok("a sign in that was not started here is refused", len(changes("loginTrackerOAuth") or []) == before, changes()[-2:])
+    g.goto(APP + "/settings#trackers")
+    unfold(g)
+    g.click("#trackers li[data-name=Tracklist] [data-tracker-auth]")
+    g.wait_for_url("**/settings#trackers")
 
     # Finding and linking
     open_tracking(g)

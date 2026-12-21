@@ -25,7 +25,12 @@ pub const FLOW_COOKIE: &str = "mangarove_oidc";
 /// How long a login lasts.
 const LIFETIME: i64 = 30 * 24 * 3600;
 const MOST_TRIES: usize = 5;
+/// Wrong tries from all clients together, so that changing addresses does not give more.
+const MOST_TRIES_ALL: usize = 25;
 const TRY_WINDOW: i64 = 15 * 60;
+/// Passwords checked at the same time: each check takes ~19 MiB and some tens of milliseconds.
+const CHECKS_AT_ONCE: usize = 2;
+static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(CHECKS_AT_ONCE);
 
 /// What anyone may reach: the health check, the login page and what it is drawn with (also the
 /// accent's sheets), and feeds, which carry a key of their own in their address.
@@ -56,11 +61,23 @@ pub struct Auth {
     https: bool,
     file: PathBuf,
     sessions: Mutex<Sessions>,
-    failures: Mutex<Vec<i64>>,
+    /// Wrong tries: when, and from which client (empty when the client cannot be told).
+    failures: Mutex<Vec<(i64, String)>>,
+}
+
+/// A try at the password, counted as wrong until it proves right, so tries sent side by side
+/// cannot all pass the limit before the first is checked.
+pub struct Try {
+    at: i64,
+    client: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
 struct Sessions {
+    /// A digest of the login's settings when these sessions began: a new password or identity
+    /// provider ends them all.
+    #[serde(default)]
+    login: String,
     /// SHA-256 of each session's token, hex, and when it began.
     list: Vec<(String, i64)>,
     /// Who signed in, by the same digest.
@@ -99,7 +116,19 @@ pub fn start(user: &str, hash: &str, public_url: &str, file: PathBuf, oidc: Opti
     if password.is_none() && oidc.is_none() {
         return Ok(false);
     }
-    let sessions: Sessions = crate::store::read(&file, &crate::store::PLAIN);
+    let fingerprint = digest(&format!(
+        "{}\n{}",
+        password.as_ref().map_or("", |(user, hash)| if user.is_empty() { "" } else { hash.as_str() }),
+        oidc.as_ref().map_or_else(String::new, crate::oidc::Oidc::fingerprint)
+    ));
+    let mut sessions: Sessions = crate::store::read(&file, &crate::store::PLAIN);
+    if sessions.login != fingerprint {
+        // Sessions from before the password or the provider changed, or from before this check.
+        if !sessions.login.is_empty() && !sessions.list.is_empty() {
+            eprintln!("login: the password or the identity provider changed; everyone signs in again");
+        }
+        sessions = Sessions { login: fingerprint, ..Sessions::default() };
+    }
     let auth = Auth {
         password,
         oidc,
@@ -154,15 +183,35 @@ impl Auth {
         })
     }
 
-    /// Seconds until the login takes tries again, after too many wrong ones.
-    pub fn resting(&self, at: i64) -> Option<i64> {
+    /// A try for this client, or the seconds until the login takes tries again after too many
+    /// wrong ones: from this client, or from all of them together.
+    pub fn begin_try(&self, at: i64, client: &str) -> Result<Try, i64> {
         let mut failures = self.failures.locked();
-        failures.retain(|t| at - t < TRY_WINDOW);
-        (failures.len() >= MOST_TRIES).then(|| failures.iter().min().map_or(TRY_WINDOW, |first| first + TRY_WINDOW - at))
+        failures.retain(|(t, _)| at - t < TRY_WINDOW);
+        let own: Vec<i64> = failures.iter().filter(|(_, c)| c == client).map(|(t, _)| *t).collect();
+        let wait = |times: &mut dyn Iterator<Item = i64>| times.min().map_or(TRY_WINDOW, |first| first + TRY_WINDOW - at);
+        if own.len() >= MOST_TRIES {
+            return Err(wait(&mut own.into_iter()));
+        }
+        if failures.len() >= MOST_TRIES_ALL {
+            return Err(wait(&mut failures.iter().map(|(t, _)| *t)));
+        }
+        failures.push((at, client.to_string()));
+        Ok(Try { at, client: client.to_string() })
     }
 
-    pub fn failed(&self, at: i64) {
-        self.failures.locked().push(at);
+    /// The try was right: it does not count against the limit.
+    pub fn succeeded(&self, attempt: &Try) {
+        let mut failures = self.failures.locked();
+        if let Some(i) = failures.iter().position(|(t, c)| *t == attempt.at && *c == attempt.client) {
+            failures.remove(i);
+        }
+    }
+
+    /// Checks the password, a few at a time; None when too many are being checked right now.
+    pub async fn check(&'static self, user: String, password: String) -> Option<bool> {
+        let _turn = CHECKS.try_acquire().ok()?;
+        Some(tokio::task::spawn_blocking(move || self.verify(&user, &password)).await.unwrap_or(false))
     }
 
     /// A new session for someone: its token for the cookie.
@@ -274,6 +323,22 @@ pub async fn guard(request: Request, next: Next) -> Response {
         .into_response()
 }
 
+/// Who is trying to sign in, for the limit on wrong tries: the address the proxy in front gives
+/// (the last of X-Forwarded-For). Only trusted when Mangarove is reached through a proxy alone (a
+/// socket or this machine); otherwise anyone could send another address each time, and every
+/// client shares one count.
+pub fn client_of(headers: &HeaderMap) -> String {
+    if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) {
+        return String::new();
+    }
+    headers
+        .get("x-forwarded-for")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|list| list.rsplit(',').next())
+        .map(|address| address.trim().chars().filter(|c| c.is_ascii_hexdigit() || matches!(c, '.' | ':')).take(45).collect())
+        .unwrap_or_default()
+}
+
 /// Where to go after signing in: only a path on this site. Under a path (`BASE_PATH`) the form's
 /// field comes back with it in front, which the way out adds again.
 pub fn safe_next(next: &str) -> &str {
@@ -288,7 +353,10 @@ pub fn safe_next(next: &str) -> &str {
         }
         _ => next,
     };
-    if next.starts_with('/') && !next.starts_with("//") && !next.starts_with("/\\") && !next.starts_with("/login") {
+    // Browsers drop tabs and line breaks from an address, and read a backslash as a slash, so
+    // "/\t/evil.example" would lead to another site.
+    let is_plain = !next.chars().any(|c| c.is_control() || c == '\\');
+    if is_plain && next.starts_with('/') && !next.starts_with("//") && !next.starts_with("/login") {
         next
     } else {
         "/"
@@ -347,12 +415,52 @@ mod tests {
     fn five_wrong_tries_rest_the_login_for_fifteen_minutes() {
         let auth = auth(&folder("rest"));
         for i in 0..4 {
-            auth.failed(1000 + i);
+            assert!(auth.begin_try(1000 + i, "a").is_ok());
         }
-        assert_eq!(auth.resting(1010), None);
-        auth.failed(1010);
-        assert_eq!(auth.resting(1011), Some(TRY_WINDOW - 11));
-        assert_eq!(auth.resting(1000 + TRY_WINDOW), None, "the oldest try is out of the window");
+        let fifth = auth.begin_try(1010, "a");
+        assert!(fifth.is_ok(), "the fifth try is taken, and counts until it proves right");
+        assert_eq!(auth.begin_try(1011, "a").err(), Some(TRY_WINDOW - 11));
+        assert!(auth.begin_try(1000 + TRY_WINDOW, "a").is_ok(), "the oldest try is out of the window");
+    }
+
+    #[test]
+    fn a_right_try_does_not_count_and_tries_side_by_side_all_count() {
+        let auth = auth(&folder("side"));
+        // Sent together: each is counted before any is checked, so the sixth is refused.
+        let tries: Vec<_> = (0..5).map(|_| auth.begin_try(2000, "b").expect("a try")).collect();
+        assert!(auth.begin_try(2000, "b").is_err());
+        auth.succeeded(&tries[0]);
+        assert!(auth.begin_try(2000, "b").is_ok(), "the right one made room");
+    }
+
+    #[test]
+    fn one_client_does_not_rest_the_others_until_many_do() {
+        let auth = auth(&folder("clients"));
+        for i in 0..5 {
+            let _ = auth.begin_try(3000 + i, "stranger");
+        }
+        assert!(auth.begin_try(3010, "stranger").is_err());
+        assert!(auth.begin_try(3010, "owner").is_ok(), "the owner still gets tries");
+        for n in 0..30 {
+            let _ = auth.begin_try(3020, &format!("other-{n}"));
+        }
+        assert!(auth.begin_try(3021, "owner").is_err(), "many addresses together are limited too");
+    }
+
+    #[test]
+    fn a_new_password_ends_every_session() {
+        let dir = folder("rotate");
+        let file = dir.join("sessions.json");
+        let old = hash_password("old").expect("a hash");
+        std::fs::write(&file, serde_json::json!({"login": digest(&format!("{old}\n")), "list": [["abc", now()]]}).to_string())
+            .expect("written");
+        let read = |hash: &str| {
+            let fingerprint = digest(&format!("{hash}\n"));
+            let sessions: Sessions = crate::store::read(&file, &crate::store::PLAIN);
+            sessions.login == fingerprint && !sessions.list.is_empty()
+        };
+        assert!(read(&old), "the same password keeps them");
+        assert!(!read(&hash_password("new").expect("a hash")), "another one does not");
     }
 
     #[test]
@@ -367,7 +475,16 @@ mod tests {
     #[test]
     fn only_paths_of_this_site_are_returned_to() {
         assert_eq!(safe_next("/m/12?x=1"), "/m/12?x=1");
-        for wrong in ["https://elsewhere.example/", "//elsewhere.example", "/\\elsewhere", "", "/login?next=/"] {
+        for wrong in [
+            "https://elsewhere.example/",
+            "//elsewhere.example",
+            "/\\elsewhere",
+            "",
+            "/login?next=/",
+            "/\t/elsewhere.example",
+            "/\n/x",
+            "/a\\b",
+        ] {
             assert_eq!(safe_next(wrong), "/");
         }
     }
