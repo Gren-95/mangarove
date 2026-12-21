@@ -1,5 +1,12 @@
 # Changes
 
+## 0.51.0
+
+- **A check for new chapters that is held up says so.** When the count (say Checking 114 of 120)
+  has not moved for ten minutes, Updates names the title being checked and its source, for how
+  long nothing has moved, and what to do: a source that never answers holds up its other titles,
+  and Suwayomi does not give up on it.
+
 ## 0.50.0
 
 - **The library no longer loads again on every return to it.** Since 0.48 it said it was made
