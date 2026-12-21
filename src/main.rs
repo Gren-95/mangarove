@@ -25,6 +25,7 @@ mod feeds;
 mod filters;
 mod groups;
 mod health;
+mod hidden;
 mod images;
 mod library;
 mod locked;
@@ -170,6 +171,7 @@ async fn main() {
         source_status: status::Statuses::default(),
         moves: moves::Moves::new(data.join("moves.json")),
         work: work::Work::default(),
+        hidden: hidden::Hidden::new(data.join("hidden-titles.json")),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
         keeper: privacy::Keeper::new(data.join("privacy-key")),

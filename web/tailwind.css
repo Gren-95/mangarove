@@ -352,6 +352,16 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   /* Browse: only titles in the library, or only those not in it yet (web/browse.js). */
   html[data-owned="yes"] .card:not([data-owned]), html[data-owned="no"] .card[data-owned] { display: none; }
   .owned-choice { display: inline-flex; max-width: 100%; }
+  /* Titles one has from another source, left out on request; titles hidden by hand, left out
+     unless shown again to unhide them. */
+  html[data-dupes] .card[data-elsewhere], .card[data-hidden] { display: none; }
+  html[data-show-hidden] .card[data-hidden] { display: block; }
+  html[data-show-hidden] .card[data-hidden] .cover { opacity: .45; }
+  .card { position: relative; }
+  .card-hide { position: absolute; top: .35rem; right: .35rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+    border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; opacity: 0; transition: opacity .15s; }
+  .card:hover .card-hide, .card-hide:focus-visible, .card-hide[aria-pressed="true"] { opacity: 1; }
+  @media (pointer: coarse) { .card-hide { opacity: .85; width: 2rem; height: 2rem; } }
   .cal-weeks { display: flex; align-items: center; gap: .25rem; }
   .cal-range { min-width: 9rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cal-late { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); column-gap: 2.5rem; margin-top: .25rem; }
