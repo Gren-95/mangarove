@@ -422,9 +422,12 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
 /// shown are filtered at once, and the choice is kept on the device (web/browse.js).
 /// Also: titles one has from another source can be left out, and titles hidden by hand shown
 /// again (to unhide them). All of it is kept on the device.
-fn result_filters() -> Html {
+/// On phones one row, scrolled sideways if it does not fit, so the results start high up.
+/// `first`: a control that goes before them (a source's Filters).
+fn result_filters(first: Option<Html>) -> Html {
     html! {
-        div class="flex flex-wrap items-center gap-2" {
+        div class="result-filters flex items-center gap-2" {
+            @if let Some(first) = first { (first) }
             // One button for three states, to save room: each press goes on to the next (web/browse.js).
             button type="button" class=(TOGGLE) data-switch="owned" data-values="all yes no" aria-pressed="false" title=(tr!("browse-show"))
                 data-all=(tr!("browse-show-all")) data-yes=(tr!("browse-show-owned")) data-no=(tr!("browse-show-not-owned")) {
@@ -530,7 +533,7 @@ pub fn browse_page(
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
-                    (result_filters())
+                    (result_filters(None))
                     div id="search-results" {
                         @for source in sources {
                             section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
@@ -766,19 +769,23 @@ pub fn source_page(
             main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
                 div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
-                    h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" {
-                        (source.display_name) (source_dot(status))
-                        button class={ (BUTTON) " text-sm font-normal" } data-sources-check=(source.id) title=(tr!("browse-check-hint")) { (icon!("broadcast")) (tr!("browse-check")) }
-                        a class={ (BUTTON) " text-sm font-normal" } href={ "/move?source=" (source.id) } title=(tr!("browse-move-source-hint")) { (icon!("shuffle")) (tr!("browse-move-source")) }
+                    // The name alone is the heading; on phones the buttons beside it are icons, so it fits a line.
+                    div class="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-3" {
+                        h1 class="flex min-w-0 flex-1 items-center gap-3 text-2xl font-bold tracking-tight sm:flex-none" {
+                            span class="truncate" { (source.display_name) } (source_dot(status))
+                        }
+                        button class={ (BUTTON) " text-sm" } data-sources-check=(source.id) title=(tr!("browse-check-hint")) aria-label=(tr!("browse-check")) {
+                            (icon!("broadcast")) span class="max-sm:hidden" { (tr!("browse-check")) }
+                        }
+                        a class={ (BUTTON) " text-sm" } href={ "/move?source=" (source.id) } title=(tr!("browse-move-source-hint")) aria-label=(tr!("browse-move-source")) {
+                            (icon!("shuffle")) span class="max-sm:hidden" { (tr!("browse-move-source")) }
+                        }
                     }
                     nav class="flex" aria-label=(tr!("browse-lists")) {
                         (tab(&tr!("browse-popular"), Listed::Popular, home.clone()))
                         @if source.supports_latest { (tab(&tr!("browse-latest"), Listed::Latest, format!("{home}?listed=latest"))) }
                     }
                     (search_box(&home, &tr!("browse-search-source", source = &source.display_name), &request.search))
-                    button class={ (BUTTON) " border border-line" @if !request.filters.is_empty() { " border-brand!" } } data-open="filters" {
-                        (icon!("funnel")) @if request.filters.is_empty() { (tr!("browse-filters")) } @else { (tr!("browse-filters-count", count = request.filters.len())) }
-                    }
                     @if is_search {
                         button class=(BUTTON) data-search-save=(source.id) data-name=(request.search) title=(tr!("browse-save-search-hint")) { (act(icon!("bookmark-plus"), &tr!("browse-save-search"))) }
                     }
@@ -787,7 +794,13 @@ pub fn source_page(
                     p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
                 }
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
-                div class="pb-4" { (result_filters()) }
+                div class="pb-4" {
+                    (result_filters(Some(html! {
+                        button class={ (TOGGLE) @if !request.filters.is_empty() { " border-brand! text-fg!" } } data-open="filters" {
+                            (icon!("funnel")) @if request.filters.is_empty() { (tr!("browse-filters")) } @else { (tr!("browse-filters-count", count = request.filters.len())) }
+                        }
+                    })))
+                }
                 // The results, or a place for them while the source is asked (web/browse.js).
                 div id="results" data-results=[results.is_none().then(|| format!("{}{}", results_address(request, request.page), kept))] aria-live="polite" {
                     @match results {
