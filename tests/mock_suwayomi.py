@@ -32,6 +32,7 @@ Test hooks (not part of Suwayomi):
         "refresh_delay": <seconds>    asking a source for a title's details takes this long
         "pages_delay": <seconds>      asking a source for a chapter's page list takes this long
         "endless": "<source id>"      that source has no last page: 20 made-up titles on each
+        "stuck_check": <title id>     a check that stays at 7 of 10, checking that title forever
         "filters_delay": <seconds>    asking a source for its filters takes this long
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
@@ -786,6 +787,11 @@ def answer(query, v):
         return {"categories": {"nodes": [category_obj(c) for c in sorted(s["categories"], key=lambda c: c["order"])]}}, None
     if "lastUpdateTimestamp" in q:
         ch = s["check"]
+        if faults.get("stuck_check"):
+            m = s["mangas"][faults["stuck_check"]]
+            source = next(x["displayName"] for x in SOURCES if x["id"] == m["sourceId"])
+            running = {"status": "RUNNING", "manga": {"id": m["id"], "title": m["title"], "source": {"displayName": source}}}
+            ch = dict(ch, running=True, total=10, finished=7, updates=[running])
         return {"lastUpdateTimestamp": {"timestamp": str(ch["last"] * 1000)},
                 "libraryUpdateStatus": {"jobsInfo": {"isRunning": ch["running"], "totalJobs": ch["total"], "finishedJobs": ch["finished"]},
                                         "mangaUpdates": ch["updates"]}}, None
@@ -973,6 +979,7 @@ def answer(query, v):
         return {"updateLibrary": {"updateStatus": {"jobsInfo": {"isRunning": True}}}}, None
     if "updateStop" in q:
         s["check"]["running"] = False
+        faults.pop("stuck_check", None)
         return {"updateStop": {"clientMutationId": None}}, None
     if "fetchExtensions" in q:
         return {"fetchExtensions": {"extensions": s["extensions"]}}, None

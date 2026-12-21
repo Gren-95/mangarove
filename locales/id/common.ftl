@@ -93,6 +93,7 @@ common-titles = { $count ->
 common-minutes = { $count ->
    *[other] { $count } menit
 }
+common-hours = { $count } jam
 # On a cover: how many chapters are unread. $count is the number in bold; $number is the same
 # number, to choose words by.
 # Short, to fit the band on a small cover ("belum dibaca" wraps).

@@ -35,6 +35,9 @@ lists-yesterday = Вчера
 ## Checking for new chapters, at the top of Updates
 
 lists-checking = Проверка: { $finished } из { $total }
+lists-stuck = Нет прогресса уже { $time }: ждём { $title } ({ $source }).
+lists-stuck-unknown = Нет прогресса уже { $time }.
+lists-stuck-hint = Источник, который не отвечает, задерживает остальные свои тайтлы, а Suwayomi не сдаётся. Остановите проверку; если повторится, перезапустите Suwayomi.
 # $date is like "1 Dec, 14:05".
 lists-last-checked = Последняя проверка: { $date }
 lists-not-checked = Ещё не проверялось

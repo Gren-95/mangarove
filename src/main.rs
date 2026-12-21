@@ -171,6 +171,7 @@ async fn main() {
         source_status: status::Statuses::default(),
         moves: moves::Moves::new(data.join("moves.json")),
         work: work::Work::default(),
+        check_progress: Default::default(),
         hidden: hidden::Hidden::new(data.join("hidden-titles.json")),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),

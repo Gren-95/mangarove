@@ -31,6 +31,9 @@ lists-yesterday = Eile
 ## Checking for new chapters, at the top of Updates
 
 lists-checking = Kontrollin { $finished }/{ $total }
+lists-stuck = { $time } edenemiseta: ootab teost { $title } ({ $source }).
+lists-stuck-unknown = { $time } edenemiseta.
+lists-stuck-hint = Allikas, mis ei vasta, hoiab kinni ka oma teised teosed ja Suwayomi ei loobu sellest. Peata kontroll; kui see kordub, taaskäivita Suwayomi.
 # $date is like "1 Dec, 14:05".
 lists-last-checked = Viimati kontrollitud: { $date }
 lists-not-checked = Pole veel kontrollitud
