@@ -109,15 +109,39 @@ def test(browser):
     ok("the choice is kept", g.is_checked("[data-owned-choice] input[value=no]") and set(g.evaluate(owned)) <= {False})
     g.click("[data-owned-choice] label:has(input[value=all])")
     mock("/__control", {})
-    g.goto(APP + "/browse/1002")
+    # Pages one after another: scrolling down brings the next one in under them, ready at once
+    # because it was asked ahead; nothing is left behind by leaving and coming back.
+    g.goto(APP + "/browse/1001")
     g.wait_for_selector("#results .card")
-    if g.locator("#results a[href*='page=2']").count():
+    first = g.locator("#results .card").count()
+    ok("a source with more pages offers them", g.locator("#results [data-more]").count() == 1)
+    if g.locator("#results [data-more]").count():
         g.wait_for_timeout(1000)  # the next page is asked in the background
-        mock("/__control", {"source_faults": {"1002": "slow"}})
+        mock("/__control", {"source_faults": {"1001": "slow"}})
         started = time.time()
-        g.click("#results a[href*='page=2']")
-        g.wait_for_selector("#results .card")
-        ok("Next opens at once: it was asked ahead", time.time() - started < 1.5, f"{time.time() - started:.1f}s")
+        g.evaluate("scrollTo(0, document.body.scrollHeight)")
+        until(g, lambda: g.locator("#results .card").count() > first, 5)
+        ok("scrolling down adds the next page at once, on the same page", g.locator("#results .card").count() > first
+           and "page=" not in g.url and time.time() - started < 2, (first, g.locator("#results .card").count(), f"{time.time() - started:.1f}s"))
+        mock("/__control", {})
+    # All in the library on the first page, and Not in library chosen: it loads on until some show.
+    g.goto(APP + "/browse/1001")
+    g.wait_for_selector("#results .card")
+    g.click("[data-owned-choice] label:has(input[value=no])")
+    until(g, lambda: g.evaluate("[...document.querySelectorAll('#results .card')].some(c => c.offsetParent)"), 15)
+    ok("with Not in library, pages load on until titles show", g.evaluate("[...document.querySelectorAll('#results .card')].some(c => c.offsetParent)"))
+    g.click("[data-owned-choice] label:has(input[value=all])")
+    loaded = g.locator("#results .card").count()
+    last = g.locator("#results .card a").last
+    last.scroll_into_view_if_needed()
+    y = g.evaluate("scrollY")
+    last.click()
+    g.wait_for_load_state("load")
+    g.go_back()
+    until(g, lambda: g.locator("#results .card").count() >= loaded, 10)
+    g.wait_for_timeout(300)
+    ok("back from a title, the same pages are there, scrolled to where they were",
+       g.locator("#results .card").count() >= loaded and abs(g.evaluate("scrollY") - y) < 200, (loaded, g.locator("#results .card").count(), y, g.evaluate("scrollY")))
     mock("/__control", {})
 
     # Downloads: how many of those queued are done, in the menu and on phones above the bottom bar.

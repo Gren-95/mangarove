@@ -99,8 +99,8 @@ browse-nothing-here = This source has nothing to show here.
 # For screen readers: the links to other pages of results.
 browse-pages = Pages
 browse-previous = Previous
+browse-more = More titles
 browse-next = Next
-browse-page = Page { $page }
 browse-loading = Loading
 browse-clear = Clear
 browse-show-results = Show results
@@ -325,6 +325,8 @@ moving-source-no-answer = { $source }: no answer
 ## Texts for scripts
 
 js-browse-failed = That did not work. Please try again.
+js-browse-loading = Loading more titles
+js-browse-the-end = No more titles
 js-browse-searched = Searched { $done } of { $total } sources
 js-browse-found-in = Found in { $count } of { $total } sources
 js-browse-no-exact = No exact match

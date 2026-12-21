@@ -99,8 +99,8 @@ browse-nothing-here = Sellel allikal pole siin midagi näidata.
 # For screen readers: the links to other pages of results.
 browse-pages = Leheküljed
 browse-previous = Eelmine
+browse-more = Veel teoseid
 browse-next = Järgmine
-browse-page = Lehekülg { $page }
 browse-loading = Laadin
 browse-clear = Tühjenda
 browse-show-results = Näita tulemusi
@@ -325,6 +325,8 @@ moving-source-no-answer = { $source }: vastust pole
 ## Texts for scripts
 
 js-browse-failed = See ei õnnestunud. Palun proovi uuesti.
+js-browse-loading = Laadin veel teoseid
+js-browse-the-end = Rohkem teoseid pole
 js-browse-searched = Otsitud { $done }/{ $total } allikast
 js-browse-found-in = Leitud { $count }/{ $total } allikast
 js-browse-no-exact = Täpset vastet pole

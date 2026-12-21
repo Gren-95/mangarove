@@ -110,8 +110,8 @@ browse-nothing-here = Этому источнику здесь нечего по
 # For screen readers: the links to other pages of results.
 browse-pages = Страницы
 browse-previous = Назад
+browse-more = Ещё тайтлы
 browse-next = Вперёд
-browse-page = Страница { $page }
 browse-loading = Загрузка
 browse-clear = Сбросить
 browse-show-results = Показать результаты
@@ -367,6 +367,8 @@ moving-source-no-answer = { $source }: нет ответа
 ## Texts for scripts
 
 js-browse-failed = Не получилось. Попробуйте ещё раз.
+js-browse-loading = Загрузка тайтлов
+js-browse-the-end = Больше тайтлов нет
 js-browse-searched = Опрошено источников: { $done } из { $total }
 js-browse-found-in = Найдено в источниках: { $count } из { $total }
 js-browse-no-exact = Нет точного совпадения
