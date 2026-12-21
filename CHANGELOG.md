@@ -1,5 +1,22 @@
 # Changes
 
+## 0.44.1
+
+Security, from an OWASP review:
+
+- **Wrong passwords are counted before they are checked**, so tries sent side by side cannot all
+  pass the limit, and passwords are checked two at a time. Behind a proxy on a socket, the limit
+  counts per visitor (5 per 15 minutes), with a ceiling for all together (25), so a stranger
+  cannot keep the owner out with five wrong tries.
+- **After signing in, only a path on this site:** an address with a tab, line break or
+  backslash in it, which a browser would read as another site, leads to the library instead.
+- **A tracker sign in must have started in this tab:** a link from elsewhere with someone else's
+  tracker login is refused.
+- **A new password, or another identity provider, ends every session.**
+- Starting OIDC sign ins can no longer fill up and block the owner's; `/healthz?deep=1` keeps its
+  answer for 5 seconds; the PIN of private categories counts tries side by side too.
+- The workflows pin every action, the vulnerability scanner and the audit tools to exact versions.
+
 ## 0.44.0
 
 - **The calendar goes a week at a time.** Previous and next week reach four weeks back and eight
