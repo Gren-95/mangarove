@@ -76,6 +76,10 @@ browse-matches = Совпадения
 browse-exact = Точные совпадения
 browse-all-results = Все результаты
 browse-in-library = В библиотеке
+browse-show = Показать
+browse-show-all = Все
+browse-show-owned = В библиотеке
+browse-show-not-owned = Не в библиотеке
 # Under a title found under another of its names.
 browse-other-name = Другое название, по данным AniList
 browse-saved-remove = Удалить сохранённый поиск { $name }

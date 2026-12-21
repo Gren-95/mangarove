@@ -407,6 +407,18 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
     }
 }
 
+/// All titles, only those in the library, or only those not in it yet: the results already
+/// shown are filtered at once, and the choice is kept on the device (web/browse.js).
+fn owned_choice() -> Html {
+    html! {
+        div class="choices owned-choice" role="radiogroup" aria-label=(tr!("browse-show")) data-owned-choice {
+            @for (value, label) in [("all", tr!("browse-show-all")), ("yes", tr!("browse-show-owned")), ("no", tr!("browse-show-not-owned"))] {
+                label { input type="radio" name="owned" value=(value) checked[value == "all"] autocomplete="off"; span { (label) } }
+            }
+        }
+    }
+}
+
 /// The list of sources, or a search through all of them.
 pub fn browse_page(
     sources: &[SourceInfo],
@@ -475,6 +487,7 @@ pub fn browse_page(
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
+                    (owned_choice())
                     div id="search-results" {
                         @for source in sources {
                             section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
@@ -600,7 +613,7 @@ pub fn found(title: &Found, is_owned: bool, is_other_name: bool, moving: Option<
         |(old, list)| format!("/m/{old}/move/{}{}", title.id, if list { "?list=1" } else { "" }),
     );
     html! {
-        li class="card" {
+        li class="card" data-owned[is_owned] {
             a href=(address) class="block" title=(title.title) {
                 div class="cover" { img src={ "/cover/" (title.id) } alt="" width="320" height="480" decoding="async" loading="lazy" class=[is_owned.then_some("opacity-50")]; }
                 p class="mt-2 line-clamp-2 text-sm leading-snug" { (title.title) }
@@ -707,6 +720,7 @@ pub fn source_page(
                     p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
                 }
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
+                div class="pb-4" { (owned_choice()) }
                 // The results, or a place for them while the source is asked (web/browse.js).
                 div id="results" data-results=[results.is_none().then(|| format!("{}{}", request.address(request.page).replacen(&home, &format!("{home}/results"), 1), kept))] aria-live="polite" {
                     @match results {

@@ -62,6 +62,10 @@ browse-matches = Kecocokan
 browse-exact = Cocok persis
 browse-all-results = Semua hasil
 browse-in-library = Di pustaka kamu
+browse-show = Tampilkan
+browse-show-all = Semua
+browse-show-owned = Di pustaka
+browse-show-not-owned = Bukan di pustaka
 # Under a title found under another of its names.
 browse-other-name = Nama lain, menurut AniList
 browse-saved-remove = Hapus pencarian tersimpan { $name }
