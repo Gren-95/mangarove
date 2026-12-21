@@ -1,5 +1,15 @@
 # Changes
 
+## 0.47.0
+
+- **Duplicates in browse:** results that are a title of the library from another source, by name
+  or by the other names AniList knows, say "In your library from another source", and Hide
+  duplicates leaves them out.
+- **Hide titles from browsing:** the button on a result's cover hides it from a source's results
+  and from searches through all sources, on every device, with Undo. Show hidden brings them
+  back to unhide. When looking for a new source of a title (moving), hidden titles are still
+  offered.
+
 ## 0.46.0
 
 - **Browse page after page:** scrolling to the end of a source's results brings the next page in
