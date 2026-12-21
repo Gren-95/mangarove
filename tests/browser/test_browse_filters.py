@@ -11,7 +11,13 @@ def test(browser):
     g.wait_for_selector("#results .card")
     elsewhere = g.locator("#results .card[data-elsewhere]")
     ok("titles one has from another source are marked", elsewhere.count() > 0 and "another source" in elsewhere.first.inner_text())
+    look = "([b]) => [getComputedStyle(b).backgroundColor, [...b.querySelectorAll('span')].filter(s => s.offsetParent).length]"
+    before = g.eval_on_selector("[data-browse-toggle=dupes]", "(b) => getComputedStyle(b).backgroundColor")
     g.click("[data-browse-toggle=dupes]")
+    after = g.eval_on_selector("[data-browse-toggle=dupes]", "(b) => getComputedStyle(b).backgroundColor")
+    tick = g.locator("[data-browse-toggle=dupes] .toggle-on").is_visible() and not g.locator("[data-browse-toggle=dupes] .toggle-off").is_visible()
+    ok("a switch that is on looks it: its colour, and a tick", before != after and tick, (before, after, tick))
+    shot(g, "browse-filters-on")
     ok("Hide duplicates leaves them out", g.evaluate(f"{VISIBLE}.every(c => !c.hasAttribute('data-elsewhere'))"))
     g.reload()
     g.wait_for_selector("#results .card")

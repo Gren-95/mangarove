@@ -430,8 +430,13 @@ fn result_filters() -> Html {
                     label { input type="radio" name="owned" value=(value) checked[value == "all"] autocomplete="off"; span { (label) } }
                 }
             }
-            button type="button" class=(TOGGLE) data-browse-toggle="dupes" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) { (icon!("files")) (tr!("browse-hide-dupes")) }
-            button type="button" class=(TOGGLE) data-browse-toggle="show-hidden" aria-pressed="false" { (icon!("eye")) (tr!("browse-show-hidden")) }
+            // On, like the library's filters: the colour, and a tick in place of the icon.
+            button type="button" class=(TOGGLE) data-browse-toggle="dupes" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
+                span class="toggle-off" { (icon!("files")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-dupes"))
+            }
+            button type="button" class=(TOGGLE) data-browse-toggle="show-hidden" aria-pressed="false" {
+                span class="toggle-off" { (icon!("eye")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-show-hidden"))
+            }
         }
     }
 }

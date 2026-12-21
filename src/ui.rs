@@ -819,7 +819,8 @@ pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surfa
 
 pub const TOGGLE: &str =
     "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
-                      aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand";
+                      aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand \
+                      aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand";
 
 /// A filter that is on or off: its own symbol when off, a tick when on.
 pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {
