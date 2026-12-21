@@ -1,5 +1,11 @@
 # Changes
 
+## 0.45.1
+
+- **Browse: All, In library, Not in library.** On a source's page and in a search through all
+  sources, the results shown can be cut to titles in the library or to those not in it yet. It
+  works at once on what is loaded, and the choice is kept on the device.
+
 ## 0.45.0
 
 - **Browsing a source never waits for it.** Its page shows at once: results seen before are there
