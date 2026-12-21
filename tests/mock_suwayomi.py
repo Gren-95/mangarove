@@ -30,6 +30,8 @@ Test hooks (not part of Suwayomi):
         "fresh": [<title id>]         these only have a name so far, as fresh from a source's results,
                                       until their source is asked (fetchMangaAndChapters)
         "refresh_delay": <seconds>    asking a source for a title's details takes this long
+        "pages_delay": <seconds>      asking a source for a chapter's page list takes this long
+        "filters_delay": <seconds>    asking a source for its filters takes this long
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
                                       how a source answers its lists (slow: after 10.5 s)
@@ -1347,6 +1349,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.source_list(query, variables)
         if "fetchMangaAndChapters" in query:  # a slow source, outside the lock as a slow site would be
             time.sleep(STATE["faults"].get("refresh_delay", 0))
+        if "fetchChapterPages" in query:
+            time.sleep(STATE["faults"].get("pages_delay", 0))
+        if "filters{" in query:
+            time.sleep(STATE["faults"].get("filters_delay", 0))
         with LOCK:
             data, error = answer(query, variables)
         self.send(200, {"data": data, "errors": [{"message": error}]} if error else {"data": data})

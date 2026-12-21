@@ -54,6 +54,20 @@ impl Pages {
 
     /// Pulls the next chapters into Suwayomi's cache, one page at a time. Opening another
     /// chapter replaces the running job.
+    /// Asks for a chapter's page list in the background, so opening it does not wait for the
+    /// source. Nothing happens when it is known already.
+    pub fn warm_count(&self, chapter: i64) {
+        if self.known.locked().counts.contains_key(&chapter) {
+            return;
+        }
+        let (api, known) = (self.api.clone(), self.known.clone());
+        tokio::spawn(async move {
+            if let Err(cause) = count(&api, &known, chapter).await {
+                eprintln!("page list of chapter {chapter}: {cause}");
+            }
+        });
+    }
+
     pub fn warm_from(&self, manga: i64, list: &[Chapter], index: usize, groups: &Groups) {
         let upcoming = upcoming(list, index, groups);
         let (api, known) = (self.api.clone(), self.known.clone());

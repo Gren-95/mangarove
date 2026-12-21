@@ -716,7 +716,15 @@ pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, 
         }
         None => kept,
     };
-    let source_tags = source_tag_links(&app, &manga).await;
+    let source_tags = source_tag_links(&app, &manga);
+    // The page list of the chapter Continue opens, asked of its source now, so the reader need
+    // not wait for it when Continue is pressed.
+    {
+        let list = &manga.chapters.nodes;
+        if let Some(chapter) = Groups::for_title(&manga).first_unread(list).map(|i| &list[i]) {
+            app.pages.warm_count(chapter.id);
+        }
+    }
     // Before a title is added: whether it seems to be in the library already.
     let same: Vec<(i64, String, String)> = if manga.in_library {
         Vec::new()
@@ -760,18 +768,36 @@ pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, 
 
 /// For each tag of a title, the address that looks for it in the same source, when the source
 /// has a matching filter. Best effort: a slow source never holds the page up.
-pub async fn source_tag_links(app: &App, manga: &suwayomi::Manga) -> HashMap<String, String> {
+/// How long a source whose filters did not come is left alone before it is asked again.
+const FILTERS_AGAIN: Duration = Duration::from_secs(600);
+
+/// Tags that lead to the source's own search. The source's filters are never waited for: some
+/// sources fetch them from their site, slowly or not at all. They are asked in the background,
+/// and the tags become links on a later visit.
+pub fn source_tag_links(app: &Arc<App>, manga: &suwayomi::Manga) -> HashMap<String, String> {
     let Some(source) = manga.source.as_ref().filter(|s| !s.id.is_empty() && !manga.genre.is_empty()) else { return HashMap::new() };
     let known = app.filters.locked().get(&source.id).cloned();
-    let filters = match known {
-        Some(list) => list,
-        None => match tokio::time::timeout(Duration::from_millis(1500), app.api.filters(&source.id)).await {
-            Ok(Ok(list)) => {
-                app.filters.locked().insert(source.id.clone(), list.clone());
-                list
+    let Some(filters) = known else {
+        let is_due = {
+            let mut asked = app.filters_asked.locked();
+            let is_due = asked.get(&source.id).is_none_or(|at| at.elapsed() > FILTERS_AGAIN);
+            if is_due {
+                asked.insert(source.id.clone(), std::time::Instant::now());
             }
-            _ => return HashMap::new(),
-        },
+            is_due
+        };
+        if is_due {
+            let (app, id) = (app.clone(), source.id.clone());
+            tokio::spawn(async move {
+                match app.api.filters(&id).await {
+                    Ok(list) => {
+                        app.filters.locked().insert(id, list);
+                    }
+                    Err(cause) => eprintln!("filters of source {id}: {cause}"),
+                }
+            });
+        }
+        return HashMap::new();
     };
     manga
         .genre
