@@ -1,5 +1,16 @@
 # Changes
 
+## 0.45.0
+
+- **Browsing a source never waits for it.** Its page shows at once: results seen before are there
+  straight away, others fill in when the source answers, with a line saying it is being asked.
+- **Results are kept for hours:** shown at once for up to 6 hours, and asked of the source again
+  in the background once they are 10 minutes old. A source is asked once, however many pages
+  want the same list.
+- **Next opens at once:** the page after the one shown is asked of the source ahead.
+- **Opening a title starts early:** a finger on a cover in the results, or the pointer resting on
+  it, already asks the source for the title's details, so its page is ready sooner.
+
 ## 0.44.4
 
 - **Updates opens faster.** Putting the list together takes Suwayomi several batches of chapters,
