@@ -85,6 +85,7 @@ browse-save-search-hint = 将此搜索及其筛选条件以一个名称保存，
 # $filters are the names of the filters, as the source calls them.
 browse-lost = 此图源已不再提供保存的搜索中的部分筛选条件，因此已省略：{ $filters }。
 browse-no-answer = 此图源没有响应。它可能已宕机，或在阻止自动访问。
+browse-asking = 正在向 { $source } 获取作品
 browse-no-exact-page = 本页没有精确匹配。“全部结果”中有 { $count } 个宽松匹配的结果。
 browse-nothing = 没有找到。试试少用几个词。
 browse-nothing-here = 此图源在这里没有内容。

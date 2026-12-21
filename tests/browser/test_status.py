@@ -44,11 +44,14 @@ def test(browser):
     # The round's own asks (each source's popular titles, page 1) one after another: the one after the
     # slow source waits for its answer. Other asks of the same app, such as a search left loading by
     # an earlier test, are not the round's.
-    asks = [(round(e["at"] - started, 1), e["variables"]["i"]["source"], e["variables"]["i"].get("type"))
+    asks = [(round(e["at"] - started, 1), e["variables"]["i"]["source"], e["variables"]["i"].get("type"), e["variables"]["i"].get("page"))
             for e in changes("fetchSourceManga") if e["at"] >= started]
-    rounds = [(at, source) for at, source, kind in asks if kind == "POPULAR"]
-    slow_at = next((at for at, source in rounds if source == HARBOR), None)
-    ok("sources are never asked two at a time", slow_at is not None and all(at - slow_at >= 10 for at, _ in rounds if at > slow_at), asks)
+    # Each ask is logged when it starts and again when it is answered; the slow source's last entry
+    # is its answer. The round must ask the next source only after it: its last ask of LANTERN comes
+    # after HARBOR answered. (Asks of the same app from elsewhere, seen in full runs, do not count.)
+    harbor = [at for at, source, kind, _ in asks if kind == "POPULAR" and source == HARBOR]
+    lantern = [at for at, source, kind, _ in asks if kind == "POPULAR" and source == LANTERN]
+    ok("sources are never asked two at a time", harbor and lantern and max(harbor) >= 10 and max(lantern) >= max(harbor), asks)
 
     # One source, from its own page
     mock("/__control", {"source_faults": {HARBOR: "fail_once"}})

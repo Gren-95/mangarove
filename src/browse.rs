@@ -6,13 +6,12 @@ use serde::Deserialize;
 use std::{
     cmp::Reverse,
     collections::{HashMap, HashSet},
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
-/// Long enough to open a title and come back without asking the source again.
-const REMEMBERED: Duration = Duration::from_secs(600);
-const MAX_REMEMBERED: usize = 200;
+/// Lists kept at most; the oldest go first.
+const MAX_REMEMBERED: usize = 300;
 
 #[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
@@ -31,9 +30,6 @@ pub struct Request {
     pub page: u32,
 }
 
-#[derive(Default)]
-pub struct Results(Mutex<HashMap<Request, (Instant, Listing)>>);
-
 impl Request {
     /// The address of another page of the same list.
     pub fn address(&self, page: u32) -> String {
@@ -51,29 +47,74 @@ impl Request {
     }
 }
 
+/// A source's results, kept: shown at once for a long while, and asked of the source again in
+/// the background once they are older than `FRESH`. Lists of popular and latest titles change
+/// slowly, and a source can take many seconds to answer.
+#[derive(Default)]
+pub struct Results {
+    known: Arc<Mutex<HashMap<Request, (Instant, Listing)>>>,
+    /// Requests being asked of their source now, so each is asked once.
+    asking: Arc<Mutex<HashSet<Request>>>,
+}
+
+/// Results younger than this are shown as they are.
+const FRESH: Duration = Duration::from_secs(600);
+/// Older ones are still shown, while fresh ones are fetched, up to this age.
+const KEPT: Duration = Duration::from_secs(6 * 3600);
+
 impl Results {
     /// After an extension changed, its results may differ.
     pub fn clear(&self) {
-        self.0.locked().clear();
+        self.known.locked().clear();
+    }
+
+    /// What is known for this request, fresh or not too old, without asking the source.
+    pub fn peek(&self, request: &Request) -> Option<Listing> {
+        self.known.locked().get(request).filter(|(at, _)| at.elapsed() < KEPT).map(|(_, listing)| listing.clone())
     }
 
     pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {
-        if let Some((at, listing)) = self.0.locked().get(&request) {
-            if at.elapsed() < REMEMBERED {
-                return Ok(listing.clone());
+        let known = self.known.locked().get(&request).cloned();
+        match known {
+            Some((at, listing)) if at.elapsed() < FRESH => Ok(listing),
+            Some((at, listing)) if at.elapsed() < KEPT => {
+                self.ask_later(api, request);
+                Ok(listing)
             }
+            _ => ask(api, &self.known, request).await,
         }
-        let listing = api.browse(&request).await?;
-        let mut known = self.0.locked();
-        if known.len() >= MAX_REMEMBERED {
-            known.retain(|_, (at, _)| at.elapsed() < REMEMBERED);
-        }
-        if known.len() >= MAX_REMEMBERED {
-            known.clear();
-        }
-        known.insert(request, (Instant::now(), listing.clone()));
-        Ok(listing)
     }
+
+    /// Asks the source in the background, unless it is being asked already or the answer is fresh:
+    /// for results shown old, and for the page after the one shown.
+    pub fn ask_later(&self, api: &Suwayomi, request: Request) {
+        if self.known.locked().get(&request).is_some_and(|(at, _)| at.elapsed() < FRESH) {
+            return;
+        }
+        if !self.asking.locked().insert(request.clone()) {
+            return;
+        }
+        let (api, known, asking) = (api.clone(), self.known.clone(), self.asking.clone());
+        tokio::spawn(async move {
+            if let Err(cause) = ask(&api, &known, request.clone()).await {
+                eprintln!("source {} in the background: {cause}", request.source);
+            }
+            asking.locked().remove(&request);
+        });
+    }
+}
+
+async fn ask(api: &Suwayomi, known: &Mutex<HashMap<Request, (Instant, Listing)>>, request: Request) -> Res<Listing> {
+    let listing = api.browse(&request).await?;
+    let mut known = known.locked();
+    if known.len() >= MAX_REMEMBERED {
+        known.retain(|_, (at, _)| at.elapsed() < FRESH);
+    }
+    if known.len() >= MAX_REMEMBERED {
+        known.clear();
+    }
+    known.insert(request, (Instant::now(), listing.clone()));
+    Ok(listing)
 }
 
 /// The sources switched on in Suwayomi, the most used first.

@@ -88,6 +88,7 @@ browse-save-search-hint = Keep this search and its filters under a name, for eve
 # $filters are the names of the filters, as the source calls them.
 browse-lost = This source no longer has some filters of the saved search, so they were left out: { $filters }.
 browse-no-answer = This source did not answer. It may be down, or blocking automatic visits.
+browse-asking = Asking { $source } for titles
 browse-no-exact-page = No exact match on this page. { $count } looser results are under All results.
 browse-nothing = Nothing found. Try fewer words.
 browse-nothing-here = This source has nothing to show here.
