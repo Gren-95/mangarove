@@ -1,5 +1,14 @@
 # Changes
 
+## 0.52.0
+
+- **A source's page on phones starts its results much higher:** the name fits one line with Check
+  and Move all titles as icons beside it, and Filters sits with All / Hide duplicates / Show hidden
+  in one row that scrolls sideways when it does not fit (also on search through all sources).
+  The heading is the source's name alone, for screen readers too.
+- The library's note about titles that may be there twice keeps its icon on the same line.
+- Titles in Statistics' lists are easier to tap (24 px tall).
+
 ## 0.51.0
 
 - **A check for new chapters that is held up says so.** When the count (say Checking 114 of 120)
