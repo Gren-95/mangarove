@@ -44,6 +44,7 @@ mod scanners;
 mod search;
 mod searches;
 mod settings;
+mod slow;
 mod space;
 mod stats;
 mod status;
@@ -162,6 +163,7 @@ async fn main() {
             Some(setting("DOWNLOADS_DIR", "")).filter(|d| !d.is_empty()).map(PathBuf::from),
         ),
         filters: Mutex::default(),
+        filters_asked: Mutex::default(),
         covers: library::Covers::new(data.join("covers")),
         public_url: setting("PUBLIC_URL", "").trim_end_matches('/').to_string(),
         source_updates: extensions::Updates::default(),
@@ -285,6 +287,7 @@ async fn main() {
         .merge(pages::login::routes())
         // Every route but a few needs a session when the built-in login is set up (src/auth.rs).
         .layer(axum::middleware::from_fn(auth::guard))
+        .layer(axum::middleware::from_fn(slow::note))
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         // Other sites may not load pictures and pages from here, nor keep a hold on its windows.

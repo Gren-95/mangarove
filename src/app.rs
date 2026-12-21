@@ -41,6 +41,8 @@ pub struct App {
     pub saving: saving::Saving,
     /// Filters of each source; they only change with its extension.
     pub filters: Mutex<HashMap<String, Vec<suwayomi::Filter>>>,
+    /// When each source was last asked for its filters in the background (`title::source_tag_links`).
+    pub filters_asked: Mutex<HashMap<String, std::time::Instant>>,
     /// Extensions being updated, and when updates were last looked for.
     pub source_updates: extensions::Updates,
     /// Title and number of chapters shown, to find a renumbered one again.

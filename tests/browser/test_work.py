@@ -58,6 +58,30 @@ def test(browser):
     g.wait_for_function("document.querySelector('aside [data-work]').innerText.includes('Refreshed 2 titles')", timeout=15000)
     ok("and says when it is done", True)
 
+    # A source whose filters come slowly: the title's page does not wait for them, and its tags
+    # lead to the source's search once they have come.
+    mock("/__control", {"filters_delay": 3})
+    started = time.time()
+    g.goto(APP + f"/m/{MANY_TAGS}")
+    took = time.time() - started
+    ok("a title's page does not wait for its source's filters", took < 1.5 and g.locator("main").count() == 1, f"{took:.1f}s")
+    until(g, lambda: False, 3.5)
+    g.reload()
+    ok("its tags lead to the source's search once they have come", g.locator("a[href*='/browse/']").count() > 0)
+
+    # A source that is slow with a chapter's page list: looking at the title asks for the one
+    # Continue opens, so the reader opens at once.
+    mock("/__control", {"pages_delay": 2.5})
+    g.goto(APP + f"/m/{BIG}")
+    g.goto(APP + "/m/8")
+    until(g, lambda: False, 3)
+    started = time.time()
+    g.click("a[href$='/continue']")
+    reader_ready(g)
+    took = time.time() - started
+    ok("Continue opens without waiting for the source, which was asked already", took < 2, f"{took:.1f}s")
+    mock("/__control", {})
+
     # Downloads: how many of those queued are done, in the menu and on phones above the bottom bar.
     mock("/__control", {})
     g.goto(APP + "/m/8?order=old&by=source&f=")  # a title with unread chapters, none downloaded
