@@ -150,6 +150,16 @@ setting-awake-off = 关闭
 setting-letters = 单个字母或符号的快捷键，如 n 和 ?
 setting-letters-on = 开启
 setting-letters-off = 关闭
+setting-totop = 长页面上的回到顶部按钮
+setting-totop-on = 开
+setting-totop-off = 关
+settings-hidden = 浏览时已隐藏
+settings-hidden-about = 你在浏览时隐藏的作品。它们不会出现在图源和搜索中，但迁移作品时仍会显示。
+settings-hidden-none = 没有隐藏的作品。
+settings-hidden-count = 已隐藏 { $count } 部作品
+settings-hidden-untitled = 无名称
+settings-hidden-show = 重新显示
+js-settings-hidden-count = 已隐藏 { $count } 部作品
 
 # The reader's settings in groups that fold.
 group-pages = 页面

@@ -78,6 +78,7 @@ weekday-short-7 = 周日
 
 common-library = 书库
 common-settings = 设置
+common-to-top = 回到顶部
 common-about = 关于
 common-cancel = 取消
 common-ok = 确定

@@ -50,6 +50,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             }
             (crate::pages::categories::categories_editor(&categories, &frame.privacy))
             (crate::pages::privacy::privacy_section(&frame.privacy))
+            (hidden_section(&app.hidden.list()))
             (crate::pages::automation::automation_settings(&config, &categories, &app.automation.telegram, &app.push, &app.webhooks.list(), &frame.privacy, &app.scanners))
             (crate::pages::tracking::trackers_settings(&trackers))
             details id="feeds" class="settings-section" {
@@ -118,4 +119,29 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
         }
     })
     .into_response())
+}
+
+/// Titles hidden from browsing (src/hidden.rs), to show them again one by one (web/settings.js).
+fn hidden_section(hidden: &[crate::hidden::Entry]) -> maud::Html {
+    html! {
+        details id="hidden" class="settings-section" {
+            (section_head(icon!("eye-slash"), &tr!("settings-hidden")))
+            p class="text-sm text-muted" { (tr!("settings-hidden-about")) }
+            p class="mt-3 text-sm" data-hidden-none hidden[!hidden.is_empty()] { (tr!("settings-hidden-none")) }
+            @if !hidden.is_empty() {
+                p class="mt-3 text-sm font-semibold" data-hidden-count { (tr!("settings-hidden-count", count = hidden.len())) }
+                ul class="mt-2 divide-y divide-line" {
+                    @for entry in hidden {
+                        li class="flex min-h-14 items-center gap-3 py-1" {
+                            img src={ "/cover/" (entry.id) } alt="" width="32" height="48" loading="lazy" decoding="async" class="h-12 w-8 shrink-0 rounded object-cover";
+                            a href={ "/m/" (entry.id) } class="min-w-0 flex-1 truncate hover:text-highlight" {
+                                @if entry.title.is_empty() { (tr!("settings-hidden-untitled")) } @else { (entry.title) }
+                            }
+                            button type="button" class=(BUTTON) data-unhide=(entry.id) { (icon!("eye")) (tr!("settings-hidden-show")) }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

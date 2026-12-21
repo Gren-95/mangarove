@@ -183,3 +183,25 @@ if (callback) {
     }
   })();
 }
+
+/* ---- titles hidden from browsing: shown again one by one (src/pages/settings.rs) ---- */
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-unhide]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await send(at("/api/browse/hide"), { id: +button.dataset.unhide, hidden: false });
+    button.closest("li").remove();
+    const count = document.querySelector("[data-hidden-count]");
+    const left = document.querySelectorAll("[data-unhide]").length;
+    if (count) count.textContent = tx("js-settings-hidden-count", { count: left });
+    if (!left) {
+      count?.closest("details").querySelector("ul")?.remove();
+      count?.remove();
+      document.querySelector("[data-hidden-none]").hidden = false;
+    }
+  } catch {
+    button.disabled = false;
+    notice(tx("js-browse-failed"));
+  }
+});

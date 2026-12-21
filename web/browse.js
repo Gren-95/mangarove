@@ -210,7 +210,7 @@ if (resultsBox) {
     if (!hide) return;
     const card = hide.closest(".card");
     const change = async (hidden) => {
-      await send(at("/api/browse/hide"), { id: +hide.dataset.hide, hidden });
+      await send(at("/api/browse/hide"), { id: +hide.dataset.hide, title: hide.dataset.title, hidden });
       card.toggleAttribute("data-hidden", hidden);
       hide.setAttribute("aria-pressed", String(hidden));
       document.dispatchEvent(new Event("browse-filtered"));

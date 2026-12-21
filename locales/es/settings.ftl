@@ -150,6 +150,22 @@ setting-awake-off = No
 setting-letters = Teclas de una letra o signo, como n y ?
 setting-letters-on = Sí
 setting-letters-off = No
+setting-totop = Botón para volver arriba en páginas largas
+setting-totop-on = Sí
+setting-totop-off = No
+settings-hidden = Ocultos al explorar
+settings-hidden-about = Títulos que ocultaste al explorar. No aparecen en fuentes ni búsquedas, pero sí al mover un título.
+settings-hidden-none = No hay títulos ocultos.
+settings-hidden-count = { $count ->
+    [one] Un título oculto
+   *[other] { $count } títulos ocultos
+}
+settings-hidden-untitled = Sin nombre
+settings-hidden-show = Mostrar de nuevo
+js-settings-hidden-count = { $count ->
+    [one] Un título oculto
+   *[other] { $count } títulos ocultos
+}
 
 # The reader's settings in groups that fold.
 group-pages = Páginas

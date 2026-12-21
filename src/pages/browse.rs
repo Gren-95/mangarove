@@ -444,6 +444,8 @@ fn result_filters() -> Html {
 #[derive(Deserialize)]
 pub struct HideTitle {
     id: i64,
+    #[serde(default)]
+    title: String,
     hidden: bool,
 }
 
@@ -452,7 +454,7 @@ pub async fn hide_title(State(app): Shared, headers: axum::http::HeaderMap, axum
     if !is_own_request(&headers) {
         return axum::http::StatusCode::BAD_REQUEST.into_response();
     }
-    outcome(app.hidden.set(body.id, body.hidden))
+    outcome(app.hidden.set(body.id, &body.title, body.hidden))
 }
 
 /// The list of sources, or a search through all of them.
@@ -664,7 +666,7 @@ pub fn found(title: &Found, is_owned: bool, shown: &Shown, moving: Option<(i64, 
                 @if shown.other_name.contains(&title.id) { p class="text-xs text-muted" data-other-name { (tr!("browse-other-name")) } }
             }
             @if is_browsing && !is_owned {
-                button type="button" class="card-hide" data-hide=(title.id) aria-pressed=(is_hidden)
+                button type="button" class="card-hide" data-hide=(title.id) data-title=(title.title) aria-pressed=(is_hidden)
                     aria-label=(tr!("browse-hide-title", title = title.title.as_str())) title=(tr!("browse-hide")) {
                     (icon!("eye-slash"))
                 }

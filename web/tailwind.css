@@ -359,6 +359,9 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   html[data-show-hidden] .card[data-hidden] { display: block; }
   html[data-show-hidden] .card[data-hidden] .cover { opacity: .45; }
   .card { position: relative; }
+  #to-top[hidden], .selecting #to-top { display: none; }
+  @media (width < 48rem) { #to-top { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+    html:has(.work-strip:not([hidden])) #to-top { bottom: calc(8rem + env(safe-area-inset-bottom)); } }
   .card-hide { position: absolute; top: .35rem; right: .35rem; display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
     border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; opacity: 0; transition: opacity .15s; }
   .card:hover .card-hide, .card-hide:focus-visible, .card-hide[aria-pressed="true"] { opacity: 1; }

@@ -150,6 +150,16 @@ setting-awake-off = Mati
 setting-letters = Tombol satu huruf atau tanda, seperti n dan ?
 setting-letters-on = Nyala
 setting-letters-off = Mati
+setting-totop = Tombol kembali ke atas di halaman panjang
+setting-totop-on = Aktif
+setting-totop-off = Mati
+settings-hidden = Disembunyikan saat menjelajah
+settings-hidden-about = Judul yang kamu sembunyikan saat menjelajah. Tidak muncul di sumber dan pencarian, tapi tetap muncul saat memindahkan judul.
+settings-hidden-none = Tidak ada judul yang disembunyikan.
+settings-hidden-count = { $count } judul disembunyikan
+settings-hidden-untitled = Tanpa nama
+settings-hidden-show = Tampilkan lagi
+js-settings-hidden-count = { $count } judul disembunyikan
 
 # The reader's settings in groups that fold.
 group-pages = Halaman

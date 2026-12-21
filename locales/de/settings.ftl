@@ -150,6 +150,22 @@ setting-awake-off = Aus
 setting-letters = Tasten mit einem Buchstaben oder Zeichen, wie n und ?
 setting-letters-on = An
 setting-letters-off = Aus
+setting-totop = Nach-oben-Knopf auf langen Seiten
+setting-totop-on = An
+setting-totop-off = Aus
+settings-hidden = Beim Entdecken ausgeblendet
+settings-hidden-about = Titel, die du beim Entdecken ausgeblendet hast. Sie fehlen in Quellen und Suchen, erscheinen aber weiter beim Umziehen eines Titels.
+settings-hidden-none = Keine Titel ausgeblendet.
+settings-hidden-count = { $count ->
+    [one] Ein Titel ausgeblendet
+   *[other] { $count } Titel ausgeblendet
+}
+settings-hidden-untitled = Ohne Namen
+settings-hidden-show = Wieder zeigen
+js-settings-hidden-count = { $count ->
+    [one] Ein Titel ausgeblendet
+   *[other] { $count } Titel ausgeblendet
+}
 
 # The reader's settings in groups that fold.
 group-pages = Seiten

@@ -150,6 +150,22 @@ setting-awake-off = Väljas
 setting-letters = Ühe tähe või märgiga klahvid, nagu n ja ?
 setting-letters-on = Sees
 setting-letters-off = Väljas
+setting-totop = Üles-nupp pikkadel lehtedel
+setting-totop-on = Sees
+setting-totop-off = Väljas
+settings-hidden = Sirvimisel peidetud
+settings-hidden-about = Sirvimisel peidetud teosed. Neid pole allikates ega otsingus, aga teose üleviimisel on need ikka näha.
+settings-hidden-none = Peidetud teoseid pole.
+settings-hidden-count = { $count ->
+    [one] Üks teos peidetud
+   *[other] { $count } teost peidetud
+}
+settings-hidden-untitled = Nimeta
+settings-hidden-show = Näita uuesti
+js-settings-hidden-count = { $count ->
+    [one] Üks teos peidetud
+   *[other] { $count } teost peidetud
+}
 
 # The reader's settings in groups that fold.
 group-pages = Leheküljed

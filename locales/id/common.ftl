@@ -78,6 +78,7 @@ weekday-short-7 = Min
 
 common-library = Pustaka
 common-settings = Pengaturan
+common-to-top = Kembali ke atas
 common-about = Tentang
 common-cancel = Batal
 common-ok = OK

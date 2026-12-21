@@ -16,7 +16,8 @@ LIMITS = {
     # 53 since 0.46: browsing page after page, warming titles, and the library filter.
     # 54 since 0.48: a page shown again asks the server whether it is out of date.
     "scripts_kb": (54, "kB", "every script, compressed"),
-    "styles_kb": (13, "kB", "the style sheet, compressed"),
+    # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
+    "styles_kb": (13.5, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

@@ -78,6 +78,7 @@ weekday-short-7 = 日
 
 common-library = ライブラリ
 common-settings = 設定
+common-to-top = トップへ戻る
 common-about = このアプリについて
 common-cancel = キャンセル
 common-ok = OK

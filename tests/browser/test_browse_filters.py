@@ -32,7 +32,11 @@ def test(browser):
     card.locator("[data-hide]").click()
     g.wait_for_function("document.getElementById('toast').textContent.includes('Hidden from browsing')")
     ok("a title can be hidden, with Undo", not g.locator(f"#results .card:has([data-hide='{hidden_id}'])").is_visible())
-    g.reload()
+    g.goto(APP + "/settings#hidden")
+    g.evaluate("document.getElementById('hidden').open = true")
+    name = g.get_attribute(f"#hidden a[href$='/m/{hidden_id}']", "href") and g.inner_text(f"#hidden a[href$='/m/{hidden_id}']")
+    ok("Settings lists it by name", bool(name) and "1" in g.inner_text("[data-hidden-count]") or "One" in g.inner_text("[data-hidden-count]"), name)
+    g.go_back()
     g.wait_for_selector("#results .card")
     ok("it stays hidden", not g.locator(f"#results .card:has([data-hide='{hidden_id}'])").is_visible())
     g.click("[data-browse-toggle=show-hidden]")
@@ -42,6 +46,32 @@ def test(browser):
     g.wait_for_function(f"!document.querySelector(\"#results .card:has([data-hide='{hidden_id}'])\").hasAttribute('data-hidden')")
     g.click("[data-browse-toggle=show-hidden]")
     ok("and can unhide it", g.locator(f"#results .card:has([data-hide='{hidden_id}'])").is_visible())
+
+    # Shown again from Settings
+    card = g.locator("#results .card:not([data-owned]):not([data-elsewhere]):not([data-hidden])").first
+    other_id = int(card.locator("[data-hide]").get_attribute("data-hide"))
+    card.hover()
+    card.locator("[data-hide]").click()
+    g.wait_for_function("document.getElementById('toast').textContent.includes('Hidden from browsing')")
+    g.goto(APP + "/settings")
+    g.evaluate("document.getElementById('hidden').open = true")
+    g.click(f"[data-unhide='{other_id}']")
+    g.wait_for_function(f"!document.querySelector(\"[data-unhide='{other_id}']\")")
+    ok("Show again in Settings takes it off the list", "No titles hidden" in g.inner_text("#hidden"))
+    g.goto(APP + "/browse/1002")
+    g.wait_for_selector("#results .card")
+    ok("and it is back in browsing", g.locator(f"#results .card:has([data-hide='{other_id}'])").is_visible())
+
+    # Searching all sources: the same switches
+    g.goto(APP + "/m/10")
+    name10 = g.inner_text("main h1").strip()
+    g.goto(APP + "/browse?q=" + name10.replace(" ", "%20"))
+    g.wait_for_selector("#search-results .card", timeout=20000)
+    until(g, lambda: g.locator("#search-results .card[data-elsewhere]").count() > 0, 10)
+    ok("searching all sources marks duplicates too", g.locator("#search-results .card[data-elsewhere]").count() > 0)
+    g.click("[data-browse-toggle=dupes]")
+    ok("and leaves them out", g.evaluate("[...document.querySelectorAll('#search-results .card[data-elsewhere]')].every(c => !c.offsetParent)"))
+    g.click("[data-browse-toggle=dupes]")
 
     # Hidden while browsing, still there when moving a title to another source
     title, copy = 10, 60  # a title of the library and its copy in another source
