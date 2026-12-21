@@ -96,8 +96,8 @@ browse-nothing-here = 이 소스에는 여기 보여 줄 것이 없어요.
 # For screen readers: the links to other pages of results.
 browse-pages = 페이지
 browse-previous = 이전
+browse-more = 작품 더 보기
 browse-next = 다음
-browse-page = { $page }페이지
 browse-loading = 불러오는 중
 browse-clear = 지우기
 browse-show-results = 결과 보기
@@ -314,6 +314,8 @@ moving-source-no-answer = { $source }: 응답 없음
 ## Texts for scripts
 
 js-browse-failed = 실패했어요. 다시 시도하세요.
+js-browse-loading = 작품을 더 불러오는 중이에요
+js-browse-the-end = 더 이상 작품이 없어요
 js-browse-searched = 소스 { $total }개 중 { $done }개 검색함
 js-browse-found-in = 소스 { $total }개 중 { $count }개에서 찾음
 js-browse-no-exact = 정확히 일치하는 결과 없음

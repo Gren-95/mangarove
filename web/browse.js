@@ -30,17 +30,111 @@ if (found) {
 }
 
 /* ---- one source: its results fill in when the source answers (src/pages/browse.rs) ---- */
-const results = document.querySelector("#results[data-results]");
-if (results) {
-  (async () => {
+// Then the next page comes in under them as they are scrolled to, page after page. Coming back
+// to the page (from a title) loads as many pages again, from what the server keeps, and scrolls
+// to where it was.
+const resultsBox = document.getElementById("results");
+if (resultsBox) {
+  const BURST = 8; // pages loaded on their own in a row while a filter hides what came
+  const placeKey = `browse-place:${location.pathname}${location.search}`;
+  let pages = 1, loading = false, burst = 0;
+  const grid = () => resultsBox.querySelector(".grid-covers");
+  const more = () => resultsBox.querySelector("[data-more]");
+  const near = (element) => element.getBoundingClientRect().top < innerHeight + 600;
+  const visibleCards = () => [...resultsBox.querySelectorAll(".card")].filter((card) => card.offsetParent).length;
+
+  const loadMore = async (link) => {
+    if (loading || !link) return;
+    loading = true;
+    link.firstChild.textContent = tx("js-browse-loading");
+    link.setAttribute("aria-busy", "true");
+    const before = visibleCards();
     try {
-      const reply = await fetch(results.dataset.results);
+      const reply = await fetch(link.dataset.more);
       if (!reply.ok) throw new Error(reply.status);
-      results.innerHTML = await reply.text();
+      const page = new DOMParser().parseFromString(await reply.text(), "text/html");
+      const cards = page.querySelectorAll(".grid-covers > .card");
+      if (!cards.length && !page.querySelector("[data-more]")) throw new Error("no answer");
+      grid()?.append(...cards);
+      const next = page.querySelector("[data-more]");
+      const nav = link.closest("nav");
+      if (next) {
+        link.replaceWith(next);
+      } else {
+        const end = document.createElement("p");
+        end.className = "text-sm text-muted";
+        end.textContent = tx("js-browse-the-end");
+        link.replaceWith(end);
+      }
+      nav?.querySelector("[data-previous]")?.remove();
+      pages++;
     } catch {
-      results.querySelector("p").textContent = tx("js-browse-failed");
+      link.firstChild.textContent = tx("js-browse-try-again");
+      link.removeAttribute("aria-busy");
+      loading = false;
+      return;
     }
-  })();
+    loading = false;
+    // A filter that hid everything that came: on to the next page, a few at a time.
+    const next = more();
+    if (next && (near(next) || visibleCards() === before) && burst < BURST) {
+      burst++;
+      loadMore(next);
+    } else {
+      burst = 0;
+      if (next) watch.observe(next);
+    }
+  };
+
+  const watch = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) { watch.unobserve(entry.target); loadMore(entry.target); }
+    }
+  }, { rootMargin: "600px 0px" });
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("#results [data-more]");
+    if (!link) return;
+    e.preventDefault();
+    burst = 0;
+    loadMore(link);
+  });
+  // Changing the library filter can leave the screen empty: load on if so.
+  document.addEventListener("change", (e) => {
+    if (e.target.closest("[data-owned-choice]") && more() && near(more())) loadMore(more());
+  });
+
+  const start = async () => {
+    // Back from a title: as many pages as before, then where it was.
+    const place = JSON.parse(sessionStorage.getItem(placeKey) || "null");
+    const isBack = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    if (place && isBack) {
+      while (pages < place.pages && more()) {
+        burst = BURST; // no extra pages beyond those
+        const had = pages;
+        await loadMore(more());
+        if (pages === had) break; // the source did not answer: stop here
+      }
+      burst = 0;
+      scrollTo(0, place.y);
+    }
+    if (more()) watch.observe(more());
+  };
+  addEventListener("pagehide", () => sessionStorage.setItem(placeKey, JSON.stringify({ pages, y: scrollY })));
+
+  if (resultsBox.dataset.results) {
+    (async () => {
+      try {
+        const reply = await fetch(resultsBox.dataset.results);
+        if (!reply.ok) throw new Error(reply.status);
+        resultsBox.innerHTML = await reply.text();
+        start();
+      } catch {
+        resultsBox.querySelector("p").textContent = tx("js-browse-failed");
+      }
+    })();
+  } else {
+    start();
+  }
 }
 
 /* ---- a title about to be opened: its details asked of the source already ---- */

@@ -99,8 +99,8 @@ browse-nothing-here = Diese Quelle hat hier nichts zu zeigen.
 # For screen readers: the links to other pages of results.
 browse-pages = Seiten
 browse-previous = Zurück
+browse-more = Weitere Titel
 browse-next = Weiter
-browse-page = Seite { $page }
 browse-loading = Lädt
 browse-clear = Leeren
 browse-show-results = Ergebnisse zeigen
@@ -325,6 +325,8 @@ moving-source-no-answer = { $source }: keine Antwort
 ## Texts for scripts
 
 js-browse-failed = Das hat nicht geklappt. Bitte versuch es noch einmal.
+js-browse-loading = Lade weitere Titel
+js-browse-the-end = Keine weiteren Titel
 js-browse-searched = { $done } von { $total } Quellen durchsucht
 js-browse-found-in = Gefunden in { $count } von { $total } Quellen
 js-browse-no-exact = Kein genauer Treffer

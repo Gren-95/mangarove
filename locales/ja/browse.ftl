@@ -96,8 +96,8 @@ browse-nothing-here = このソースにはここに表示するものがあり�
 # For screen readers: the links to other pages of results.
 browse-pages = ページ
 browse-previous = 前へ
+browse-more = さらに表示
 browse-next = 次へ
-browse-page = { $page }ページ
 browse-loading = 読み込み中
 browse-clear = クリア
 browse-show-results = 結果を表示
@@ -311,6 +311,8 @@ moving-source-no-answer = { $source }：応答なし
 ## Texts for scripts
 
 js-browse-failed = うまくいきませんでした。もう一度お試しください。
+js-browse-loading = 作品を読み込んでいます
+js-browse-the-end = これ以上の作品はありません
 js-browse-searched = { $total }件中{ $done }件のソースを検索済み
 js-browse-found-in = { $total }件中{ $count }件のソースで見つかりました
 js-browse-no-exact = 完全一致なし

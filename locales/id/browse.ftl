@@ -96,8 +96,8 @@ browse-nothing-here = Sumber ini tidak punya apa-apa untuk ditampilkan di sini.
 # For screen readers: the links to other pages of results.
 browse-pages = Halaman
 browse-previous = Sebelumnya
+browse-more = Judul lainnya
 browse-next = Berikutnya
-browse-page = Halaman { $page }
 browse-loading = Memuat
 browse-clear = Hapus
 browse-show-results = Tampilkan hasil
@@ -313,6 +313,8 @@ moving-source-no-answer = { $source }: tidak merespons
 ## Texts for scripts
 
 js-browse-failed = Itu tidak berhasil. Silakan coba lagi.
+js-browse-loading = Memuat judul lainnya
+js-browse-the-end = Tidak ada judul lagi
 js-browse-searched = Sudah mencari di { $done } dari { $total } sumber
 js-browse-found-in = Ditemukan di { $count } dari { $total } sumber
 js-browse-no-exact = Tidak ada yang cocok persis

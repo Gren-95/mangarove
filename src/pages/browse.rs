@@ -643,6 +643,12 @@ pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a 
     }
 }
 
+/// Where a page of a source's results comes from alone, for the source's page to add it.
+fn results_address(request: &Request, page: u32) -> String {
+    let home = format!("/browse/{}", request.source);
+    request.address(page).replacen(&home, &format!("{home}/results"), 1)
+}
+
 /// A page of a source's results, or what to do when the source did not answer.
 fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool) -> Html {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
@@ -661,11 +667,15 @@ fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose
                     }
                     @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
                     ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
+                    // The next page comes in under these when this is scrolled to (web/browse.js); the
+                    // link is the way without scripts, and for the keyboard.
                     @if request.page > 1 || listing.has_next_page {
-                        nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-8" {
-                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) (tr!("browse-previous")) } }
-                            span class="px-2 text-sm tabular-nums text-muted" { (tr!("browse-page", page = request.page)) }
-                            @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { (tr!("browse-next")) (icon!("arrow-right")) } }
+                        nav aria-label=(tr!("browse-pages")) class="more flex items-center justify-center gap-2 pt-8" {
+                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } data-previous { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                            @if listing.has_next_page {
+                                a class={ (BUTTON) " border border-line" } href={ (request.address(request.page + 1)) (kept) }
+                                    data-more=(format!("{}{kept}", results_address(request, request.page + 1))) { (tr!("browse-more")) (icon!("arrow-down")) }
+                            }
                         }
                     }
                 }
@@ -722,7 +732,7 @@ pub fn source_page(
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
                 div class="pb-4" { (owned_choice()) }
                 // The results, or a place for them while the source is asked (web/browse.js).
-                div id="results" data-results=[results.is_none().then(|| format!("{}{}", request.address(request.page).replacen(&home, &format!("{home}/results"), 1), kept))] aria-live="polite" {
+                div id="results" data-results=[results.is_none().then(|| format!("{}{}", results_address(request, request.page), kept))] aria-live="polite" {
                     @match results {
                         Some(results) => { (results) }
                         None => { p class=(EMPTY) { (icon!("hourglass-split")) " " (tr!("browse-asking", source = &source.display_name)) } }

@@ -96,8 +96,8 @@ browse-nothing-here = 此图源在这里没有内容。
 # For screen readers: the links to other pages of results.
 browse-pages = 页码
 browse-previous = 上一页
+browse-more = 更多作品
 browse-next = 下一页
-browse-page = 第 { $page } 页
 browse-loading = 加载中
 browse-clear = 清除
 browse-show-results = 显示结果
@@ -311,6 +311,8 @@ moving-source-no-answer = { $source }：无响应
 ## Texts for scripts
 
 js-browse-failed = 操作失败，请重试。
+js-browse-loading = 正在加载更多作品
+js-browse-the-end = 没有更多作品了
 js-browse-searched = 已搜索 { $done } / { $total } 个图源
 js-browse-found-in = 在 { $total } 个图源中的 { $count } 个中找到
 js-browse-no-exact = 没有精确匹配
