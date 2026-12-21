@@ -94,13 +94,22 @@ impl App {
     }
 
     /// Counts for the sidebar. They never hold a page up: known values are used as they are.
+    /// Goes up with every change to the library, its categories or the updates, whoever made it:
+    /// this browser, another device, work in the background, the Telegram bot. A page shown again
+    /// (going back) compares it with the one it was made with, and loads again if they differ.
+    pub fn changes(&self) -> u64 {
+        self.library.version() + self.categories.version() + self.updates.version()
+    }
+
     pub async fn frame(&self, settings: Settings) -> Frame {
+        // Before anything is read: a change made while the page is made shows on the next visit.
+        let changes = self.changes();
         let known = self.library.peek().zip(self.categories.peek());
         let (cards, categories) = match known {
             Some(known) => known,
             None => match tokio::try_join!(self.cards(), self.category_list()) {
                 Ok(fetched) => fetched,
-                Err(_) => return Frame { settings, ..Frame::default() },
+                Err(_) => return Frame { settings, changes, ..Frame::default() },
             },
         };
         let privacy = self.privacy_of(&cards, &categories, &settings).await;
@@ -109,6 +118,7 @@ impl App {
         frame.downloads = queue.unwrap_or_default();
         frame.work = self.work_lines(&privacy, queue.map(|q| q.0));
         frame.privacy = privacy;
+        frame.changes = changes;
         frame
     }
 
@@ -269,7 +279,7 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default(), work: vec![] }
+    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default(), work: vec![], changes: 0 }
 }
 
 pub type Shared = State<Arc<App>>;

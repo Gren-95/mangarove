@@ -13,7 +13,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/work", get(lines)).route("/api/work", post(start))
+    Router::new().route("/work", get(lines)).route("/api/work", post(start)).route("/api/changes", get(changes))
 }
 
 #[derive(Deserialize)]
@@ -86,4 +86,10 @@ pub async fn lines(State(app): Shared, settings: Settings) -> Response {
     app.queue_counts.forget(); // how far downloads are, now
     let waiting = app.queue_known().await.map(|q| q.0);
     ([(header::CACHE_CONTROL, "no-store")], crate::ui::work_lines(&app.work_lines(&privacy, waiting))).into_response()
+}
+
+/// How many changes the server has seen (`App::changes`): a page shown again asks, to tell if it
+/// is out of date. Never waits for Suwayomi.
+async fn changes(State(app): Shared) -> impl axum::response::IntoResponse {
+    ([(axum::http::header::CACHE_CONTROL, "no-store")], app.changes().to_string())
 }

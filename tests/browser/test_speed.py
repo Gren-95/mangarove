@@ -14,7 +14,8 @@ LIMITS = {
     # 50 since 0.36: the accent colour and the scroll handle for phones added about 1 kB.
     # 51 since 0.43: the line about background work in the menu.
     # 53 since 0.46: browsing page after page, warming titles, and the library filter.
-    "scripts_kb": (53, "kB", "every script, compressed"),
+    # 54 since 0.48: a page shown again asks the server whether it is out of date.
+    "scripts_kb": (54, "kB", "every script, compressed"),
     "styles_kb": (13, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),

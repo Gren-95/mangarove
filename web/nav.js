@@ -52,11 +52,24 @@ if (!isCopy) {
   store.setItem("seen", JSON.stringify(Object.fromEntries(latest)));
 }
 const openedAt = seen[made];
-addEventListener("pageshow", (e) => {
+/** Loads the page again, saying so to a page script that wants to keep its place (web/browse.js). */
+function reloadStale() {
+  sessionStorage.setItem("stale-reload", location.href);
+  location.reload();
+}
+addEventListener("pageshow", async (e) => {
   // Out of date, whether kept in memory or in the browser's cache. A reload keeps the scroll position.
   // A new page is never reloaded here: its first pageshow only comes once its images are in, and in
   // the reader the reading itself has changed things by then.
-  if ((e.persisted || isCopy) && +store.getItem(CHANGED) > openedAt) location.reload();
+  if (!e.persisted && !isCopy) return;
+  if (+store.getItem(CHANGED) > openedAt) return reloadStale();
+  // Changed elsewhere: work in the background, another device, the Telegram bot. The server counts.
+  const made = document.documentElement.dataset.changes;
+  if (made === undefined || here().startsWith("/r/")) return;
+  try {
+    const reply = await fetch(at("/api/changes"), { cache: "no-store", headers: { "x-mangarove": "1" } });
+    if (reply.ok && (await reply.text()).trim() !== made) reloadStale();
+  } catch { /* offline: the copy is all there is */ }
 });
 
 // Opened just after reading: the last progress can reach the server after this page was made,

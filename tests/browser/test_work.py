@@ -7,6 +7,14 @@ from common import *
 WORK = "aside [data-work]"
 
 
+def owned_to(g, value):
+    """Presses the one All / In library / Not in library button until it shows that state."""
+    for _ in range(3):
+        if g.get_attribute("[data-owned-cycle]", "data-value") == value:
+            return
+        g.click("[data-owned-cycle]")
+
+
 def line(g):
     return g.inner_text(WORK) if g.locator(WORK).is_visible() else ""
 
@@ -101,20 +109,23 @@ def test(browser):
     g.wait_for_selector("#results .card")
     shown = g.evaluate(owned)
     ok("the results mix titles in the library and others", True in shown and False in shown, shown)
-    g.click("[data-owned-choice] label:has(input[value=yes])")
+    owned_to(g, "yes")
     ok("In library shows only those", set(g.evaluate(owned)) == {True}, g.evaluate(owned))
-    g.click("[data-owned-choice] label:has(input[value=no])")
+    owned_to(g, "no")
     ok("Not in library only the others", set(g.evaluate(owned)) == {False}, g.evaluate(owned))
     g.goto(APP + "/browse/1001")
-    ok("the choice is kept", g.is_checked("[data-owned-choice] input[value=no]") and set(g.evaluate(owned)) <= {False})
-    g.click("[data-owned-choice] label:has(input[value=all])")
+    ok("the choice is kept", g.get_attribute("[data-owned-cycle]", "data-value") == "no" and "Not in library" in g.inner_text("[data-owned-cycle]") and set(g.evaluate(owned)) <= {False})
+    owned_to(g, "all")
     mock("/__control", {})
     # Pages one after another: scrolling down brings the next one in under them, ready at once
     # because it was asked ahead; nothing is left behind by leaving and coming back.
     g.goto(APP + "/browse/1001")
     g.wait_for_selector("#results .card")
     first = g.locator("#results .card").count()
-    ok("a source with more pages offers them", g.locator("#results [data-more]").count() == 1)
+    # The next page is offered, or on a tall window has come in by itself already.
+    paged = lambda: g.locator("#results [data-more]").count() == 1 or "No more titles" in g.inner_text("#results")
+    until(g, paged, 5)
+    ok("a source with more pages offers them", paged())
     if g.locator("#results [data-more]").count():
         g.wait_for_timeout(1000)  # the next page is asked in the background
         mock("/__control", {"source_faults": {"1001": "slow"}})
@@ -127,10 +138,10 @@ def test(browser):
     # All in the library on the first page, and Not in library chosen: it loads on until some show.
     g.goto(APP + "/browse/1001")
     g.wait_for_selector("#results .card")
-    g.click("[data-owned-choice] label:has(input[value=no])")
+    owned_to(g, "no")
     until(g, lambda: g.evaluate("[...document.querySelectorAll('#results .card')].some(c => c.offsetParent)"), 15)
     ok("with Not in library, pages load on until titles show", g.evaluate("[...document.querySelectorAll('#results .card')].some(c => c.offsetParent)"))
-    g.click("[data-owned-choice] label:has(input[value=all])")
+    owned_to(g, "all")
     loaded = g.locator("#results .card").count()
     last = g.locator("#results .card a").last
     last.scroll_into_view_if_needed()

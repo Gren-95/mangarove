@@ -351,7 +351,6 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .upd-rules[open] > summary { font-weight: 600; }
   /* Browse: only titles in the library, or only those not in it yet (web/browse.js). */
   html[data-owned="yes"] .card:not([data-owned]), html[data-owned="no"] .card[data-owned] { display: none; }
-  .owned-choice { display: inline-flex; max-width: 100%; }
   [aria-pressed="true"] > .toggle-off, :not([aria-pressed="true"]) > .toggle-on { display: none; }
   .toggle-on, .toggle-off { display: inline-flex; }
   /* Titles one has from another source, left out on request; titles hidden by hand, left out

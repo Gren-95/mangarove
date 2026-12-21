@@ -99,15 +99,15 @@ if (resultsBox) {
     loadMore(link);
   });
   // Changing a filter can leave the screen empty: load on if so.
-  document.addEventListener("change", (e) => {
-    if (e.target.closest("[data-owned-choice]") && more() && near(more())) loadMore(more());
-  });
   document.addEventListener("browse-filtered", () => { if (more() && near(more())) loadMore(more()); });
 
   const start = async () => {
     // Back from a title: as many pages as before, then where it was.
     const place = JSON.parse(sessionStorage.getItem(placeKey) || "null");
-    const isBack = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    // Loaded again on going back because something had changed (web/nav.js) counts as back too.
+    const isReloaded = sessionStorage.getItem("stale-reload") === location.href;
+    sessionStorage.removeItem("stale-reload");
+    const isBack = isReloaded || performance.getEntriesByType("navigation")[0]?.type === "back_forward";
     if (place && isBack) {
       while (pages < place.pages && more()) {
         burst = BURST; // no extra pages beyond those
@@ -160,19 +160,28 @@ if (resultsBox) {
 }
 
 /* ---- all titles, those in the library, or those not in it yet ---- */
-// The results shown are filtered at once (see the stylesheet); the choice is kept on the device.
+// One button: each press goes on to the next of the three. The results shown are filtered at once
+// (see the stylesheet), and the choice is kept on the device.
 {
   const OWNED = "browse-owned";
+  const ORDER = ["all", "yes", "no"];
   const apply = (value) => {
     document.documentElement.dataset.owned = value;
-    for (const box of document.querySelectorAll("[data-owned-choice] input")) box.checked = box.value === value;
+    for (const button of document.querySelectorAll("[data-owned-cycle]")) {
+      button.dataset.value = value;
+      button.querySelector("[data-owned-label]").textContent = button.dataset[value];
+      button.setAttribute("aria-pressed", String(value !== "all"));
+    }
   };
   const kept = localStorage.getItem(OWNED);
-  if (document.querySelector("[data-owned-choice]")) apply(["yes", "no"].includes(kept) ? kept : "all");
-  document.addEventListener("change", (e) => {
-    if (!e.target.closest("[data-owned-choice]")) return;
-    localStorage.setItem(OWNED, e.target.value);
-    apply(e.target.value);
+  if (document.querySelector("[data-owned-cycle]")) apply(ORDER.includes(kept) ? kept : "all");
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-owned-cycle]");
+    if (!button) return;
+    const value = ORDER[(ORDER.indexOf(button.dataset.value || "all") + 1) % ORDER.length];
+    localStorage.setItem(OWNED, value);
+    apply(value);
+    document.dispatchEvent(new Event("browse-filtered"));
   });
 }
 
