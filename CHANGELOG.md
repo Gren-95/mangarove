@@ -1,5 +1,17 @@
 # Changes
 
+## 0.44.3
+
+- **A title's page never waits for its source's filters.** Some sources fetch them from their
+  site, slowly or not at all (MangaFire behind its browser check), and each visit waited up to
+  1.5 s. They are asked in the background now, a failed source not again for 10 minutes, and the
+  tags lead to the source's search once they have come.
+- **Continue opens at once:** looking at a title asks its source for the page list of the chapter
+  Continue opens, so the reader does not wait for it.
+- **Slow pages in the log:** a page or call that takes over 2 seconds is written down with its
+  path, so what still waits can be found. Pictures and source results, slow by nature, are left
+  out.
+
 ## 0.44.2
 
 - **Dependencies updated:** argon2 0.6 (password hashes made before keep working), tokio 1.55 and
