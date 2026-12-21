@@ -85,6 +85,7 @@ browse-save-search-hint = 이 검색과 필터를 이름을 붙여 저장해요.
 # $filters are the names of the filters, as the source calls them.
 browse-lost = 이 소스에 저장한 검색의 일부 필터가 더 이상 없어서 제외했어요: { $filters }.
 browse-no-answer = 이 소스가 응답하지 않았어요. 다운됐거나 자동 접속을 막고 있을 수 있어요.
+browse-asking = { $source }에서 작품을 불러오는 중이에요
 browse-no-exact-page = 이 페이지에는 정확히 일치하는 결과가 없어요. 비슷한 결과 { $count }개는 모든 결과에 있어요.
 browse-nothing = 찾은 결과가 없어요. 검색어를 줄여 보세요.
 browse-nothing-here = 이 소스에는 여기 보여 줄 것이 없어요.

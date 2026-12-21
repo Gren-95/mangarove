@@ -29,6 +29,41 @@ if (found) {
   for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
 }
 
+/* ---- one source: its results fill in when the source answers (src/pages/browse.rs) ---- */
+const results = document.querySelector("#results[data-results]");
+if (results) {
+  (async () => {
+    try {
+      const reply = await fetch(results.dataset.results);
+      if (!reply.ok) throw new Error(reply.status);
+      results.innerHTML = await reply.text();
+    } catch {
+      results.querySelector("p").textContent = tx("js-browse-failed");
+    }
+  })();
+}
+
+/* ---- a title about to be opened: its details asked of the source already ---- */
+// A finger on a cover, or the pointer resting on one, starts what opening it would start (a
+// title fresh from a source is asked for its details), so the page is ready sooner. Once each.
+{
+  const warmed = new Set();
+  const warm = (link) => {
+    if (!link || warmed.has(link.href)) return;
+    warmed.add(link.href);
+    fetch(link.href, { priority: "low" }).catch(() => {});
+  };
+  let resting;
+  const cardLink = (e) => e.target.closest?.(".card a[href]");
+  document.addEventListener("touchstart", (e) => warm(cardLink(e)), { passive: true });
+  document.addEventListener("pointerover", (e) => {
+    const link = cardLink(e);
+    clearTimeout(resting);
+    if (link && e.pointerType === "mouse") resting = setTimeout(() => warm(link), 150);
+  });
+  document.addEventListener("focusin", (e) => warm(cardLink(e)));
+}
+
 /* ---- source filters ---- */
 const filterForm = document.getElementById("filter-form");
 if (filterForm) {

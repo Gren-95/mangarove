@@ -88,6 +88,7 @@ browse-save-search-hint = Guardar esta búsqueda y sus filtros con un nombre, pa
 # $filters are the names of the filters, as the source calls them.
 browse-lost = Esta fuente ya no tiene algunos filtros de la búsqueda guardada, así que se omitieron: { $filters }.
 browse-no-answer = Esta fuente no respondió. Puede que esté caída o que bloquee las visitas automáticas.
+browse-asking = Pidiendo títulos a { $source }
 browse-no-exact-page = No hay ninguna coincidencia exacta en esta página. Hay { $count } resultados más amplios en Todos los resultados.
 browse-nothing = No se encontró nada. Prueba con menos palabras.
 browse-nothing-here = Esta fuente no tiene nada que mostrar aquí.

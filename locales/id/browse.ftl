@@ -85,6 +85,7 @@ browse-save-search-hint = Simpan pencarian ini beserta filternya dengan sebuah n
 # $filters are the names of the filters, as the source calls them.
 browse-lost = Sumber ini tidak lagi punya beberapa filter dari pencarian tersimpan, jadi filter itu diabaikan: { $filters }.
 browse-no-answer = Sumber ini tidak merespons. Mungkin sedang down, atau memblokir kunjungan otomatis.
+browse-asking = Meminta judul dari { $source }
 browse-no-exact-page = Tidak ada yang cocok persis di halaman ini. { $count } hasil yang kurang cocok ada di Semua hasil.
 browse-nothing = Tidak ada hasil. Coba lebih sedikit kata.
 browse-nothing-here = Sumber ini tidak punya apa-apa untuk ditampilkan di sini.

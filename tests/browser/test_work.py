@@ -82,6 +82,30 @@ def test(browser):
     ok("Continue opens without waiting for the source, which was asked already", took < 2, f"{took:.1f}s")
     mock("/__control", {})
 
+    # Browsing a slow source: its page shows at once and fills in; again it is instant from what
+    # is kept; and the next page was asked already, so Next opens at once.
+    mock("/__control", {"source_faults": {"1001": "slow"}})
+    started = time.time()
+    g.goto(APP + "/browse/1001")
+    took = time.time() - started
+    ok("a slow source's page shows at once, saying it is asking", took < 1.5 and "Asking" in g.inner_text("#results"), f"{took:.1f}s")
+    g.wait_for_selector("#results .card", timeout=20000)
+    ok("and fills in when the source answers", g.locator("#results .card").count() > 0)
+    started = time.time()
+    g.goto(APP + "/browse/1001")
+    ok("seen again, the results are there at once", g.locator("#results .card").count() > 0 and time.time() - started < 1.5, f"{time.time() - started:.1f}s")
+    mock("/__control", {})
+    g.goto(APP + "/browse/1002")
+    g.wait_for_selector("#results .card")
+    if g.locator("#results a[href*='page=2']").count():
+        g.wait_for_timeout(1000)  # the next page is asked in the background
+        mock("/__control", {"source_faults": {"1002": "slow"}})
+        started = time.time()
+        g.click("#results a[href*='page=2']")
+        g.wait_for_selector("#results .card")
+        ok("Next opens at once: it was asked ahead", time.time() - started < 1.5, f"{time.time() - started:.1f}s")
+    mock("/__control", {})
+
     # Downloads: how many of those queued are done, in the menu and on phones above the bottom bar.
     mock("/__control", {})
     g.goto(APP + "/m/8?order=old&by=source&f=")  # a title with unread chapters, none downloaded

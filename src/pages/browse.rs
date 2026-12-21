@@ -105,6 +105,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/extensions", post(change_extensions))
         .route("/browse/{source}", get(browse_source))
         .route("/browse/{source}/part", get(browse_part))
+        .route("/browse/{source}/results", get(browse_results))
         .route("/browse/{source}/filters", get(browse_filters))
         .route("/source-icon/{source}", get(source_icon))
         .route("/api/sources/check", post(check_sources))
@@ -220,35 +221,77 @@ pub async fn browse_source(
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response, Failure> {
     let source = app.source(&id).await?;
-    let request = browse::Request {
-        source: id,
-        listed: query.listed,
-        search: query.q.trim().into(),
-        filters: filters::from_query(&parameters),
-        page: query.page.unwrap_or(1).max(1),
+    let request = source_request(id, &query, &parameters);
+    let saved: Vec<Saved> = saved_searches(&app).await.into_iter().filter(|s| s.source == source.id).collect();
+    // Results known already show at once (old ones are fetched again in the background); others
+    // fill in when the source answers, so a slow source never holds the page up.
+    let results = match app.results.peek(&request) {
+        Some(listing) => {
+            app.results.ask_later(&app.api, request.clone());
+            Some(results_part(&app, &settings, &request, Ok(listing), query.loose).await?)
+        }
+        None => None,
     };
-    let (listing, saved) = tokio::join!(app.results.get(&app.api, request.clone()), saved_searches(&app));
-    let saved: Vec<Saved> = saved.into_iter().filter(|s| s.source == source.id).collect();
-    if let Err(cause) = &listing {
-        eprintln!("source {}: {cause}", source.display_name);
-    }
-    // Titles out of sight are not marked as in the library either.
-    let cards = app.privacy(&settings).await.cards(app.cards().await?);
-    let exact = (!query.loose && !request.search.is_empty()).then_some(request.search.as_str());
-    let also = other_names(&app, &cards, exact.unwrap_or("")).await;
-    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards)).unwrap_or_default();
-    let found = listing.as_ref().ok().map(|l| (l, &shown));
-    Ok(source_page(
+    let page = source_page(
         &source,
         &app.source_status.of(&source.id),
         &request,
-        found,
+        results,
         query.loose,
         &saved,
         query.lost.as_deref(),
         &app.frame(settings).await,
-    )
-    .into_response())
+    );
+    Ok(page.into_response())
+}
+
+fn source_request(id: String, query: &BrowseQuery, parameters: &HashMap<String, String>) -> browse::Request {
+    browse::Request {
+        source: id,
+        listed: query.listed,
+        search: query.q.trim().into(),
+        filters: filters::from_query(parameters),
+        page: query.page.unwrap_or(1).max(1),
+    }
+}
+
+/// A source's results alone, for its page to fill in (web/browse.js).
+pub async fn browse_results(
+    State(app): Shared,
+    settings: Settings,
+    Path(id): Path<String>,
+    Query(query): Query<BrowseQuery>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response, Failure> {
+    let source = app.source(&id).await?;
+    let request = source_request(id, &query, &parameters);
+    let listing = app.results.get(&app.api, request.clone()).await;
+    if let Err(cause) = &listing {
+        eprintln!("source {}: {cause}", source.display_name);
+    }
+    Ok(results_part(&app, &settings, &request, listing, query.loose).await?.into_response())
+}
+
+/// The titles of a page of results and the way to the pages around it. The page after it is
+/// asked of the source already, so Next opens at once.
+async fn results_part(
+    app: &Arc<App>,
+    settings: &Settings,
+    request: &browse::Request,
+    listing: Result<Listing, String>,
+    is_loose: bool,
+) -> Result<Html, Failure> {
+    if let Ok(listing) = &listing {
+        if listing.has_next_page {
+            app.results.ask_later(&app.api, browse::Request { page: request.page + 1, ..request.clone() });
+        }
+    }
+    // Titles out of sight are not marked as in the library either.
+    let cards = app.privacy(settings).await.cards(app.cards().await?);
+    let exact = (!is_loose && !request.search.is_empty()).then_some(request.search.as_str());
+    let also = other_names(app, &cards, exact.unwrap_or("")).await;
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards)).unwrap_or_default();
+    Ok(results_html(request, listing.as_ref().ok().map(|l| (l, &shown)), is_loose))
 }
 
 /// Other names of the title looked for, from AniList, when a title of the library is linked
@@ -587,11 +630,41 @@ pub fn saved_list<'a>(saved: &[Saved], source_name: impl Fn(&str) -> Option<&'a 
     }
 }
 
+/// A page of a source's results, or what to do when the source did not answer.
+fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool) -> Html {
+    let is_search = !request.search.is_empty() || !request.filters.is_empty();
+    let kept = if is_loose { "&loose=1" } else { "" };
+    html! {
+            @match listing {
+                None => {
+                    div class=(EMPTY) {
+                        p class="mb-4" { (tr!("browse-no-answer")) }
+                        button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("browse-try-again")) }
+                    }
+                }
+                Some((listing, shown)) => {
+                    @if !request.search.is_empty() {
+                        div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
+                    }
+                    @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
+                    ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
+                    @if request.page > 1 || listing.has_next_page {
+                        nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-8" {
+                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                            span class="px-2 text-sm tabular-nums text-muted" { (tr!("browse-page", page = request.page)) }
+                            @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { (tr!("browse-next")) (icon!("arrow-right")) } }
+                        }
+                    }
+                }
+            }
+    }
+}
+
 pub fn source_page(
     source: &SourceInfo,
     status: &crate::status::Status,
     request: &Request,
-    listing: Option<(&Listing, &Shown)>,
+    results: Option<Html>,
     is_loose: bool,
     saved: &[Saved],
     lost: Option<&str>,
@@ -634,26 +707,11 @@ pub fn source_page(
                     p class="-mt-2 pb-4 text-sm text-highlight" role="status" { (tr!("browse-lost", filters = lost)) }
                 }
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
-                @match listing {
-                    None => {
-                        div class=(EMPTY) {
-                            p class="mb-4" { (tr!("browse-no-answer")) }
-                            button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("browse-try-again")) }
-                        }
-                    }
-                    Some((listing, shown)) => {
-                        @if !request.search.is_empty() {
-                            div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
-                        }
-                        @if shown.titles.is_empty() { p class=(EMPTY) { @if shown.hidden > 0 { (tr!("browse-no-exact-page", count = shown.hidden)) } @else if is_search { (tr!("browse-nothing")) } @else { (tr!("browse-nothing-here")) } } }
-                        ul class="grid-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown.other_name.contains(&title.id), None)) } }
-                        @if request.page > 1 || listing.has_next_page {
-                            nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-8" {
-                                @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } { (icon!("arrow-left")) (tr!("browse-previous")) } }
-                                span class="px-2 text-sm tabular-nums text-muted" { (tr!("browse-page", page = request.page)) }
-                                @if listing.has_next_page { a class=(BUTTON) href={ (request.address(request.page + 1)) (kept) } { (tr!("browse-next")) (icon!("arrow-right")) } }
-                            }
-                        }
+                // The results, or a place for them while the source is asked (web/browse.js).
+                div id="results" data-results=[results.is_none().then(|| format!("{}{}", request.address(request.page).replacen(&home, &format!("{home}/results"), 1), kept))] aria-live="polite" {
+                    @match results {
+                        Some(results) => { (results) }
+                        None => { p class=(EMPTY) { (icon!("hourglass-split")) " " (tr!("browse-asking", source = &source.display_name)) } }
                     }
                 }
             }
