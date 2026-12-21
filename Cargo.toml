@@ -1,6 +1,6 @@
 [package]
 name = "mangarove"
-version = "0.44.1"
+version = "0.44.2"
 license = "GPL-3.0-only"
 description = "A fast web reader for a Suwayomi library"
 edition = "2021"
@@ -9,7 +9,7 @@ edition = "2021"
 # Already built for HTTPS (reqwest, rustls); signs Web Push requests.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 # Hashes the password of the built-in login (#1, src/auth.rs).
-argon2 = "0.5"
+argon2 = "0.6"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 form_urlencoded = "1"
 # Texts in every language, with plurals and the like (#32).

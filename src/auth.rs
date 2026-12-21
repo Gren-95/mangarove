@@ -145,8 +145,7 @@ pub fn start(user: &str, hash: &str, public_url: &str, file: PathBuf, oidc: Opti
 pub fn hash_password(password: &str) -> Result<String, String> {
     let mut salt = [0u8; 16];
     SystemRandom::new().fill(&mut salt).map_err(|_| "no random numbers".to_string())?;
-    let salt = argon2::password_hash::SaltString::encode_b64(&salt).map_err(|e| e.to_string())?;
-    Argon2::default().hash_password(password.as_bytes(), &salt).map(|h| h.to_string()).map_err(|e| e.to_string())
+    Argon2::default().hash_password_with_salt(password.as_bytes(), &salt).map(|h| h.to_string()).map_err(|e| e.to_string())
 }
 
 /// Equal strings, in a time that does not tell how much of them matched.
@@ -461,6 +460,21 @@ mod tests {
         };
         assert!(read(&old), "the same password keeps them");
         assert!(!read(&hash_password("new").expect("a hash")), "another one does not");
+    }
+
+    #[test]
+    fn a_hash_made_before_argon2_0_6_still_signs_in() {
+        // Made by Mangarove 0.44.1 (argon2 0.5) for "open sesame": a hash in AUTH_PASSWORD_HASH
+        // keeps working after the update.
+        let auth = Auth {
+            password: Some((
+                "reader".into(),
+                "$argon2id$v=19$m=19456,t=2,p=1$4JXU83PtYZ803xkQBPRItw$FYneVH65KXhRjXtH+y2UhfeekLDNprSdGhASQFQWBFU".into(),
+            )),
+            ..auth(&folder("old-hash"))
+        };
+        assert!(auth.verify("reader", "open sesame"));
+        assert!(!auth.verify("reader", "open sesame!"));
     }
 
     #[test]
