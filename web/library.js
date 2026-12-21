@@ -132,9 +132,7 @@ if (bar) {
 
   /* ---- what can be done with them ---- */
   const change = async (body) => {
-    const reply = await fetch(at("/api/titles"), {
-      method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body),
-    });
+    const reply = await post(at("/api/titles"), body);
     if (!reply.ok) throw new Error(reply.status);
     markChanged();
     return reply.json();

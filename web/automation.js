@@ -42,7 +42,6 @@ if (push) {
     const answer = await request;
     if (!answer.ok) throw new Error((await answer.text()) || `${answer.status}`);
   };
-  const post = (url, body) => fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
   async function show() {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { // not text
       return say(isIos && !isInstalled ? tx("js-automation-push-ios") : tx("js-automation-push-none"));
@@ -132,7 +131,7 @@ document.addEventListener("click", async (e) => {
 
 /* ---- webhooks ---- */
 const hookAnswer = async (body) => {
-  const reply = await fetch(at("/api/webhooks"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await post(at("/api/webhooks"), body);
   if (!reply.ok) throw new Error((await reply.text()) || tx("js-automation-failed"));
 };
 document.getElementById("new-webhook")?.addEventListener("submit", async (e) => {
@@ -171,7 +170,7 @@ document.getElementById("webhooks")?.addEventListener("click", async (e) => {
 const telegramSetup = document.getElementById("telegram-setup");
 if (telegramSetup) {
   const telegram = async (body) => {
-    const reply = await fetch(at("/api/telegram"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+    const reply = await post(at("/api/telegram"), body);
     if (!reply.ok) throw new Error((await reply.text()) || tx("js-automation-failed"));
   };
   const showError = (failure) => {

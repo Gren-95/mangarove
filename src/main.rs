@@ -145,9 +145,9 @@ async fn main() {
     }
     let app = Arc::new(App {
         pages: images::Pages::new(api.clone()),
-        library: Cached::new(),
-        categories: Cached::new(),
-        updates: Cached::new(),
+        library: Cached::watching(app::library_digest),
+        categories: Cached::watching(app::categories_digest),
+        updates: Cached::watching(app::updates_digest),
         sources: Cached::new(),
         results: browse::Results::default(),
         reading: AtomicI64::new(-1),

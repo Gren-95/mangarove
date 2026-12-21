@@ -355,9 +355,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .toggle-on, .toggle-off { display: inline-flex; }
   /* Titles one has from another source, left out on request; titles hidden by hand, left out
      unless shown again to unhide them. */
-  html[data-dupes] .card[data-elsewhere], .card[data-hidden] { display: none; }
-  html[data-show-hidden] .card[data-hidden] { display: block; }
-  html[data-show-hidden] .card[data-hidden] .cover { opacity: .45; }
+  html[data-hide-dupes="on"] .card[data-elsewhere], html:not([data-show-hidden="on"]) .card[data-hidden] { display: none; }
+  html[data-show-hidden="on"] .card[data-hidden] .cover { opacity: .45; }
   .card { position: relative; }
   #to-top[hidden], .selecting #to-top { display: none; }
   @media (width < 48rem) { #to-top { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }

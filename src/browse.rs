@@ -53,9 +53,14 @@ impl Request {
 #[derive(Default)]
 pub struct Results {
     known: Arc<Mutex<HashMap<Request, (Instant, Listing)>>>,
-    /// Requests being asked of their source now, so each is asked once.
-    asking: Arc<Mutex<HashSet<Request>>>,
+    /// Requests being asked of their source now: whoever wants the same waits for that answer,
+    /// so each is asked once (the page after, asked ahead, and then scrolled to).
+    asking: Arc<Mutex<HashMap<Request, Asking>>>,
+    /// Goes up when an extension changes: answers asked before are not kept.
+    generation: Arc<std::sync::atomic::AtomicU64>,
 }
+
+type Asking = Arc<tokio::sync::OnceCell<Res<Listing>>>;
 
 /// Results younger than this are shown as they are.
 const FRESH: Duration = Duration::from_secs(600);
@@ -65,6 +70,7 @@ const KEPT: Duration = Duration::from_secs(6 * 3600);
 impl Results {
     /// After an extension changed, its results may differ.
     pub fn clear(&self) {
+        self.generation.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.known.locked().clear();
     }
 
@@ -81,7 +87,7 @@ impl Results {
                 self.ask_later(api, request);
                 Ok(listing)
             }
-            _ => ask(api, &self.known, request).await,
+            _ => self.ask_once(api, request).await,
         }
     }
 
@@ -91,21 +97,46 @@ impl Results {
         if self.known.locked().get(&request).is_some_and(|(at, _)| at.elapsed() < FRESH) {
             return;
         }
-        if !self.asking.locked().insert(request.clone()) {
+        if self.asking.locked().contains_key(&request) {
             return;
         }
-        let (api, known, asking) = (api.clone(), self.known.clone(), self.asking.clone());
+        let (api, results) = (api.clone(), self.clone_handles());
         tokio::spawn(async move {
-            if let Err(cause) = ask(&api, &known, request.clone()).await {
+            if let Err(cause) = results.ask_once(&api, request.clone()).await {
                 eprintln!("source {} in the background: {cause}", request.source);
             }
-            asking.locked().remove(&request);
         });
+    }
+
+    fn clone_handles(&self) -> Self {
+        Self { known: self.known.clone(), asking: self.asking.clone(), generation: self.generation.clone() }
+    }
+
+    /// The source's answer: asked now, or the one already being asked for.
+    async fn ask_once(&self, api: &Suwayomi, request: Request) -> Res<Listing> {
+        let cell = self.asking.locked().entry(request.clone()).or_default().clone();
+        let generation = self.generation.load(std::sync::atomic::Ordering::Relaxed);
+        let answer = cell
+            .get_or_init(|| async {
+                let answer = api.browse(&request).await;
+                if let Ok(listing) = &answer {
+                    if self.generation.load(std::sync::atomic::Ordering::Relaxed) == generation {
+                        keep(&self.known, request.clone(), listing.clone());
+                    }
+                }
+                answer
+            })
+            .await
+            .clone();
+        let mut asking = self.asking.locked();
+        if asking.get(&request).is_some_and(|kept| Arc::ptr_eq(kept, &cell)) {
+            asking.remove(&request);
+        }
+        answer
     }
 }
 
-async fn ask(api: &Suwayomi, known: &Mutex<HashMap<Request, (Instant, Listing)>>, request: Request) -> Res<Listing> {
-    let listing = api.browse(&request).await?;
+fn keep(known: &Mutex<HashMap<Request, (Instant, Listing)>>, request: Request, listing: Listing) {
     let mut known = known.locked();
     if known.len() >= MAX_REMEMBERED {
         known.retain(|_, (at, _)| at.elapsed() < FRESH);
@@ -113,8 +144,7 @@ async fn ask(api: &Suwayomi, known: &Mutex<HashMap<Request, (Instant, Listing)>>
     if known.len() >= MAX_REMEMBERED {
         known.clear();
     }
-    known.insert(request, (Instant::now(), listing.clone()));
-    Ok(listing)
+    known.insert(request, (Instant::now(), listing));
 }
 
 /// The sources switched on in Suwayomi, the most used first.

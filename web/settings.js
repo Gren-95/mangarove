@@ -124,7 +124,7 @@ document.getElementById("scan-now")?.addEventListener("click", async (e) => {
 
 /* ---- Trackers: signing in and out; Suwayomi keeps the sign ins ---- */
 const signTracker = async (body) => {
-  const reply = await fetch(at("/api/trackers"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await post(at("/api/trackers"), body);
   if (!reply.ok) throw new Error(reply.status === 502 ? await reply.text() : tx("js-common-failed"));
 };
 const trackers = document.getElementById("trackers-list");

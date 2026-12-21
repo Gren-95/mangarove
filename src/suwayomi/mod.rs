@@ -113,7 +113,7 @@ impl Suwayomi {
             }
         }
         if let Some(error) = reply["errors"][0]["message"].as_str() {
-            return Err(error.to_string());
+            return Err(without_trace(error));
         }
         Ok(reply["data"].clone())
     }
@@ -157,8 +157,31 @@ fn parse<T: serde::de::DeserializeOwned>(value: &Value) -> Res<T> {
     T::deserialize(value).map_err(|e| e.to_string())
 }
 
+/// An error as Suwayomi words it, without the Java stack trace it can carry: tens of lines of
+/// `at okhttp3...` that say nothing to whoever reads the log or the page.
+fn without_trace(error: &str) -> String {
+    let lines: Vec<&str> = error
+        .lines()
+        .take_while(|line| !line.trim_start().starts_with("at ") && !line.trim_start().starts_with("Caused by"))
+        .filter(|line| !line.trim().is_empty())
+        .take(2)
+        .collect();
+    let short = if lines.is_empty() { error.lines().next().unwrap_or(error).to_string() } else { lines.join("\n") };
+    short.chars().take(400).collect()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_java_stack_trace_is_left_out() {
+        let error = "Exception while fetching data (/fetchChapterPages) : timeout\njava.io.IOException: timeout\n\tat okhttp3.internal.http2.Http2Stream.waitForIo(Http2Stream.kt:675)\n\tat okhttp3.RealCall.run(RealCall.kt:582)";
+        assert_eq!(
+            super::without_trace(error),
+            "Exception while fetching data (/fetchChapterPages) : timeout\njava.io.IOException: timeout"
+        );
+        assert_eq!(super::without_trace("Unauthorized"), "Unauthorized");
+    }
+
     use super::*;
 
     #[test]

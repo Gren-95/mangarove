@@ -22,7 +22,7 @@ const BEHIND = { add: 2, drop: 5 };
 const TIDY_DELAY = 250;
 
 const send = (url, body, keepalive = false) =>
-  fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) })
+  post(url, body, keepalive)
     .then((reply) => { if (!reply.ok) throw new Error(reply.status); });
 
 /* ---- settings: the server puts them on the root element ---- */

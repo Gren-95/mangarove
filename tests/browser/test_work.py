@@ -10,9 +10,9 @@ WORK = "aside [data-work]"
 def owned_to(g, value):
     """Presses the one All / In library / Not in library button until it shows that state."""
     for _ in range(3):
-        if g.get_attribute("[data-owned-cycle]", "data-value") == value:
+        if g.get_attribute("[data-switch=owned]", "data-value") == value:
             return
-        g.click("[data-owned-cycle]")
+        g.click("[data-switch=owned]")
 
 
 def line(g):
@@ -114,7 +114,7 @@ def test(browser):
     owned_to(g, "no")
     ok("Not in library only the others", set(g.evaluate(owned)) == {False}, g.evaluate(owned))
     g.goto(APP + "/browse/1001")
-    ok("the choice is kept", g.get_attribute("[data-owned-cycle]", "data-value") == "no" and "Not in library" in g.inner_text("[data-owned-cycle]") and set(g.evaluate(owned)) <= {False})
+    ok("the choice is kept", g.get_attribute("[data-switch=owned]", "data-value") == "no" and "Not in library" in g.inner_text("[data-switch=owned]") and set(g.evaluate(owned)) <= {False})
     owned_to(g, "all")
     mock("/__control", {})
     # Pages one after another: scrolling down brings the next one in under them, ready at once

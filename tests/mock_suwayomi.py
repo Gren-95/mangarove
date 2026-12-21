@@ -31,6 +31,7 @@ Test hooks (not part of Suwayomi):
                                       until their source is asked (fetchMangaAndChapters)
         "refresh_delay": <seconds>    asking a source for a title's details takes this long
         "pages_delay": <seconds>      asking a source for a chapter's page list takes this long
+        "endless": "<source id>"      that source has no last page: 20 made-up titles on each
         "filters_delay": <seconds>    asking a source for its filters takes this long
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
         "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
@@ -763,6 +764,9 @@ def answer(query, v):
         return {"setSourceMeta": {"meta": {"key": meta["key"]}}}, None
     if "fetchSourceManga" in q:
         i = v["i"]
+        if faults.get("endless") == i["source"]:
+            first = 900000 + i["page"] * 20
+            return {"fetchSourceManga": {"hasNextPage": True, "mangas": [{"id": first + k, "title": f"Endless {first + k}"} for k in range(20)]}}, None
         found = [m for m in s["mangas"].values() if m["sourceId"] == i["source"]]
         if i["type"] == "SEARCH" and i.get("query"):
             words = i["query"].lower().split()

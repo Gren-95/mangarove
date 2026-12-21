@@ -385,8 +385,7 @@ if (discussion) {
   // A look up saves a match and sends the name to AniList, so it is a POST that only this site can make.
   const load = async (look = null) => {
     try {
-      const reply = await fetch(discussion.dataset.src, look && {
-        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(look) });
+      const reply = await (look ? post(discussion.dataset.src, look) : fetch(discussion.dataset.src));
       if (!reply.ok) throw new Error(reply.status);
       discussion.innerHTML = await reply.text();
       refreshAbout(discussion.querySelector("[data-linked]")?.dataset.linked ?? "");
@@ -432,8 +431,7 @@ if (updates) {
   // A look up saves a match and sends the name to MangaUpdates, so it is a POST that only this site can make.
   const load = async (look = null) => {
     try {
-      const reply = await fetch(updates.dataset.src, look && {
-        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(look) });
+      const reply = await (look ? post(updates.dataset.src, look) : fetch(updates.dataset.src));
       if (!reply.ok) throw new Error(reply.status);
       updates.innerHTML = await reply.text();
     } catch {
@@ -479,8 +477,7 @@ if (tracking) {
   const load = async (change = null) => {
     tracking.setAttribute("aria-busy", "true");
     try {
-      const reply = await fetch(tracking.dataset.src, change && {
-        method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(change) });
+      const reply = await (change ? post(tracking.dataset.src, change) : fetch(tracking.dataset.src));
       if (!reply.ok) throw new Error(reply.status);
       tracking.innerHTML = await reply.text();
       if (change && change.op !== "search") markChanged();
