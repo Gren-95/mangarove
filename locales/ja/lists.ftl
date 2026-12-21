@@ -12,6 +12,16 @@ lists-unread-only = 未読のみ
 lists-chapter-read = （既読）
 # After the chapters shown of a title: how many more there are.
 lists-more = ほか{ $count }話
+lists-titles = { $count ->
+   *[other] { $count }作品
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first }〜{ $last }
+lists-all-chapters = { $count ->
+   *[other] 全{ $count }話
+}
+lists-read = 読む
+lists-read-again = もう一度読む
 # Headings of the days in Updates and History.
 lists-today = 今日
 lists-yesterday = 昨日
@@ -141,20 +151,20 @@ calendar-legend-rough = その頃
 calendar-legend-out = 公開済み
 calendar-this-week = 今週
 calendar-earlier-this-week = 今週これまで
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = 週
+calendar-previous-week = 前の週
+calendar-next-week = 次の週
+calendar-week-range = { $from }〜{ $to }
+calendar-week-empty = この週に出た話も予定もありません。
 # Over today's column, in place of the weekday.
 calendar-today-heading = 今日
 calendar-nothing-due = 予定なし
 calendar-nothing = 予測できるほど定期的に公開されている作品はまだありません。作品にはまず何回かの公開が必要です。
-calendar-coming = 今後の予定
-calendar-coming-none = 来週以降の予測はまだありません。
-calendar-in-days = { $count ->
-   *[other] { $count }日後
-}
 calendar-late = 予定より遅れている
 calendar-days-late = { $count ->
    *[other] { $count }日遅れ
 }
-calendar-past = 過去数週間に公開
 # What is expected of a title.
 calendar-chapter = 第{ $number }話
 calendar-next-chapter = 次の話

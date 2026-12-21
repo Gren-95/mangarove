@@ -162,10 +162,10 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
         }
     };
     html! {
-        details id="what-is-checked" class="mt-4 rounded-md bg-surface px-4 text-sm" {
-            summary class="cursor-pointer py-3 font-semibold" {
-                (tr!("lists-checked-what"))
-                span class="font-normal text-muted" {
+        details id="what-is-checked" class="upd-rules" {
+            summary {
+                (icon!("sliders")) " " (tr!("lists-checked-what"))
+                span class="text-muted" {
                     " · "
                     @if hours == 0 {
                         (tr!("lists-checked-never"))
@@ -248,18 +248,20 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
         &View::default(),
         &["updates.js"],
         html! {
-            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
+            main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+                div class="flex flex-wrap items-center gap-x-4 gap-y-2" {
+                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
+                    (unread_toggle("/updates", only_unread))
+                }
                 div id="check" aria-live="polite" class="mt-1" { (check_status(status)) }
                 (what)
-                div class="mt-3" { (unread_toggle("/updates", only_unread)) }
                 @if days.is_empty() {
                     p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
                 }
                 @for day in days {
-                    section class="mt-8" {
-                        h2 class="border-b border-line pb-2 font-bold" { (day.label) }
-                        ul class="gap-x-8 lg:grid lg:grid-cols-2" {
+                    section class="mt-6" {
+                        h2 class="upd-day" { (day.label) span class="text-sm font-normal text-muted" { (tr!("lists-titles", count = day.groups.len())) } }
+                        ul class="upd-list" {
                             @for group in &day.groups { (update_row(group)) }
                         }
                     }
@@ -272,29 +274,52 @@ pub fn updates_view(days: &[Day], status: &Check, older: Option<usize>, only_unr
     )
 }
 
-pub const CHAPTERS_PER_UPDATE: usize = 3;
-
+/// A title's new chapters of one day: the cover with its unread count, what came, and a button to
+/// the first unread one. All of them open on request.
 pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
     let manga = &group[0].manga;
     // Newest first in the feed; reading order is oldest first.
-    let shown = group.iter().rev().take(CHAPTERS_PER_UPDATE);
+    let chapters: Vec<_> = group.iter().rev().collect();
+    let unread = chapters.iter().filter(|c| !c.is_read).count();
+    let next = chapters.iter().find(|c| !c.is_read).or(chapters.last()).copied();
+    let span = match (chapters.first(), chapters.last()) {
+        (Some(first), Some(last)) if chapters.len() > 1 => {
+            tr!("lists-chapter-span", first = first.name.as_str(), last = last.name.as_str())
+        }
+        (Some(only), _) => only.name.clone(),
+        _ => String::new(),
+    };
     html! {
-        li class="flex gap-4 py-3" {
-            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="cover w-14 shrink-0 self-start" {
+        li class="upd" data-read[unread == 0] {
+            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="cover upd-cover" {
                 img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
+                // Only the number fits on a small cover; the link is hidden from screen readers, and the
+                // button says what is unread.
+                @if unread > 0 { span class="obi upd-count" { b { (unread) } } }
             }
             div class="min-w-0 flex-1" {
                 a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-highlight" { (manga.title) }
-                div class="mt-1 flex flex-wrap gap-2 text-sm" {
-                    @for chapter in shown {
-                        a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
-                            span class="truncate" { (chapter.name) }
-                            @if chapter.is_read { span class="sr-only" { " " (tr!("lists-chapter-read")) } }
+                p class="truncate text-sm text-muted" { (span) }
+                @if chapters.len() > 1 {
+                    details class="upd-all" {
+                        summary { (tr!("lists-all-chapters", count = chapters.len())) }
+                        ul {
+                            @for chapter in &chapters {
+                                li { a href={ "/r/" (chapter.id) } data-read[chapter.is_read] {
+                                    @if chapter.is_read { (icon!("check2")) } (chapter.name)
+                                    @if chapter.is_read { span class="sr-only" { " " (tr!("lists-chapter-read")) } }
+                                } }
+                            }
                         }
                     }
-                    @if group.len() > CHAPTERS_PER_UPDATE {
-                        a href={ "/m/" (manga.id) } class="inline-flex min-h-11 items-center px-2 text-muted hover:text-fg" { (tr!("lists-more", count = group.len() - CHAPTERS_PER_UPDATE)) }
-                    }
+                }
+            }
+            @if let Some(chapter) = next {
+                a href={ "/r/" (chapter.id) } class={ "chapter-link " @if unread > 0 { (PRIMARY) } @else { (BUTTON) } " upd-read" } data-read[chapter.is_read]
+                    title=(chapter.name) {
+                    @if unread > 0 { (icon!("play-fill")) } @else { (icon!("check2")) }
+                    span class="label" { (if unread > 0 { tr!("lists-read") } else { tr!("lists-read-again") }) }
+                    span class="sr-only" { ", " (chapter.name) }
                 }
             }
         }

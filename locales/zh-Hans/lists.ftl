@@ -12,6 +12,16 @@ lists-unread-only = 仅未读
 lists-chapter-read = （已读）
 # After the chapters shown of a title: how many more there are.
 lists-more = 还有 { $count } 章
+lists-titles = { $count ->
+   *[other] { $count } 部作品
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first }至{ $last }
+lists-all-chapters = { $count ->
+   *[other] 全部 { $count } 章
+}
+lists-read = 阅读
+lists-read-again = 重读
 # Headings of the days in Updates and History.
 lists-today = 今天
 lists-yesterday = 昨天
@@ -141,20 +151,20 @@ calendar-legend-rough = 大约在那时
 calendar-legend-out = 已发布
 calendar-this-week = 本周
 calendar-earlier-this-week = 本周早些时候
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = 周
+calendar-previous-week = 上一周
+calendar-next-week = 下一周
+calendar-week-range = { $from }至{ $to }
+calendar-week-empty = 本周没有已出或预计更新的章节。
 # Over today's column, in place of the weekday.
 calendar-today-heading = 今天
 calendar-nothing-due = 无预计更新
 calendar-nothing = 还没有作品发布得足够规律，无法估算。作品需要先发布几次。
-calendar-coming = 即将发布
-calendar-coming-none = 本周之后还没有估算结果。
-calendar-in-days = { $count ->
-   *[other] { $count } 天后
-}
 calendar-late = 本应更早发布
 calendar-days-late = { $count ->
    *[other] 晚了 { $count } 天
 }
-calendar-past = 前几周已发布
 # What is expected of a title.
 calendar-chapter = 第 { $number } 章
 calendar-next-chapter = 下一章

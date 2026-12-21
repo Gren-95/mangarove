@@ -172,8 +172,9 @@ as a dot (see [Automation](automation.md#checking-sources)).
 
 ![Updates: new chapters grouped by day and title](screenshots/updates.webp)
 
-New chapters by day, a filter for unread ones, what Suwayomi checks and how often, and a button to
-check for more now.
+New chapters by day, a row per title: the cover with its unread count, which chapters came, and a
+Read button to the first unread one; all of them open on request, and titles read already step back.
+A filter for unread ones, what Suwayomi checks and how often, and a button to check for more now.
 
 ## History and bookmarks
 
@@ -183,11 +184,12 @@ Everything read recently, by day and title, and the chapters you bookmarked.
 
 ## Calendar
 
-![Calendar: this week with released and expected chapters, what comes next, and titles that are late](screenshots/calendar.webp)
+![Calendar: a week of released and expected chapters, and titles that are late](screenshots/calendar.webp)
 
-What came out lately, and when the next chapter of each title is likely to come: estimated from
-earlier releases, as "every Friday" when it is regular, "around 20 December" when it is rough.
-Titles that are late are listed apart. Also on each title's page, and as a
+A week at a time: back through the four weeks before to what came out, ahead through the next eight
+to when each title's next chapters are likely to come, estimated from earlier releases, as "every
+Friday" when it is regular, "around 20 December" when it is rough. Titles that are late are listed
+under this week. Also on each title's page, and as a
 [calendar feed](automation.md#feeds-and-dashboards).
 
 ## Statistics

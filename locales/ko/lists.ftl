@@ -12,6 +12,16 @@ lists-unread-only = 안 읽은 것만
 lists-chapter-read = (읽음)
 # After the chapters shown of a title: how many more there are.
 lists-more = 외 { $count }개
+lists-titles = { $count ->
+   *[other] 작품 { $count }개
+}
+# $first and $last are chapter names, the oldest and the newest of one day.
+lists-chapter-span = { $first }~{ $last }
+lists-all-chapters = { $count ->
+   *[other] 챕터 { $count }개 모두
+}
+lists-read = 읽기
+lists-read-again = 다시 읽기
 # Headings of the days in Updates and History.
 lists-today = 오늘
 lists-yesterday = 어제
@@ -141,20 +151,20 @@ calendar-legend-rough = 그 무렵
 calendar-legend-out = 공개됨
 calendar-this-week = 이번 주
 calendar-earlier-this-week = 이번 주 초
+# $from and $to are days such as "21 Dec"; the week shown.
+calendar-weeks = 주
+calendar-previous-week = 이전 주
+calendar-next-week = 다음 주
+calendar-week-range = { $from }~{ $to }
+calendar-week-empty = 이 주에는 나왔거나 나올 예정인 챕터가 없어요.
 # Over today's column, in place of the weekday.
 calendar-today-heading = 오늘
 calendar-nothing-due = 예정 없음
 calendar-nothing = 아직 추정할 만큼 정기적으로 나오는 작품이 없어요. 작품이 먼저 몇 번 공개되어야 해요.
-calendar-coming = 다가오는 챕터
-calendar-coming-none = 이번 주 이후로는 아직 추정한 것이 없어요.
-calendar-in-days = { $count ->
-   *[other] { $count }일 후
-}
 calendar-late = 이미 나왔어야 함
 calendar-days-late = { $count ->
    *[other] { $count }일 늦음
 }
-calendar-past = 지난 몇 주 동안 공개됨
 # What is expected of a title.
 calendar-chapter = { $number }화
 calendar-next-chapter = 다음 챕터
