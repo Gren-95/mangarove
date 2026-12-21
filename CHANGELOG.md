@@ -1,5 +1,15 @@
 # Changes
 
+## 0.49.0
+
+- **Titles hidden from browsing are listed in Settings**, by name and cover, with Show again.
+- **Back to top:** far down a long page, a button takes you back up (above the bottom bar on
+  phones). It can be turned off in Settings, under This device.
+- **Coming back to the app** after a while elsewhere, as on a phone switching apps, also loads
+  the page again if something changed meanwhile; not while a dialog is open, titles are being
+  chosen or something is being typed.
+- Searching all sources has the duplicates and hidden switches too (now checked by a test).
+
 ## 0.48.1
 
 - The version number says 0.48: 0.48.0 still called itself 0.47.1.
