@@ -216,18 +216,24 @@ async fn sign_in(headers: HeaderMap, body: axum::body::Bytes) -> Response {
         return login_page(&headers, &login.next, Some(tr!("common-login-elsewhere")), StatusCode::FORBIDDEN);
     }
     let at = jiff::Timestamp::now().as_second();
-    if let Some(seconds) = auth.resting(at) {
-        let minutes = (seconds + 59) / 60;
-        return login_page(&headers, &login.next, Some(tr!("common-login-resting", minutes = minutes)), StatusCode::TOO_MANY_REQUESTS);
-    }
-    // The hash takes a while on purpose: off the threads that answer other requests.
-    let (user, password) = (login.user.clone(), login.password.clone());
-    let right = tokio::task::spawn_blocking(move || auth.verify(&user, &password)).await.unwrap_or(false);
+    // Counted as wrong until it proves right, so tries sent side by side all count.
+    let attempt = match auth.begin_try(at, &auth::client_of(&headers)) {
+        Ok(attempt) => attempt,
+        Err(seconds) => {
+            let minutes = (seconds + 59) / 60;
+            return login_page(&headers, &login.next, Some(tr!("common-login-resting", minutes = minutes)), StatusCode::TOO_MANY_REQUESTS);
+        }
+    };
+    // The hash takes a while on purpose: off the threads that answer other requests, two at a time.
+    let Some(right) = auth.check(login.user.clone(), login.password.clone()).await else {
+        auth.succeeded(&attempt); // not checked, so not wrong
+        return login_page(&headers, &login.next, Some(tr!("common-login-resting", minutes = 1)), StatusCode::TOO_MANY_REQUESTS);
+    };
     if !right {
-        auth.failed(at);
         eprintln!("login: wrong name or password");
         return login_page(&headers, &login.next, Some(tr!("common-login-wrong")), StatusCode::UNAUTHORIZED);
     }
+    auth.succeeded(&attempt);
     match auth.begin(&login.user) {
         Ok(token) => {
             let back = auth::safe_next(&login.next).to_string();

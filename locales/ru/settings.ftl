@@ -292,6 +292,7 @@ js-settings-pin-failed = Не получилось. Сначала покажи�
 js-settings-pin-remove-confirm = Показывать приватные категории без PIN с этого момента?
 js-settings-pin-remove = Удалить PIN
 js-settings-back = Назад к настройкам
+js-settings-tracker-not-ours = Этот вход начат не с этой страницы. Начните его заново в настройках.
 
 settings-signed-in = Вход выполнен: { $user }.
 settings-sign-out = Выйти

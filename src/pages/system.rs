@@ -34,12 +34,29 @@ pub async fn healthz(State(app): Shared, Query(query): Query<Deep>) -> Response 
     if !query.deep {
         return "ok".into_response();
     }
-    match tokio::time::timeout(Duration::from_secs(5), app.api.version()).await {
-        Ok(Ok(_)) => "ok".into_response(),
-        Ok(Err(cause)) => (StatusCode::SERVICE_UNAVAILABLE, format!("Suwayomi: {cause}")).into_response(),
-        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "Suwayomi: no answer within 5 s").into_response(),
+    // Anyone may ask (monitors have no login), so the answer is kept a few seconds: asking many
+    // times does not ask Suwayomi many times.
+    static DEEP: std::sync::Mutex<Option<(std::time::Instant, Result<(), String>)>> = std::sync::Mutex::new(None);
+    let known = DEEP.locked().as_ref().filter(|(at, _)| at.elapsed() < DEEP_FRESH).map(|(_, r)| r.clone());
+    let result = match known {
+        Some(result) => result,
+        None => {
+            let result = match tokio::time::timeout(Duration::from_secs(5), app.api.version()).await {
+                Ok(Ok(_)) => Ok(()),
+                Ok(Err(cause)) => Err(format!("Suwayomi: {cause}")),
+                Err(_) => Err("Suwayomi: no answer within 5 s".to_string()),
+            };
+            *DEEP.locked() = Some((std::time::Instant::now(), result.clone()));
+            result
+        }
+    };
+    match result {
+        Ok(()) => "ok".into_response(),
+        Err(why) => (StatusCode::SERVICE_UNAVAILABLE, why).into_response(),
     }
 }
+
+const DEEP_FRESH: Duration = Duration::from_secs(5);
 
 /// Whether Suwayomi answers, for the optional connection check of open pages. Remembered for a
 /// few seconds, so many open tabs do not mean many requests to Suwayomi.

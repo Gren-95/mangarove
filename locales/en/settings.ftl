@@ -290,6 +290,7 @@ js-settings-pin-failed = That did not work. Show private categories first, then 
 js-settings-pin-remove-confirm = Show private categories without a PIN from now on?
 js-settings-pin-remove = Remove PIN
 js-settings-back = Back to Settings
+js-settings-tracker-not-ours = This sign in was not started from this page. Start it again in Settings.
 
 settings-signed-in = Signed in as { $user }.
 settings-sign-out = Sign out
