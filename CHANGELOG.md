@@ -1,5 +1,14 @@
 # Changes
 
+## 0.44.0
+
+- **The calendar goes a week at a time.** Previous and next week reach four weeks back and eight
+  ahead, and a regular title shows on each day it is expected, with its chapter counting up. The
+  lists under the week are gone, and the week uses the whole width, so titles fit.
+- **Updates, tidier.** A row per title: the cover with its unread count, which chapters came, and a
+  Read button to the first unread one; all chapters open on request, and titles read already step
+  back. What is checked, and how often, is a line that opens instead of a bar.
+
 ## 0.43.0
 
 - **Work goes on in the background.** Refreshing titles (from Select or a title's page), moving a
