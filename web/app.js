@@ -154,6 +154,7 @@ document.addEventListener("click", (e) => {
   const about = (line) => title && line.dataset.titles.split(",").includes(title);
   const seen = new Set(lines().filter((l) => l.dataset.running && about(l)).map((l) => l.dataset.task));
   let watching = false;
+  let wasRunning = new Set(lines().filter((l) => l.dataset.running).map((l) => l.dataset.task));
   window.watchWork = async (soon = false) => {
     if (watching || !boxes.length) return;
     watching = true;
@@ -170,6 +171,9 @@ document.addEventListener("click", (e) => {
       for (const box of boxes) { box.innerHTML = html; box.hidden = !html.trim(); }
       const now = lines();
       if (waitFor && !now.some((l) => l.dataset.task === waitFor && l.dataset.running)) return location.reload();
+      // Work that ended changed things: pages kept behind this one load again when shown.
+      if (now.some((l) => !l.dataset.running && wasRunning.has(l.dataset.task))) markChanged();
+      wasRunning = new Set(now.filter((l) => l.dataset.running).map((l) => l.dataset.task));
       for (const line of now) if (line.dataset.running && about(line)) seen.add(line.dataset.task);
       if (now.some((l) => !l.dataset.running && seen.has(l.dataset.task))) return location.reload();
       if (!now.some((l) => l.dataset.running)) break;

@@ -425,10 +425,10 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
 fn result_filters() -> Html {
     html! {
         div class="flex flex-wrap items-center gap-2" {
-            div class="choices owned-choice" role="radiogroup" aria-label=(tr!("browse-show")) data-owned-choice {
-                @for (value, label) in [("all", tr!("browse-show-all")), ("yes", tr!("browse-show-owned")), ("no", tr!("browse-show-not-owned"))] {
-                    label { input type="radio" name="owned" value=(value) checked[value == "all"] autocomplete="off"; span { (label) } }
-                }
+            // One button for three states, to save room: each press goes on to the next (web/browse.js).
+            button type="button" class=(TOGGLE) data-owned-cycle aria-pressed="false" title=(tr!("browse-show"))
+                data-all=(tr!("browse-show-all")) data-yes=(tr!("browse-show-owned")) data-no=(tr!("browse-show-not-owned")) {
+                (icon!("collection")) span data-owned-label { (tr!("browse-show-all")) }
             }
             // On, like the library's filters: the colour, and a tick in place of the icon.
             button type="button" class=(TOGGLE) data-browse-toggle="dupes" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {

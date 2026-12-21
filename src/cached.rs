@@ -79,6 +79,11 @@ impl<T: Clone + Send + 'static> Cached<T> {
         }
     }
 
+    /// How many times it was forgotten: it goes up with every change made here.
+    pub fn version(&self) -> u64 {
+        self.state.locked().version
+    }
+
     /// After a change made here: the next visit must show it.
     pub fn forget(&self) {
         let mut state = self.state.locked();
