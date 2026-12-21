@@ -1,5 +1,13 @@
 # Changes
 
+## 0.44.4
+
+- **Updates opens faster.** Putting the list together takes Suwayomi several batches of chapters,
+  most of a second each; they are asked side by side now instead of one after another, so a
+  fresh list takes about a second instead of up to four. The list is ready when Mangarove
+  starts, starring a title as a favourite no longer throws it away, and while Suwayomi checks for
+  new chapters the page shows the list it has and fetches the new one in the background.
+
 ## 0.44.3
 
 - **A title's page never waits for its source's filters.** Some sources fetch them from their
