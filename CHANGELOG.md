@@ -1,5 +1,9 @@
 # Changes
 
+## 0.48.1
+
+- The version number says 0.48: 0.48.0 still called itself 0.47.1.
+
 ## 0.48.0
 
 - **Going back shows what changed meanwhile, wherever it was changed:** a page the browser kept
