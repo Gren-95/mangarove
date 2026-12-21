@@ -64,6 +64,23 @@ if (results) {
   document.addEventListener("focusin", (e) => warm(cardLink(e)));
 }
 
+/* ---- all titles, those in the library, or those not in it yet ---- */
+// The results shown are filtered at once (see the stylesheet); the choice is kept on the device.
+{
+  const OWNED = "browse-owned";
+  const apply = (value) => {
+    document.documentElement.dataset.owned = value;
+    for (const box of document.querySelectorAll("[data-owned-choice] input")) box.checked = box.value === value;
+  };
+  const kept = localStorage.getItem(OWNED);
+  if (document.querySelector("[data-owned-choice]")) apply(["yes", "no"].includes(kept) ? kept : "all");
+  document.addEventListener("change", (e) => {
+    if (!e.target.closest("[data-owned-choice]")) return;
+    localStorage.setItem(OWNED, e.target.value);
+    apply(e.target.value);
+  });
+}
+
 /* ---- source filters ---- */
 const filterForm = document.getElementById("filter-form");
 if (filterForm) {

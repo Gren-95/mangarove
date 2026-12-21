@@ -62,6 +62,10 @@ browse-matches = 一致
 browse-exact = 完全一致
 browse-all-results = すべての結果
 browse-in-library = ライブラリにあり
+browse-show = 表示
+browse-show-all = すべて
+browse-show-owned = ライブラリ内
+browse-show-not-owned = ライブラリ外
 # Under a title found under another of its names.
 browse-other-name = 別名（AniListより）
 browse-saved-remove = 保存した検索「{ $name }」を削除

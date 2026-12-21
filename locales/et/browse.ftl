@@ -65,6 +65,10 @@ browse-matches = Vasted
 browse-exact = Täpsed vasted
 browse-all-results = Kõik tulemused
 browse-in-library = Sinu kogus
+browse-show = Näita
+browse-show-all = Kõik
+browse-show-owned = Kogus
+browse-show-not-owned = Pole kogus
 # Under a title found under another of its names.
 browse-other-name = Teine nimi, ütleb AniList
 browse-saved-remove = Eemalda salvestatud otsing { $name }

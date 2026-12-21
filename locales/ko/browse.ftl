@@ -62,6 +62,10 @@ browse-matches = 일치 결과
 browse-exact = 정확히 일치
 browse-all-results = 모든 결과
 browse-in-library = 서재에 있음
+browse-show = 보기
+browse-show-all = 전체
+browse-show-owned = 서재에 있음
+browse-show-not-owned = 서재에 없음
 # Under a title found under another of its names.
 browse-other-name = 다른 이름 (AniList 기준)
 browse-saved-remove = 저장한 검색 { $name } 삭제

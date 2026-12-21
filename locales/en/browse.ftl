@@ -65,6 +65,10 @@ browse-matches = Matches
 browse-exact = Exact matches
 browse-all-results = All results
 browse-in-library = In your library
+browse-show = Show
+browse-show-all = All
+browse-show-owned = In library
+browse-show-not-owned = Not in library
 # Under a title found under another of its names.
 browse-other-name = Another name, says AniList
 browse-saved-remove = Remove the saved search { $name }

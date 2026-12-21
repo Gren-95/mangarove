@@ -62,6 +62,10 @@ browse-matches = 匹配
 browse-exact = 精确匹配
 browse-all-results = 全部结果
 browse-in-library = 已在书库
+browse-show = 显示
+browse-show-all = 全部
+browse-show-owned = 在书库中
+browse-show-not-owned = 不在书库中
 # Under a title found under another of its names.
 browse-other-name = 别名（据 AniList）
 browse-saved-remove = 移除保存的搜索 { $name }

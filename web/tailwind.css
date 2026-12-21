@@ -349,6 +349,9 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
   .upd-rules > summary svg { display: inline; vertical-align: -.125em; }
   .upd-rules[open] { padding: 0 1rem 1rem; border-radius: 8px; background: var(--color-surface); }
   .upd-rules[open] > summary { font-weight: 600; }
+  /* Browse: only titles in the library, or only those not in it yet (web/browse.js). */
+  html[data-owned="yes"] .card:not([data-owned]), html[data-owned="no"] .card[data-owned] { display: none; }
+  .owned-choice { display: inline-flex; max-width: 100%; }
   .cal-weeks { display: flex; align-items: center; gap: .25rem; }
   .cal-range { min-width: 9rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cal-late { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); column-gap: 2.5rem; margin-top: .25rem; }
