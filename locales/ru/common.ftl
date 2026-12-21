@@ -79,6 +79,7 @@ weekday-short-7 = вс
 
 common-library = Библиотека
 common-settings = Настройки
+common-to-top = Наверх
 common-about = О программе
 common-cancel = Отмена
 common-ok = ОК

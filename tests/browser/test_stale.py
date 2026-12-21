@@ -33,4 +33,41 @@ def test(browser):
     ok("unchanged, it is not loaded again", g.evaluate("window.stillHere === true"))
 
 
+    # Back to the app after a while elsewhere (a phone switching apps), with a change meanwhile.
+    g.goto(APP + "/m/10")
+    chapter = int(g.get_attribute("#chapters .chapter:not([data-read])", "data-id"))
+    g.evaluate("""() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+                         document.dispatchEvent(new Event('visibilitychange')); window.stillHere = true; }""")
+    other.evaluate(POST, [at("/api/chapters"), {"ids": [chapter], "action": "read"}])
+    g.wait_for_timeout(5300)
+    g.evaluate("""() => { Object.defineProperty(document, 'hidden', {value: false, configurable: true});
+                         document.dispatchEvent(new Event('visibilitychange')); }""")
+    until(g, lambda: g.locator(f"#chapters .chapter[data-id='{chapter}'][data-read]").count() == 1, 8)
+    ok("coming back to the app, a change made meanwhile shows", g.locator(f"#chapters .chapter[data-id='{chapter}'][data-read]").count() == 1)
+    other.evaluate(POST, [at("/api/chapters"), {"ids": [chapter], "action": "unread"}])
+
+    # Back to top, and the setting that turns it off
+    phone = browser.page(width=390, height=760)
+    phone.goto(APP + "/")
+    ok("no Back to top at the top", phone.locator("#to-top").is_hidden())
+    phone.evaluate("scrollTo(0, innerHeight * 3)")
+    until(phone, lambda: phone.locator("#to-top").is_visible(), 3)
+    ok("far down a long page, Back to top shows", phone.locator("#to-top").is_visible())
+    phone.click("#to-top")
+    until(phone, lambda: phone.evaluate("scrollY") == 0, 4)
+    ok("and goes back up", phone.evaluate("scrollY") == 0)
+    phone.goto(APP + "/settings")
+    phone.evaluate("document.getElementById('device').open = true")
+    phone.click("fieldset[data-setting=totop] label:has(input[value=off])")
+    phone.wait_for_timeout(500)
+    phone.goto(APP + "/")
+    phone.evaluate("scrollTo(0, innerHeight * 3)")
+    phone.wait_for_timeout(500)
+    ok("turned off in Settings, it never shows", phone.locator("#to-top").is_hidden())
+    phone.goto(APP + "/settings")
+    phone.evaluate("document.getElementById('device').open = true")
+    phone.click("fieldset[data-setting=totop] label:has(input[value=on])")
+    phone.wait_for_timeout(500)
+
+
 run(test)

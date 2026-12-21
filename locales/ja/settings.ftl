@@ -150,6 +150,16 @@ setting-awake-off = オフ
 setting-letters = nや?などの1文字・記号のキー
 setting-letters-on = オン
 setting-letters-off = オフ
+setting-totop = 長いページのトップへ戻るボタン
+setting-totop-on = オン
+setting-totop-off = オフ
+settings-hidden = 探すで非表示
+settings-hidden-about = 探すで非表示にした作品です。ソースや検索には出ませんが、作品の移動時には表示されます。
+settings-hidden-none = 非表示の作品はありません。
+settings-hidden-count = { $count } 作品を非表示
+settings-hidden-untitled = 名前なし
+settings-hidden-show = 再表示
+js-settings-hidden-count = { $count } 作品を非表示
 
 # The reader's settings in groups that fold.
 group-pages = ページ

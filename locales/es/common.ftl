@@ -78,6 +78,7 @@ weekday-short-7 = dom
 
 common-library = Biblioteca
 common-settings = Ajustes
+common-to-top = Volver arriba
 common-about = Acerca de
 common-cancel = Cancelar
 common-ok = Aceptar

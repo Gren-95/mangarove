@@ -150,6 +150,22 @@ setting-awake-off = Désactivé
 setting-letters = Touches d’une lettre ou d’un signe, comme n et ?
 setting-letters-on = Activées
 setting-letters-off = Désactivées
+setting-totop = Bouton de retour en haut sur les longues pages
+setting-totop-on = Oui
+setting-totop-off = Non
+settings-hidden = Masqués en parcourant
+settings-hidden-about = Les titres que tu as masqués en parcourant. Ils n’apparaissent plus dans les sources ni les recherches, mais restent proposés quand tu déplaces un titre.
+settings-hidden-none = Aucun titre masqué.
+settings-hidden-count = { $count ->
+    [one] Un titre masqué
+   *[other] { $count } titres masqués
+}
+settings-hidden-untitled = Sans nom
+settings-hidden-show = Afficher à nouveau
+js-settings-hidden-count = { $count ->
+    [one] Un titre masqué
+   *[other] { $count } titres masqués
+}
 
 # The reader's settings in groups that fold.
 group-pages = Pages

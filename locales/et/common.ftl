@@ -78,6 +78,7 @@ weekday-short-7 = P
 
 common-library = Kogu
 common-settings = Seaded
+common-to-top = Üles tagasi
 common-about = Teave
 common-cancel = Loobu
 common-ok = OK

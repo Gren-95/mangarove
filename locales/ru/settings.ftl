@@ -150,6 +150,16 @@ setting-awake-off = Выкл.
 setting-letters = Клавиши с одной буквой или знаком, например n и ?
 setting-letters-on = Вкл.
 setting-letters-off = Выкл.
+setting-totop = Кнопка «Наверх» на длинных страницах
+setting-totop-on = Вкл.
+setting-totop-off = Выкл.
+settings-hidden = Скрытые в обзоре
+settings-hidden-about = Тайтлы, которые вы скрыли в обзоре. Их нет в источниках и поиске, но при переносе тайтла они видны.
+settings-hidden-none = Скрытых тайтлов нет.
+settings-hidden-count = Скрыто тайтлов: { $count }
+settings-hidden-untitled = Без названия
+settings-hidden-show = Показать снова
+js-settings-hidden-count = Скрыто тайтлов: { $count }
 
 # The reader's settings in groups that fold.
 group-pages = Страницы

@@ -78,6 +78,7 @@ weekday-short-7 = 일
 
 common-library = 서재
 common-settings = 설정
+common-to-top = 맨 위로
 common-about = 정보
 common-cancel = 취소
 common-ok = 확인

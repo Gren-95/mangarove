@@ -79,6 +79,7 @@ weekday-short-7 = Sun
 
 common-library = Library
 common-settings = Settings
+common-to-top = Back to top
 common-about = About
 common-cancel = Cancel
 common-ok = OK

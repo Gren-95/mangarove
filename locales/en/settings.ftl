@@ -150,6 +150,22 @@ setting-awake-off = Off
 setting-letters = Keys with one letter or sign, such as n and ?
 setting-letters-on = On
 setting-letters-off = Off
+setting-totop = Back to top button on long pages
+setting-totop-on = On
+setting-totop-off = Off
+settings-hidden = Hidden from browsing
+settings-hidden-about = Titles you hid while browsing. They stay out of sources and searches, but still show when moving a title.
+settings-hidden-none = No titles hidden.
+settings-hidden-count = { $count ->
+    [one] One title hidden
+   *[other] { $count } titles hidden
+}
+settings-hidden-untitled = Untitled
+settings-hidden-show = Show again
+js-settings-hidden-count = { $count ->
+    [one] One title hidden
+   *[other] { $count } titles hidden
+}
 
 # The reader's settings in groups that fold.
 group-pages = Pages

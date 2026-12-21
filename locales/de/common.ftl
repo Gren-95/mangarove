@@ -78,6 +78,7 @@ weekday-short-7 = So.
 
 common-library = Bibliothek
 common-settings = Einstellungen
+common-to-top = Nach oben
 common-about = Über
 common-cancel = Abbrechen
 common-ok = OK

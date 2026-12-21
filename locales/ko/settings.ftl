@@ -150,6 +150,16 @@ setting-awake-off = 끔
 setting-letters = n이나 ? 같은 글자나 기호 하나로 된 단축키
 setting-letters-on = 켬
 setting-letters-off = 끔
+setting-totop = 긴 페이지의 맨 위로 버튼
+setting-totop-on = 켬
+setting-totop-off = 끔
+settings-hidden = 탐색에서 숨김
+settings-hidden-about = 탐색 중에 숨긴 작품이에요. 소스와 검색에는 안 나오지만 작품을 옮길 때는 보여요.
+settings-hidden-none = 숨긴 작품이 없어요.
+settings-hidden-count = 작품 { $count }개 숨김
+settings-hidden-untitled = 이름 없음
+settings-hidden-show = 다시 보기
+js-settings-hidden-count = 작품 { $count }개 숨김
 
 # The reader's settings in groups that fold.
 group-pages = 페이지

@@ -143,6 +143,27 @@ document.addEventListener("click", (e) => {
   button.setAttribute("aria-expanded", String(isOpen));
 });
 
+/* ---- back to the top of a long page (the setting "totop") ---- */
+{
+  const button = document.getElementById("to-top");
+  if (button) {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      button.hidden = document.documentElement.dataset.totop === "off" || scrollY < innerHeight * 2;
+    };
+    addEventListener("scroll", () => { frame ||= requestAnimationFrame(update); }, { passive: true });
+    button.addEventListener("click", () => {
+      scrollTo({ top: 0, behavior: "smooth" });
+      // The keyboard goes back up too: to the page's first heading, or its main part.
+      const target = document.querySelector("main h1") ?? document.querySelector("main");
+      target?.setAttribute("tabindex", "-1");
+      target?.focus({ preventScroll: true });
+    });
+    update();
+  }
+}
+
 /* ---- background work: the line in the menu (src/pages/work.rs) ---- */
 // While something runs it is asked for again. A page waiting for work (data-work-wait), or about a
 // title that work changes (data-work-title), loads again once that work is done.
