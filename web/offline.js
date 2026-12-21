@@ -145,8 +145,6 @@ function showDevice() {
 }
 
 /* ---- progress ---- */
-const post = (body, keepalive) =>
-  fetch(at("/api/progress"), { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 
 /** Sends progress, or keeps it until the server can be reached. */
 async function saveProgress(body, keepalive = false) {
@@ -161,7 +159,7 @@ async function sendProgress(id, keepalive) {
   const body = unsent.read()[id];
   if (!body) return true;
   try {
-    const reply = await post(body, keepalive);
+    const reply = await post(at("/api/progress"), body, keepalive);
     // Signed out or server down: keep it. A refusal will not get better by trying again.
     if (reply.redirected || reply.status >= 500 || reply.status === 401 || reply.status === 403) return false;
   } catch {

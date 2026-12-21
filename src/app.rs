@@ -98,7 +98,7 @@ impl App {
     /// this browser, another device, work in the background, the Telegram bot. A page shown again
     /// (going back) compares it with the one it was made with, and loads again if they differ.
     pub fn changes(&self) -> u64 {
-        self.library.version() + self.categories.version() + self.updates.version()
+        self.library.version() + self.categories.version() + self.updates.version() + self.hidden.version()
     }
 
     pub async fn frame(&self, settings: Settings) -> Frame {
@@ -386,6 +386,32 @@ pub fn outcome(result: Result<(), String>) -> Response {
 
 /// Pause between preloaded pages, to stay polite to the sources.
 pub const WARM_PAUSE: Duration = Duration::from_millis(60);
+
+/// What of the library pages show, in short, to tell a fetch that brings news (`Cached::watching`).
+#[allow(clippy::ptr_arg)] // the type of `Cached<Vec<Card>>`'s digest
+pub fn library_digest(cards: &Vec<Card>) -> u64 {
+    digest(cards.iter().map(|c| {
+        (c.id, c.unread_count, c.download_count, c.in_library_at.as_str(), c.categories.nodes.iter().map(|n| n.id).collect::<Vec<_>>())
+    }))
+}
+
+#[allow(clippy::ptr_arg)]
+pub fn categories_digest(categories: &Vec<Category>) -> u64 {
+    digest(categories.iter().map(|c| (c.id, c.name.as_str())))
+}
+
+pub fn updates_digest(updates: &(Vec<Update>, Option<usize>)) -> u64 {
+    digest(updates.0.iter().map(|u| (u.id, u.is_read, u.last_page_read)))
+}
+
+fn digest<T: std::hash::Hash>(items: impl Iterator<Item = T>) -> u64 {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for item in items {
+        item.hash(&mut hasher);
+    }
+    hasher.finish()
+}
 
 #[cfg(test)]
 mod tests {

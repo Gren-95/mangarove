@@ -16,15 +16,25 @@ struct State<T> {
     version: u64,
     /// The value is older than a change made here: good enough for side information only.
     is_stale: bool,
+    /// Times a fetch brought something else than was known: a change made elsewhere, such as
+    /// a download Suwayomi finished. Counted with `digest`, if given.
+    seen_changes: u64,
 }
 
 pub struct Cached<T> {
     state: Arc<Mutex<State<T>>>,
+    /// What of the value matters to pages, in short: a fetch that gives another counts as a change.
+    digest: Option<fn(&T) -> u64>,
 }
 
 impl<T: Clone + Send + 'static> Cached<T> {
     pub fn new() -> Self {
-        Self { state: Arc::new(Mutex::new(State { value: None, version: 0, is_stale: false })) }
+        Self { state: Arc::new(Mutex::new(State { value: None, version: 0, is_stale: false, seen_changes: 0 })), digest: None }
+    }
+
+    /// One whose changes from elsewhere are counted too (`version`), by what `digest` gives.
+    pub fn watching(digest: fn(&T) -> u64) -> Self {
+        Self { digest: Some(digest), ..Self::new() }
     }
 
     pub async fn get<F, Fut>(&self, api: &Suwayomi, fetch: F) -> Res<T>
@@ -36,11 +46,16 @@ impl<T: Clone + Send + 'static> Cached<T> {
             let state = self.state.locked();
             (state.value.clone().filter(|_| !state.is_stale), state.version)
         };
-        let (state, job) = (self.state.clone(), fetch(api.clone()));
+        let (state, job, digest) = (self.state.clone(), fetch(api.clone()), self.digest);
         let refresh = async move {
             let value = job.await?;
             let mut state = state.locked();
             if state.version == version {
+                if let (Some(digest), Some((_, old))) = (digest, &state.value) {
+                    if digest(old) != digest(&value) {
+                        state.seen_changes += 1;
+                    }
+                }
                 state.value = Some((Instant::now(), value.clone()));
                 state.is_stale = false;
             }
@@ -81,7 +96,15 @@ impl<T: Clone + Send + 'static> Cached<T> {
 
     /// How many times it was forgotten: it goes up with every change made here.
     pub fn version(&self) -> u64 {
-        self.state.locked().version
+        let state = self.state.locked();
+        state.version + state.seen_changes
+    }
+
+    #[cfg(test)]
+    fn expire_now_for_tests(&self) {
+        if let Some((at, _)) = &mut self.state.locked().value {
+            *at = Instant::now().checked_sub(FRESH * 2).unwrap_or(*at);
+        }
     }
 
     /// After a change made here: the next visit must show it.
@@ -94,6 +117,22 @@ impl<T: Clone + Send + 'static> Cached<T> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn a_fetch_that_brings_something_else_counts_as_a_change() {
+        let cache: Cached<i32> = Cached::watching(|value| *value as u64);
+        let api = Suwayomi::new(String::new(), None);
+        cache.get(&api, |_| async { Ok(1) }).await.unwrap();
+        let before = cache.version();
+        cache.expire_now_for_tests();
+        cache.get(&api, |_| async { Ok(1) }).await.unwrap();
+        assert_eq!(cache.version(), before, "the same again is no change");
+        cache.expire_now_for_tests();
+        cache.get(&api, |_| async { Ok(2) }).await.unwrap();
+        tokio::task::yield_now().await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(cache.version(), before + 1);
+    }
+
     use super::*;
 
     async fn get(cache: &Cached<i32>, fetched: i32) -> i32 {

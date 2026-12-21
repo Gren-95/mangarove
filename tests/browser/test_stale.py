@@ -33,6 +33,13 @@ def test(browser):
     ok("unchanged, it is not loaded again", g.evaluate("window.stillHere === true"))
 
 
+    # The library page too says how many changes it was made after, so going back to it unchanged
+    # keeps it as it was (a page in the browser's memory), instead of loading it every time.
+    g.goto(APP + "/")
+    made = g.evaluate("document.documentElement.dataset.changes")
+    now = g.evaluate("([p]) => fetch(p).then(r => r.text())", [at("/api/changes")])
+    ok("the library says the server's count of changes", made == now.strip(), (made, now))
+
     # Back to the app after a while elsewhere (a phone switching apps), with a change meanwhile.
     g.goto(APP + "/m/10")
     chapter = int(g.get_attribute("#chapters .chapter:not([data-read])", "data-id"))

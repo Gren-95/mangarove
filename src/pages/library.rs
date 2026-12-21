@@ -26,6 +26,8 @@ pub async fn home(
     Query(view): Query<View>,
 ) -> Result<Response, Failure> {
     app.settle().await;
+    // Before anything is read, as in `App::frame`.
+    let changes = app.changes();
     let (cards, categories) = tokio::try_join!(app.cards(), app.category_list())?;
     let privacy = app.privacy(&settings).await;
     let (cards, categories) = (privacy.cards(cards), privacy.categories(categories));
@@ -47,6 +49,7 @@ pub async fn home(
     frame.downloads = queue.unwrap_or_default();
     frame.work = app.work_lines(&privacy, queue.map(|q| q.0));
     frame.privacy = privacy;
+    frame.changes = changes;
     let menus = Menus {
         // Counted among what is shown now, so each number is what choosing that tag gives.
         tags: tags::choices(cards.iter().filter(|card| view.admits(card))),

@@ -5,9 +5,14 @@ use crate::locked::Locked;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 
+/// One change at a time, so two at once cannot write over each other.
+static WRITING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub struct Hidden {
     file: PathBuf,
     titles: Mutex<BTreeMap<i64, String>>,
+    /// Goes up with every change, for `App::changes`.
+    version: std::sync::atomic::AtomicU64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -34,7 +39,7 @@ impl Hidden {
                 Kept::Id(id) => (id, String::new()),
             })
             .collect();
-        Self { file, titles: Mutex::new(titles) }
+        Self { file, titles: Mutex::new(titles), version: Default::default() }
     }
 
     pub fn has(&self, id: i64) -> bool {
@@ -48,17 +53,25 @@ impl Hidden {
         list
     }
 
-    /// Hides a title, or shows it again, and writes the list down.
+    pub fn version(&self) -> u64 {
+        self.version.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Hides a title, or shows it again, and writes the list down. Not written, nothing changes.
     pub fn set(&self, id: i64, title: &str, hidden: bool) -> Result<(), String> {
-        let mut titles = self.titles.locked();
+        let mut changed = self.titles.locked().clone();
         if hidden {
-            let title: String = title.chars().take(300).collect();
-            titles.insert(id, title);
+            changed.insert(id, title.chars().take(300).collect());
         } else {
-            titles.remove(&id);
+            changed.remove(&id);
         }
-        let list: Vec<Entry> = titles.iter().map(|(&id, title)| Entry { id, title: title.clone() }).collect();
-        crate::store::write(&self.file, &list)
+        let list: Vec<Entry> = changed.iter().map(|(&id, title)| Entry { id, title: title.clone() }).collect();
+        // Written without holding the lock, so pages checking titles do not wait for the disk.
+        let _writing = WRITING.lock();
+        crate::store::write(&self.file, &list)?;
+        *self.titles.locked() = changed;
+        self.version.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 }
 

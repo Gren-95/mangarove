@@ -17,6 +17,9 @@ const COOKIE_PATH = BASE || "/";
     return new Promise(() => {}); // the page goes, and what asked never sees the refusal
   };
 }
+/** Sends a change to Mangarove: JSON, with the header only its own pages send (`is_own_request`). */
+const post = (url, body, keepalive = false) =>
+  fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library";
@@ -60,9 +63,11 @@ function reloadStale() {
 /** Loads the page again if something changed since it was made: in this browser, or elsewhere
  * (work in the background, another device, the Telegram bot), which the server counts. */
 async function reloadIfStale(since) {
+  // Never the reader: reading itself changes things, and a reload would lose the place on the page.
+  if (here().startsWith("/r/")) return;
   if (+store.getItem(CHANGED) > since) return reloadStale();
   const made = document.documentElement.dataset.changes;
-  if (made === undefined || here().startsWith("/r/")) return;
+  if (made === undefined) return;
   try {
     const reply = await fetch(at("/api/changes"), { cache: "no-store", headers: { "x-mangarove": "1" } });
     if (reply.ok && (await reply.text()).trim() !== made) reloadStale();
@@ -333,7 +338,7 @@ function showBlur() {
   }
 }
 addEventListener("setting", ({ detail }) => { if (detail === "blur") showBlur(); });
-const privacy = (body) => fetch(at("/api/privacy"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+const privacy = (body) => post(at("/api/privacy"), body);
 document.addEventListener("click", async (e) => {
   const blur = e.target.closest("[data-blur-switch]");
   if (blur) {

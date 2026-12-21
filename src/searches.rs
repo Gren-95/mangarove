@@ -31,11 +31,27 @@ pub async fn list(api: &Suwayomi) -> Result<Vec<Saved>, String> {
 }
 
 /// Changes the list and keeps it.
+/// The list as last read or written: every source page shows it, and it only changes through
+/// `edit` (or a backup brought back, which a minute later shows).
+static KNOWN: std::sync::Mutex<Option<(std::time::Instant, Vec<Saved>)>> = std::sync::Mutex::new(None);
+
+/// The saved searches, from memory if read in the last minute.
+pub async fn list_kept(api: &Suwayomi) -> Result<Vec<Saved>, String> {
+    let kept = KNOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    if let Some((_, all)) = kept.filter(|(at, _)| at.elapsed() < std::time::Duration::from_secs(60)) {
+        return Ok(all);
+    }
+    let all = list(api).await?;
+    *KNOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((std::time::Instant::now(), all.clone()));
+    Ok(all)
+}
+
 pub async fn edit<T>(api: &Suwayomi, change: impl FnOnce(&mut Vec<Saved>) -> Result<T, String>) -> Result<T, String> {
     let _turn = CHANGING.lock().await;
     let mut all = list(api).await?;
     let result = change(&mut all)?;
     api.set_global_meta(META, &serde_json::to_string(&all).map_err(|e| e.to_string())?).await?;
+    *KNOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((std::time::Instant::now(), all));
     Ok(result)
 }
 

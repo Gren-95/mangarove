@@ -1,7 +1,7 @@
 "use strict";
 // What every page but the reader shares. Each page adds its own script for the rest.
 const send = (url, body) =>
-  fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) })
+  post(url, body)
     .then((reply) => { if (!reply.ok) throw new Error(reply.status); markChanged(); });
 const change = (ids, action) => send(at("/api/chapters"), { ids, action }).then(() => { if (action === "download") window.watchWork?.(true); });
 
@@ -206,7 +206,7 @@ document.addEventListener("click", (e) => {
 
 /** Starts work on the server that goes on after this page is closed. */
 const startWork = async (body) => {
-  const reply = await fetch(at("/api/work"), { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await post(at("/api/work"), body);
   if (!reply.ok) throw new Error(reply.status);
   watchWork(true);
   return reply.json();

@@ -3,7 +3,7 @@
 // removing, the settings of a source, and repositories.
 // Like send() in app.js, but a refusal carries the server's reason, which is shown as it is.
 const ask = async (url, body) => {
-  const reply = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  const reply = await post(url, body);
   const text = await reply.text();
   if (!reply.ok) throw new Error(text || tx("js-browse-failed"));
   markChanged();

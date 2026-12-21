@@ -21,7 +21,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 /// Saved searches for a page. Never holds it up: on trouble there are none.
 async fn saved_searches(app: &App) -> Vec<Saved> {
-    tokio::time::timeout(Duration::from_millis(1500), searches::list(&app.api)).await.ok().and_then(Result::ok).unwrap_or_default()
+    tokio::time::timeout(Duration::from_millis(1500), searches::list_kept(&app.api)).await.ok().and_then(Result::ok).unwrap_or_default()
 }
 
 #[derive(Deserialize)]
@@ -291,7 +291,7 @@ async fn results_part(
     let cards = app.privacy(settings).await.cards(app.cards().await?);
     let exact = (!is_loose && !request.search.is_empty()).then_some(request.search.as_str());
     let also = other_names(app, &cards, exact.unwrap_or("")).await;
-    let known = browse::library_names(&cards, &crate::pages::duplicates::anilist_names(app, &cards).await);
+    let known = known_names(app, &cards).await;
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards, &known)).unwrap_or_default();
     Ok(results_html(request, listing.as_ref().ok().map(|l| (l, &shown)), is_loose, &app.hidden))
 }
@@ -355,7 +355,7 @@ pub async fn browse_part(
     }
     let exact = (!search.loose).then_some(text.as_str());
     let also = if exact == Some(search.q.trim()) { also } else { Vec::new() };
-    let known = browse::library_names(&cards, &crate::pages::duplicates::anilist_names(&app, &cards).await);
+    let known = known_names(&app, &cards).await;
     let shown = browse::show(&listing.mangas, exact, &also, &cards, &known);
     let html = search_part(
         &source,
@@ -426,19 +426,24 @@ fn result_filters() -> Html {
     html! {
         div class="flex flex-wrap items-center gap-2" {
             // One button for three states, to save room: each press goes on to the next (web/browse.js).
-            button type="button" class=(TOGGLE) data-owned-cycle aria-pressed="false" title=(tr!("browse-show"))
+            button type="button" class=(TOGGLE) data-switch="owned" data-values="all yes no" aria-pressed="false" title=(tr!("browse-show"))
                 data-all=(tr!("browse-show-all")) data-yes=(tr!("browse-show-owned")) data-no=(tr!("browse-show-not-owned")) {
-                (icon!("collection")) span data-owned-label { (tr!("browse-show-all")) }
+                (icon!("collection")) span data-label { (tr!("browse-show-all")) }
             }
             // On, like the library's filters: the colour, and a tick in place of the icon.
-            button type="button" class=(TOGGLE) data-browse-toggle="dupes" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
+            button type="button" class=(TOGGLE) data-switch="hide-dupes" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
                 span class="toggle-off" { (icon!("files")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-dupes"))
             }
-            button type="button" class=(TOGGLE) data-browse-toggle="show-hidden" aria-pressed="false" {
+            button type="button" class=(TOGGLE) data-switch="show-hidden" data-values="off on" aria-pressed="false" {
                 span class="toggle-off" { (icon!("eye")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-show-hidden"))
             }
         }
     }
+}
+
+/// Names of the library's titles, AniList's other names included, to mark results one has already.
+async fn known_names(app: &App, cards: &[Card]) -> std::collections::HashSet<String> {
+    browse::library_names(cards, &crate::pages::duplicates::anilist_names(app, cards).await)
 }
 
 #[derive(Deserialize)]
@@ -655,7 +660,8 @@ pub fn found(title: &Found, is_owned: bool, shown: &Shown, moving: Option<(i64, 
     );
     let is_browsing = moving.is_none();
     let is_elsewhere = is_browsing && shown.elsewhere.contains(&title.id);
-    let is_hidden = is_browsing && hidden.has(title.id);
+    // A title hidden and later added (moved to, say) is in the library: shown, like the others.
+    let is_hidden = is_browsing && !is_owned && hidden.has(title.id);
     html! {
         li class="card" data-owned[is_owned] data-elsewhere[is_elsewhere] data-hidden[is_hidden] {
             a href=(address) class="block" title=(title.title) {

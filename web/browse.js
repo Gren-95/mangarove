@@ -37,7 +37,7 @@ const resultsBox = document.getElementById("results");
 if (resultsBox) {
   const BURST = 8; // pages loaded on their own in a row while a filter hides what came
   const placeKey = `browse-place:${location.pathname}${location.search}`;
-  let pages = 1, loading = false, burst = 0;
+  let pages = 1, loading = false, burst = 0, restoring = false;
   const grid = () => resultsBox.querySelector(".grid-covers");
   const more = () => resultsBox.querySelector("[data-more]");
   const near = (element) => element.getBoundingClientRect().top < innerHeight + 600;
@@ -53,8 +53,12 @@ if (resultsBox) {
       const reply = await fetch(link.dataset.more);
       if (!reply.ok) throw new Error(reply.status);
       const page = new DOMParser().parseFromString(await reply.text(), "text/html");
-      const cards = page.querySelectorAll(".grid-covers > .card");
-      if (!cards.length && !page.querySelector("[data-more]")) throw new Error("no answer");
+      // The source did not answer: the part says so with its Try again (src/pages/browse.rs).
+      if (page.querySelector("[data-reload]")) throw new Error("no answer");
+      // A list that moved meanwhile (Latest) can give a title again: once is enough.
+      const href = (card) => card.querySelector("a").getAttribute("href");
+      const shown = new Set([...resultsBox.querySelectorAll(".card")].map(href));
+      const cards = [...page.querySelectorAll(".grid-covers > .card")].filter((card) => !shown.has(href(card)));
       grid()?.append(...cards);
       const next = page.querySelector("[data-more]");
       const nav = link.closest("nav");
@@ -75,15 +79,14 @@ if (resultsBox) {
       return;
     }
     loading = false;
-    // A filter that hid everything that came: on to the next page, a few at a time.
+    // A filter that hides everything that came: on to the next page, but only so many in a row
+    // with nothing to see. Then More titles waits to be pressed, so a whole source is never asked.
     const next = more();
-    if (next && (near(next) || visibleCards() === before) && burst < BURST) {
-      burst++;
-      loadMore(next);
-    } else {
-      burst = 0;
-      if (next) watch.observe(next);
-    }
+    if (!next || restoring) return;
+    burst = visibleCards() > before ? 0 : burst + 1;
+    if (burst >= BURST) return;
+    if (near(next)) loadMore(next);
+    else watch.observe(next);
   };
 
   const watch = new IntersectionObserver((entries) => {
@@ -99,7 +102,7 @@ if (resultsBox) {
     loadMore(link);
   });
   // Changing a filter can leave the screen empty: load on if so.
-  document.addEventListener("browse-filtered", () => { if (more() && near(more())) loadMore(more()); });
+  document.addEventListener("browse-filtered", () => { burst = 0; if (more() && near(more())) loadMore(more()); });
 
   const start = async () => {
     // Back from a title: as many pages as before, then where it was.
@@ -109,13 +112,13 @@ if (resultsBox) {
     sessionStorage.removeItem("stale-reload");
     const isBack = isReloaded || performance.getEntriesByType("navigation")[0]?.type === "back_forward";
     if (place && isBack) {
+      restoring = true; // those pages, none beyond
       while (pages < place.pages && more()) {
-        burst = BURST; // no extra pages beyond those
         const had = pages;
         await loadMore(more());
         if (pages === had) break; // the source did not answer: stop here
       }
-      burst = 0;
+      restoring = false;
       scrollTo(0, place.y);
     }
     if (more()) watch.observe(more());
@@ -159,49 +162,29 @@ if (resultsBox) {
   document.addEventListener("focusin", (e) => warm(cardLink(e)));
 }
 
-/* ---- all titles, those in the library, or those not in it yet ---- */
-// One button: each press goes on to the next of the three. The results shown are filtered at once
-// (see the stylesheet), and the choice is kept on the device.
-{
-  const OWNED = "browse-owned";
-  const ORDER = ["all", "yes", "no"];
-  const apply = (value) => {
-    document.documentElement.dataset.owned = value;
-    for (const button of document.querySelectorAll("[data-owned-cycle]")) {
-      button.dataset.value = value;
-      button.querySelector("[data-owned-label]").textContent = button.dataset[value];
-      button.setAttribute("aria-pressed", String(value !== "all"));
-    }
-  };
-  const kept = localStorage.getItem(OWNED);
-  if (document.querySelector("[data-owned-cycle]")) apply(ORDER.includes(kept) ? kept : "all");
-  document.addEventListener("click", (e) => {
-    const button = e.target.closest("[data-owned-cycle]");
-    if (!button) return;
-    const value = ORDER[(ORDER.indexOf(button.dataset.value || "all") + 1) % ORDER.length];
-    localStorage.setItem(OWNED, value);
-    apply(value);
-    document.dispatchEvent(new Event("browse-filtered"));
-  });
-}
-
-/* ---- duplicates left out, and titles hidden by hand (src/pages/browse.rs) ---- */
+/* ---- what the results show: switches kept on the device (src/pages/browse.rs, result_filters) ---- */
+// A press goes on to the switch's next value (data-values; the first means "everything"). The
+// page's root says it as data-<name>, which the stylesheet filters by, at once.
 {
   const root = document.documentElement;
-  const keys = { dupes: "browse-hide-dupes", "show-hidden": "browse-show-hidden" };
-  const set = (name, isOn) => {
-    root.toggleAttribute(`data-${name}`, isOn);
-    for (const button of document.querySelectorAll(`[data-browse-toggle="${name}"]`)) button.setAttribute("aria-pressed", String(isOn));
+  const values = (button) => button.dataset.values.split(" ");
+  const apply = (button, value) => {
+    root.setAttribute(`data-${button.dataset.switch}`, value);
+    button.dataset.value = value;
+    button.setAttribute("aria-pressed", String(value !== values(button)[0]));
+    const label = button.querySelector("[data-label]");
+    if (label) label.textContent = button.dataset[value];
   };
-  if (document.querySelector("[data-browse-toggle]")) {
-    for (const name of Object.keys(keys)) set(name, localStorage.getItem(keys[name]) === "on");
+  for (const button of document.querySelectorAll("[data-switch]")) {
+    const kept = localStorage.getItem(`browse-${button.dataset.switch}`);
+    apply(button, values(button).includes(kept) ? kept : values(button)[0]);
   }
   document.addEventListener("click", async (e) => {
-    const toggle = e.target.closest("[data-browse-toggle]");
-    if (toggle) {
-      const name = toggle.dataset.browseToggle, isOn = toggle.getAttribute("aria-pressed") !== "true";
-      localStorage.setItem(keys[name], isOn ? "on" : "off");
-      set(name, isOn);
+    const button = e.target.closest("[data-switch]");
+    if (button) {
+      const all = values(button), value = all[(all.indexOf(button.dataset.value) + 1) % all.length];
+      localStorage.setItem(`browse-${button.dataset.switch}`, value);
+      apply(button, value);
       // Leaving more out can empty the screen: the next page comes in if so.
       document.dispatchEvent(new Event("browse-filtered"));
       return;
@@ -223,7 +206,7 @@ if (resultsBox) {
         const undo = document.createElement("button");
         undo.className = "ml-3 font-semibold text-highlight underline";
         undo.textContent = tx("js-library-undo");
-        undo.onclick = () => { toast.replaceChildren(); change(false).catch(() => {}); };
+        undo.onclick = () => { toast.replaceChildren(); change(false).catch(() => notice(tx("js-browse-failed"))); };
         toast.append(undo);
         clearToast(8000);
       }
