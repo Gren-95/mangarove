@@ -1,5 +1,11 @@
 # Changes
 
+## 0.44.2
+
+- **Dependencies updated:** argon2 0.6 (password hashes made before keep working), tokio 1.55 and
+  the rest to their newest compatible versions. Tailwind, the test tools and the workflow actions
+  were already the newest.
+
 ## 0.44.1
 
 Security, from an OWASP review:
