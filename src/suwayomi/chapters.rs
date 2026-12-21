@@ -80,8 +80,17 @@ impl Suwayomi {
     pub async fn updates(&self, mut offset: usize) -> Res<(Vec<Update>, Option<usize>)> {
         let mut updates = Vec::new();
         // One added title can bring hundreds of chapters, so a single batch may hold few updates.
-        for _ in 0..MAX_UPDATE_BATCHES {
-            let batch = self.update_batch(offset).await?;
+        // Each batch takes Suwayomi most of a second: the first is often enough, and when it is
+        // not, the others are asked side by side rather than one after another.
+        let first = self.update_batch(offset).await?;
+        let mut batches = vec![first];
+        if batches[0].len() == UPDATE_BATCH && batches[0].iter().filter(|u| u.is_new()).count() < ENOUGH_UPDATES {
+            let at = |n: usize| offset + n * UPDATE_BATCH;
+            let (b1, b2, b3, b4) =
+                tokio::try_join!(self.update_batch(at(1)), self.update_batch(at(2)), self.update_batch(at(3)), self.update_batch(at(4)))?;
+            batches.extend([b1, b2, b3, b4].into_iter().take(MAX_UPDATE_BATCHES - 1));
+        }
+        for batch in batches {
             let is_last = batch.len() < UPDATE_BATCH;
             offset += batch.len();
             updates.extend(batch.into_iter().filter(Update::is_new));
