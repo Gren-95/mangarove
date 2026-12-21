@@ -1,5 +1,15 @@
 # Changes
 
+## 0.48.0
+
+- **Going back shows what changed meanwhile, wherever it was changed:** a page the browser kept
+  now also asks Mangarove whether anything changed since it was made, and loads again if so.
+  Before, only changes made in the same browser counted, so a page could stay out of date after
+  work in the background (refreshing, moving, downloads), the Telegram bot, automation or another
+  device. Browse keeps its pages and place when this happens.
+- **All / In library / Not in library is one button in browse:** each press goes on to the next,
+  it says which is shown, and it turns yellow while it leaves titles out.
+
 ## 0.47.1
 
 - **Hide duplicates and Show hidden look switched on** when they are: yellow, with a tick in place
