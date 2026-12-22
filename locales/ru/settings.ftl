@@ -150,6 +150,10 @@ setting-awake-off = Выкл.
 setting-letters = Клавиши с одной буквой или знаком, например n и ?
 setting-letters-on = Вкл.
 setting-letters-off = Выкл.
+setting-select = Выделение текста
+setting-select-on = Разрешено
+setting-select-touch = Выкл. на сенсорных экранах
+setting-select-off = Выкл.
 setting-totop = Кнопка «Наверх» на длинных страницах
 setting-totop-on = Вкл.
 setting-totop-off = Выкл.
@@ -237,6 +241,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Буквенные клавиши выкл.
    *[on] Буквенные клавиши вкл.
+}
+settings-summary-select = { $value ->
+    [on] Выделение текста вкл.
+    [off] Выделение текста выкл.
+   *[touch] Выделение текста выкл. на сенсорных экранах
 }
 
 ## The reader's short settings, in a dialog

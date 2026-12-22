@@ -150,6 +150,10 @@ setting-awake-off = 끔
 setting-letters = n이나 ? 같은 글자나 기호 하나로 된 단축키
 setting-letters-on = 켬
 setting-letters-off = 끔
+setting-select = 텍스트 선택
+setting-select-on = 허용
+setting-select-touch = 터치스크린에서 끔
+setting-select-off = 끔
 setting-totop = 긴 페이지의 맨 위로 버튼
 setting-totop-on = 켬
 setting-totop-off = 끔
@@ -234,6 +238,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] 글자 단축키 끔
    *[on] 글자 단축키 켬
+}
+settings-summary-select = { $value ->
+    [on] 텍스트 선택 켬
+    [off] 텍스트 선택 끔
+   *[touch] 터치스크린에서 텍스트 선택 끔
 }
 
 ## The reader's short settings, in a dialog

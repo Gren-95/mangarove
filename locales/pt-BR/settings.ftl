@@ -150,6 +150,10 @@ setting-awake-off = Desligado
 setting-letters = Teclas de uma letra ou símbolo, como n e ?
 setting-letters-on = Ligadas
 setting-letters-off = Desligadas
+setting-select = Seleção de texto
+setting-select-on = Permitida
+setting-select-touch = Desligada em telas de toque
+setting-select-off = Desligada
 setting-totop = Botão de voltar ao topo em páginas longas
 setting-totop-on = Ligado
 setting-totop-off = Desligado
@@ -241,6 +245,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Teclas de letra desligadas
    *[on] Teclas de letra ligadas
+}
+settings-summary-select = { $value ->
+    [on] Seleção de texto ligada
+    [off] Seleção de texto desligada
+   *[touch] Seleção de texto desligada em telas de toque
 }
 
 ## The reader's short settings, in a dialog

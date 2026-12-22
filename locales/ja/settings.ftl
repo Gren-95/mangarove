@@ -150,6 +150,10 @@ setting-awake-off = オフ
 setting-letters = nや?などの1文字・記号のキー
 setting-letters-on = オン
 setting-letters-off = オフ
+setting-select = テキスト選択
+setting-select-on = 許可
+setting-select-touch = タッチスクリーンではオフ
+setting-select-off = オフ
 setting-totop = 長いページのトップへ戻るボタン
 setting-totop-on = オン
 setting-totop-off = オフ
@@ -234,6 +238,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] 文字キーオフ
    *[on] 文字キーオン
+}
+settings-summary-select = { $value ->
+    [on] テキスト選択オン
+    [off] テキスト選択オフ
+   *[touch] タッチスクリーンではテキスト選択オフ
 }
 
 ## The reader's short settings, in a dialog

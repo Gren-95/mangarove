@@ -150,6 +150,10 @@ setting-awake-off = Aus
 setting-letters = Tasten mit einem Buchstaben oder Zeichen, wie n und ?
 setting-letters-on = An
 setting-letters-off = Aus
+setting-select = Textauswahl
+setting-select-on = Erlaubt
+setting-select-touch = Aus auf Touchscreens
+setting-select-off = Aus
 setting-totop = Nach-oben-Knopf auf langen Seiten
 setting-totop-on = An
 setting-totop-off = Aus
@@ -241,6 +245,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Buchstabentasten aus
    *[on] Buchstabentasten an
+}
+settings-summary-select = { $value ->
+    [on] Textauswahl an
+    [off] Textauswahl aus
+   *[touch] Textauswahl auf Touchscreens aus
 }
 
 ## The reader's short settings, in a dialog
