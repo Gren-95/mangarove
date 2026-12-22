@@ -4,7 +4,7 @@ use crate::locked::Locked;
 use crate::settings;
 use crate::settings::{Settings, Start};
 use crate::suwayomi::*;
-use maud::{html, Html, DOCTYPE};
+use maud::{DOCTYPE, Html, html};
 use std::{
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
@@ -824,8 +824,7 @@ pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded
 
 pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surface px-2 text-sm text-muted";
 
-pub const TOGGLE: &str =
-    "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
+pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand \
                       aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand";
 

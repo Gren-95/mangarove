@@ -1,6 +1,6 @@
 //! Exact search: the words that were typed, whole and in that order. Sources answer with
 //! anything that looks a little alike, so their results are checked here.
-use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// From here on characters are mostly Chinese, Japanese and Korean, which do not put spaces between words.
 const FIRST_UNSPACED: char = '\u{2E80}';

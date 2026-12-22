@@ -231,7 +231,7 @@ pub fn renewed(header: &str, https: bool) -> Vec<String> {
 
 /// Sends the cookies the page's scripts wrote again with a page, once a day (`renewed`).
 pub async fn renew(request: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
-    use axum::http::{header, HeaderValue, Method};
+    use axum::http::{HeaderValue, Method, header};
     let cookies = match request.method() == Method::GET {
         true => {
             request.headers().get(header::COOKIE).and_then(|v| v.to_str().ok()).map(|v| renewed(v, crate::app::is_https(request.headers())))
@@ -305,10 +305,10 @@ fn sidebar(value: &str) -> Vec<(&'static str, bool)> {
             Some(name) => (name, false),
             None => (entry, true),
         };
-        if let Some((key, ..)) = place(name) {
-            if !order.iter().any(|(known, _)| *known == key) {
-                order.push((key, is_shown));
-            }
+        if let Some((key, ..)) = place(name)
+            && !order.iter().any(|(known, _)| *known == key)
+        {
+            order.push((key, is_shown));
         }
     }
     for (key, ..) in PLACES {

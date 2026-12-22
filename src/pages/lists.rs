@@ -7,13 +7,13 @@ use crate::ui::*;
 use crate::updates::Day;
 use crate::{library, updates};
 use axum::{
+    Json, Router,
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -37,13 +37,7 @@ pub struct UpdatesQuery {
 
 pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
     app.settle().await;
-    let feed = async {
-        if query.from == 0 {
-            app.latest_updates().await
-        } else {
-            app.api.updates(query.from.min(1_000_000)).await
-        }
-    };
+    let feed = async { if query.from == 0 { app.latest_updates().await } else { app.api.updates(query.from.min(1_000_000)).await } };
     let ((mut updates, older), mut status, rules, categories, cards) =
         tokio::try_join!(feed, app.api.check(), app.api.check_settings(), app.api.categories(), app.cards())?;
     let privacy = app.privacy(&settings).await;
@@ -141,11 +135,7 @@ fn why_skipped(id: i64, cards: &[Card], categories: &[Category], rules: &CheckSe
     if rules.exclude_entry_with_unread_chapters && card.unread_count > 0 {
         why.push(tr!("lists-skipped-unread"));
     }
-    if why.is_empty() {
-        tr!("lists-skipped-by-suwayomi")
-    } else {
-        capitalize(&why.join(&tr!("lists-skipped-separator")))
-    }
+    if why.is_empty() { tr!("lists-skipped-by-suwayomi") } else { capitalize(&why.join(&tr!("lists-skipped-separator"))) }
 }
 
 /// The first letter a capital, where the script has capitals (Chinese and Japanese stay as they are).
@@ -341,11 +331,7 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
 /// "25 minutes", "3 hours".
 fn time_span(time: std::time::Duration) -> String {
     let minutes = time.as_secs() / 60;
-    if minutes < 120 {
-        tr!("common-minutes", count = minutes.max(1))
-    } else {
-        tr!("common-hours", count = minutes / 60)
-    }
+    if minutes < 120 { tr!("common-minutes", count = minutes.max(1)) } else { tr!("common-hours", count = minutes / 60) }
 }
 
 pub fn check_status(status: &Check, stalled: Option<std::time::Duration>) -> Html {

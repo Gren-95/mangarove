@@ -4,11 +4,11 @@ use crate::library;
 use crate::locked::Locked;
 use crate::ui::*;
 use axum::{
+    Router,
     extract::{Path, Query, State},
-    http::{header, StatusCode},
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::get,
-    Router,
 };
 use serde::Deserialize;
 use std::{sync::Arc, time::Duration};

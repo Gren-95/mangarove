@@ -2,7 +2,7 @@
 //! read so that a damaged file, or one from a newer Mangarove, never stops the server and never
 //! loses what it held: a copy is kept, and Settings says so.
 use crate::locked::Locked;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     io::Write,
@@ -120,10 +120,10 @@ mod tests {
         version: 2,
         // Version 1 called it "title".
         upgrade: |from, value| {
-            if from == 1 {
-                if let Some(title) = value.as_object_mut().and_then(|o| o.remove("title")) {
-                    value["name"] = title;
-                }
+            if from == 1
+                && let Some(title) = value.as_object_mut().and_then(|o| o.remove("title"))
+            {
+                value["name"] = title;
             }
         },
     };

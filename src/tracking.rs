@@ -42,10 +42,10 @@ impl Tracking {
 
     /// The trackers Suwayomi has, read again after a minute.
     pub async fn trackers(&self, api: &Suwayomi) -> Res<Vec<Tracker>> {
-        if let Some((at, list)) = &*self.trackers.locked() {
-            if at.elapsed() < FRESH {
-                return Ok(list.clone());
-            }
+        if let Some((at, list)) = &*self.trackers.locked()
+            && at.elapsed() < FRESH
+        {
+            return Ok(list.clone());
         }
         let list = api.trackers().await?;
         *self.trackers.locked() = Some((Instant::now(), list.clone()));

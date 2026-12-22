@@ -7,13 +7,13 @@ use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{extensions, failure, quality, suwayomi};
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -62,10 +62,10 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
             }
             let explained = explain(&app, id, cause).await;
             // The explanation names the title: not one that is out of sight.
-            if let Some(manga) = &explained.manga {
-                if let Some(page) = app.hidden(&settings, manga.id).await {
-                    return page;
-                }
+            if let Some(manga) = &explained.manga
+                && let Some(page) = app.hidden(&settings, manga.id).await
+            {
+                return page;
             }
             (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], chapter_failure(&explained)).into_response()
         }
@@ -79,10 +79,10 @@ pub async fn reader_part(State(app): Shared, settings: Settings, Path(id): Path<
         Ok((_, html)) => html.into_response(),
         Err(Failure(cause)) => {
             let explained = explain(&app, id, cause).await;
-            if let Some(manga) = &explained.manga {
-                if app.hides_picture(&settings, manga.id).await {
-                    return StatusCode::NOT_FOUND.into_response();
-                }
+            if let Some(manga) = &explained.manga
+                && app.hides_picture(&settings, manga.id).await
+            {
+                return StatusCode::NOT_FOUND.into_response();
             }
             (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], part_failure(&explained)).into_response()
         }
@@ -189,11 +189,7 @@ pub struct Made {
 /// Whether a page misses progress saved after it was made: "1" or "0". A page asks when it
 /// opened right after reading, as the last progress can reach the server after the page did.
 pub async fn stale(State(app): Shared, Query(page): Query<Made>) -> &'static str {
-    if app.saving.is_stale(page.made).await {
-        "1"
-    } else {
-        "0"
-    }
+    if app.saving.is_stale(page.made).await { "1" } else { "0" }
 }
 
 #[derive(Deserialize)]
@@ -393,11 +389,7 @@ pub struct Around<'a> {
 }
 
 fn group_name(group: &str) -> String {
-    if group.is_empty() {
-        tr!("reader-no-group")
-    } else {
-        group.to_string()
-    }
+    if group.is_empty() { tr!("reader-no-group") } else { group.to_string() }
 }
 
 pub fn part_html(

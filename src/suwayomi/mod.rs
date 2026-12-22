@@ -15,7 +15,7 @@ pub use downloads::*;
 pub use extensions::*;
 pub use library::*;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 pub use server::*;
 pub use sources::*;
 use std::time::Duration;
@@ -89,12 +89,12 @@ impl Suwayomi {
         let body = json!({ "query": query, "variables": variables });
         let mut reply = self.gql_once(&body).await?;
         // A user login can say no in the answer itself: renew the token once.
-        if let (Some(login), Some(error)) = (&self.login, reply["errors"][0]["message"].as_str()) {
-            if login::is_refused_message(error) {
-                let pass = login.pass(&self.http, &self.base).await?;
-                login.renew(&self.http, &self.base, &pass).await?;
-                reply = self.gql_once(&body).await?;
-            }
+        if let (Some(login), Some(error)) = (&self.login, reply["errors"][0]["message"].as_str())
+            && login::is_refused_message(error)
+        {
+            let pass = login.pass(&self.http, &self.base).await?;
+            login.renew(&self.http, &self.base, &pass).await?;
+            reply = self.gql_once(&body).await?;
         }
         Self::answer_of(query, reply)
     }

@@ -6,13 +6,13 @@ use crate::suwayomi::*;
 use crate::tracking::{behind, last_read, to_take_over};
 use crate::ui::*;
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -75,11 +75,7 @@ async fn sign(State(app): Shared, headers: HeaderMap, Json(sign): Json<Sign>) ->
 }
 
 fn signed(is_in: bool) -> Res<()> {
-    if is_in {
-        Ok(())
-    } else {
-        Err(tr!("tracking-sign-in-refused"))
-    }
+    if is_in { Ok(()) } else { Err(tr!("tracking-sign-in-refused")) }
 }
 
 /// Where a tracker's site sends the browser back after signing in. web/settings.js hands the

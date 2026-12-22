@@ -51,10 +51,10 @@ impl<T: Clone + Send + 'static> Cached<T> {
             let value = job.await?;
             let mut state = state.locked();
             if state.version == version {
-                if let (Some(digest), Some((_, old))) = (digest, &state.value) {
-                    if digest(old) != digest(&value) {
-                        state.seen_changes += 1;
-                    }
+                if let (Some(digest), Some((_, old))) = (digest, &state.value)
+                    && digest(old) != digest(&value)
+                {
+                    state.seen_changes += 1;
                 }
                 state.value = Some((Instant::now(), value.clone()));
                 state.is_stale = false;

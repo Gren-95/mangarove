@@ -1,14 +1,14 @@
 //! Updating sources. Sources break when their site changes, and an update of the extension
 //! usually fixes that. Suwayomi installs them; this keeps track and does it one at a time.
+use crate::App;
 use crate::locked::Locked;
 use crate::suwayomi::{Card, Offered, Res, SourceOf};
-use crate::App;
 use serde::Deserialize;
 use std::{
     collections::HashMap,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -263,11 +263,7 @@ pub fn check_address(text: &str) -> Result<String, String> {
 /// when none is.
 pub fn first_choice<'a>(sources: &[&'a SourceOf], in_use: &[String]) -> Vec<&'a str> {
     let fitting: Vec<&str> = sources.iter().filter(|s| in_use.contains(&s.info.lang)).map(|s| s.info.id.as_str()).collect();
-    if fitting.is_empty() {
-        sources.iter().map(|s| s.info.id.as_str()).collect()
-    } else {
-        fitting
-    }
+    if fitting.is_empty() { sources.iter().map(|s| s.info.id.as_str()).collect() } else { fitting }
 }
 
 #[cfg(test)]

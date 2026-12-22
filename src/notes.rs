@@ -52,11 +52,7 @@ pub fn rule_for(meta: &[Meta]) -> Rule {
 }
 
 fn rule_with(meta: &[Meta], general: Rule) -> Rule {
-    if keeps(meta) {
-        Rule::Off
-    } else {
-        general
-    }
+    if keeps(meta) { Rule::Off } else { general }
 }
 
 pub fn keeps(meta: &[Meta]) -> bool {

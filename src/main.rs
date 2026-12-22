@@ -61,14 +61,14 @@ mod work;
 
 use app::{App, CSP};
 use axum::{
-    http::{header, HeaderValue},
     Router,
+    http::{HeaderValue, header},
 };
 use cached::Cached;
 use settings::Settings;
 use std::{
     path::PathBuf,
-    sync::{atomic::AtomicI64, Arc, Mutex},
+    sync::{Arc, Mutex, atomic::AtomicI64},
 };
 use suwayomi::Suwayomi;
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
@@ -327,7 +327,9 @@ async fn main() {
     let listen = setting("LISTEN", "127.0.0.1:8080");
     app::LISTENS_OPENLY.store(app::is_open_address(&listen), std::sync::atomic::Ordering::Relaxed);
     if app::is_open_address(&listen) && auth::get().is_none() {
-        eprintln!("no login: anyone who can reach {listen} can read and change the library; set AUTH_USER and AUTH_PASSWORD_HASH, or put a proxy that asks for a login in front");
+        eprintln!(
+            "no login: anyone who can reach {listen} can read and change the library; set AUTH_USER and AUTH_PASSWORD_HASH, or put a proxy that asks for a login in front"
+        );
     }
     if let Some(path) = listen.strip_prefix("unix:") {
         let _ = std::fs::remove_file(path);

@@ -5,7 +5,7 @@
 //!
 //! Titles, chapter names and tags come from the sources and are never translated.
 use crate::locked::Locked;
-use fluent_bundle::{concurrent::FluentBundle, FluentArgs, FluentResource, FluentValue};
+use fluent_bundle::{FluentArgs, FluentResource, FluentValue, concurrent::FluentBundle};
 use std::sync::LazyLock;
 
 pub struct Language {

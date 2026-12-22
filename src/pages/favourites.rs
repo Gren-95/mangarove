@@ -6,10 +6,10 @@ use crate::settings::Settings;
 use crate::suwayomi::Card;
 use crate::ui::*;
 use axum::{
+    Router,
     extract::{Query, State},
     response::{IntoResponse, Redirect, Response},
     routing::get,
-    Router,
 };
 use maud::html;
 use serde::Deserialize;

@@ -1,17 +1,17 @@
 //! Work the server does by itself: its settings page.
 use crate::app::*;
 use crate::automation;
-use crate::automation::{Config, AHEAD_CHOICES};
+use crate::automation::{AHEAD_CHOICES, Config};
 use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
+    Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
@@ -462,7 +462,7 @@ fn telegram_setup(state: &crate::telegram::State) -> Html {
 
 /// Webhooks: a list, and a form to add one. Outside the automation form, which saves on change.
 fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -> Html {
-    use crate::webhooks::{Format, EVENTS};
+    use crate::webhooks::{EVENTS, Format};
     let label = crate::webhooks::event_label;
     let format = |f: Format| match f {
         Format::Json => "JSON",

@@ -9,7 +9,7 @@ use crate::app::App;
 use crate::locked::Locked;
 use crate::suwayomi::{Meta, Res};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -100,11 +100,7 @@ fn text(value: &Value) -> String {
 
 /// Only links to MangaUpdates itself.
 fn own_link(url: String) -> String {
-    if url.starts_with("https://www.mangaupdates.com/") {
-        url
-    } else {
-        String::new()
-    }
+    if url.starts_with("https://www.mangaupdates.com/") { url } else { String::new() }
 }
 
 impl Info {

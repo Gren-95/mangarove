@@ -1,6 +1,6 @@
 //! The feed of new chapters, grouped by day and title.
 use crate::suwayomi::Update;
-use jiff::{civil::Date, tz::TimeZone, Timestamp};
+use jiff::{Timestamp, civil::Date, tz::TimeZone};
 
 pub struct Day {
     pub label: String,
@@ -33,11 +33,7 @@ pub fn by_title(chapters: Vec<Update>) -> Vec<Day> {
             None => groups.push(vec![chapter]),
         }
     }
-    if groups.is_empty() {
-        Vec::new()
-    } else {
-        vec![Day { label: String::new(), groups }]
-    }
+    if groups.is_empty() { Vec::new() } else { vec![Day { label: String::new(), groups }] }
 }
 
 fn label(date: Date, today: Date) -> String {

@@ -6,7 +6,7 @@
 use axum::{
     body::Body,
     extract::Request,
-    http::{header, HeaderValue},
+    http::{HeaderValue, header},
     middleware::Next,
     response::Response,
 };
@@ -91,10 +91,10 @@ pub async fn serve(mut request: Request, next: Next) -> Response {
     }
     let response = next.run(request).await;
     let (mut parts, body) = response.into_parts();
-    if let Some(location) = parts.headers.get(header::LOCATION).and_then(|v| v.to_str().ok()).and_then(|v| rewrite_location(v, base)) {
-        if let Ok(value) = HeaderValue::from_str(&location) {
-            parts.headers.insert(header::LOCATION, value);
-        }
+    if let Some(location) = parts.headers.get(header::LOCATION).and_then(|v| v.to_str().ok()).and_then(|v| rewrite_location(v, base))
+        && let Ok(value) = HeaderValue::from_str(&location)
+    {
+        parts.headers.insert(header::LOCATION, value);
     }
     let cookies: Vec<HeaderValue> = parts
         .headers

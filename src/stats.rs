@@ -1,7 +1,7 @@
 //! Reading statistics, for fun. Suwayomi keeps only the last time each chapter was read, so a
 //! chapter read again counts on the later day and earlier readings are not known.
-use jiff::civil::Date;
 use jiff::ToSpan;
+use jiff::civil::Date;
 use std::collections::HashMap;
 
 pub const DAYS: i64 = 30;

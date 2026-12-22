@@ -1,9 +1,9 @@
 //! Work the server does by itself: downloading ahead, cleaning up, and telling about new chapters.
+use crate::App;
 use crate::groups::Groups;
 use crate::library::View;
 use crate::space;
 use crate::suwayomi::{Card, Chapter, Res, Stored, Update};
-use crate::App;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -159,11 +159,7 @@ impl Config {
 
     /// Unread chapters to keep downloaded after the one being read, for a title with this metadata.
     fn ahead_for(&self, meta: &[crate::suwayomi::Meta]) -> usize {
-        if self.favourites && self.favourite_ahead > 0 && crate::favourites::is_marked(meta) {
-            self.favourite_ahead
-        } else {
-            self.ahead
-        }
+        if self.favourites && self.favourite_ahead > 0 && crate::favourites::is_marked(meta) { self.favourite_ahead } else { self.ahead }
     }
 
     /// Whether messages tell about new chapters of this title: in the chosen categories, and a
@@ -192,11 +188,7 @@ fn minutes(time: &str) -> Option<i64> {
 
 /// Whether `now` (minutes after midnight) is in the window; it may run past midnight.
 fn in_window(from: i64, to: i64, now: i64) -> bool {
-    if from <= to {
-        from <= now && now < to
-    } else {
-        now >= from || now < to
-    }
+    if from <= to { from <= now && now < to } else { now >= from || now < to }
 }
 
 fn local_minutes() -> i64 {
@@ -684,11 +676,7 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not
     let site = public_url.trim_end_matches('/');
     let link = |path: String, label: &str| {
         let short: String = label.chars().take(MAX_LABEL).collect();
-        if site.is_empty() {
-            escape(&short)
-        } else {
-            format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short))
-        }
+        if site.is_empty() { escape(&short) } else { format!("<a href=\"{}\">{}</a>", escape(&format!("{site}{path}")), escape(&short)) }
     };
     let mut text = tr!("message-telegram-heading") + "\n";
     let titles = titles.as_slice();
@@ -696,11 +684,7 @@ fn message(titles: &[Vec<Update>], public_url: &str, unnamed: &HashSet<i64>, not
         let manga = &title[0].manga;
         let chapter = |c: &Update| {
             let name = link(format!("/r/{}", c.id), &c.name);
-            if not_saved.contains(&c.id) {
-                tr!("message-not-saved", chapter = name)
-            } else {
-                name
-            }
+            if not_saved.contains(&c.id) { tr!("message-not-saved", chapter = name) } else { name }
         };
         let chapters = match title.as_slice() {
             [first, .., last] if title.len() > 3 => {

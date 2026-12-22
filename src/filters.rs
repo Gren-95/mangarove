@@ -1,9 +1,9 @@
 //! The filters of a source. Each one travels in the address as `<kind><position>[.<position in group>]`,
 //! for example `t4.2=1`, so a filtered list can be reloaded, shared and gone back to.
 use crate::suwayomi::{Filter, FilterKind};
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 pub type Chosen = BTreeMap<String, String>;

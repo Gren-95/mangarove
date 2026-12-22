@@ -4,13 +4,13 @@ use crate::settings::Settings;
 use crate::stats::{self, Stats};
 use crate::ui::*;
 use axum::{
+    Router,
     extract::{Query, State},
     response::{IntoResponse, Response},
     routing::get,
-    Router,
 };
 use jiff::civil::Date;
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 

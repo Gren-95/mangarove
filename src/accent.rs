@@ -103,11 +103,7 @@ fn from_oklab([l, a, b]: [f64; 3]) -> Rgb {
     ];
     Rgb(linear.map(|c| {
         let c = c.clamp(0.0, 1.0);
-        if c <= 0.0031308 {
-            12.92 * c
-        } else {
-            1.055 * c.powf(1.0 / 2.4) - 0.055
-        }
+        if c <= 0.0031308 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
     }))
 }
 

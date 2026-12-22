@@ -6,7 +6,7 @@
 //! The provider is asked only when someone signs in, so a provider that is down never stops the
 //! server, and sessions from before keep working.
 use crate::locked::Locked;
-use jsonwebtoken::{jwk::JwkSet, DecodingKey, Validation};
+use jsonwebtoken::{DecodingKey, Validation, jwk::JwkSet};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, sync::Mutex, time::Duration};

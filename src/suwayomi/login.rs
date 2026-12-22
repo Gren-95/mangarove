@@ -1,7 +1,7 @@
 //! Signing in to a Suwayomi that asks for a login, in each of its modes. The password never
 //! leaves this file: not in errors, not in the log.
 use reqwest::{RequestBuilder, Response, StatusCode};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
@@ -105,10 +105,10 @@ impl Login {
     }
 
     async fn sign_in(&self, state: &mut State, http: &reqwest::Client, base: &str) -> Result<(), String> {
-        if let Some((at, why)) = &state.failed {
-            if at.elapsed() < PAUSE_AFTER_FAILURE {
-                return Err(why.clone());
-            }
+        if let Some((at, why)) = &state.failed
+            && at.elapsed() < PAUSE_AFTER_FAILURE
+        {
+            return Err(why.clone());
         }
         let result = match self.mode {
             Mode::Basic => Ok(()),
@@ -232,11 +232,11 @@ mod tests {
     use crate::locked::Locked;
     use crate::suwayomi::Suwayomi;
     use axum::{
+        Router,
         extract::State,
-        http::{header, HeaderMap, StatusCode as Status},
+        http::{HeaderMap, StatusCode as Status, header},
         response::{IntoResponse, Redirect, Response as Answer},
         routing::{get, post},
-        Router,
     };
     use std::sync::{Arc, Mutex as Plain};
 

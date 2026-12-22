@@ -4,11 +4,11 @@ use crate::app::*;
 use crate::settings::Settings;
 use crate::suwayomi::DEFAULT_CATEGORY;
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -118,7 +118,7 @@ struct Latest {
 
 /// Expected and released chapters for calendar apps: four weeks back, eight ahead.
 pub async fn calendar_feed(State(app): Shared, Path(key): Path<String>, Query(query): Query<FeedQuery>, headers: HeaderMap) -> Response {
-    use crate::calendar::{ics, next_number, Entry, DAYS_AHEAD};
+    use crate::calendar::{DAYS_AHEAD, Entry, ics, next_number};
     use jiff::ToSpan;
     if !app.feed_key.opens(&key) {
         return denied();

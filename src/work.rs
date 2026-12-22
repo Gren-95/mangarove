@@ -2,13 +2,13 @@
 //! sources, moving a title to another source, and asking the repositories for new sources. The
 //! menu shows what runs (`ui::work_status`), and a page waiting for it loads again once it is done.
 //! Kept in memory: a restart forgets it, as it forgets a page that was loading.
-use crate::locked::Locked;
 use crate::App;
+use crate::locked::Locked;
 use serde::Serialize;
 use std::{
     sync::{
-        atomic::{AtomicU64, Ordering},
         Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };

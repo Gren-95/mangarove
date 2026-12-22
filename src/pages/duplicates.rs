@@ -1,20 +1,20 @@
 //! Titles that are probably in the library twice: found, compared side by side, and merged into
 //! the one to keep.
 use crate::app::*;
-use crate::duplicates::{self, Group, Item, DISMISSED_META};
+use crate::duplicates::{self, DISMISSED_META, Group, Item};
 use crate::groups::{self, Groups};
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{chapters, library, migrate};
 use axum::{
+    Json, Router,
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -47,11 +47,7 @@ pub async fn found(app: &App, settings: &Settings) -> Result<(Vec<Card>, Vec<Gro
 
 /// What is kept from AniList about titles linked there, while it is switched on; nothing is fetched.
 pub async fn anilist_names(app: &App, cards: &[Card]) -> Linked {
-    if app.automation.config().await.anilist {
-        app.anilist.linked_names(cards)
-    } else {
-        Linked::new()
-    }
+    if app.automation.config().await.anilist { app.anilist.linked_names(cards) } else { Linked::new() }
 }
 
 /// Title: its AniList title and the names kept for it.

@@ -3,12 +3,12 @@ use crate::app::*;
 use crate::settings::Settings;
 use crate::ui::*;
 use axum::{
+    Router,
     extract::{Path, RawQuery, State},
     response::{IntoResponse, Redirect, Response},
     routing::get,
-    Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
