@@ -4,7 +4,7 @@ version = "0.55.0"
 license = "GPL-3.0-only"
 description = "A fast web reader for a Suwayomi library"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.100"
 
 [dependencies]
 # Already built for HTTPS (reqwest, rustls); signs Web Push requests.
