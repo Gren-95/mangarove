@@ -14,6 +14,8 @@ def test(browser):
     handle = g.locator(".scroll-handle")
     ok("there is a handle, hidden from screen readers and not shown yet",
        handle.count() == 1 and handle.get_attribute("aria-hidden") == "true" and "shown" not in handle.get_attribute("class"))
+    ok("the browser's own scrollbar is hidden, so there is one bar, not two",
+       g.evaluate("getComputedStyle(document.documentElement).scrollbarWidth") == "none")
     g.mouse.wheel(0, 400)
     g.wait_for_timeout(300)
     ok("it shows while the page scrolls", "shown" in handle.get_attribute("class"))
@@ -35,6 +37,7 @@ def test(browser):
     desk = browser.page()
     desk.goto(APP + f"/m/{MIXED}")
     ok("with a mouse the browser's own scrollbar is enough", desk.locator(".scroll-handle").count() == 0)
+    ok("and it is still there", desk.evaluate("getComputedStyle(document.documentElement).scrollbarWidth") != "none")
 
 
 if __name__ == "__main__":
