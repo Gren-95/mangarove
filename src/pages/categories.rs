@@ -123,13 +123,14 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
             ul class="mt-4" {
                 // Hidden ones keep their place in the count, so moving the others lands right.
                 @for (i, category) in own.iter().enumerate().filter(|(_, c)| !privacy.hides_category(c.id)) {
-                    li class="flex items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
+                    li class="flex flex-wrap items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
                         button class=(BUTTON) data-pick-icon aria-label=(tr!("categories-icon-of", category = category.name.as_str())) title=(tr!("categories-choose-icon")) {
                             @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
                         }
-                        span class="min-w-0 flex-1 truncate" { (category.name) }
+                        // On a phone the name has the line to itself and the buttons go below it, at the right.
+                        span class="min-w-0 flex-1 truncate max-sm:basis-[calc(100%-3rem)]" { (category.name) }
                         @let is_private = privacy.categories.contains(&category.id);
-                        button class={ (BUTTON) @if is_private { " text-highlight" } } data-private aria-pressed=(is_private)
+                        button class={ (BUTTON) " max-sm:ml-auto" @if is_private { " text-highlight" } } data-private aria-pressed=(is_private)
                             disabled[is_private && !privacy.is_shown] aria-label=(tr!("categories-private-label", category = category.name.as_str()))
                             title=(if is_private { tr!("categories-is-private") } else { tr!("categories-make-private") }) {
                             @if is_private { (icon!("lock")) } @else { (icon!("unlock")) }
