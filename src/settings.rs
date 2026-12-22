@@ -28,7 +28,7 @@ pub const ACCENT_OWN_COOKIE: &str = "mangarove_accentown";
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 25] = [
+pub const ALL: [Setting; 26] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting {
@@ -68,6 +68,8 @@ pub const ALL: [Setting; 25] = [
     Setting { key: "awake", default: "on", options: values!["on", "off"], reader: true },
     // Speech input and some keyboards type letters by accident (WCAG 2.2, 2.1.4).
     Setting { key: "letters", default: "on", options: values!["on", "off"], reader: true },
+    // Selecting in the reader: a long press on a phone otherwise marks the page and the bars blue.
+    Setting { key: "select", default: "touch", options: values!["on", "touch", "off"], reader: true },
     // A button back to the top of long lists, once scrolled far down.
     Setting { key: "totop", default: "on", options: values!["on", "off"], reader: false },
 ];

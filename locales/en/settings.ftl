@@ -150,6 +150,10 @@ setting-awake-off = Off
 setting-letters = Keys with one letter or sign, such as n and ?
 setting-letters-on = On
 setting-letters-off = Off
+setting-select = Text selection
+setting-select-on = Allowed
+setting-select-touch = Off on touch screens
+setting-select-off = Off
 setting-totop = Back to top button on long pages
 setting-totop-on = On
 setting-totop-off = Off
@@ -241,6 +245,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Letter keys off
    *[on] Letter keys on
+}
+settings-summary-select = { $value ->
+    [on] Text selection on
+    [off] Text selection off
+   *[touch] Text selection off on touch screens
 }
 
 ## The reader's short settings, in a dialog

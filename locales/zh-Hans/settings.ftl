@@ -150,6 +150,10 @@ setting-awake-off = 关闭
 setting-letters = 单个字母或符号的快捷键，如 n 和 ?
 setting-letters-on = 开启
 setting-letters-off = 关闭
+setting-select = 文本选择
+setting-select-on = 允许
+setting-select-touch = 触摸屏上关闭
+setting-select-off = 关闭
 setting-totop = 长页面上的回到顶部按钮
 setting-totop-on = 开
 setting-totop-off = 关
@@ -234,6 +238,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] 字母快捷键关闭
    *[on] 字母快捷键开启
+}
+settings-summary-select = { $value ->
+    [on] 文本选择开启
+    [off] 文本选择关闭
+   *[touch] 触摸屏上关闭文本选择
 }
 
 ## The reader's short settings, in a dialog

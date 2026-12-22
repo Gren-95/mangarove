@@ -150,6 +150,10 @@ setting-awake-off = Väljas
 setting-letters = Ühe tähe või märgiga klahvid, nagu n ja ?
 setting-letters-on = Sees
 setting-letters-off = Väljas
+setting-select = Teksti valimine
+setting-select-on = Lubatud
+setting-select-touch = Puuteekraanidel väljas
+setting-select-off = Väljas
 setting-totop = Üles-nupp pikkadel lehtedel
 setting-totop-on = Sees
 setting-totop-off = Väljas
@@ -241,6 +245,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Täheklahvid väljas
    *[on] Täheklahvid sees
+}
+settings-summary-select = { $value ->
+    [on] Teksti valimine sees
+    [off] Teksti valimine väljas
+   *[touch] Teksti valimine puuteekraanidel väljas
 }
 
 ## The reader's short settings, in a dialog

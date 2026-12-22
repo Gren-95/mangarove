@@ -68,6 +68,10 @@ html[data-theme="paper"] {
 html[data-reader-bg="black"] body:has(#strip) { background: #000; }
 html[data-reader-bg="grey"] body:has(#strip) { background: #3a3c44; }
 html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
+/* Selecting in the reader, by the setting "select"; fields still take typing (Safari stops it otherwise). */
+html[data-select="off"] body:has(#strip) { -webkit-user-select: none; user-select: none; }
+@media (pointer: coarse) { html[data-select="touch"] body:has(#strip) { -webkit-user-select: none; user-select: none; } }
+html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
 @layer base {
   /* The accent color, so the scrollbar is easy to find and grab on the dark background. */

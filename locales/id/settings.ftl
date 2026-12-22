@@ -150,6 +150,10 @@ setting-awake-off = Mati
 setting-letters = Tombol satu huruf atau tanda, seperti n dan ?
 setting-letters-on = Nyala
 setting-letters-off = Mati
+setting-select = Pemilihan teks
+setting-select-on = Diizinkan
+setting-select-touch = Mati di layar sentuh
+setting-select-off = Mati
 setting-totop = Tombol kembali ke atas di halaman panjang
 setting-totop-on = Aktif
 setting-totop-off = Mati
@@ -234,6 +238,11 @@ settings-summary-awake = { $value ->
 settings-summary-letters = { $value ->
     [off] Tombol huruf mati
    *[on] Tombol huruf nyala
+}
+settings-summary-select = { $value ->
+    [on] Pemilihan teks nyala
+    [off] Pemilihan teks mati
+   *[touch] Pemilihan teks mati di layar sentuh
 }
 
 ## The reader's short settings, in a dialog
