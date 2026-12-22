@@ -177,6 +177,8 @@ pub struct Settings {
     pub direct: bool,
     /// The warning about a missing login was put away on this device.
     pub open_ok: bool,
+    /// The reader's hints, what is where, were put away on this device.
+    pub hints_seen: bool,
     /// With covers blurred by hand: whether the menu's switch is on now.
     pub blur_now: bool,
     /// The reader's own accent colour, six lower-case hex digits.
@@ -195,6 +197,59 @@ pub fn forget_legacy_library() -> String {
     format!("{LEGACY_PREFIX}library=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly")
 }
 
+/// Cookies the page's scripts write, without the prefix: the settings of `ALL`, and these.
+const WRITTEN_BY_SCRIPTS: [&str; 8] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "layout", "start", "hints"];
+
+/// Says the cookies were sent again lately (`renew`).
+const RENEWED_COOKIE: &str = "mangarove_renewed";
+
+/// The cookies of `WRITTEN_BY_SCRIPTS` and `ALL` in a Cookie header, as Set-Cookie values that keep
+/// them a year, once a day. Safari keeps a cookie a script wrote for 7 days at most, whatever it
+/// asked for, so settings went back to their defaults a week after being chosen; the same cookie
+/// sent by the server is kept as long as it asks.
+pub fn renewed(header: &str, https: bool) -> Vec<String> {
+    let pairs: Vec<(&str, &str)> = header.split(';').filter_map(|cookie| cookie.trim().split_once('=')).collect();
+    if pairs.iter().any(|(name, _)| *name == RENEWED_COOKIE) {
+        return Vec::new();
+    }
+    let secure = if https { "; Secure" } else { "" };
+    let mut seen = std::collections::HashSet::new();
+    let mut cookies: Vec<String> = pairs
+        .into_iter()
+        .filter(|(name, value)| !value.is_empty() && seen.insert(*name))
+        .filter(|(name, _)| {
+            name.strip_prefix(COOKIE_PREFIX)
+                .is_some_and(|key| WRITTEN_BY_SCRIPTS.contains(&key) || ALL.iter().any(|setting| setting.key == key))
+        })
+        .map(|(name, value)| format!("{name}={value}; Path=/; Max-Age=31536000; SameSite=Lax{secure}"))
+        .collect();
+    if !cookies.is_empty() {
+        cookies.push(format!("{RENEWED_COOKIE}=1; Path=/; Max-Age=86400; SameSite=Lax; HttpOnly{secure}"));
+    }
+    cookies
+}
+
+/// Sends the cookies the page's scripts wrote again with a page, once a day (`renewed`).
+pub async fn renew(request: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    use axum::http::{header, HeaderValue, Method};
+    let cookies = match request.method() == Method::GET {
+        true => {
+            request.headers().get(header::COOKIE).and_then(|v| v.to_str().ok()).map(|v| renewed(v, crate::app::is_https(request.headers())))
+        }
+        false => None,
+    };
+    let mut response = next.run(request).await;
+    let is_page = response.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/html"));
+    if is_page && response.status().is_success() {
+        for cookie in cookies.unwrap_or_default() {
+            if let Ok(value) = HeaderValue::from_str(&cookie) {
+                response.headers_mut().append(header::SET_COOKIE, value);
+            }
+        }
+    }
+    response
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -208,6 +263,7 @@ impl Default for Settings {
             shown: None,
             direct: false,
             open_ok: false,
+            hints_seen: false,
             blur_now: false,
             accent_own: None,
         }
@@ -285,6 +341,7 @@ impl Settings {
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
                 "mangarove_open_ok" => settings.open_ok = value == "1",
+                "mangarove_hints" => settings.hints_seen = value == "seen",
                 BLUR_NOW_COOKIE => settings.blur_now = value == "on",
                 ACCENT_OWN_COOKIE => {
                     settings.accent_own = crate::accent::Rgb::parse(value).map(|_| value.trim_start_matches('#').to_ascii_lowercase())
@@ -370,6 +427,28 @@ impl<S: Sync> FromRequestParts<S> for Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renews_what_scripts_wrote_once_a_day() {
+        let cookies = renewed("mangarove_theme=dark; mangarove_hints=seen; mangarove_library=x; mangarove_session=s; other=1", true);
+        assert_eq!(
+            cookies,
+            [
+                "mangarove_theme=dark; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+                "mangarove_hints=seen; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+                "mangarove_renewed=1; Path=/; Max-Age=86400; SameSite=Lax; HttpOnly; Secure",
+            ]
+        );
+        assert!(renewed("mangarove_theme=dark; mangarove_renewed=1", false).is_empty(), "already today");
+        assert!(renewed("mangarove_library=x; other=1", false).is_empty(), "nothing a script wrote");
+        assert_eq!(renewed("mangarove_tree=closed; mangarove_tree=open", false).len(), 2, "the first of a name twice");
+    }
+
+    #[test]
+    fn hints_put_away() {
+        assert!(Settings::from_cookies("mangarove_hints=seen").hints_seen);
+        assert!(!Settings::from_cookies("").hints_seen);
+    }
 
     #[test]
     fn reads_known_values_and_ignores_the_rest() {

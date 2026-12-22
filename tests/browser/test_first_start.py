@@ -1,5 +1,7 @@
 """A first start: Suwayomi out of reach names its address and the usual reasons; an empty library
 leads to Browse; no sources says how to add them; the reader explains itself once."""
+import time
+
 from common import *
 
 
@@ -27,7 +29,15 @@ def test(browser):
     g.click("#hints-done")
     g.reload()
     reader_ready(g)
-    ok("and only once", g.locator("#reader-hints").is_hidden())
+    ok("and only once", g.locator("#reader-hints").count() == 0)
+    ok("put away, it is kept in a cookie", cookie(g, "hints") == "seen")
+    g.evaluate("localStorage.removeItem('reader-hints')")
+    g.reload()
+    reader_ready(g)
+    ok("so the page leaves it out, also without what the browser kept itself", g.locator("#reader-hints").count() == 0)
+    kept = {c["name"]: c for c in g.context.cookies()}
+    ok("the server sends the cookies scripts wrote again, so Safari keeps them longer than a week",
+       "mangarove_renewed" in kept and kept["mangarove_hints"]["expires"] > time.time() + 300 * 86400, list(kept))
     ok("no warning about a login when Mangarove only listens on this machine", g.locator("#open-warning").count() == 0)
 
 
