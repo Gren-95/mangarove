@@ -1,5 +1,13 @@
 # Changes
 
+## 0.54.0
+
+- **The reader's hints stay put away:** "Got it" is now kept in a cookie, and the server leaves the
+  hints out of the page from then on. Devices that put them away before keep that too.
+- **Settings no longer go back to their defaults on iPhones and Macs:** Safari keeps a cookie that
+  a page's script wrote for 7 days at most, so a setting chosen in Mangarove was forgotten a week
+  later. Once a day the server now sends those cookies again, and Safari keeps them for a year.
+
 ## 0.53.0
 
 - **Text selection in the reader can be switched off** (Settings, Screen and keys): allowed, off on
