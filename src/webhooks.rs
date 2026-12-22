@@ -5,7 +5,7 @@ use crate::locked::Locked;
 use crate::privacy::{hex, hmac};
 use crate::suwayomi::Res;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -249,11 +249,7 @@ fn random(bytes: usize) -> Res<String> {
 fn client(timeout: Duration) -> reqwest::Client {
     let policy = reqwest::redirect::Policy::custom(|attempt| {
         let same = attempt.previous().first().and_then(|first| first.host_str()) == attempt.url().host_str();
-        if attempt.previous().len() > 3 || !same {
-            attempt.stop()
-        } else {
-            attempt.follow()
-        }
+        if attempt.previous().len() > 3 || !same { attempt.stop() } else { attempt.follow() }
     });
     crate::http_client(reqwest::Client::builder().timeout(timeout).redirect(policy))
 }
@@ -428,13 +424,11 @@ async fn deliver(http: &reqwest::Client, hook: &Hook, event: &Event, context: &C
             request = request.header("click", format!("{site}/m/{}", title.id));
         }
     }
-    let reply = request.body(body).send().await.map_err(|e| {
-        if e.is_timeout() {
-            tr!("automation-webhook-no-answer")
-        } else {
-            e.without_url().to_string()
-        }
-    })?;
+    let reply = request
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| if e.is_timeout() { tr!("automation-webhook-no-answer") } else { e.without_url().to_string() })?;
     match reply.status() {
         status if status.is_success() => Ok(()),
         status if status.is_redirection() => Err(tr!("automation-webhook-redirect", status = status.to_string())),
@@ -455,10 +449,10 @@ mod tests {
 
     use super::*;
     use axum::{
-        http::{header, HeaderMap, StatusCode},
+        Router,
+        http::{HeaderMap, StatusCode, header},
         response::{IntoResponse, Redirect},
         routing::post,
-        Router,
     };
 
     fn hook(url: &str, format: Format) -> Hook {

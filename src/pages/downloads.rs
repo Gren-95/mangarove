@@ -6,13 +6,13 @@ use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
+    Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -178,11 +178,7 @@ pub async fn prune_downloads(State(app): Shared, settings: Settings, headers: He
             // Only what the page showed: titles out of sight keep their chapters.
             stored.retain(|s| !privacy.hides(s.manga.id));
             let ids = prune::chosen(&stored, body.manga, body.all);
-            if ids.is_empty() {
-                Ok(())
-            } else {
-                app.api.delete_downloads(&ids).await
-            }
+            if ids.is_empty() { Ok(()) } else { app.api.delete_downloads(&ids).await }
         }
         Err(cause) => Err(cause),
     };

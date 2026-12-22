@@ -6,7 +6,7 @@
 use crate::locked::Locked;
 use crate::suwayomi::Res;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -172,13 +172,10 @@ impl Telegram {
         if token.is_empty() || token.len() > 200 || !token.contains(':') || token.chars().any(char::is_whitespace) {
             return Err(tr!("automation-telegram-not-token"));
         }
-        let me = self.call(token, "getMe", json!({})).await.map_err(|e| {
-            if e.contains("401") || e.contains("404") {
-                tr!("automation-telegram-token-refused")
-            } else {
-                e
-            }
-        })?;
+        let me = self
+            .call(token, "getMe", json!({}))
+            .await
+            .map_err(|e| if e.contains("401") || e.contains("404") { tr!("automation-telegram-token-refused") } else { e })?;
         let bot = me["username"].as_str().unwrap_or_default().to_string();
         // A bot that sends its messages to an address cannot be read here.
         let hook = self.call(token, "getWebhookInfo", json!({})).await.unwrap_or_default();
@@ -361,7 +358,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_token_never_shows_up_in_errors() {
-        use axum::{routing::post, Json, Router};
+        use axum::{Json, Router, routing::post};
         let app = Router::new().route(
             "/{*rest}",
             post(|| async {

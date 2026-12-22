@@ -46,11 +46,9 @@ pub fn prepare(original: &Bytes, quality: Quality, trim: bool, screen: Option<u3
     }
     let mut page = crate::decode::open(original).ok()?;
     let mut trimmed = false;
-    if trim {
-        if let Some((x, y, width, height)) = borders(&page) {
-            page = image::imageops::crop_imm(&page, x, y, width, height).to_image();
-            trimmed = true;
-        }
+    if trim && let Some((x, y, width, height)) = borders(&page) {
+        page = image::imageops::crop_imm(&page, x, y, width, height).to_image();
+        trimmed = true;
     }
     // Trimmed at the original quality: a JPEG that looks the same.
     let (max_width, jpeg_quality) = match limits {

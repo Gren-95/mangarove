@@ -5,14 +5,14 @@ use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
+    Json, Router,
     body::Bytes,
     extract::{DefaultBodyLimit, Path, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -306,11 +306,7 @@ fn clearing_section() -> Html {
 pub fn file_name(path: &str) -> String {
     let last = path.rsplit('/').next().unwrap_or_default().split('?').next().unwrap_or_default();
     let name: String = last.chars().filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c)).take(100).collect();
-    if name.trim_matches('.').is_empty() {
-        "suwayomi-backup.tachibk".into()
-    } else {
-        name
-    }
+    if name.trim_matches('.').is_empty() { "suwayomi-backup.tachibk".into() } else { name }
 }
 
 pub async fn make_backup(State(app): Shared, headers: HeaderMap, Json(flags): Json<BackupFlags>) -> Response {

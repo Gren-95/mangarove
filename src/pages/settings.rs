@@ -2,7 +2,7 @@
 use crate::app::*;
 use crate::settings::Settings;
 use crate::ui::*;
-use axum::{extract::State, http::HeaderMap, response::IntoResponse, response::Response, routing::get, Router};
+use axum::{Router, extract::State, http::HeaderMap, response::IntoResponse, response::Response, routing::get};
 use maud::html;
 use std::sync::Arc;
 

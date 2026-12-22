@@ -119,10 +119,10 @@ impl Results {
         let answer = cell
             .get_or_init(|| async {
                 let answer = api.browse(&request).await;
-                if let Ok(listing) = &answer {
-                    if self.generation.load(std::sync::atomic::Ordering::Relaxed) == generation {
-                        keep(&self.known, request.clone(), listing.clone());
-                    }
+                if let Ok(listing) = &answer
+                    && self.generation.load(std::sync::atomic::Ordering::Relaxed) == generation
+                {
+                    keep(&self.known, request.clone(), listing.clone());
                 }
                 answer
             })

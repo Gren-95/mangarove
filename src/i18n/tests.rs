@@ -364,10 +364,10 @@ fn variables_by_key(text: &str) -> Vec<(String, BTreeSet<String>)> {
         if line.starts_with('#') {
             continue;
         }
-        if line.starts_with(|c: char| c.is_ascii_lowercase()) {
-            if let Some((key, _)) = line.split_once('=') {
-                found.push((key.trim().to_string(), BTreeSet::new()));
-            }
+        if line.starts_with(|c: char| c.is_ascii_lowercase())
+            && let Some((key, _)) = line.split_once('=')
+        {
+            found.push((key.trim().to_string(), BTreeSet::new()));
         }
         let Some((_, names)) = found.last_mut() else { continue };
         for (at, _) in line.match_indices('$') {

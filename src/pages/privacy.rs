@@ -4,13 +4,13 @@ use crate::privacy::{self, Keeper};
 use crate::settings::Settings;
 use crate::ui::*;
 use axum::{
+    Json, Router,
     extract::State,
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::post,
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 

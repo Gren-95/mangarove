@@ -9,13 +9,13 @@ use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{chapters, library, suwayomi, tags};
 use axum::{
+    Json, Router,
     extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -200,11 +200,11 @@ pub async fn set_anilist(State(app): Shared, headers: HeaderMap, Json(body): Jso
         None => app.api.delete_manga_meta(body.manga, crate::anilist::META).await,
     };
     app.library.forget(); // its other names count in Browse and Duplicates
-                          // Its names and details soon, in the background.
-    if let (Ok(()), Some(id)) = (&result, body.anilist) {
-        if app.automation.config().await.anilist {
-            app.anilist.want(id);
-        }
+    // Its names and details soon, in the background.
+    if let (Ok(()), Some(id)) = (&result, body.anilist)
+        && app.automation.config().await.anilist
+    {
+        app.anilist.want(id);
     }
     outcome(result)
 }
@@ -425,11 +425,7 @@ pub async fn set_mangaupdates(State(app): Shared, headers: HeaderMap, Json(body)
 
 /// A chapter number as people write it: 12, or 12.5.
 fn chapter_number(n: f64) -> String {
-    if n.fract() == 0.0 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
+    if n.fract() == 0.0 { format!("{}", n as i64) } else { format!("{n}") }
 }
 
 fn mangaupdates_html(state: &Updates) -> Html {

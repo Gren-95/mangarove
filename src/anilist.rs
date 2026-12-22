@@ -13,7 +13,7 @@ use crate::locked::Locked;
 use crate::search::key;
 use crate::suwayomi::{Card, Meta, Res};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -262,11 +262,7 @@ fn relation_code(relation: &str) -> String {
         "SOURCE",
         "ADAPTATION",
     ]; // not text
-    if known.contains(&relation) {
-        relation.to_lowercase().replace('_', "-")
-    } else {
-        "other".into()
-    }
+    if known.contains(&relation) { relation.to_lowercase().replace('_', "-") } else { "other".into() }
 }
 
 /// A title's status in words, inside a sentence or standing alone.
@@ -281,11 +277,7 @@ pub fn kind_text(code: &str) -> Option<String> {
 
 /// How a title is related, such as Sequel; empty for a similar title.
 pub fn relation_text(code: &str) -> String {
-    if code.is_empty() {
-        String::new()
-    } else {
-        crate::i18n::text_if(&format!("anilist-relation-{code}")).unwrap_or_default()
-    }
+    if code.is_empty() { String::new() } else { crate::i18n::text_if(&format!("anilist-relation-{code}")).unwrap_or_default() }
 }
 
 /// Whether a role of the staff wrote the story, drew it, or both. Translators, letterers and
@@ -490,10 +482,10 @@ impl AniList {
     /// an older copy is better than none.
     pub async fn details(&self, id: i64) -> Res<Details> {
         let kept = self.saved.locked().details.get(&id).cloned();
-        if let Some((at, details)) = &kept {
-            if now() - at < FRESH {
-                return Ok(details.clone());
-            }
+        if let Some((at, details)) = &kept
+            && now() - at < FRESH
+        {
+            return Ok(details.clone());
         }
         let query = "query($id:Int,$r:Int,$t:Int){Media(id:$id,type:MANGA){id siteUrl averageScore popularity \
                      reviews(sort:[RATING_DESC],perPage:$r){nodes{summary score rating ratingAmount siteUrl user{name}}}} \
@@ -627,11 +619,7 @@ impl AniList {
 
 /// Only links to AniList itself, whatever an answer says.
 fn on_anilist(url: String) -> String {
-    if url.starts_with("https://anilist.co/") {
-        url
-    } else {
-        String::new()
-    }
+    if url.starts_with("https://anilist.co/") { url } else { String::new() }
 }
 
 #[cfg(test)]

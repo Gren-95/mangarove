@@ -5,13 +5,13 @@ use crate::app::*;
 use crate::auth;
 use crate::ui::*;
 use axum::{
+    Router,
     extract::Query,
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Router,
 };
-use maud::{html, DOCTYPE};
+use maud::{DOCTYPE, html};
 use serde::Deserialize;
 use std::sync::Arc;
 

@@ -1,7 +1,7 @@
 //! Browsing and searching sources, their filters, and source updates.
 use crate::app::*;
 use crate::browse::{Listed, Request, Shown};
-use crate::extensions::{titles_of, Extension};
+use crate::extensions::{Extension, titles_of};
 use crate::library::encode;
 use crate::searches::{self, Saved};
 use crate::settings::Settings;
@@ -9,13 +9,13 @@ use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{browse, extensions, filters, library};
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -282,10 +282,10 @@ async fn results_part(
     listing: Result<Listing, String>,
     is_loose: bool,
 ) -> Result<Html, Failure> {
-    if let Ok(listing) = &listing {
-        if listing.has_next_page {
-            app.results.ask_later(&app.api, browse::Request { page: request.page + 1, ..request.clone() });
-        }
+    if let Ok(listing) = &listing
+        && listing.has_next_page
+    {
+        app.results.ask_later(&app.api, browse::Request { page: request.page + 1, ..request.clone() });
     }
     // Titles out of sight are not marked as in the library either.
     let cards = app.privacy(settings).await.cards(app.cards().await?);
@@ -395,11 +395,7 @@ pub async fn check_sources(State(app): Shared, headers: HeaderMap, Json(body): J
 
 /// "1" while sources are being asked, so the page knows when to show the result.
 pub async fn sources_status(State(app): Shared) -> &'static str {
-    if app.source_status.is_running() {
-        "1"
-    } else {
-        "0"
-    }
+    if app.source_status.is_running() { "1" } else { "0" }
 }
 
 pub async fn source_icon(State(app): Shared, Path(id): Path<String>) -> Response {

@@ -42,11 +42,7 @@ async fn exchange<S: AsyncReadExt + AsyncWriteExt + Unpin>(mut stream: S) -> Res
 
 fn is_ok(reply: &str) -> Result<(), String> {
     let status = reply.lines().next().unwrap_or("");
-    if status.split_whitespace().nth(1) == Some("200") && reply.ends_with("ok") {
-        Ok(())
-    } else {
-        Err(format!("answered {status:?}"))
-    }
+    if status.split_whitespace().nth(1) == Some("200") && reply.ends_with("ok") { Ok(()) } else { Err(format!("answered {status:?}")) }
 }
 
 #[cfg(test)]

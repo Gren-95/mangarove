@@ -1,20 +1,20 @@
 //! Finding, adding and managing sources: the extensions that hold them, the repositories those
 //! come from, and the settings of each source. Everything here is kept in Suwayomi.
 use crate::app::*;
-use crate::extensions::{self, Kept, Language, Wanted, PER_PAGE};
+use crate::extensions::{self, Kept, Language, PER_PAGE, Wanted};
 use crate::library::encode;
 use crate::locked::Locked;
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::{collections::HashMap, sync::Arc};
 
@@ -78,10 +78,10 @@ async fn show_languages(app: &App, languages: &[String]) {
             chosen.push(language.clone());
         }
     }
-    if chosen.len() > before {
-        if let Err(cause) = app.api.set_global_meta(BROWSE_LANGUAGES, &serde_json::to_string(&chosen).unwrap_or_default()).await {
-            eprintln!("browse languages: {cause}");
-        }
+    if chosen.len() > before
+        && let Err(cause) = app.api.set_global_meta(BROWSE_LANGUAGES, &serde_json::to_string(&chosen).unwrap_or_default()).await
+    {
+        eprintln!("browse languages: {cause}");
     }
 }
 
@@ -318,7 +318,7 @@ pub async fn add_page(
                 None => {
                     return Ok(
                         look_page(&frame, crate::work::Work::start(&app, crate::work::Kind::Look, vec![], String::new())).into_response()
-                    )
+                    );
                 }
             }
         }
@@ -494,10 +494,10 @@ pub async fn install(State(app): Shared, headers: HeaderMap, Json(body): Json<In
     // Only the languages in use stay on until a choice is made, instead of all of them.
     let on = extensions::first_choice(&new, &in_use);
     for source in &new {
-        if !on.contains(&source.info.id.as_str()) {
-            if let Err(cause) = app.api.set_source_enabled(&source.info.id, false).await {
-                eprintln!("switching off {}: {cause}", source.info.id);
-            }
+        if !on.contains(&source.info.id.as_str())
+            && let Err(cause) = app.api.set_source_enabled(&source.info.id, false).await
+        {
+            eprintln!("switching off {}: {cause}", source.info.id);
         }
     }
     forget_sources(&app);
@@ -557,10 +557,10 @@ pub async fn choose_languages(State(app): Shared, headers: HeaderMap, Json(body)
     let own: Vec<&SourceOf> = sources.iter().filter(|s| s.pkg() == Some(body.pkg.as_str())).collect();
     for source in &own {
         let wanted = body.on.contains(&source.info.id);
-        if source.info.is_enabled() != wanted {
-            if let Err(cause) = app.api.set_source_enabled(&source.info.id, wanted).await {
-                return refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause));
-            }
+        if source.info.is_enabled() != wanted
+            && let Err(cause) = app.api.set_source_enabled(&source.info.id, wanted).await
+        {
+            return refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause));
         }
     }
     let chosen: Vec<&SourceOf> = own.iter().copied().filter(|s| body.on.contains(&s.info.id)).collect();
@@ -848,7 +848,7 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
             };
             match app.api.stores().await {
                 Ok(stores) if stores.iter().any(|s| s.index_url == address) => {
-                    return refuse(StatusCode::BAD_REQUEST, tr!("sources-repo-added-already"))
+                    return refuse(StatusCode::BAD_REQUEST, tr!("sources-repo-added-already"));
                 }
                 Ok(_) => {}
                 Err(cause) => return refuse(StatusCode::BAD_GATEWAY, cause),

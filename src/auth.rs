@@ -11,7 +11,7 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use axum::{
     extract::Request,
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
 };
@@ -355,11 +355,7 @@ pub fn safe_next(next: &str) -> &str {
     // Browsers drop tabs and line breaks from an address, and read a backslash as a slash, so
     // "/\t/evil.example" would lead to another site.
     let is_plain = !next.chars().any(|c| c.is_control() || c == '\\');
-    if is_plain && next.starts_with('/') && !next.starts_with("//") && !next.starts_with("/login") {
-        next
-    } else {
-        "/"
-    }
+    if is_plain && next.starts_with('/') && !next.starts_with("//") && !next.starts_with("/login") { next } else { "/" }
 }
 
 #[cfg(test)]

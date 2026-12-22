@@ -6,13 +6,13 @@ use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{library, settings, tags};
 use axum::{
+    Router,
     extract::{Query, RawQuery, State},
     http::header,
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {

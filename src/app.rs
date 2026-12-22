@@ -9,12 +9,12 @@ use crate::{automation, browse, extensions, library, saving, suwayomi};
 use axum::{
     body::Body,
     extract::State,
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use std::sync::{
-    atomic::{AtomicI64, Ordering},
     Mutex,
+    atomic::{AtomicI64, Ordering},
 };
 use std::{collections::HashMap, sync::Arc, time::Duration};
 

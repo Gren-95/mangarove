@@ -66,7 +66,10 @@ pub fn atom(title: &str, updates: &[Update], site: &str, covers: &str, grouped: 
     }
     let mut out = format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">\n<title>{}</title>\n<id>urn:mangarove:{}</id>\n<updated>{}</updated>\n<link rel=\"alternate\" href=\"{}/updates\"/>\n<generator>Mangarove</generator>\n",
-        escape(title), escape(&title.to_lowercase().replace(' ', "-")), rfc3339(newest), escape(site)
+        escape(title),
+        escape(&title.to_lowercase().replace(' ', "-")),
+        rfc3339(newest),
+        escape(site)
     );
     for group in groups {
         let first = group[group.len() - 1]; // oldest of the group: the one to read first
@@ -90,8 +93,14 @@ pub fn atom(title: &str, updates: &[Update], site: &str, covers: &str, grouped: 
             escape(&manga.title),
             first.id,
             manga.id,
-            escape(&format!("<p><img src=\"{covers}/{}\" alt=\"\" width=\"160\"></p><p><a href=\"{site}/r/{}\">{}</a> of <a href=\"{site}/m/{}\">{}</a></p>",
-                manga.id, first.id, escape(&names.join(", ")), manga.id, escape(&manga.title))),
+            escape(&format!(
+                "<p><img src=\"{covers}/{}\" alt=\"\" width=\"160\"></p><p><a href=\"{site}/r/{}\">{}</a> of <a href=\"{site}/m/{}\">{}</a></p>",
+                manga.id,
+                first.id,
+                escape(&names.join(", ")),
+                manga.id,
+                escape(&manga.title)
+            )),
             site = escape(site),
         );
     }

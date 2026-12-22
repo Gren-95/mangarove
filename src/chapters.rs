@@ -163,10 +163,10 @@ fn parse_filters(text: &str) -> Vec<(Flag, bool)> {
             Some(name) => (name, false),
             None => (part, true),
         };
-        if let Some((flag, ..)) = FLAGS.iter().find(|(_, key, _)| *key == name) {
-            if !filters.iter().any(|(f, _)| f == flag) {
-                filters.push((*flag, keep));
-            }
+        if let Some((flag, ..)) = FLAGS.iter().find(|(_, key, _)| *key == name)
+            && !filters.iter().any(|(f, _)| f == flag)
+        {
+            filters.push((*flag, keep));
         }
     }
     filters

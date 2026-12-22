@@ -2,10 +2,10 @@
 use crate::app::*;
 use crate::suwayomi::OfTitle;
 use axum::{
+    Json,
     extract::State,
     http::HeaderMap,
     response::{IntoResponse, Response},
-    Json,
 };
 use serde::{Deserialize, Serialize};
 

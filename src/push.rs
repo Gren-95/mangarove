@@ -8,7 +8,7 @@
 use crate::locked::Locked;
 use crate::suwayomi::{Res, Update};
 use aws_lc_rs::rand::SystemRandom;
-use aws_lc_rs::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_FIXED_SIGNING};
+use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -196,11 +196,7 @@ impl Push {
         if !failures.is_empty() {
             eprintln!("push: {}", failures.join("; "));
         }
-        if accepted == 0 && !failures.is_empty() {
-            Err(failures.join("; "))
-        } else {
-            Ok(accepted)
-        }
+        if accepted == 0 && !failures.is_empty() { Err(failures.join("; ")) } else { Ok(accepted) }
     }
 }
 
@@ -223,11 +219,7 @@ pub fn note(titles: &[Vec<Update>], unnamed: &HashSet<i64>) -> Note {
                 (0, _) => tr!("message-push-private"),
                 (_, 0) => {
                     let last = names.pop().unwrap_or_default();
-                    if names.is_empty() {
-                        last.to_string()
-                    } else {
-                        tr!("message-push-and", titles = names.join(", "), last = last)
-                    }
+                    if names.is_empty() { last.to_string() } else { tr!("message-push-and", titles = names.join(", "), last = last) }
                 }
                 (_, rest) => tr!("message-push-and-more", titles = names.join(", "), count = rest),
             };
@@ -267,11 +259,7 @@ pub fn device_name(agent: &str) -> String {
         ""
     };
     let browser = if browser.is_empty() { tr!("automation-push-device-unknown") } else { browser.to_string() };
-    if system.is_empty() {
-        browser
-    } else {
-        tr!("automation-push-device", browser = browser, system = system)
-    }
+    if system.is_empty() { browser } else { tr!("automation-push-device", browser = browser, system = system) }
 }
 
 /// Base64 for addresses, without padding (RFC 4648, section 5).

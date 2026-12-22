@@ -1,20 +1,20 @@
 //! The calendar, a week at a time: what came out in the weeks before, and when the next chapters
 //! are likely to come in this week and the ones after.
 use crate::app::*;
-use crate::calendar::{day_label, next_number, Estimate};
+use crate::calendar::{Estimate, day_label, next_number};
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
+    Router,
     extract::{Query, RawQuery, State},
-    http::{header, HeaderMap},
+    http::{HeaderMap, header},
     response::{IntoResponse, Response},
     routing::get,
-    Router,
 };
-use jiff::civil::Date;
 use jiff::ToSpan;
-use maud::{html, Html};
+use jiff::civil::Date;
+use maud::{Html, html};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;

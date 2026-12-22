@@ -2,19 +2,19 @@
 use crate::app::*;
 use crate::library::encode;
 use crate::migrate::Plan;
-use crate::pages::browse::{exactness, Search};
+use crate::pages::browse::{Search, exactness};
 use crate::settings::Settings;
 use crate::suwayomi::*;
 use crate::ui::*;
 use crate::{migrate, suwayomi};
 use axum::{
+    Json, Router,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
-    Json, Router,
 };
-use maud::{html, Html};
+use maud::{Html, html};
 use serde::Deserialize;
 use std::sync::Arc;
 

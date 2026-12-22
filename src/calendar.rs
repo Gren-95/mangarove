@@ -1,7 +1,7 @@
 //! When the next chapter of each title is likely to come. Sources publish no release dates, so
 //! this is an estimate from earlier releases, and it says so.
-use jiff::civil::{Date, Weekday};
 use jiff::ToSpan;
+use jiff::civil::{Date, Weekday};
 
 /// Releases looked at, the most recent ones.
 const RECENT: usize = 9;
@@ -77,11 +77,7 @@ pub fn day_label(day: Date, today: Date) -> String {
 fn median(values: &mut [i64]) -> f64 {
     values.sort_unstable();
     let middle = values.len() / 2;
-    if values.len().is_multiple_of(2) {
-        (values[middle - 1] + values[middle]) as f64 / 2.0
-    } else {
-        values[middle] as f64
-    }
+    if values.len().is_multiple_of(2) { (values[middle - 1] + values[middle]) as f64 / 2.0 } else { values[middle] as f64 }
 }
 
 /// The estimate from the days chapters came out (any order, repeats allowed: chapters released on
