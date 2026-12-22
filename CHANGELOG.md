@@ -1,5 +1,14 @@
 # Changes
 
+## 0.55.0
+
+- **Phones no longer keep a hover look after a tap:** a chapter in the reader's list, a choice or a tab
+  stayed highlighted as if chosen. Hover colours now only show with a mouse.
+- **A phone on its side:** the reader's bars, autoscroll controls and scroll handle stay clear of
+  the notch and the rounded corners.
+- Text selection's middle choice is now "Mouse only", so the three fit in one row.
+- Built with the Rust 2024 edition (Rust 1.88 or newer).
+
 ## 0.54.0
 
 - **The reader's hints stay put away:** "Got it" is now kept in a cookie, and the server leaves the
