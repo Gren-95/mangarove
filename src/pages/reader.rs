@@ -313,15 +313,18 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
             }
             // How far into the chapter, when chosen in the settings. Stays while the bars hide.
             div id="progress" aria-hidden="true" { div {} }
-            // The first time the reader opens: what is where. web/reader.js shows it once per device.
-            div id="reader-hints" class="hints" role="note" aria-labelledby="hints-title" hidden {
-                p id="hints-title" class="font-bold" { (tr!("reader-hints-title")) }
-                ul class="mt-1 list-disc space-y-1 pl-5 text-sm" {
-                    li { (tr!("reader-hint-bars")) }
-                    li { (tr!("reader-hint-count")) }
-                    li { (tr!("reader-hint-gear")) }
+            // The first time the reader opens: what is where. Once put away it is kept in a cookie
+            // (web/reader.js), and the page leaves it out.
+            @if !frame.settings.hints_seen {
+                div id="reader-hints" class="hints" role="note" aria-labelledby="hints-title" hidden {
+                    p id="hints-title" class="font-bold" { (tr!("reader-hints-title")) }
+                    ul class="mt-1 list-disc space-y-1 pl-5 text-sm" {
+                        li { (tr!("reader-hint-bars")) }
+                        li { (tr!("reader-hint-count")) }
+                        li { (tr!("reader-hint-gear")) }
+                    }
+                    button type="button" class={ (PRIMARY) " mt-3" } id="hints-done" { (tr!("reader-hints-done")) }
                 }
-                button type="button" class={ (PRIMARY) " mt-3" } id="hints-done" { (tr!("reader-hints-done")) }
             }
             // The chapters, from the page count: newest at the top, opened at the one being read.
             dialog id="chapters-drawer" class="drawer" aria-labelledby="drawer-title" {

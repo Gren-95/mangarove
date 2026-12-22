@@ -580,12 +580,18 @@ placeActions();
 narrow.addEventListener("change", placeActions);
 
 /* ---- the first time: what is where ---- */
-if (!localStorage.getItem("reader-hints")) {
-  $("reader-hints").hidden = false;
-  $("hints-done").onclick = () => {
-    localStorage.setItem("reader-hints", "seen");
-    $("reader-hints").hidden = true;
-  };
+// Put away once, it is kept in a cookie and the server leaves it out of the page. Devices that put it
+// away before it was kept there still have it in localStorage.
+if ($("reader-hints")) {
+  if (localStorage.getItem("reader-hints")) keep("hints", "seen");
+  else {
+    $("reader-hints").hidden = false;
+    $("hints-done").onclick = () => {
+      keep("hints", "seen");
+      localStorage.setItem("reader-hints", "seen");
+      $("reader-hints").remove();
+    };
+  }
 }
 
 /* ---- keeping the screen on ---- */

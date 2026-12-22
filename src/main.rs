@@ -300,6 +300,7 @@ async fn main() {
         // Every route but a few needs a session when the built-in login is set up (src/auth.rs).
         .layer(axum::middleware::from_fn(auth::guard))
         .layer(axum::middleware::from_fn(slow::note))
+        .layer(axum::middleware::from_fn(settings::renew))
         .layer(header(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         // Other sites may not load pictures and pages from here, nor keep a hold on its windows.
