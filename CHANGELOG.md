@@ -1,5 +1,10 @@
 # Changes
 
+## 0.52.1
+
+- **One scrollbar on phones:** newer iPhones colour the browser's own scrollbar too, so it showed
+  beside the handle you drag. On touch screens it is now hidden and the handle is the only one.
+
 ## 0.52.0
 
 - **A source's page on phones starts its results much higher:** the name fits one line with Check
