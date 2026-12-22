@@ -258,13 +258,16 @@ pub fn downloads_page(
                     } @else {
                         div class="flex flex-wrap items-center gap-2 py-3" {
                             p class="flex-[1_1_12rem] text-sm text-muted" { (tr!("downloads-stored-summary", count = total, titles = stored.len(), read = read)) }
-                            button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
-                                data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-read-confirm", count = read)) title=(tr!("downloads-delete-read-title")) {
-                                (act(icon!("trash3"), &tr!("downloads-delete-read")))
-                            }
-                            button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-all-confirm", count = total))
-                                title=(tr!("downloads-delete-all-title")) {
-                                (act(icon!("trash3"), &tr!("downloads-delete-all")))
+                            // The two together: on a phone they go below the line as one.
+                            div class="flex gap-2" {
+                                button class={ (BUTTON) " border border-line" } data-prune="read" disabled[read == 0]
+                                    data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-read-confirm", count = read)) title=(tr!("downloads-delete-read-title")) {
+                                    (act(icon!("trash3"), &tr!("downloads-delete-read")))
+                                }
+                                button class=(BUTTON) data-prune="all" data-yes=(tr!("downloads-delete-yes")) data-confirm=(tr!("downloads-delete-all-confirm", count = total))
+                                    title=(tr!("downloads-delete-all-title")) {
+                                    (act(icon!("trash3"), &tr!("downloads-delete-all")))
+                                }
                             }
                         }
                         ul {
