@@ -18,6 +18,8 @@ def test(browser):
        g.locator("#settings [data-group=screen] [data-setting=select]").count() == 1)
     ok("and the folded group says what is chosen",
        "Text selection off on touch screens" in g.inner_text("#settings [data-group=screen] .group-summary"))
+    tops = g.evaluate("[...document.querySelectorAll('#settings [data-setting=select] .choices span')].map(s => Math.round(s.getBoundingClientRect().top))")
+    ok("its three choices fit on one row", len(tops) == 3 and len(set(tops)) == 1, tops)
     g.check("#settings-form input[name='select'][value='off']", force=True)
     g.wait_for_function("document.documentElement.dataset.select === 'off'")
     ok("switched off, nothing in the reader can be selected", g.evaluate(SELECT) == "none", g.evaluate(SELECT))
