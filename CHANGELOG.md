@@ -1,5 +1,11 @@
 # Changes
 
+## 0.55.1
+
+- **Categories in Settings on phones:** names were cut to a few letters by the six buttons beside
+  them. On a phone the name now has the line to itself, with the buttons below it.
+- Downloads keeps Delete read and Delete all side by side on phones.
+
 ## 0.55.0
 
 - **Phones no longer keep a hover look after a tap:** a chapter in the reader's list, a choice or a tab
