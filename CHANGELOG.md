@@ -1,5 +1,11 @@
 # Changes
 
+## 0.53.0
+
+- **Text selection in the reader can be switched off** (Settings, Screen and keys): allowed, off on
+  touch screens, or off. By default it is off on touch screens, so a long press no longer marks
+  the page and the bars; with a mouse you can still select as before. Fields still take typing.
+
 ## 0.52.1
 
 - **One scrollbar on phones:** newer iPhones colour the browser's own scrollbar too, so it showed
