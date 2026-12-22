@@ -72,6 +72,8 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 @layer base {
   /* The accent color, so the scrollbar is easy to find and grab on the dark background. */
   html { color-scheme: dark; scrollbar-color: var(--color-brand) var(--color-canvas); }
+  /* A touch screen has the drag handle instead (web/nav.js); its own bar beside it would show twice. */
+  @media (pointer: coarse) { html { scrollbar-width: none; } html::-webkit-scrollbar { display: none; } }
   /* The accent as text: it keeps 3:1 against every background, also in the light theme. */
   :focus-visible { outline: 2px solid var(--color-highlight); outline-offset: 2px; }
   main[tabindex="-1"]:focus { outline: none; }
