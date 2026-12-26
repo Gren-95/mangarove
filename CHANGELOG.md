@@ -1,5 +1,12 @@
 # Changes
 
+## 0.55.2
+
+- **The reader no longer reloads when scrolling back fast on a phone:** reaching the top of the page
+  before the chapter above was there set off the browser's pull to refresh.
+- **The reader's bars come back when scrolling up:** a page above that loaded late counted as
+  scrolling down and hid them again.
+
 ## 0.55.1
 
 - **Categories in Settings on phones:** names were cut to a few letters by the six buttons beside
