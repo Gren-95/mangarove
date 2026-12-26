@@ -64,6 +64,9 @@ html[data-theme="paper"] {
   color-scheme: light;
 }
 
+/* Scrolling back fast reaches the top of the page before the chapter above is there; pulling on would
+   make a phone load the page again. */
+html:has(#strip) { overscroll-behavior-y: none; }
 /* The reader's own background, when chosen. */
 html[data-reader-bg="black"] body:has(#strip) { background: #000; }
 html[data-reader-bg="grey"] body:has(#strip) { background: #3a3c44; }

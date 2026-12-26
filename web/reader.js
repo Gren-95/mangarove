@@ -169,7 +169,6 @@ function keepView(change) {
   const shift = anchor.getBoundingClientRect().top - before;
   if (Math.abs(shift) >= 0.5) {
     scrollBy(0, shift);
-    lastY += shift; // not scrolling up: the bars stay as they are
     if (autoRunning) autoY += shift;
   }
   requestAnimationFrame(() => { root.style.overflowAnchor = document.body.style.overflowAnchor = ""; });
@@ -378,18 +377,26 @@ function locate() {
   if (autoRunning) tidy(); else tidySoon();
 }
 
-let queued = false, moved = false, lastY = 0;
+let queued = false, moved = false;
+// How far the reader scrolled, told by the page being read and not by scrollY: a page above that loads
+// taller, or a chapter that leaves, changes scrollY while nothing moves on the screen.
+let held = null, heldTop = 0, travelled = 0;
+function hold() {
+  held = part.querySelectorAll(".page")[page];
+  heldTop = held.getBoundingClientRect().top;
+}
 addEventListener("scroll", () => {
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    if (Math.abs(scrollY - lastY) > 12) {
-      const down = scrollY > lastY;
-      if (moved && setting("bars") === "hide") root.classList.toggle("immersed", down);
-      lastY = scrollY;
+    if (held.isConnected) travelled += heldTop - held.getBoundingClientRect().top;
+    if (Math.abs(travelled) > 12) {
+      if (moved && setting("bars") === "hide") root.classList.toggle("immersed", travelled > 0);
+      travelled = 0;
     }
     locate();
+    hold();
   });
 }, { passive: true });
 for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(type, () => { moved = true; }, { passive: true });
@@ -644,7 +651,7 @@ function setZoom(next, x = innerWidth / 2, y = innerHeight / 2) {
     scrollTo(scrollX + after.left + ((x - before.left) / before.width) * after.width - x,
       scrollY + after.top + ((y - before.top) / before.height) * after.height - y);
   }
-  lastY = scrollY; // zooming is not scrolling down: the bars stay
+  hold(); // zooming is not scrolling down: the bars stay
   locate();
 }
 function zoomStep(step, x, y) {
@@ -828,3 +835,4 @@ if (start > 0 || (isKept && kept.offset > 0)) {
 }
 adopt(first);
 locate();
+hold();
