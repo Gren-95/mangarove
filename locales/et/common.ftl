@@ -123,6 +123,7 @@ place-history = Ajalugu
 place-bookmarks = Järjehoidjad
 place-downloads = Allalaadimised
 place-device = Selles seadmes
+place-device-short = Seade
 place-calendar = Kalender
 place-stats = Statistika
 place-favourites = Lemmikud

@@ -1,13 +1,11 @@
 "use strict";
 // Under a path, such as example.com/manga (BASE_PATH), the server names it here. Addresses in the
-// pages, data-* ones included, already have it; the scripts put it in front of every address they
-// write themselves with at(). here() is this page's address without it, for telling which it is.
+// pages already have it; the scripts add it with at(). here() is this page's address without it.
 const BASE = document.documentElement.dataset.base || "";
 const at = (path) => BASE + path;
 const here = () => location.pathname.slice(BASE.length) || "/";
 const COOKIE_PATH = BASE || "/";
-// Signed out of Mangarove's own login (src/auth.rs): whatever a script asks for is refused. Go to
-// the login page, and back to this page after, rather than putting the refusal on the page.
+// Signed out (src/auth.rs): what a script asks for is refused. To the login page, and back after.
 {
   const ask = window.fetch.bind(window);
   window.fetch = async (...args) => {
@@ -75,9 +73,8 @@ async function reloadIfStale(since) {
   } catch { /* offline: the copy is all there is */ }
 }
 addEventListener("pageshow", (e) => {
-  // Out of date, whether kept in memory or in the browser's cache. A reload keeps the scroll position.
-  // A new page is never reloaded here: its first pageshow only comes once its images are in, and in
-  // the reader the reading itself has changed things by then.
+  // Out of date, whether kept in memory or in the browser's cache. A new page is never reloaded: its
+  // first pageshow comes once its images are in, and by then reading has changed things.
   if (e.persisted || isCopy) reloadIfStale(openedAt);
 });
 // Back to the app after a while elsewhere, as on a phone: the same, unless one is busy on the page.
@@ -114,18 +111,24 @@ const leave = (go) => Promise.race([beforeLeaving(), new Promise((resolve) => se
 
 const rememberLibrary = () => { if (here() === "/") store.setItem(LIBRARY, location.pathname + location.search); };
 addEventListener("pagehide", rememberLibrary);
-// The last page outside the reader, for the way back out of it when the browser does not know it
-// any more, for example after signing in again.
+// The last page outside the reader, for the way back out of it.
 addEventListener("pagehide", () => { if (!here().startsWith("/r/")) store.setItem(OPENED_FROM, location.pathname + location.search); });
 
-// Leaving can take a moment: a second tap meanwhile is not a second step back.
+// A second tap while leaving is not a second step back.
 let leavingSince = 0;
-addEventListener("pageshow", () => { leavingSince = 0; });
 
-// Back in the reader leads to the title, which takes its place in the history, and Back there to
-// what opened the reader.
+// Back in the reader leads to its title, and Back there to what opened the reader.
 const inReader = here().startsWith("/r/");
-const ENTRY_BEHIND = "behind-reader", LEFT_FOR = "left-for";
+const ENTRY_BEHIND = "behind-reader", LEFT_FOR = "left-for", WANTED = "wanted";
+// A step back that ended in a chapter goes on to the page meant.
+const arrive = () => {
+  leavingSince = 0;
+  const [since, wanted] = JSON.parse(store.getItem(WANTED) || "[]");
+  store.removeItem(WANTED);
+  if (inReader && Date.now() - since < 10000) location.replace(wanted);
+};
+arrive();
+addEventListener("pageshow", arrive);
 const cameFrom = document.referrer.startsWith(location.origin + BASE + "/") && history.length > 1 ? new URL(document.referrer).pathname.slice(BASE.length).replace(/^\/login$/, "") : "";
 // What opened the reader, when that is the entry before it: not after signing in.
 if (inReader && !cameFrom.startsWith("/r/")) store.setItem(ENTRY_BEHIND, cameFrom);
@@ -140,15 +143,17 @@ document.addEventListener("click", (e) => {
   const link = e.target.closest("a[data-back]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (Date.now() - leavingSince < 10000) return e.preventDefault();
-  const goBack = (go = () => history.back()) => {
+  const goBack = (go) => {
     e.preventDefault();
     leavingSince = Date.now();
-    leave(go);
+    leave(go ?? (() => {
+      store.setItem(WANTED, JSON.stringify([Date.now(), afterReader?.from || link.href]));
+      history.back();
+    }));
   };
   if (inReader) {
     const from = store.getItem(OPENED_FROM) || "", title = new URL(link.href).pathname;
     const isBehind = store.getItem(ENTRY_BEHIND);
-    // These as they were left; offline, On this device may be all there is.
     if (isBehind && [title, at("/offline")].includes(from.split("?")[0])) return goBack();
     return goBack(() => {
       store.setItem(LEFT_FOR, JSON.stringify({ title, from, isBehind }));
@@ -402,9 +407,8 @@ document.querySelector("[data-open-ok]")?.addEventListener("click", () => {
 });
 
 /* ---- a handle for long pages on a touch screen ---- */
-// The browser's scrollbar there is a hairline that cannot be grabbed. While a long page scrolls, a
-// thumb-sized handle shows at the right edge; dragging it moves through the page. Screen readers
-// and keys scroll as before, so it is hidden from them.
+// The browser's scrollbar there is too thin to grab. While a long page scrolls, a handle shows at
+// the right edge to drag. Screen readers and keys scroll as before, so it is hidden from them.
 if (matchMedia("(pointer: coarse)").matches) {
   const handle = document.createElement("div");
   handle.className = "scroll-handle";

@@ -1,4 +1,5 @@
 """Browse, source updates, Updates, Downloads and Automation."""
+import re
 from common import *
 
 
@@ -18,6 +19,34 @@ def test(browser):
     g.goto(APP + "/browse?q=garden")
     g.wait_for_function("document.getElementById('search-state').textContent.startsWith('Found') || document.getElementById('search-state').textContent.includes('match')")
     ok("one search goes through every source", "Found in" in g.inner_text("#search-state"), g.inner_text("#search-state"))
+
+    # On phones the sources start folded, and stay as they were left
+    p = browser.page(390, 844)
+    p.goto(APP + "/browse")
+    fold, source = p.locator("[data-phone-fold=browse-sources]"), p.locator("a[href$='/browse/1001']")
+    ok("on a phone the sources are folded, and the search is not", fold.is_visible() and not source.is_visible() and not p.locator("#extensions").is_visible() and p.locator("main input[type=search]").is_visible())
+    ok("the line counts them", re.search(r"Sources\s+\d+", fold.inner_text()) is not None, fold.inner_text())
+    shot(p, "browse-phone-folded")
+    fold.click()
+    ok("a tap opens them", source.is_visible() and fold.get_attribute("aria-expanded") == "true")
+    shot(p, "browse-phone-open")
+    p.reload()
+    ok("they stay open", source.is_visible())
+    fold.click()
+    p.reload()
+    ok("and folded again", not source.is_visible())
+    ok("on a wide screen they always show, without the line", source.count() == 1 and g.goto(APP + "/browse") and g.locator("a[href$='/browse/1001']").is_visible() and not g.locator("[data-phone-fold=browse-sources]").is_visible())
+
+    # The bottom bar: one line for each place, within the bar, also with On this device in it
+    for width in (320, 390):
+        p = browser.page(width, 700)
+        p.context.add_cookies([{"name": "mangarove_sidebar", "value": "browse.updates.device", "url": APP}])
+        p.goto(APP + "/settings")
+        tabs = p.evaluate("""() => { const bar = document.querySelector('nav.fixed.bottom-0'), box = bar.getBoundingClientRect();
+            return [...bar.children].map((tab) => { const label = tab.querySelector('span:last-of-type').getBoundingClientRect(), all = [...tab.children].map((c) => c.getBoundingClientRect());
+              return { text: tab.innerText.trim(), lines: Math.round(label.height / 16), inside: all.every((r) => r.top >= box.top && r.bottom <= box.bottom + 1) }; }); }""")
+        ok(f"at {width} px every place fits the bottom bar on one line", any(t["text"] == "Device" for t in tabs) and all(t["inside"] and t["lines"] <= 1 or t["text"] == "More" for t in tabs), tabs)
+        shot(p, f"bottom-bar-{width}")
 
     # Source updates
     mock("/__extensions", [extension("org.example.harbor", "Harbor Comics", update=True), extension("org.example.lantern", "Lantern Scans", update=True)])

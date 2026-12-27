@@ -123,6 +123,7 @@ place-history = Verlauf
 place-bookmarks = Lesezeichen
 place-downloads = Downloads
 place-device = Auf diesem Gerät
+place-device-short = Gerät
 place-calendar = Kalender
 place-stats = Statistik
 place-favourites = Favoriten

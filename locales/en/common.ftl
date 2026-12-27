@@ -124,6 +124,8 @@ place-history = History
 place-bookmarks = Bookmarks
 place-downloads = Downloads
 place-device = On this device
+# The same in the bottom bar of phones: one short word.
+place-device-short = Device
 place-calendar = Calendar
 place-stats = Statistics
 place-favourites = Favourites

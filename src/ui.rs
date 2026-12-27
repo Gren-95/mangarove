@@ -313,7 +313,9 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
             nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
                 (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library)))
                 @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
-                    (tab(path, label, icon.clone(), is_here(*target)))
+                    // Its own name is too long for the bar.
+                    @let label = if *target == Place::Device { tr!("place-device-short") } else { label.clone() };
+                    (tab(path, &label, icon.clone(), is_here(*target)))
                 }
                 @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
                 button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } (tr!("common-more")) }
@@ -333,7 +335,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
             // On phones the line about background work sits above the bottom bar.
             (work_status(&frame.work, "work work-strip md:hidden"))
             // Back to the top of a long page, once scrolled far (web/app.js); the setting "totop".
-            button id="to-top" type="button" hidden class="fixed bottom-4 right-4 z-10 grid size-11 place-items-center rounded-full border border-line bg-raised shadow-lg" aria-label=(tr!("common-to-top")) title=(tr!("common-to-top")) { (icon!("arrow-up")) }
+            button id="to-top" type="button" hidden class="fixed right-4 z-10 grid size-11 place-items-center rounded-full border border-line bg-raised shadow-lg" aria-label=(tr!("common-to-top")) title=(tr!("common-to-top")) { (icon!("arrow-up")) }
             @if crate::pages::setup::needed() { (crate::pages::setup::walkthrough(&frame.settings)) }
         },
     )
@@ -420,7 +422,7 @@ pub const TAB: &str =
 pub fn tab(href: &str, label: &str, icon: Html, current: Option<&str>) -> Html {
     html! {
         a href=(href) aria-current=[current] class=(TAB) {
-            span class="text-base" { (icon) } (label)
+            span class="text-base" { (icon) } span class="max-w-full truncate px-0.5" { (label) }
         }
     }
 }

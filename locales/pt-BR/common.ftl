@@ -126,6 +126,7 @@ place-history = Histórico
 place-bookmarks = Marcadores
 place-downloads = Downloads
 place-device = Neste dispositivo
+place-device-short = Dispositivo
 place-calendar = Calendário
 place-stats = Estatísticas
 place-favourites = Favoritos

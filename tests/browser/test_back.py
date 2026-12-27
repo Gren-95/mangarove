@@ -64,6 +64,29 @@ def test(browser):
     ok("a chapter opened from that title leads back to it", back(g) == title, g.url)
     ok("and then to Updates, not to a chapter", back(g, 1, "main") == "/updates", g.url)
 
+    # The button after the last page of the latest chapter, also with a chapter left behind this one
+    # in the history.
+    for way, chapter_behind in (("/updates", False), (f"/m/{MIXED}", False), ("/updates", True), (f"/m/{MIXED}", True)):
+        into_reader(g, way)
+        title = title_of(g)
+        latest = g.evaluate("document.querySelector('#toc a').href")
+        with g.expect_navigation():
+            g.evaluate("([to, push]) => push ? location.assign(to + '?again') : location.replace(to)", [latest, chapter_behind])
+        reader_ready(g)
+        for _ in range(200):
+            if g.evaluate("!document.querySelector('#end').hidden && document.querySelector('#end a').getBoundingClientRect().bottom <= innerHeight"):
+                break
+            g.mouse.wheel(0, 3000)
+            g.wait_for_timeout(50)
+        g.locator("#end a").click()
+        g.wait_for_url(f"**{title}", timeout=5000)
+        g.wait_for_timeout(1000)
+        behind = " with a chapter behind it" if chapter_behind else ""
+        ok(f"the button at the end, from {way}{behind}: the title", own(g.url.removeprefix(APP)) == title, g.url)
+        g.locator("main a[data-back]").first.click()
+        g.wait_for_timeout(1500)
+        ok("and Back there leads to no chapter", "/r/" not in g.url, g.url)
+
     # The browser's own step back, as a phone's gesture, still goes where the chapter was opened.
     into_reader(g, "/updates")
     g.go_back()

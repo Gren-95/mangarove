@@ -118,6 +118,7 @@ place-history = 기록
 place-bookmarks = 북마크
 place-downloads = 다운로드
 place-device = 이 기기
+place-device-short = 이 기기
 place-calendar = 캘린더
 place-stats = 통계
 place-favourites = 즐겨찾기

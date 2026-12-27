@@ -144,6 +144,7 @@ document.addEventListener("click", (e) => {
   if (!button) return;
   const isOpen = document.getElementById(button.dataset.phoneFold).classList.toggle("tools-open");
   button.setAttribute("aria-expanded", String(isOpen));
+  if (button.dataset.keep) keep(button.dataset.keep, isOpen ? "open" : "");
 });
 
 /* ---- back to the top of a long page (the setting "totop") ---- */

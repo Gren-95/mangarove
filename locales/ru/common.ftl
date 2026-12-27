@@ -131,6 +131,7 @@ place-history = История
 place-bookmarks = Закладки
 place-downloads = Загрузки
 place-device = На этом устройстве
+place-device-short = Устройство
 place-calendar = Календарь
 place-stats = Статистика
 place-favourites = Избранное

@@ -372,6 +372,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   @media (width < 40rem) {
     .result-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -.75rem; padding-inline: .75rem; }
   }
+  #to-top { bottom: 1rem; }
   #to-top[hidden], .selecting #to-top { display: none; }
   @media (width < 48rem) { #to-top { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
     html:has(.work-strip:not([hidden])) #to-top { bottom: calc(8rem + env(safe-area-inset-bottom)); } }
@@ -448,8 +449,8 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   /* The page width only matters on large screens. */
   @media (width < 48rem) { [data-setting="width"] { display: none; } }
   /* An unfolding button's arrow points up once open. */
-  [data-unfold] > .bi-chevron-down { transition: transform .15s; }
-  [data-unfold][aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }
+  :is([data-unfold], [data-phone-fold]) > .bi-chevron-down { transition: transform .15s; }
+  :is([data-unfold], [data-phone-fold])[aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }
   /* Arrow keys in the lists of keys, drawn as symbols. */
   kbd .key-symbol { display: inline-flex; vertical-align: -0.125em; }
   /* Notes between chapters, left out (src/notes.rs): in the list, out of sight until shown. */

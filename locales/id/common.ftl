@@ -119,6 +119,7 @@ place-history = Riwayat
 place-bookmarks = Markah
 place-downloads = Unduhan
 place-device = Di perangkat ini
+place-device-short = Perangkat
 place-calendar = Kalender
 place-stats = Statistik
 place-favourites = Favorit

@@ -1,5 +1,14 @@
 # Changes
 
+## 0.57.2
+
+- **Back in the reader never ends in a chapter,** at the top and after the last page alike, also when
+  another chapter lies behind this one in the browser's history, as after one that did not open.
+- **Browse on phones starts with the search:** the sources, their updates and checks are behind one
+  line that says how many there are and what needs a look. It stays open once opened.
+- On this device no longer spills out of the bottom bar; it is called Device there.
+- Back to top no longer covers More in the bottom bar.
+
 ## 0.57.1
 
 - **Back in the reader leads to the title**, wherever the chapter was opened. Back on the title then

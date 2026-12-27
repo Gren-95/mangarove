@@ -118,6 +118,7 @@ place-history = 历史
 place-bookmarks = 书签
 place-downloads = 下载
 place-device = 本设备
+place-device-short = 本设备
 place-calendar = 日历
 place-stats = 统计
 place-favourites = 最爱

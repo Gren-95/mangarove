@@ -117,6 +117,8 @@ pub fn place(key: &str) -> Option<(&'static str, &'static str)> {
 const SIDEBAR_COOKIE: &str = "mangarove_sidebar";
 /// `closed` when the categories under Library are folded away.
 const TREE_COOKIE: &str = "mangarove_tree";
+/// `open` when the sources on Browse are unfolded, on phones.
+const SOURCES_COOKIE: &str = "mangarove_sources";
 /// The page the app opens on.
 const START_COOKIE: &str = "mangarove_start";
 
@@ -166,6 +168,8 @@ pub struct Settings {
     pub sidebar: Vec<(&'static str, bool)>,
     /// The categories under Library are shown.
     pub tree_open: bool,
+    /// The sources on Browse are shown on phones too; on wide screens they always are.
+    pub sources_open: bool,
     pub start: Start,
     /// Titles with their own layout: title, then a value for each of `PER_TITLE` (None: the general one).
     layouts: Vec<(i64, [Option<&'static str>; PER_TITLE.len()])>,
@@ -198,7 +202,7 @@ pub fn forget_legacy_library() -> String {
 }
 
 /// Cookies the page's scripts write, without the prefix: the settings of `ALL`, and these.
-const WRITTEN_BY_SCRIPTS: [&str; 8] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "layout", "start", "hints"];
+const WRITTEN_BY_SCRIPTS: [&str; 9] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "sources", "layout", "start", "hints"];
 
 /// Says the cookies were sent again lately (`renew`).
 const RENEWED_COOKIE: &str = "mangarove_renewed";
@@ -257,6 +261,7 @@ impl Default for Settings {
             library: View::default(),
             sidebar: PLACES.iter().map(|(key, ..)| (*key, true)).collect(),
             tree_open: true,
+            sources_open: false,
             start: Start::default(),
             layouts: Vec::new(),
             title: None,
@@ -337,6 +342,7 @@ impl Settings {
             match name {
                 SIDEBAR_COOKIE => settings.sidebar = sidebar(value),
                 TREE_COOKIE => settings.tree_open = value != "closed",
+                SOURCES_COOKIE => settings.sources_open = value == "open",
                 START_COOKIE => settings.start = Start::parse(value),
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),

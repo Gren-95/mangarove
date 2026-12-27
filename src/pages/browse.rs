@@ -146,13 +146,18 @@ pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): 
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
-pub async fn extension_panel_html(app: &App) -> Option<maud::Html> {
+/// With how many updates wait.
+pub async fn extension_panel_html(app: &App) -> Option<(maud::Html, usize)> {
     let (installed, cards) = tokio::try_join!(app.api.extensions(), app.cards()).ok()?;
-    Some(extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()))
+    let updates = installed.iter().filter(|e| e.has_update).count();
+    Some((
+        extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()),
+        updates,
+    ))
 }
 
 pub async fn extension_panel(State(app): Shared) -> Response {
-    extension_panel_html(&app).await.unwrap_or_default().into_response()
+    extension_panel_html(&app).await.map(|(panel, _)| panel).unwrap_or_default().into_response()
 }
 
 #[derive(Deserialize)]
@@ -466,7 +471,7 @@ pub fn browse_page(
     sources: &[SourceInfo],
     status: &crate::status::Statuses,
     answering_only: bool,
-    panel: Option<Html>,
+    panel: Option<(Html, usize)>,
     search: &str,
     is_loose: bool,
     saved: &[Saved],
@@ -496,8 +501,8 @@ pub fn browse_page(
                             (saved_list(saved, |id| sources.iter().find(|s| s.id == id).map(|s| s.display_name.as_str())))
                         }
                     }
-                    @if let Some(panel) = panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                     @if sources.is_empty() {
+                        @if let Some((panel, _)) = &panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                         section id="no-sources" class="mt-6 max-w-md" {
                             h2 class="text-lg font-bold" { (tr!("browse-no-sources")) }
                             p class="mt-2 text-muted" { (tr!("browse-no-sources-text")) }
@@ -505,23 +510,41 @@ pub fn browse_page(
                         }
                     }
                     @if !sources.is_empty() {
-                        div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
-                            p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
-                                @if failing > 0 { (tr_html!("browse-not-answering-sentence", failing = html! { b class="text-fg" { (tr!("browse-not-answering", count = failing)) } })) " " }
-                                (tr!("browse-asked-note"))
+                        // On phones one line until opened, saying what needs a look; kept as it was left.
+                        @let is_open = frame.settings.sources_open;
+                        @let updates = panel.as_ref().map_or(0, |(_, updates)| *updates);
+                        button type="button" class="mt-6 flex min-h-14 w-full items-center gap-3 rounded-md bg-surface px-3 text-left md:hidden"
+                            data-phone-fold="browse-sources" data-keep="sources" aria-controls="browse-sources" aria-expanded=(is_open) {
+                            (icon!("globe2"))
+                            span class="min-w-0 flex-1" {
+                                span class="block font-medium" { (tr!("sources-title")) " " span class="font-normal tabular-nums text-muted" { (sources.len()) } }
+                                @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
+                                @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
                             }
-                            a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
-                                @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
-                            }
-                            button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
+                            (icon!("chevron-down"))
                         }
-                    }
-                    ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
-                        @for source in &shown {
-                            li {
-                                a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
-                                    (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                        div id="browse-sources" class={ "tools" @if is_open { " tools-open" } } {
+                            div class="phone-fold" {
+                            @if let Some((panel, _)) = &panel { section id="extensions" class="mt-3 md:mt-6 max-w-2xl" aria-live="polite" { (panel) } }
+                            div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
+                                p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
+                                    @if failing > 0 { (tr_html!("browse-not-answering-sentence", failing = html! { b class="text-fg" { (tr!("browse-not-answering", count = failing)) } })) " " }
+                                    (tr!("browse-asked-note"))
                                 }
+                                a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
+                                    @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
+                                }
+                                button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
+                            }
+                            ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
+                                @for source in &shown {
+                                    li {
+                                        a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
+                                            (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                                        }
+                                    }
+                                }
+                            }
                             }
                         }
                     }
