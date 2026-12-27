@@ -1,5 +1,11 @@
 # Changes
 
+## 0.57.1
+
+- **Back in the reader leads to the title**, wherever the chapter was opened. Back on the title then
+  goes on to the page you came from, such as Updates, and never into a chapter again. A phone's own
+  back gesture still goes straight there. Chapters opened from On this device lead back to that list.
+
 ## 0.57.0
 
 - **Without the server you stay where you are.** Mangarove no longer jumps to On this device. The

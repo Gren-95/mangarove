@@ -56,7 +56,10 @@ def test(browser):
     reader_ready(g)
     with g.expect_navigation():
         g.evaluate("document.querySelector('#top a[data-back]').click()")
-    ok("back from a chapter signed in for leads to the page before, not to the login", g.url.endswith("/updates"), g.url)
+    ok("back from a chapter signed in for leads to its title", "/m/" in g.url and "/login" not in g.url, g.url)
+    with g.expect_navigation():
+        g.evaluate("document.querySelector('main a[data-back]').click()")
+    ok("and that to the page before, not to the login", g.url.endswith("/updates"), g.url)
     session = next((c for c in g.context.cookies() if c["name"] == "mangarove_session"), None)
     refusal = browser.page().request.get(AUTH + "/static/nav.js", headers={"accept": "*/*"}, max_redirects=0)
     ok("the refusal itself is a page that forwards to the login page", 'http-equiv="refresh"' in refusal.text() and "/login?next=" in refusal.text())

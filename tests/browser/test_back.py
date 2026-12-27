@@ -1,4 +1,4 @@
-"""The way back out of the reader: always to the page it was opened from."""
+"""Back in the reader leads to the title, and Back there to the page the reader was opened from."""
 from common import *
 
 
@@ -11,47 +11,78 @@ def into_reader(g, way):
     reader_ready(g)
 
 
-def back(g, taps=1):
+def back(g, taps=1, where="#top"):
     with g.expect_navigation():
-        g.evaluate("n => { const a = document.querySelector('#top a[data-back]'); for (let i = 0; i < n; i++) a.click() }", taps)
+        g.evaluate("([where, n]) => { const a = document.querySelector(where + ' a[data-back]'); for (let i = 0; i < n; i++) a.click() }", [where, taps])
     g.wait_for_timeout(600)  # time for a step too many
     return own(g.url.removeprefix(APP))
 
 
-def test(browser):
-    g = browser.page(390, 844)
-    for way in ("/updates", "/updates?unread=0", "/history", f"/m/{MIXED}"):
-        into_reader(g, way)
-        at_first = back(g)
-        ok(f"back from the reader leads to {way}", at_first == way, at_first)
-        into_reader(g, way)
-        at_last = back(g, 3)
-        ok(f"tapped more than once it still leads to {way}", at_last == way, at_last)
+def title_of(g):
+    return own(g.locator("#top a[data-back]").get_attribute("href"))
 
-    into_reader(g, "/updates")
+
+def other_chapter(g):
     first = g.url
     with g.expect_navigation():
         g.evaluate("location.replace([...document.querySelectorAll('#toc a')].map(a => a.href).find(h => h !== location.href))")
     reader_ready(g)
-    ok("after another chapter too", g.url != first and back(g) == "/updates", g.url)
+    return g.url != first
 
-    # Opened again without the browser knowing from where, as after signing in.
+
+def test(browser):
+    g = browser.page(390, 844)
+    for way in ("/updates", "/updates?unread=0", "/history"):
+        for taps in (1, 3):
+            into_reader(g, way)
+            title = title_of(g)
+            at_title = back(g, taps)
+            ok(f"{taps} tap(s) on Back in the reader from {way}: its title", at_title == title, at_title)
+            at_last = back(g, taps, "main")
+            ok(f"and Back there: {way}", at_last == way, at_last)
+
     into_reader(g, "/updates")
-    g.goto(g.url)
-    ok("the stand-in for signing in: no page before this one", g.evaluate("document.referrer") == "")
-    reader_ready(g)
-    ok("back still leads to Updates", back(g) == "/updates", g.url)
+    title = title_of(g)
+    ok("after another chapter", other_chapter(g) and back(g) == title, g.url)
+    g.reload()
+    ok("the title loaded again still leads to Updates", back(g, 1, "main") == "/updates", g.url)
 
-    # And from a page come back to, the next chapter opens and closes the same.
+    # From the title itself: one title in the history, not two, and never the reader.
+    way = f"/m/{MIXED}"
+    into_reader(g, way)
+    steps = g.evaluate("history.length")
+    ok("opened from its title, back to it", other_chapter(g) and back(g, 3) == way, g.url)
+    ok("without a step more in the history", g.evaluate("history.length") == steps)
+
+    # From Updates, out to the title, into a chapter from there and out again.
+    into_reader(g, "/updates")
+    title = title_of(g)
+    back(g)
     g.locator("main a[href*='/r/']:visible").first.click()
     g.wait_for_url("**/r/*")
     reader_ready(g)
-    ok("a second time as well", back(g) == "/updates", g.url)
+    ok("a chapter opened from that title leads back to it", back(g) == title, g.url)
+    ok("and then to Updates, not to a chapter", back(g, 1, "main") == "/updates", g.url)
+
+    # The browser's own step back, as a phone's gesture, still goes where the chapter was opened.
+    into_reader(g, "/updates")
+    g.go_back()
+    ok("the browser's own Back leads to Updates", own(g.url.removeprefix(APP)) == "/updates", g.url)
+
+    # Opened again without the browser knowing from where, as after signing in.
+    into_reader(g, "/updates")
+    title = title_of(g)
+    g.goto(g.url)
+    ok("the stand-in for signing in: no page before this one", g.evaluate("document.referrer") == "")
+    reader_ready(g)
+    ok("another chapter, then the title", other_chapter(g) and back(g) == title, g.url)
+    ok("and Updates, not the chapter before signing in", back(g, 1, "main") == "/updates", g.url)
 
     g = browser.page(390, 844)
     g.goto(APP + f"/r/{MIXED * 10000 + 3}")
     reader_ready(g)
     ok("opened from nowhere, it leads to its title", back(g) == f"/m/{MIXED}", g.url)
+    ok("and that to the library", back(g, 1, "main").split("?")[0] == "/", g.url)
 
 
 run(test)

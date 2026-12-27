@@ -122,26 +122,42 @@ addEventListener("pagehide", () => { if (!here().startsWith("/r/")) store.setIte
 let leavingSince = 0;
 addEventListener("pageshow", () => { leavingSince = 0; });
 
+// Back in the reader leads to the title, which takes its place in the history, and Back there to
+// what opened the reader.
+const inReader = here().startsWith("/r/");
+const ENTRY_BEHIND = "behind-reader", LEFT_FOR = "left-for";
+const cameFrom = document.referrer.startsWith(location.origin + BASE + "/") && history.length > 1 ? new URL(document.referrer).pathname.slice(BASE.length).replace(/^\/login$/, "") : "";
+// What opened the reader, when that is the entry before it: not after signing in.
+if (inReader && !cameFrom.startsWith("/r/")) store.setItem(ENTRY_BEHIND, cameFrom);
+{
+  const left = JSON.parse(store.getItem(LEFT_FOR) || "null");
+  if (!inReader) store.removeItem(LEFT_FOR);
+  if (left?.title === location.pathname) history.replaceState({ ...history.state, back: left }, "");
+}
+const afterReader = history.state?.back;
+
 document.addEventListener("click", (e) => {
   const link = e.target.closest("a[data-back]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (Date.now() - leavingSince < 10000) return e.preventDefault();
-  const cameFromHere = document.referrer.startsWith(location.origin + "/") && !document.referrer.includes("/login") && history.length > 1;
-  const from = cameFromHere ? new URL(document.referrer).pathname.slice(BASE.length) : "";
-  const inReader = here().startsWith("/r/");
-  // The reader keeps one history entry, so the entry behind it is always what opened it.
-  if (cameFromHere && (inReader || !from.startsWith("/r/"))) {
+  const goBack = (go = () => history.back()) => {
     e.preventDefault();
     leavingSince = Date.now();
-    leave(() => history.back());
-  } else if (inReader) {
-    e.preventDefault();
-    leavingSince = Date.now();
-    const address = store.getItem(OPENED_FROM) || link.href;
-    leave(() => location.replace(address));
-  } else if (link.getAttribute("href").startsWith(at("/?"))) {
-    link.href = store.getItem(LIBRARY) || link.href; // the library as it was left, search included
+    leave(go);
+  };
+  if (inReader) {
+    const from = store.getItem(OPENED_FROM) || "", title = new URL(link.href).pathname;
+    const isBehind = store.getItem(ENTRY_BEHIND);
+    // These as they were left; offline, On this device may be all there is.
+    if (isBehind && [title, at("/offline")].includes(from.split("?")[0])) return goBack();
+    return goBack(() => {
+      store.setItem(LEFT_FOR, JSON.stringify({ title, from, isBehind }));
+      location.replace(link.href);
+    });
   }
+  if (afterReader?.isBehind || (cameFrom && !cameFrom.startsWith("/r/"))) return goBack();
+  if (afterReader?.from && afterReader.from.split("?")[0] !== location.pathname) link.href = afterReader.from;
+  else if (link.getAttribute("href").startsWith(at("/?"))) link.href = store.getItem(LIBRARY) || link.href; // the library as it was left, search included
 });
 
 // Filters change this page instead of adding a step to go back through.

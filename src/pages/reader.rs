@@ -467,17 +467,17 @@ pub fn chapter_failure(explained: &Explained) -> Html {
                                 button class=(PRIMARY) data-manga-do="refresh" data-after={ "/m/" (manga.id) (explained.number.map_or(String::new(), |n| format!("/number/{n}"))) } { (icon!("arrow-repeat")) (tr!("reader-refresh")) }
                             }
                         }
-                        (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } { (icon!("book")) (tr!("reader-open-title")) } }
+                        (Why::Unknown, Some(manga)) => { a class=(PRIMARY) href={ "/m/" (manga.id) } data-back { (icon!("book")) (tr!("reader-open-title")) } }
                         _ => { button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) } }
                     }
                     @if let Some(next) = explained.next {
-                        a class={ (BUTTON) " border border-line" } href={ "/r/" (next) } { (tr!("reader-next")) (icon!("arrow-right")) }
+                        a class={ (BUTTON) " border border-line" } href={ "/r/" (next) } data-replace { (tr!("reader-next")) (icon!("arrow-right")) }
                     }
                     @if let Some(manga) = title.filter(|m| m.in_library && why != Why::SuwayomiDown) {
                         a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("reader-move")) }
                     }
                     @match title {
-                        Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-left")) (tr!("reader-title")) } }
+                        Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("reader-title")) } }
                         None => { a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("reader-library")) } }
                     }
                 }
@@ -496,10 +496,10 @@ pub fn part_failure(explained: &Explained) -> Html {
             (explained.why.advice())
         }
         @if let Some(next) = explained.next.filter(|_| matches!(explained.why, Why::GoneAtSource | Why::Unknown)) {
-            p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } { (tr!("reader-skip")) (icon!("arrow-right")) } }
+            p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } data-replace { (tr!("reader-skip")) (icon!("arrow-right")) } }
         }
         @if let Some(manga) = explained.manga.as_ref().filter(|_| explained.why == Why::GoneAtSource) {
-            p class="mb-4" { a class=(BUTTON) href={ "/m/" (manga.id) } { (icon!("arrow-repeat")) (tr!("reader-refresh-on-title")) } }
+            p class="mb-4" { a class=(BUTTON) href={ "/m/" (manga.id) } data-back { (icon!("arrow-repeat")) (tr!("reader-refresh-on-title")) } }
         }
     }
 }
