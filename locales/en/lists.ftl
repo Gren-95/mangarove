@@ -100,6 +100,9 @@ stats-title = Statistics
 # Under the big numbers at the top; $count is that number.
 stats-this-week = chapters this week
 stats-this-month = this month
+# Under the numbers of this week and this month, to compare: 120 last week.
+stats-last-week = { $count } last week
+stats-last-month = { $count } last month
 stats-total = read in all
 stats-finished = { $count ->
     [one] title finished
@@ -133,9 +136,6 @@ stats-nothing-in-time = Nothing read in this time yet.
 stats-as-table = Show as a table
 # Column headings of the tables under the charts.
 stats-column-chapters = Chapters
-stats-column-day = Day
-stats-column-week = Week
-stats-column-month = Month
 stats-column-hour = Hour
 stats-by-hour = By time of day
 stats-by-weekday = By day of the week
@@ -144,6 +144,7 @@ stats-top-sources = Sources read most
 stats-top-tags = Tags read most
 stats-nothing-yet = Nothing read yet.
 stats-only-last-reading = Suwayomi keeps only the last time each chapter was read. A chapter read again counts on that later day, and earlier readings are not counted.
+stats-marked-together = Chapters marked read many at once are in the totals and the lists, but not in the charts, as nobody knows when they were read.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

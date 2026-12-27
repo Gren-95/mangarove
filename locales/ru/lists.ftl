@@ -125,6 +125,8 @@ stats-this-week = { $count ->
    *[other] главы за неделю
 }
 stats-this-month = за месяц
+stats-last-week = { $count } на прошлой неделе
+stats-last-month = { $count } в прошлом месяце
 stats-total = прочитано всего
 stats-finished = { $count ->
     [one] тайтл дочитан
@@ -186,9 +188,6 @@ stats-nothing-in-time = За это время пока ничего не про
 stats-as-table = Показать таблицей
 # Column headings of the tables under the charts.
 stats-column-chapters = Главы
-stats-column-day = День
-stats-column-week = Неделя
-stats-column-month = Месяц
 stats-column-hour = Час
 stats-by-hour = По времени суток
 stats-by-weekday = По дням недели
@@ -197,6 +196,7 @@ stats-top-sources = Самые читаемые источники
 stats-top-tags = Самые читаемые теги
 stats-nothing-yet = Пока ничего не прочитано.
 stats-only-last-reading = Suwayomi хранит только последнее прочтение каждой главы. Перечитанная глава засчитывается в тот более поздний день, а прежние прочтения не учитываются.
+stats-marked-together = Главы, отмеченные прочитанными разом, входят в итоги и списки, но не в графики: неизвестно, когда их читали.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

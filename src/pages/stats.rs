@@ -32,10 +32,11 @@ pub async fn stats_page(State(app): Shared, settings: Settings, Query(query): Qu
     let day_of = |seconds: i64| {
         jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned_datetime(zone.clone())).map(|z| (z.date(), z.hour() as u8))
     };
+    let marked = stats::marked_together(&read);
     let read: Vec<stats::Read> = read
         .iter()
         .filter(|(title, _)| !privacy.hides(*title))
-        .filter_map(|(title, at)| day_of(*at).map(|(d, h)| (*title, d, h)))
+        .map(|(title, at)| (*title, day_of(*at).filter(|_| !marked.contains(&(*title, *at)))))
         .collect();
     let titles: Vec<stats::Title> = privacy
         .cards(cards)
@@ -71,61 +72,72 @@ fn on(form: &str, day: Date) -> String {
     day.to_zoned_datetime(jiff::tz::TimeZone::UTC).map(|day| crate::i18n::date(form, &day)).unwrap_or_default()
 }
 
-/// One bar of a chart: a short label under some, its name in the table, and the words of its
-/// tooltip, said to screen readers too.
+/// One bar of a chart: what stands under it, a second line there (the month or the year), its name
+/// in the table, and the words of its tooltip, said to screen readers too.
 struct Bar {
     short: String,
+    under: String,
     name: String,
     words: String,
     count: usize,
 }
 
-/// The bars of the chart.
+/// Bars of days, weeks or months; `under` is named where it changes from one bar to the next.
+fn dated(
+    bars: &[(Date, usize)],
+    short: impl Fn(Date) -> String,
+    under: impl Fn(Date) -> String,
+    name: impl Fn(Date) -> String,
+    words: impl Fn(Date, usize) -> String,
+) -> Vec<Bar> {
+    let unders: Vec<String> = bars.iter().map(|(d, _)| under(*d)).collect();
+    bars.iter()
+        .enumerate()
+        .map(|(i, (d, n))| {
+            // The first one gives way to a change right after it, as two names side by side would touch.
+            let is_named = if i == 0 { unders.get(1) == unders.first() } else { unders[i] != unders[i - 1] };
+            Bar {
+                short: short(*d),
+                under: if is_named { unders[i].clone() } else { String::new() },
+                name: name(*d),
+                words: words(*d, *n),
+                count: *n,
+            }
+        })
+        .collect()
+}
+
+/// The chart over time: its heading and bars. Every bar is one day, one week or one month.
 fn series(stats: &Stats, by: By, today: Date) -> (String, Vec<Bar>) {
+    let day_name = |d: Date| if d == today { tr!("stats-today") } else { on("wd-day-mon", d) };
+    let number = |d: Date| d.day().to_string();
+    let month = |d: Date| on("mon", d);
     match by {
         By::Day => (
-            tr!("stats-chart-days", days = stats::DAYS),
-            stats
-                .days
-                .iter()
-                .map(|(d, n)| {
-                    let name = if *d == today { tr!("stats-today") } else { on("wd-day-mon", *d) };
-                    Bar { short: on("day-mon", *d), words: tr!("stats-bar", name = name.clone(), count = *n), name, count: *n }
-                })
-                .collect(),
+            tr!("stats-chart-days", days = stats.days.len()),
+            dated(&stats.days, number, month, day_name, |d, n| tr!("stats-bar", name = day_name(d), count = n)),
         ),
         By::Week => (
-            tr!("stats-chart-weeks", weeks = stats::WEEKS),
-            stats
-                .weeks
-                .iter()
-                .map(|(d, n)| Bar {
-                    short: on("day-mon", *d),
-                    name: on("day-mon", *d),
-                    words: tr!("stats-bar-week", date = on("day-mon", *d), count = *n),
-                    count: *n,
-                })
-                .collect(),
+            tr!("stats-chart-weeks", weeks = stats.weeks.len()),
+            dated(&stats.weeks, number, month, |d| on("day-mon", d), |d, n| tr!("stats-bar-week", date = on("day-mon", d), count = n)),
         ),
         By::Month => (
-            tr!("stats-chart-months", months = stats::MONTHS),
-            stats
-                .months
-                .iter()
-                .map(|(d, n)| Bar {
-                    short: on("mon", *d),
-                    name: on("month-year", *d),
-                    words: tr!("stats-bar", name = on("month-year", *d), count = *n),
-                    count: *n,
-                })
-                .collect(),
+            tr!("stats-chart-months", months = stats.months.len()),
+            dated(
+                &stats.months,
+                month,
+                |d| d.year().to_string(),
+                |d| on("month-year", d),
+                |d, n| tr!("stats-bar", name = on("month-year", d), count = n),
+            ),
         ),
     }
 }
 
-/// Columns from one baseline: the highest carries its number, every one says its own on hover, on
-/// focus and to screen readers, and a table holds them all. `short` labels some under the axis.
-fn bar_chart(bars: &[Bar], column: &str, label_at: impl Fn(usize) -> bool, height: &str) -> Html {
+/// Columns from one baseline, each saying its own name and number on hover, on focus and to screen
+/// readers. With few bars every one carries its number and its label. With `sparse` (the hours) only
+/// the highest and every sixth do, and a table holds them all.
+fn bar_chart(bars: &[Bar], sparse: Option<&str>, height: &str) -> Html {
     let most = bars.iter().map(|b| b.count).max().unwrap_or(0);
     let peak = bars.iter().rposition(|b| b.count == most && most > 0);
     html! {
@@ -136,20 +148,24 @@ fn bar_chart(bars: &[Bar], column: &str, label_at: impl Fn(usize) -> bool, heigh
                 div class={ "stat-bars " (height) } {
                     @for (i, Bar { words, count: n, .. }) in bars.iter().enumerate() {
                         div class="stat-slot" role="img" tabindex="0" data-tip=(words) aria-label=(words) {
-                            @if Some(i) == peak { span class="stat-peak" { (n) } }
+                            @if *n > 0 && (sparse.is_none() || Some(i) == peak) { span class="stat-value" { (n) } }
                             span class={ "stat-bar ph-" (if *n == 0 { 0 } else { (n * 100 / most).max(2) }) } {}
                         }
                     }
                 }
                 div class="stat-axis" aria-hidden="true" {
-                    @for (i, bar) in bars.iter().enumerate() { span { @if label_at(i) { (bar.short) } } }
+                    @for (i, bar) in bars.iter().enumerate() {
+                        span { @if sparse.is_none() || i % 6 == 0 { (bar.short) @if !bar.under.is_empty() { br; b { (bar.under) } } } }
+                    }
                 }
             }
-            details class="mt-2 text-sm" {
-                summary class="cursor-pointer py-2 text-muted" { (tr!("stats-as-table")) }
-                table class="stat-table" {
-                    thead { tr { th scope="col" { (column) } th scope="col" { (tr!("stats-column-chapters")) } } }
-                    tbody { @for bar in bars { tr { td { (bar.name) } td { (bar.count) } } } }
+            @if let Some(column) = sparse {
+                details class="mt-2 text-sm" {
+                    summary class="cursor-pointer py-2 text-muted" { (tr!("stats-as-table")) }
+                    table class="stat-table" {
+                        thead { tr { th scope="col" { (column) } th scope="col" { (tr!("stats-column-chapters")) } } }
+                        tbody { @for bar in bars { tr { td { (bar.name) } td { (bar.count) } } } }
+                    }
                 }
             }
         }
@@ -164,7 +180,13 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
         .enumerate()
         .map(|(h, n)| {
             let (from, to) = (format!("{h:02}:00"), format!("{:02}:00", (h + 1) % 24));
-            Bar { short: format!("{h:02}"), words: tr!("stats-bar-hour", from = from.clone(), to = to, count = *n), name: from, count: *n }
+            Bar {
+                short: format!("{h:02}"),
+                under: String::new(),
+                words: tr!("stats-bar-hour", from = from.clone(), to = to, count = *n),
+                name: from,
+                count: *n,
+            }
         })
         .collect();
     let weekdays: Vec<Bar> = stats
@@ -173,14 +195,19 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
         .zip(1..)
         .map(|(n, day)| Bar {
             short: crate::i18n::weekday(day, true),
+            under: String::new(),
             name: crate::i18n::weekday(day, false),
             words: tr!("stats-bar", name = crate::i18n::weekday(day, false), count = *n),
             count: *n,
         })
         .collect();
-    let tile = |number: usize, label: &str| {
+    let tile = |number: usize, label: &str, before: Option<String>| {
         html! {
-            div class="stat-tile" { p class="stat-number" { (number) } p class="stat-label" { (label) } }
+            div class="stat-tile" {
+                p class="stat-number" { (number) }
+                p class="stat-label" { (label) }
+                @if let Some(before) = before { p class="stat-label" { (before) } }
+            }
         }
     };
     let ranked = |rows: &[(String, String, usize)]| {
@@ -214,10 +241,10 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
             main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
                 h1 class="text-2xl font-bold tracking-tight" { (tr!("stats-title")) }
                 div class="stat-tiles mt-4" {
-                    (tile(stats.this_week, &tr!("stats-this-week", count = stats.this_week)))
-                    (tile(stats.this_month, &tr!("stats-this-month", count = stats.this_month)))
-                    (tile(stats.total, &tr!("stats-total", count = stats.total)))
-                    (tile(stats.finished, &tr!("stats-finished", count = stats.finished)))
+                    (tile(stats.this_week, &tr!("stats-this-week", count = stats.this_week), Some(tr!("stats-last-week", count = stats.last_week))))
+                    (tile(stats.this_month, &tr!("stats-this-month", count = stats.this_month), Some(tr!("stats-last-month", count = stats.last_month))))
+                    (tile(stats.total, &tr!("stats-total", count = stats.total), None))
+                    (tile(stats.finished, &tr!("stats-finished", count = stats.finished), None))
                 }
                 @if stats.streak > 1 { p class="mt-3 text-sm text-muted" { (tr!("stats-streak", count = stats.streak)) } }
 
@@ -230,18 +257,18 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                             }
                         }
                     }
-                    (bar_chart(&bars, &match by { By::Day => tr!("stats-column-day"), By::Week => tr!("stats-column-week"), By::Month => tr!("stats-column-month") }, |i| i == 0 || i + 1 == bars.len() || i == bars.len() / 2, "h-44"))
+                    (bar_chart(&bars, None, "h-44"))
                 }
 
                 // When reading happens: from the time each chapter was last read.
                 div class="mt-10 grid gap-10 md:grid-cols-2" {
                     section aria-labelledby="hours-title" {
                         h2 id="hours-title" class="font-bold" { (tr!("stats-by-hour")) }
-                        (bar_chart(&hours, &tr!("stats-column-hour"), |i| i % 6 == 0 || i == 23, "h-32"))
+                        (bar_chart(&hours, Some(&tr!("stats-column-hour")), "h-32"))
                     }
                     section aria-labelledby="weekdays-title" {
                         h2 id="weekdays-title" class="font-bold" { (tr!("stats-by-weekday")) }
-                        (bar_chart(&weekdays, &tr!("stats-column-day"), |_| true, "h-32"))
+                        (bar_chart(&weekdays, None, "h-32"))
                     }
                 }
 
@@ -260,7 +287,7 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                     }
                 }
                 p class="mt-10 max-w-prose text-xs text-muted" {
-                    (tr!("stats-only-last-reading"))
+                    (tr!("stats-only-last-reading")) " " (tr!("stats-marked-together"))
                 }
             }
         },

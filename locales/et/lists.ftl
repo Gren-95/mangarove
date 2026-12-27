@@ -99,6 +99,8 @@ stats-title = Statistika
 # Under the big numbers at the top; $count is that number.
 stats-this-week = peatükki sel nädalal
 stats-this-month = sel kuul
+stats-last-week = { $count } eelmisel nädalal
+stats-last-month = { $count } eelmisel kuul
 stats-total = loetud kokku
 stats-finished = { $count ->
     [one] lõpetatud teos
@@ -132,9 +134,6 @@ stats-nothing-in-time = Selle aja jooksul pole veel midagi loetud.
 stats-as-table = Näita tabelina
 # Column headings of the tables under the charts.
 stats-column-chapters = Peatükid
-stats-column-day = Päev
-stats-column-week = Nädal
-stats-column-month = Kuu
 stats-column-hour = Tund
 stats-by-hour = Kellaaja järgi
 stats-by-weekday = Nädalapäeva järgi
@@ -143,6 +142,7 @@ stats-top-sources = Enim loetud allikad
 stats-top-tags = Enim loetud sildid
 stats-nothing-yet = Midagi pole veel loetud.
 stats-only-last-reading = Suwayomi hoiab iga peatüki kohta ainult viimast lugemiskorda. Uuesti loetud peatükk läheb arvesse sellel hilisemal päeval ja varasemaid lugemisi ei arvestata.
+stats-marked-together = Korraga loetuks märgitud peatükid on kogusummades ja loendites, aga mitte diagrammidel, sest pole teada, millal neid loeti.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

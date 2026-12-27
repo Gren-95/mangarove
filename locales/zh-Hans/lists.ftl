@@ -96,6 +96,8 @@ stats-title = 统计
 # Under the big numbers at the top; $count is that number.
 stats-this-week = 本周章节
 stats-this-month = 本月
+stats-last-week = 上周 { $count }
+stats-last-month = 上个月 { $count }
 stats-total = 累计已读
 stats-finished = { $count ->
    *[other] 部作品已读完
@@ -125,9 +127,6 @@ stats-nothing-in-time = 这段时间还没有阅读记录。
 stats-as-table = 以表格显示
 # Column headings of the tables under the charts.
 stats-column-chapters = 章节
-stats-column-day = 日期
-stats-column-week = 周
-stats-column-month = 月份
 stats-column-hour = 时段
 stats-by-hour = 按时段
 stats-by-weekday = 按星期
@@ -136,6 +135,7 @@ stats-top-sources = 最常读的图源
 stats-top-tags = 最常读的标签
 stats-nothing-yet = 还没有阅读记录。
 stats-only-last-reading = Suwayomi 只保存每个章节最后一次被阅读的时间。重读的章节计在较晚的那一天，之前的阅读不计入。
+stats-marked-together = 一次性标记为已读的章节计入总数和列表，但不计入图表，因为不知道是什么时候读的。
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

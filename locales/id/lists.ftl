@@ -96,6 +96,8 @@ stats-title = Statistik
 # Under the big numbers at the top; $count is that number.
 stats-this-week = bab minggu ini
 stats-this-month = bulan ini
+stats-last-week = { $count } minggu lalu
+stats-last-month = { $count } bulan lalu
 stats-total = dibaca total
 stats-finished = { $count ->
    *[other] judul selesai
@@ -125,9 +127,6 @@ stats-nothing-in-time = Belum ada yang dibaca di rentang waktu ini.
 stats-as-table = Tampilkan sebagai tabel
 # Column headings of the tables under the charts.
 stats-column-chapters = Bab
-stats-column-day = Hari
-stats-column-week = Minggu
-stats-column-month = Bulan
 stats-column-hour = Jam
 stats-by-hour = Menurut jam
 stats-by-weekday = Menurut hari dalam seminggu
@@ -136,6 +135,7 @@ stats-top-sources = Sumber paling banyak dibaca
 stats-top-tags = Tag paling banyak dibaca
 stats-nothing-yet = Belum ada yang dibaca.
 stats-only-last-reading = Suwayomi hanya menyimpan waktu terakhir setiap bab dibaca. Bab yang dibaca ulang dihitung di hari yang lebih akhir itu, dan bacaan sebelumnya tidak dihitung.
+stats-marked-together = Bab yang ditandai sudah dibaca sekaligus masuk dalam total dan daftar, tetapi tidak dalam grafik, karena tidak diketahui kapan dibaca.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

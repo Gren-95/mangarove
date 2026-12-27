@@ -99,6 +99,8 @@ stats-title = Statistik
 # Under the big numbers at the top; $count is that number.
 stats-this-week = Kapitel diese Woche
 stats-this-month = diesen Monat
+stats-last-week = { $count } letzte Woche
+stats-last-month = { $count } letzten Monat
 stats-total = insgesamt gelesen
 stats-finished = { $count ->
     [one] Titel beendet
@@ -132,9 +134,6 @@ stats-nothing-in-time = In diesem Zeitraum noch nichts gelesen.
 stats-as-table = Als Tabelle zeigen
 # Column headings of the tables under the charts.
 stats-column-chapters = Kapitel
-stats-column-day = Tag
-stats-column-week = Woche
-stats-column-month = Monat
 stats-column-hour = Stunde
 stats-by-hour = Nach Tageszeit
 stats-by-weekday = Nach Wochentag
@@ -143,6 +142,7 @@ stats-top-sources = Meistgelesene Quellen
 stats-top-tags = Meistgelesene Tags
 stats-nothing-yet = Noch nichts gelesen.
 stats-only-last-reading = Suwayomi speichert nur das letzte Mal, als ein Kapitel gelesen wurde. Ein erneut gelesenes Kapitel zählt an diesem späteren Tag, frühere Lesungen zählen nicht.
+stats-marked-together = Kapitel, die auf einmal als gelesen markiert wurden, zählen in den Summen und Listen, aber nicht in den Diagrammen, weil niemand weiß, wann sie gelesen wurden.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

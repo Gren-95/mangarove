@@ -96,6 +96,8 @@ stats-title = 통계
 # Under the big numbers at the top; $count is that number.
 stats-this-week = 이번 주 챕터
 stats-this-month = 이번 달
+stats-last-week = 지난주 { $count }
+stats-last-month = 지난달 { $count }
 stats-total = 전체 읽음
 stats-finished = { $count ->
    *[other] 다 읽은 작품
@@ -125,9 +127,6 @@ stats-nothing-in-time = 이 기간에는 아직 읽은 것이 없어요.
 stats-as-table = 표로 보기
 # Column headings of the tables under the charts.
 stats-column-chapters = 챕터
-stats-column-day = 일
-stats-column-week = 주
-stats-column-month = 월
 stats-column-hour = 시간
 stats-by-hour = 시간대별
 stats-by-weekday = 요일별
@@ -136,6 +135,7 @@ stats-top-sources = 가장 많이 읽은 소스
 stats-top-tags = 가장 많이 읽은 태그
 stats-nothing-yet = 아직 읽은 것이 없어요.
 stats-only-last-reading = Suwayomi는 각 챕터를 마지막으로 읽은 시간만 보관해요. 다시 읽은 챕터는 나중 날짜로 세고, 이전 기록은 세지 않아요.
+stats-marked-together = 한꺼번에 읽음으로 표시한 챕터는 합계와 목록에는 들어가지만, 언제 읽었는지 알 수 없어 그래프에는 들어가지 않아요.
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

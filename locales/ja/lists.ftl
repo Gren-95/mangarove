@@ -96,6 +96,8 @@ stats-title = 統計
 # Under the big numbers at the top; $count is that number.
 stats-this-week = 今週読んだ話
 stats-this-month = 今月
+stats-last-week = 先週 { $count }
+stats-last-month = 先月 { $count }
 stats-total = 合計
 stats-finished = { $count ->
    *[other] 読み終えた作品
@@ -125,9 +127,6 @@ stats-nothing-in-time = この期間に読んだものはまだありません�
 stats-as-table = 表で表示
 # Column headings of the tables under the charts.
 stats-column-chapters = 話数
-stats-column-day = 日
-stats-column-week = 週
-stats-column-month = 月
 stats-column-hour = 時間
 stats-by-hour = 時間帯別
 stats-by-weekday = 曜日別
@@ -136,6 +135,7 @@ stats-top-sources = よく読んだソース
 stats-top-tags = よく読んだタグ
 stats-nothing-yet = まだ何も読んでいません。
 stats-only-last-reading = Suwayomiは各話を最後に読んだ日時だけを記録しています。読み返した話はその後の日に数えられ、それ以前に読んだ分は数えられません。
+stats-marked-together = まとめて既読にした話は合計と一覧には含まれますが、いつ読んだか分からないためグラフには含まれません。
 
 # Short month name under the bars of the months chart: Dec.
 date-mon = { $mon }

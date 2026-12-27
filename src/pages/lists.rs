@@ -31,8 +31,13 @@ pub fn routes() -> Router<Arc<App>> {
 pub struct UpdatesQuery {
     #[serde(default)]
     from: usize,
-    #[serde(default, deserialize_with = "library::flag")]
+    /// Only unread chapters, unless the address says `unread=0`.
+    #[serde(default = "yes", deserialize_with = "library::flag")]
     unread: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): Query<UpdatesQuery>) -> Result<Response, Failure> {
@@ -253,7 +258,7 @@ pub fn updates_view(
             main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
                 div class="flex flex-wrap items-center gap-x-4 gap-y-2" {
                     h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
-                    (unread_toggle("/updates", only_unread))
+                    (toggle(icon!("circle"), &tr!("lists-unread-only"), only_unread, if only_unread { "/updates?unread=0".into() } else { "/updates".into() }))
                 }
                 div id="check" aria-live="polite" class="mt-1" { (check_status(status, stalled)) }
                 (what)
@@ -269,7 +274,7 @@ pub fn updates_view(
                     }
                 }
                 @if let Some(from) = older {
-                    p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if only_unread { "&unread=1" } } { (icon!("clock-history")) (tr!("lists-show-older")) } }
+                    p class="pt-8 text-center" { a class=(BUTTON) href={ "/updates?from=" (from) @if !only_unread { "&unread=0" } } { (icon!("clock-history")) (tr!("lists-show-older")) } }
                 }
             }
         },
@@ -377,10 +382,6 @@ pub fn check_status(status: &Check, stalled: Option<std::time::Duration>) -> Htm
             }
         }
     }
-}
-
-pub fn unread_toggle(path: &str, is_on: bool) -> Html {
-    toggle(icon!("circle"), &tr!("lists-unread-only"), is_on, if is_on { path.into() } else { format!("{path}?unread=1") })
 }
 
 pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {

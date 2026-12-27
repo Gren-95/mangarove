@@ -1,5 +1,15 @@
 # Changes
 
+## 0.56.0
+
+- **Updates opens on unread chapters.** Switch "Unread only" off to see the read ones too.
+- **Statistics that can be read at a glance:** every bar of the day, week and month charts carries its
+  number and its own label, so it is plain what one bar stands for. Days cover the last two weeks,
+  weeks the last twelve, and time before anything was read is left out.
+- Chapters marked read many at once no longer count as reading in the charts, this week, this month
+  or the days in a row: one such moment could flatten everything else. They stay in the totals.
+- This week and this month stand beside the last ones.
+
 ## 0.55.2
 
 - **The reader no longer reloads when scrolling back fast on a phone:** reaching the top of the page
