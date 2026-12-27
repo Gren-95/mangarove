@@ -117,8 +117,8 @@ pub fn place(key: &str) -> Option<(&'static str, &'static str)> {
 const SIDEBAR_COOKIE: &str = "mangarove_sidebar";
 /// `closed` when the categories under Library are folded away.
 const TREE_COOKIE: &str = "mangarove_tree";
-/// `open` when the sources on Browse are unfolded, on phones.
-const SOURCES_COOKIE: &str = "mangarove_sources";
+/// The parts of pages left unfolded (`ui::fold`), joined with dots.
+const FOLDS_COOKIE: &str = "mangarove_folds";
 /// The page the app opens on.
 const START_COOKIE: &str = "mangarove_start";
 
@@ -168,8 +168,8 @@ pub struct Settings {
     pub sidebar: Vec<(&'static str, bool)>,
     /// The categories under Library are shown.
     pub tree_open: bool,
-    /// The sources on Browse are shown on phones too; on wide screens they always are.
-    pub sources_open: bool,
+    /// The parts of pages left unfolded (`ui::fold`).
+    folds: Vec<String>,
     pub start: Start,
     /// Titles with their own layout: title, then a value for each of `PER_TITLE` (None: the general one).
     layouts: Vec<(i64, [Option<&'static str>; PER_TITLE.len()])>,
@@ -202,7 +202,7 @@ pub fn forget_legacy_library() -> String {
 }
 
 /// Cookies the page's scripts write, without the prefix: the settings of `ALL`, and these.
-const WRITTEN_BY_SCRIPTS: [&str; 9] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "sources", "layout", "start", "hints"];
+const WRITTEN_BY_SCRIPTS: [&str; 9] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "folds", "layout", "start", "hints"];
 
 /// Says the cookies were sent again lately (`renew`).
 const RENEWED_COOKIE: &str = "mangarove_renewed";
@@ -261,7 +261,7 @@ impl Default for Settings {
             library: View::default(),
             sidebar: PLACES.iter().map(|(key, ..)| (*key, true)).collect(),
             tree_open: true,
-            sources_open: false,
+            folds: Vec::new(),
             start: Start::default(),
             layouts: Vec::new(),
             title: None,
@@ -325,6 +325,11 @@ fn sidebar(value: &str) -> Vec<(&'static str, bool)> {
 }
 
 impl Settings {
+    /// Whether a part of a page was left unfolded.
+    pub fn is_unfolded(&self, part: &str) -> bool {
+        self.folds.iter().any(|open| open == part)
+    }
+
     /// Unknown names and values are ignored: cookies can hold anything.
     pub fn from_cookies(header: &str) -> Self {
         let mut settings = Self::default();
@@ -342,7 +347,7 @@ impl Settings {
             match name {
                 SIDEBAR_COOKIE => settings.sidebar = sidebar(value),
                 TREE_COOKIE => settings.tree_open = value != "closed",
-                SOURCES_COOKIE => settings.sources_open = value == "open",
+                FOLDS_COOKIE => settings.folds = value.split('.').map(str::to_string).collect(),
                 START_COOKIE => settings.start = Start::parse(value),
                 LAYOUT_COOKIE => settings.layouts = layouts(value),
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
@@ -479,6 +484,8 @@ mod tests {
         assert_eq!(order[..5], ["updates", "-browse", "-history", "favourites", "bookmarks"]);
         assert_eq!(order.len(), PLACES.len());
         assert!(!settings.tree_open);
+        let folds = Settings::from_cookies("mangarove_folds=sources.space");
+        assert!(folds.is_unfolded("space") && !folds.is_unfolded("add"));
         assert_eq!(settings.shown_places().next(), Some("updates"));
     }
 

@@ -8,8 +8,8 @@ browse-title = 探す
 browse-search = 検索
 browse-back = 戻る
 # The button that opens the page of installed sources.
-browse-manage = 管理
-browse-manage-hint = ソースのオン・オフ、設定の変更、削除
+browse-manage = ソースを管理
+browse-manage-hint = ソースの追加、オン・オフ、設定の変更、削除
 browse-search-all = すべてのソースを検索
 browse-saved = 保存した検索
 browse-no-sources = ソースはまだありません
@@ -157,9 +157,6 @@ sources-languages-in-use = 使用中の言語
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = 使用中の言語（{ $languages }）
 sources-all-languages = すべての言語
-sources-show-either = すべて
-sources-show-installed = インストール済み
-sources-show-not-installed = 未インストール
 sources-found = { $count ->
    *[other] 拡張機能{ $count }件
 }
@@ -176,8 +173,6 @@ sources-warning-adults = 成人向けの作品のみです
 sources-warning-some-adults = 一部に成人向けの作品があります
 # That an extension is installed.
 sources-installed = インストール済み
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = 管理
 sources-install = インストール
 sources-install-failed = インストールできませんでした。Suwayomiからのメッセージ：{ $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

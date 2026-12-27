@@ -1,7 +1,7 @@
 //! Finding, adding and managing sources: the extensions that hold them, the repositories those
 //! come from, and the settings of each source. Everything here is kept in Suwayomi.
 use crate::app::*;
-use crate::extensions::{self, Kept, Language, PER_PAGE, Wanted};
+use crate::extensions::{self, Language, PER_PAGE, Wanted};
 use crate::library::encode;
 use crate::locked::Locked;
 use crate::settings::Settings;
@@ -9,9 +9,9 @@ use crate::suwayomi::*;
 use crate::ui::*;
 use axum::{
     Json, Router,
-    extract::{Path, Query, State},
+    extract::{Path, Query, RawQuery, State},
     http::{HeaderMap, StatusCode, header},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
 use maud::{Html, html};
@@ -27,9 +27,9 @@ const LOOK_AFTER: i64 = 6 * 3600;
 
 pub fn routes() -> Router<Arc<App>> {
     Router::new()
-        .route("/sources", get(installed_page))
-        .route("/sources/add", get(add_page))
-        .route("/sources/repos", get(repos_page))
+        .route("/sources", get(sources_page))
+        .route("/sources/add", get(to_add))
+        .route("/sources/repos", get(to_repos))
         .route("/sources/s/{id}", get(settings_page))
         .route("/extension-icon/{pkg}", get(extension_icon))
         .route("/api/sources/install", post(install))
@@ -94,40 +94,118 @@ fn manage_address(pkg: &str) -> String {
     format!("/sources?open={}#ext-{pkg}", query_value(pkg))
 }
 
-/* ---- installed ---- */
+/* ---- the page: installed, to add, and repositories ---- */
 
-#[derive(Deserialize)]
-pub struct InstalledQuery {
-    /// The extension to show unfolded.
-    #[serde(default)]
-    open: String,
+/// Addresses from before these were one page.
+async fn to_add(RawQuery(query): RawQuery) -> Redirect {
+    Redirect::to(&format!("/sources?add=1&{}#fold-add", query.unwrap_or_default()))
 }
 
-pub async fn installed_page(State(app): Shared, settings: Settings, Query(query): Query<InstalledQuery>) -> Result<Response, Failure> {
-    let (offered, sources, cards) = tokio::try_join!(app.api.offered(), app.api.installed_sources(), app.cards())?;
-    // Only for the names of repositories: without them their addresses are shown.
-    let stores = app.api.stores().await.unwrap_or_default();
-    let installed: Vec<&Offered> = offered.iter().filter(|e| e.is_installed).collect();
-    Ok(installed_view(&installed, &sources, &stores, &cards, &query.open, &app.frame(settings).await).into_response())
+async fn to_repos() -> Redirect {
+    Redirect::to("/sources?repos=1#fold-repos")
 }
 
-fn tabs(current: &str) -> Html {
-    html! {
-        nav class="-ml-1 mt-3 flex gap-1 overflow-x-auto" aria-label=(tr!("sources-title")) {
-            @for (key, label, address) in [("installed", tr!("sources-tab-installed"), "/sources"), ("add", tr!("sources-add"), "/sources/add"), ("repos", tr!("sources-repos"), "/sources/repos")] {
-                a class=(CHIP) href=(address) aria-current=[(key == current).then_some("page")] { (label) }
-            }
+pub async fn sources_page(
+    State(app): Shared,
+    settings: Settings,
+    headers: HeaderMap,
+    Query(query): Query<SourcesQuery>,
+) -> Result<Response, Failure> {
+    let hide_warned = query.warn.clone().or_else(|| remembered_warn(&headers)).unwrap_or_default() == "hide";
+    let (offered, sources, cards, stores) =
+        tokio::try_join!(app.api.offered(), app.api.installed_sources(), app.cards(), app.api.stores())?;
+    let has_installed = offered.iter().any(|e| e.is_installed);
+    let is_searching = !query.q.trim().is_empty();
+    let adding = is_searching || query.is_about_adding() || !has_installed || settings.is_unfolded("add");
+    // Suwayomi only knows what the repositories offer once it has asked them. Asked in the
+    // background: the page shows at once, and the list to add from fills in when they answer.
+    let mut look_failed = None;
+    let mut looking = None;
+    let now = jiff::Timestamp::now().as_second();
+    if adding && !stores.is_empty() && app.source_updates.last_look().is_none_or(|at| now - at > LOOK_AFTER) {
+        match app.work.shown().into_iter().rev().find(|t| t.kind == crate::work::Kind::Look) {
+            Some(task) if task.is_running() => looking = Some(task.id),
+            Some(task) => look_failed = task.failed.first().cloned(),
+            None => looking = Some(crate::work::Work::start(&app, crate::work::Kind::Look, vec![], String::new())),
         }
     }
+    let in_use = languages_in_use(&app, &sources).await;
+    let list = AddList { offered: &offered, stores: &stores, in_use: &in_use, hide_warned, look_failed: look_failed.as_deref(), looking };
+    let frame = app.frame(settings).await;
+    let is_open = |key: &str, asked: bool| asked || frame.settings.is_unfolded(key);
+    let words = crate::search::key(&query.q);
+    let installed: Vec<&Offered> = offered
+        .iter()
+        .filter(|e| e.is_installed)
+        .filter(|e| {
+            let own = sources.iter().filter(|s| s.pkg() == Some(e.pkg_name.as_str())).map(|s| s.info.display_name.as_str());
+            let text = crate::search::key(&format!("{} {} {}", e.name, e.pkg_name, own.collect::<Vec<_>>().join(" ")));
+            words.split(' ').all(|word| text.contains(word))
+        })
+        .collect();
+    let mut used: HashMap<&str, usize> = HashMap::new();
+    for extension in offered.iter().filter(|e| e.is_installed) {
+        *used.entry(extension.store_index_url.as_deref().unwrap_or_default()).or_default() += 1;
+    }
+    let page = layout(
+        &tr!("sources-title"),
+        Place::Browse,
+        &frame,
+        &Default::default(),
+        &["extensions.js"],
+        html! {
+            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-title")) }
+                h1 class="text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
+                // One search, through the installed ones and those to add.
+                form id="find-sources" action="/sources" role="search" class="mt-4 flex gap-2" {
+                    input name="q" type="search" autocomplete="off" aria-label=(tr!("sources-search")) placeholder=(tr!("sources-search")) value=(query.q) class={ (FIELD) " min-w-0 flex-1" };
+                    input type="hidden" name="warn" value=(if hide_warned { "hide" } else { "show" });
+                    button class=(PRIMARY) aria-label=(tr!("browse-search")) { (icon!("search")) }
+                }
+                (Fold {
+                    key: "installed",
+                    symbol: icon!("check2"),
+                    name: &tr!("sources-tab-installed"),
+                    note: fold_count(installed.len()),
+                    everywhere: true,
+                    is_open: is_open("installed", is_searching || !query.open.is_empty()),
+                }
+                .around(installed_list(&installed, &sources, &stores, &cards, &query.open, is_searching)))
+                (Fold {
+                    key: "add",
+                    symbol: icon!("plus-lg"),
+                    name: &tr!("sources-add"),
+                    note: html! {},
+                    everywhere: true,
+                    is_open: adding,
+                }
+                .around(html! {
+                    @if stores.is_empty() {
+                        section id="no-repos" class="mt-4 max-w-md px-3" {
+                            h3 class="text-lg font-bold" { (tr!("sources-need-repo")) }
+                            p class="mt-2 text-muted" { (tr!("sources-need-repo-text")) }
+                            a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) (tr!("sources-add-repo")) }
+                        }
+                    } @else { (offered_list(&query, &list)) }
+                }))
+                (Fold {
+                    key: "repos",
+                    symbol: icon!("database"),
+                    name: &tr!("sources-repos"),
+                    note: fold_count(stores.len()),
+                    everywhere: true,
+                    is_open: is_open("repos", query.repos.is_some()),
+                }
+                .around(repos_list(&stores, &used)))
+            }
+        },
+    );
+    let cookie = format!("{WARN_COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", if hide_warned { "hide" } else { "show" });
+    Ok(([(header::SET_COOKIE, cookie)], page).into_response())
 }
 
-fn heading(current: &str) -> Html {
-    html! {
-        a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-title")) }
-        h1 class="text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
-        (tabs(current))
-    }
-}
+/* ---- installed ---- */
 
 fn extension_icon_img(pkg: &str) -> Html {
     html! { img src={ "/extension-icon/" (encode(pkg)) } alt="" width="32" height="32" loading="lazy" class="size-8 shrink-0 rounded"; }
@@ -150,24 +228,13 @@ fn titles_text(count: usize) -> String {
     tr!("sources-titles", count = count)
 }
 
-pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[Store], cards: &[Card], open: &str, frame: &Frame) -> Html {
+fn installed_list(installed: &[&Offered], sources: &[SourceOf], stores: &[Store], cards: &[Card], open: &str, is_searching: bool) -> Html {
     let titles_of_source = |id: &str| cards.iter().filter(|c| c.source.as_ref().is_some_and(|s| s.id == id)).count();
     let mut shown: Vec<(&Offered, usize)> = installed.iter().map(|e| (*e, extensions::titles_of(cards, &e.pkg_name).len())).collect();
     shown.sort_by_cached_key(|(e, titles)| (std::cmp::Reverse(*titles), e.name.to_lowercase()));
-    layout(
-        &tr!("sources-title"),
-        Place::Browse,
-        frame,
-        &Default::default(),
-        &["extensions.js"],
-        html! {
-            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                (heading("installed"))
+    html! {
                 @if shown.is_empty() {
-                    div class=(EMPTY) {
-                        p class="mb-4" { (tr!("sources-no-extensions")) }
-                        a class=(PRIMARY) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
-                    }
+                    p class="px-3 pt-3 text-muted" { @if is_searching { (tr!("sources-nothing-fits")) } @else { (tr!("sources-no-extensions")) } }
                 } @else {
                     p class="mt-3 text-sm text-muted" { (tr!("sources-installed-text")) }
                     ul id="installed" class="mt-2" {
@@ -227,29 +294,34 @@ pub fn installed_view(installed: &[&Offered], sources: &[SourceOf], stores: &[St
                         }
                     }
                 }
-            }
-        },
-    )
+    }
 }
 
 /* ---- adding ---- */
 
 #[derive(Deserialize, Default)]
-pub struct AddQuery {
+pub struct SourcesQuery {
+    /// The installed extension to show unfolded.
+    #[serde(default)]
+    open: String,
+    /// Unfolds the list to add from, or the repositories.
+    add: Option<String>,
+    repos: Option<String>,
     #[serde(default)]
     q: String,
     /// Empty: the languages in use; "all"; or one code.
     #[serde(default)]
     lang: String,
-    /// Empty, "installed" or "not".
-    #[serde(default)]
-    show: String,
     /// "hide" or "show" extensions with a content warning; remembered.
     warn: Option<String>,
     page: Option<usize>,
 }
 
-impl AddQuery {
+impl SourcesQuery {
+    fn is_about_adding(&self) -> bool {
+        self.add.is_some() || !self.lang.is_empty() || self.page.is_some()
+    }
+
     fn wanted(&self, hide_warned: bool) -> Wanted {
         Wanted {
             search: self.q.trim().to_string(),
@@ -258,11 +330,6 @@ impl AddQuery {
                 "all" => Language::All,
                 code => Language::One(code.to_string()),
             },
-            kept: match self.show.as_str() {
-                "installed" => Kept::Installed,
-                "not" => Kept::NotInstalled,
-                _ => Kept::Either,
-            },
             hide_warned,
         }
     }
@@ -270,16 +337,17 @@ impl AddQuery {
     /// This list with some of its choices changed.
     fn address(&self, hide_warned: bool, page: usize) -> String {
         let mut query = form_urlencoded::Serializer::new(String::new());
-        for (name, value) in [("q", self.q.trim()), ("lang", &self.lang), ("show", &self.show)] {
+        for (name, value) in [("q", self.q.trim()), ("lang", &self.lang)] {
             if !value.is_empty() {
                 query.append_pair(name, value);
             }
         }
+        query.append_pair("add", "1");
         query.append_pair("warn", if hide_warned { "hide" } else { "show" });
         if page > 1 {
             query.append_pair("page", &page.to_string());
         }
-        format!("/sources/add?{}", query.finish())
+        format!("/sources?{}#fold-add", query.finish())
     }
 }
 
@@ -292,84 +360,23 @@ fn remembered_warn(headers: &HeaderMap) -> Option<String> {
         .find_map(|c| c.trim().strip_prefix(&format!("{WARN_COOKIE}=")).map(str::to_string))
 }
 
-pub async fn add_page(
-    State(app): Shared,
-    settings: Settings,
-    headers: HeaderMap,
-    Query(query): Query<AddQuery>,
-) -> Result<Response, Failure> {
-    let warn = query.warn.clone().or_else(|| remembered_warn(&headers)).unwrap_or_default();
-    let hide_warned = warn == "hide";
-    let stores = app.api.stores().await?;
-    let frame = app.frame(settings).await;
-    if stores.is_empty() {
-        return Ok(add_view(&query, None, &frame).into_response());
-    }
-    // Suwayomi only knows what the repositories offer once it has asked them.
-    let now = jiff::Timestamp::now().as_second();
-    // Asked in the background: the page shows at once and fills in when they answer.
-    let look_failed = match app.source_updates.last_look().is_none_or(|at| now - at > LOOK_AFTER) {
-        false => None,
-        true => {
-            let last = app.work.shown().into_iter().rev().find(|t| t.kind == crate::work::Kind::Look);
-            match last {
-                Some(task) if task.is_running() => return Ok(look_page(&frame, task.id).into_response()),
-                Some(task) => task.failed.first().cloned(),
-                None => {
-                    return Ok(
-                        look_page(&frame, crate::work::Work::start(&app, crate::work::Kind::Look, vec![], String::new())).into_response()
-                    );
-                }
-            }
-        }
-    };
-    let (offered, installed) = tokio::try_join!(app.api.offered(), app.api.installed_sources())?;
-    let in_use = languages_in_use(&app, &installed).await;
-    let list = AddList { offered: &offered, stores: &stores, in_use: &in_use, hide_warned, look_failed: look_failed.as_deref() };
-    let page = add_view(&query, Some(list), &frame);
-    let cookie = format!("{WARN_COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", if hide_warned { "hide" } else { "show" });
-    Ok(([(header::SET_COOKIE, cookie)], page).into_response())
-}
-
-fn look_page(frame: &Frame, task: u64) -> maud::Html {
-    crate::pages::work::waiting_page(&tr!("sources-add"), Place::Browse, frame, task, &tr!("work-looking"), None)
-}
-
-/// What the list to add from is made of; None when there is no repository yet.
+/// What the list to add from is made of.
 pub struct AddList<'a> {
     pub offered: &'a [Offered],
     pub stores: &'a [Store],
     pub in_use: &'a [String],
     pub hide_warned: bool,
     pub look_failed: Option<&'a str>,
+    /// The background work that asks the repositories, while it runs.
+    pub looking: Option<u64>,
 }
 
-fn add_view(query: &AddQuery, list: Option<AddList>, frame: &Frame) -> Html {
-    layout(
-        &tr!("sources-add"),
-        Place::Browse,
-        frame,
-        &Default::default(),
-        &["extensions.js"],
-        html! {
-            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                (heading("add"))
-                @match list {
-                    None => {
-                        section id="no-repos" class="mt-6 max-w-md" {
-                            h2 class="text-lg font-bold" { (tr!("sources-need-repo")) }
-                            p class="mt-2 text-muted" { (tr!("sources-need-repo-text")) }
-                            a class={ (PRIMARY) " mt-4" } href="/sources/repos" { (icon!("plus-lg")) (tr!("sources-add-repo")) }
-                        }
-                    }
-                    Some(list) => { (offered_list(query, &list)) }
-                }
-            }
-        },
-    )
-}
-
-fn offered_list(query: &AddQuery, list: &AddList) -> Html {
+fn offered_list(query: &SourcesQuery, list: &AddList) -> Html {
+    if let Some(task) = list.looking {
+        return html! {
+            p class="flex items-center gap-2 px-3 pt-4 text-muted" data-work-wait=(task) { span class="work-icon spin" { (icon!("arrow-repeat")) } (tr!("work-looking")) }
+        };
+    }
     let wanted = query.wanted(list.hide_warned);
     let found = extensions::find(list.offered, &wanted, list.in_use);
     let left_out = match list.hide_warned {
@@ -380,9 +387,8 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
     let page = query.page.unwrap_or(1).clamp(1, pages);
     let in_use_names: Vec<String> = list.in_use.iter().map(|l| extensions::language_name(l)).collect();
     html! {
-        form id="find-sources" action="/sources/add" role="search" class="mt-4 flex flex-wrap gap-2" {
-            input name="q" type="search" autocomplete="off" aria-label=(tr!("sources-search")) placeholder=(tr!("sources-search")) value=(query.q) class={ (FIELD) " min-w-0 flex-1 basis-56" };
-            select name="lang" class=(MENU) aria-label=(tr!("sources-language")) autocomplete="off" {
+        div class="mt-3 flex flex-wrap items-center gap-2 text-sm" {
+            select name="lang" form="find-sources" class=(MENU) aria-label=(tr!("sources-language")) autocomplete="off" {
                 option value="" selected[query.lang.is_empty()] {
                     @if in_use_names.is_empty() { (tr!("sources-languages-in-use")) } @else { (tr!("sources-languages-in-use-list", languages = in_use_names.join(", "))) }
                 }
@@ -391,19 +397,10 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
                     option value=(code) selected[query.lang == code] { (extensions::language_name(&code)) " (" (count) ")" }
                 }
             }
-            select name="show" class=(MENU) aria-label=(tr!("sources-show-either")) autocomplete="off" {
-                option value="" selected[query.show.is_empty()] { (tr!("sources-show-either")) }
-                option value="installed" selected[query.show == "installed"] { (tr!("sources-show-installed")) }
-                option value="not" selected[query.show == "not"] { (tr!("sources-show-not-installed")) }
-            }
-            input type="hidden" name="warn" value=(if list.hide_warned { "hide" } else { "show" });
-            button class=(PRIMARY) aria-label=(tr!("browse-search")) { (icon!("search")) }
-        }
-        div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted" {
-            p id="found-count" role="status" class="min-w-0 flex-1 basis-48" {
-                @if left_out > 0 { (tr!("sources-found-left-out", count = found.len(), left = left_out)) } @else { (tr!("sources-found", count = found.len())) }
-            }
             (toggle(icon!("eye-slash"), &tr!("sources-hide-warned"), list.hide_warned, query.address(!list.hide_warned, 1)))
+        }
+        p id="found-count" role="status" class="mt-3 text-sm text-muted" {
+            @if left_out > 0 { (tr!("sources-found-left-out", count = found.len(), left = left_out)) } @else { (tr!("sources-found", count = found.len())) }
         }
         @if let Some(cause) = list.look_failed {
             p class="mt-2 text-sm text-highlight" role="status" { (tr!("sources-look-failed", cause = crate::failure::short(cause))) }
@@ -447,12 +444,7 @@ fn offered_row(extension: &Offered, stores: &[Store]) -> Html {
                 }
             }
             div class="ext-action flex items-center gap-2" {
-                @if extension.is_installed {
-                    span class="text-sm text-muted" { (tr!("sources-installed")) }
-                    a class=(BUTTON) href=(manage_address(&extension.pkg_name)) { (icon!("gear")) (tr!("sources-manage")) }
-                } @else {
-                    button class=(PRIMARY) data-ext-install=(extension.pkg_name) { (icon!("cloud-download")) span { (tr!("sources-install")) } }
-                }
+                button class=(PRIMARY) data-ext-install=(extension.pkg_name) { (icon!("cloud-download")) span { (tr!("sources-install")) } }
             }
             div class="ext-result basis-full" hidden aria-live="polite" {}
         }
@@ -758,15 +750,6 @@ pub async fn extension_icon(State(app): Shared, Path(pkg): Path<String>) -> Resp
 
 /* ---- repositories ---- */
 
-pub async fn repos_page(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
-    let (stores, offered) = tokio::try_join!(app.api.stores(), app.api.offered())?;
-    let mut installed: HashMap<&str, usize> = HashMap::new();
-    for extension in offered.iter().filter(|e| e.is_installed) {
-        *installed.entry(extension.store_index_url.as_deref().unwrap_or_default()).or_default() += 1;
-    }
-    Ok(repos_view(&stores, &installed, &app.frame(settings).await).into_response())
-}
-
 fn warning() -> Html {
     html! {
         p { (tr!("sources-repo-warning")) }
@@ -774,19 +757,11 @@ fn warning() -> Html {
     }
 }
 
-pub fn repos_view(stores: &[Store], installed: &HashMap<&str, usize>, frame: &Frame) -> Html {
-    layout(
-        &tr!("sources-repos"),
-        Place::Browse,
-        frame,
-        &Default::default(),
-        &["extensions.js"],
-        html! {
-            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                (heading("repos"))
+fn repos_list(stores: &[Store], installed: &HashMap<&str, usize>) -> Html {
+    html! {
                 @if stores.is_empty() {
                     section id="repo-warning" class="mt-4 rounded-md bg-surface p-4 text-sm" {
-                        h2 class="mb-2 text-base font-bold" { (tr!("sources-repo-before")) }
+                        h3 class="mb-2 text-base font-bold" { (tr!("sources-repo-before")) }
                         (warning())
                     }
                 } @else {
@@ -824,9 +799,7 @@ pub fn repos_view(stores: &[Store], installed: &HashMap<&str, usize>, frame: &Fr
                     }
                     p id="repo-error" role="alert" hidden class="text-sm text-highlight" {}
                 }
-            }
-        },
-    )
+    }
 }
 
 #[derive(Deserialize)]
@@ -885,11 +858,8 @@ mod tests {
 
     #[test]
     fn the_add_address_keeps_the_choices() {
-        let query = AddQuery { q: " kettle ".into(), lang: "es".into(), show: String::new(), warn: None, page: None };
-        assert_eq!(query.address(true, 2), "/sources/add?q=kettle&lang=es&warn=hide&page=2");
-        assert_eq!(
-            query.wanted(false),
-            Wanted { search: "kettle".into(), language: Language::One("es".into()), kept: Kept::Either, hide_warned: false }
-        );
+        let query = SourcesQuery { q: " kettle ".into(), lang: "es".into(), ..Default::default() };
+        assert_eq!(query.address(true, 2), "/sources?q=kettle&lang=es&add=1&warn=hide&page=2#fold-add");
+        assert_eq!(query.wanted(false), Wanted { search: "kettle".into(), language: Language::One("es".into()), hide_warned: false });
     }
 }

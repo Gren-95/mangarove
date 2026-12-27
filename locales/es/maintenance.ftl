@@ -7,15 +7,6 @@ maintenance-title = Mantenimiento
 # Link back to the Settings page.
 maintenance-back = Ajustes
 maintenance-intro = Mantenimiento de Suwayomi y de Mangarove. Casi nunca hace falta.
-# Name of the row of links to the parts of the page, for screen readers.
-maintenance-sections = Secciones
-# The row of links to the parts of the page.
-maintenance-nav-backups = Copias
-maintenance-nav-clearing = Limpieza
-maintenance-nav-version = Versión
-maintenance-nav-covers = Portadas
-maintenance-nav-attention = Requiere atención
-maintenance-nav-errors = Errores
 
 ## Maintenance: backups
 

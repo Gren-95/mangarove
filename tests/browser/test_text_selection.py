@@ -39,10 +39,15 @@ def test(browser):
     reader_ready(p)
     if p.evaluate("matchMedia('(pointer: coarse)').matches"):
         ok("on a touch screen, selecting is off by default", p.evaluate(SELECT) == "none", p.evaluate(SELECT))
+        held = "(() => { const p = document.querySelector('#strip img'), r = p.getBoundingClientRect(); return document.elementFromPoint(r.x + 50, Math.max(r.y, 0) + 200) === p })()"
+        ok("nor does holding a page reach the picture, to save it", not p.evaluate(held))
+        p.touchscreen.tap(195, 420)
+        ok("a tap still shows and hides the bars", p.evaluate("document.documentElement.classList.contains('immersed')"))
         phone.add_cookies([{"name": "mangarove_select", "value": "on", "url": APP}])
         p.reload()
         reader_ready(p)
         ok("unless it is allowed in the settings", p.evaluate(SELECT) != "none", p.evaluate(SELECT))
+        ok("and then the picture can be held again", p.evaluate(held))
     phone.close()
 
 

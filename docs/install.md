@@ -26,7 +26,7 @@ and its fixes. To build it yourself instead, see [Building it yourself](#buildin
    docker compose up -d
    ```
 
-4. Open `http://127.0.0.1:8080` on the same machine. Add sources under **Browse > Add sources** in
+4. Open `http://127.0.0.1:8080` on the same machine. Add sources under **Browse > Manage sources** in
    Mangarove, or in Suwayomi's own page on `http://127.0.0.1:4567`. Suwayomi's page has no login
    either, so keep it on `127.0.0.1` too.
 5. Put a [reverse proxy with a login](reverse-proxy.md) in front before you reach it from

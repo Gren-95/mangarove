@@ -7,15 +7,6 @@ maintenance-title = Pemeliharaan
 # Link back to the Settings page.
 maintenance-back = Pengaturan
 maintenance-intro = Perawatan Suwayomi dan Mangarove. Sebagian besar jarang diperlukan.
-# Name of the row of links to the parts of the page, for screen readers.
-maintenance-sections = Bagian
-# The row of links to the parts of the page.
-maintenance-nav-backups = Cadangan
-maintenance-nav-clearing = Pembersihan
-maintenance-nav-version = Versi
-maintenance-nav-covers = Sampul
-maintenance-nav-attention = Perlu perhatian
-maintenance-nav-errors = Error
 
 ## Maintenance: backups
 

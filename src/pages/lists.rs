@@ -164,7 +164,7 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
         details id="what-is-checked" class="upd-rules" {
             summary {
                 (icon!("sliders")) " " (tr!("lists-checked-what"))
-                span class="text-muted" {
+                span class="text-muted max-md:hidden" {
                     " · "
                     @if hours == 0 {
                         (tr!("lists-checked-never"))

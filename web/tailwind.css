@@ -74,6 +74,9 @@ html[data-reader-bg="white"] body:has(#strip) { background: #fff; }
 /* Selecting in the reader, by the setting "select"; fields still take typing (Safari stops it otherwise). */
 html[data-select="off"] body:has(#strip) { -webkit-user-select: none; user-select: none; }
 @media (pointer: coarse) { html[data-select="touch"] body:has(#strip) { -webkit-user-select: none; user-select: none; } }
+/* Nor the menu that saves a picture, on holding a page: some browsers on iPhones only heed the second. */
+html[data-select="off"] #strip img { -webkit-touch-callout: none; }
+@media (pointer: coarse) { html:is([data-select="off"], [data-select="touch"]) #strip img { -webkit-touch-callout: none; pointer-events: none; } }
 html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
 @layer base {
@@ -369,6 +372,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   html[data-show-hidden="on"] .card[data-hidden] .cover { opacity: .45; }
   .card { position: relative; }
   .result-filters { flex-wrap: wrap; }
+  .result-filters:has(.phone-fold[aria-pressed="true"]) > [data-phone-fold] { border-color: var(--color-brand); color: var(--color-fg); }
   @media (width < 40rem) {
     .result-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -.75rem; padding-inline: .75rem; }
   }
@@ -409,6 +413,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .action-label { display: none; }
   #reader-actions .action-label { display: inline; }
   /* On phones, controls that open from one button (data-phone-fold in web/app.js). */
+  .tools-all:not(.tools-open) > .phone-fold { display: none; }
   @media (width < 48rem) {
     .tools:not(.tools-open) .phone-fold { display: none !important; }
   }

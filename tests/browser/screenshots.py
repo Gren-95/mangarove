@@ -28,7 +28,7 @@ PAGES = [
     ("calendar", "/calendar", None),
     ("statistics", "/stats", None),
     ("duplicates", "/duplicates", None),
-    ("sources", "/sources", None),
+    ("sources", "/sources?open=org.example.harbor", None),
     ("maintenance", "/maintenance", None),
 ]
 ON_PHONE = ["library", "title", "reader", "updates"]

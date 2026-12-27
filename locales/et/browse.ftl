@@ -8,8 +8,8 @@ browse-title = Sirvi
 browse-search = Otsi
 browse-back = Tagasi
 # The button that opens the page of installed sources.
-browse-manage = Halda
-browse-manage-hint = Lülita allikaid sisse ja välja, muuda nende seadeid või eemalda neid
+browse-manage = Halda allikaid
+browse-manage-hint = Lisa allikaid, lülita neid sisse ja välja, muuda nende seadeid või eemalda neid
 browse-search-all = Otsi kõigist allikatest
 browse-saved = Salvestatud otsingud
 browse-no-sources = Allikaid veel pole
@@ -163,9 +163,6 @@ sources-languages-in-use = Sinu kasutatavad keeled
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = Sinu kasutatavad keeled ({ $languages })
 sources-all-languages = Kõik keeled
-sources-show-either = Paigaldatud või mitte
-sources-show-installed = Paigaldatud
-sources-show-not-installed = Paigaldamata
 sources-found = { $count ->
     [one] { $count } laiendus
    *[other] { $count } laiendust
@@ -186,8 +183,6 @@ sources-warning-adults = Selle teosed on ainult täiskasvanutele
 sources-warning-some-adults = Mõned selle teosed on ainult täiskasvanutele
 # That an extension is installed.
 sources-installed = Paigaldatud
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = Halda
 sources-install = Paigalda
 sources-install-failed = Paigaldamine ei õnnestunud. Suwayomi ütles: { $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

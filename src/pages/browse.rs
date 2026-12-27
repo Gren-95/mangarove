@@ -427,18 +427,19 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
 /// `first`: a control that goes before them (a source's Filters).
 fn result_filters(first: Option<Html>) -> Html {
     html! {
-        div class="result-filters flex items-center gap-2" {
+        div id="result-filters" class="result-filters tools flex items-center gap-2" {
             @if let Some(first) = first { (first) }
+            button type="button" class={ (TOGGLE) " md:hidden" } data-phone-fold="result-filters" aria-expanded="false" { (icon!("eye")) (tr!("browse-show")) (icon!("chevron-down")) }
             // One button for three states, to save room: each press goes on to the next (web/browse.js).
-            button type="button" class=(TOGGLE) data-switch="owned" data-values="all yes no" aria-pressed="false" title=(tr!("browse-show"))
+            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="owned" data-values="all yes no" aria-pressed="false" title=(tr!("browse-show"))
                 data-all=(tr!("browse-show-all")) data-yes=(tr!("browse-show-owned")) data-no=(tr!("browse-show-not-owned")) {
                 (icon!("collection")) span data-label { (tr!("browse-show-all")) }
             }
             // On, like the library's filters: the colour, and a tick in place of the icon.
-            button type="button" class=(TOGGLE) data-switch="hide-dupes" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
+            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="hide-dupes" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
                 span class="toggle-off" { (icon!("files")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-dupes"))
             }
-            button type="button" class=(TOGGLE) data-switch="show-hidden" data-values="off on" aria-pressed="false" {
+            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="show-hidden" data-values="off on" aria-pressed="false" {
                 span class="toggle-off" { (icon!("eye")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-show-hidden"))
             }
         }
@@ -490,7 +491,6 @@ pub fn browse_page(
             main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
                 div class="flex flex-wrap items-center gap-x-2" {
                     h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("browse-title")) }
-                    a class=(BUTTON) href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
                     a class=(BUTTON) href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
                 }
                 div class="mt-4 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
@@ -506,25 +506,26 @@ pub fn browse_page(
                         section id="no-sources" class="mt-6 max-w-md" {
                             h2 class="text-lg font-bold" { (tr!("browse-no-sources")) }
                             p class="mt-2 text-muted" { (tr!("browse-no-sources-text")) }
-                            a class={ (PRIMARY) " mt-4" } href="/sources/add" { (icon!("plus-lg")) (tr!("sources-add")) }
+                            a class={ (PRIMARY) " mt-4" } href="/sources?add=1" { (icon!("plus-lg")) (tr!("sources-add")) }
                         }
                     }
                     @if !sources.is_empty() {
-                        // On phones one line until opened, saying what needs a look; kept as it was left.
-                        @let is_open = frame.settings.sources_open;
+                        // On phones one line until opened, saying what needs a look.
                         @let updates = panel.as_ref().map_or(0, |(_, updates)| *updates);
-                        button type="button" class="mt-6 flex min-h-14 w-full items-center gap-3 rounded-md bg-surface px-3 text-left md:hidden"
-                            data-phone-fold="browse-sources" data-keep="sources" aria-controls="browse-sources" aria-expanded=(is_open) {
-                            (icon!("globe2"))
-                            span class="min-w-0 flex-1" {
-                                span class="block font-medium" { (tr!("sources-title")) " " span class="font-normal tabular-nums text-muted" { (sources.len()) } }
-                                @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
-                                @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
+                        div class="mt-6" {
+                            (Fold {
+                                key: "sources",
+                                symbol: icon!("globe2"),
+                                name: &tr!("sources-title"),
+                                note: html! {
+                                    (fold_count(sources.len()))
+                                    @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
+                                    @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
+                                },
+                                everywhere: false,
+                                is_open: frame.settings.is_unfolded("sources"),
                             }
-                            (icon!("chevron-down"))
-                        }
-                        div id="browse-sources" class={ "tools" @if is_open { " tools-open" } } {
-                            div class="phone-fold" {
+                            .around(html! {
                             @if let Some((panel, _)) = &panel { section id="extensions" class="mt-3 md:mt-6 max-w-2xl" aria-live="polite" { (panel) } }
                             div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
                                 p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
@@ -545,14 +546,14 @@ pub fn browse_page(
                                     }
                                 }
                             }
-                            }
+                            }))
                         }
                     }
                 } @else {
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
-                    (result_filters(None))
+                    div class="mt-2" { (result_filters(None)) }
                     div id="search-results" {
                         @for source in sources {
                             section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}

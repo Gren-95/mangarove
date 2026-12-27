@@ -7,15 +7,6 @@ maintenance-title = 维护
 # Link back to the Settings page.
 maintenance-back = 设置
 maintenance-intro = Suwayomi 和 Mangarove 的维护。大部分很少需要用到。
-# Name of the row of links to the parts of the page, for screen readers.
-maintenance-sections = 部分
-# The row of links to the parts of the page.
-maintenance-nav-backups = 备份
-maintenance-nav-clearing = 清除
-maintenance-nav-version = 版本
-maintenance-nav-covers = 封面
-maintenance-nav-attention = 需要处理
-maintenance-nav-errors = 错误
 
 ## Maintenance: backups
 

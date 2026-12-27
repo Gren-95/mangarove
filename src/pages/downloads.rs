@@ -234,12 +234,29 @@ pub fn downloads_page(
                 h1 class="text-2xl font-bold tracking-tight" { (tr!("downloads-title")) }
                 div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
                 section id="stored" class="mt-10" {
-                    h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-stored-heading")) }
+                    h2 class="border-b border-line pb-2 font-bold max-md:hidden" { (tr!("downloads-stored-heading")) }
                     @if let Some(why) = &space.held {
                         p id="held" role="status" class="mt-3 rounded-md bg-surface p-3 text-sm text-highlight" {
                             (tr_html!("downloads-held", link = automation(); why = why))
                         }
                     }
+                    (Fold {
+                        key: "stored",
+                        symbol: icon!("database"),
+                        name: &tr!("downloads-stored-heading"),
+                        note: html! {
+                            (fold_count(total))
+                            @if let Some(disk) = space.disk.as_ref().filter(|disk| disk.is_nearly_full()) {
+                                span class="block text-sm text-highlight" {
+                                    (tr_html!("downloads-disk-full", warning = html! { (tr!("downloads-disk-nearly-full")) };
+                                        free = crate::space::size(disk.free), total = crate::space::size(disk.total)))
+                                }
+                            }
+                        },
+                        everywhere: false,
+                        is_open: frame.settings.is_unfolded("stored"),
+                    }
+                    .around(html! {
                     p id="space" class="mt-3 text-sm text-muted" {
                         @if space.limit > 0 { (tr!("downloads-own-limit", count = space.own, limit = space.limit)) }
                         @else { (tr!("downloads-own", count = space.own)) }
@@ -295,9 +312,19 @@ pub fn downloads_page(
                             }
                         }
                     }
+                    }))
                 }
-                section class="mt-10" {
-                    h2 class="border-b border-line pb-2 font-bold" { (tr!("downloads-new-heading")) }
+                section class="md:mt-10" {
+                    h2 class="border-b border-line pb-2 font-bold max-md:hidden" { (tr!("downloads-new-heading")) }
+                    (Fold {
+                        key: "new-chapters",
+                        symbol: icon!("cloud-download"),
+                        name: &tr!("downloads-new-heading"),
+                        note: html! {},
+                        everywhere: false,
+                        is_open: frame.settings.is_unfolded("new-chapters"),
+                    }
+                    .around(html! {
                     details class="mt-3 text-sm text-muted" {
                         summary class="cursor-pointer py-2 text-fg" { (tr!("downloads-new-who")) }
                         p {
@@ -319,6 +346,7 @@ pub fn downloads_page(
                             }
                         }
                     }
+                    }))
                 }
             }
         },

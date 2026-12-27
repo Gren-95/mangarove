@@ -8,8 +8,8 @@ browse-title = 탐색
 browse-search = 검색
 browse-back = 뒤로
 # The button that opens the page of installed sources.
-browse-manage = 관리
-browse-manage-hint = 소스를 켜고 끄거나, 설정을 바꾸거나, 삭제해요
+browse-manage = 소스 관리
+browse-manage-hint = 소스를 추가하고, 켜고 끄거나, 설정을 바꾸거나, 삭제해요
 browse-search-all = 모든 소스 검색
 browse-saved = 저장한 검색
 browse-no-sources = 아직 소스가 없어요
@@ -158,9 +158,6 @@ sources-languages-in-use = 사용 중인 언어
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = 사용 중인 언어 ({ $languages })
 sources-all-languages = 모든 언어
-sources-show-either = 설치 여부 무관
-sources-show-installed = 설치됨
-sources-show-not-installed = 설치 안 됨
 sources-found = { $count ->
    *[other] 확장 기능 { $count }개
 }
@@ -179,8 +176,6 @@ sources-warning-adults = 성인 전용 작품이에요
 sources-warning-some-adults = 일부 작품이 성인 전용이에요
 # That an extension is installed.
 sources-installed = 설치됨
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = 관리
 sources-install = 설치
 sources-install-failed = 설치되지 않았어요. Suwayomi 메시지: { $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

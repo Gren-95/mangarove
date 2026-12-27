@@ -117,7 +117,16 @@ pub fn device_page(frame: &Frame) -> Html {
                 div id="device-list" {}
                 // web/offline.js keeps these in this browser and fills in the space.
                 section id="device-rules" class="mt-10" {
-                    h2 class="border-b border-line pb-2 font-bold" { (tr!("offline-space")) }
+                    h2 class="border-b border-line pb-2 font-bold max-md:hidden" { (tr!("offline-space")) }
+                    (Fold {
+                        key: "space",
+                        symbol: icon!("phone"),
+                        name: &tr!("offline-space"),
+                        note: html! {},
+                        everywhere: false,
+                        is_open: frame.settings.is_unfolded("space"),
+                    }
+                    .around(html! {
                     p id="device-space" class="mt-3 text-sm text-muted" {}
                     label class="mt-4 grid gap-1 text-sm font-semibold" {
                         (tr!("offline-limit"))
@@ -136,6 +145,7 @@ pub fn device_page(frame: &Frame) -> Html {
                         input id="device-drop-read" type="checkbox" class="size-5 accent-brand" autocomplete="off";
                         (tr!("offline-drop-read"))
                     }
+                    }))
                 }
                 template id="device-row" {
                     h2 class="mt-6 truncate border-b border-line pb-2 font-bold" {}

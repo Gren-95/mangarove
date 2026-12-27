@@ -7,15 +7,6 @@ maintenance-title = Hooldus
 # Link back to the Settings page.
 maintenance-back = Seaded
 maintenance-intro = Suwayomi ja Mangarove'i hooldus. Enamikku sellest on harva vaja.
-# Name of the row of links to the parts of the page, for screen readers.
-maintenance-sections = Jaotised
-# The row of links to the parts of the page.
-maintenance-nav-backups = Varukoopiad
-maintenance-nav-clearing = Puhastamine
-maintenance-nav-version = Versioon
-maintenance-nav-covers = Kaaned
-maintenance-nav-attention = Vajab tähelepanu
-maintenance-nav-errors = Vead
 
 ## Maintenance: backups
 

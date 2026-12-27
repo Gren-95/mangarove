@@ -26,7 +26,7 @@ def test(browser):
     ok("when reading happens: by hour and by day of the week", hours.count() == 24 and days.count() == 7
        and hours.first.get_attribute("data-tip").startswith("00:00 to 01:00: ") and days.first.get_attribute("data-tip").startswith("Monday: "))
     ok("they add up to everything read", sum(int(t.split(": ")[1].split()[0]) for t in hours.evaluate_all("s => s.map(x => x.dataset.tip)")) == numbers[2])
-    tag = g.locator("[aria-labelledby=tags-title] li a").first
+    tag = g.locator("section:has(#fold-top-tags) li a").first
     ok("the tags read most lead to the library with that tag", "tag=" in tag.get_attribute("href"))
     g.locator("[aria-labelledby=hours-title]").scroll_into_view_if_needed()
     shot(g, "stats")

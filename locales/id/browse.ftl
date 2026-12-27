@@ -8,8 +8,8 @@ browse-title = Jelajahi
 browse-search = Cari
 browse-back = Kembali
 # The button that opens the page of installed sources.
-browse-manage = Kelola
-browse-manage-hint = Nyalakan dan matikan sumber, ubah pengaturannya, atau hapus
+browse-manage = Kelola sumber
+browse-manage-hint = Tambah sumber, nyalakan dan matikan, ubah pengaturannya, atau hapus
 browse-search-all = Cari di semua sumber
 browse-saved = Pencarian tersimpan
 browse-no-sources = Belum ada sumber
@@ -157,9 +157,6 @@ sources-languages-in-use = Bahasa yang kamu pakai
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = Bahasa yang kamu pakai ({ $languages })
 sources-all-languages = Semua bahasa
-sources-show-either = Terpasang atau tidak
-sources-show-installed = Terpasang
-sources-show-not-installed = Belum terpasang
 sources-found = { $count ->
    *[other] { $count } ekstensi
 }
@@ -178,8 +175,6 @@ sources-warning-adults = Judulnya hanya untuk dewasa
 sources-warning-some-adults = Sebagian judulnya hanya untuk dewasa
 # That an extension is installed.
 sources-installed = Terpasang
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = Kelola
 sources-install = Pasang
 sources-install-failed = Gagal dipasang. Kata Suwayomi: { $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

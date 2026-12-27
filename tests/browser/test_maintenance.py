@@ -37,10 +37,12 @@ def test(browser):
     g.click("#maintenance-link")
     g.wait_for_url("**/maintenance")
     ok("Settings leads to Maintenance", g.inner_text("h1") == "Maintenance")
+    ok("each part starts folded", g.locator(".settings-section[open]").count() == 0 and g.locator(".settings-section").count() == 6)
+    unfold(g)
     ok("it says a backup can hold sign-ins", "sign-ins to trackers" in g.inner_text("#backup"))
 
     # A backup, without trackers
-    g.click("#backup summary")
+    g.click("#backup details summary")
     g.uncheck("[data-flag=includeTracking]")
     with g.expect_download() as download:
         g.click("#backup-make")
@@ -124,10 +126,11 @@ def test(browser):
     mock("/__control", {"failed_check": [ERROR_TITLE], "fail_pages": {str(BROKEN_CHAPTER): "HTTP error 403 for url (https://cdn.example.com/p/1.jpg?token=abc123) from 10.0.0.9:4567"}})
     g.goto(APP + f"/r/{BROKEN_CHAPTER}", wait_until="domcontentloaded")
     g.goto(APP + "/maintenance")
+    unfold(g)
     row = g.locator(f"#troubled li[data-id='{ERROR_TITLE}']")
     ok("a title that failed in the last check needs attention", row.count() == 1 and "failed in the last check" in row.inner_text(), g.inner_text("#attention"))
     ok("with Move and Refresh next to it", row.locator(f"a[href$='/m/{ERROR_TITLE}/move']").count() == 1 and row.locator("button[data-manga-do=refresh]").count() == 1)
-    g.click("#errors summary")
+    g.click("#errors details summary")
     errors = g.inner_text("#error-list")
     ok("the last errors are listed", "HTTP error 403" in errors, errors)
     ok("without addresses or tokens", "cdn.example.com" not in errors and "abc123" not in errors and "10.0.0.9" not in errors, errors)
@@ -138,6 +141,7 @@ def test(browser):
     # All covers again
     g.wait_for_timeout(500)  # the page reloads after Refresh
     g.goto(APP + "/maintenance")
+    unfold(g)
     g.click("[data-covers-all]")
     agree(g)
     until(g, lambda: "again" in g.inner_text("#covers-space"))
@@ -146,6 +150,7 @@ def test(browser):
 
     phone = browser.page(390, 844)
     phone.goto(APP + "/maintenance")
+    unfold(phone)
     if SHOTS:
         phone.screenshot(path=os.path.join(SHOTS, f"maintenance-{BROWSER}.png"), full_page=True)
     width = phone.evaluate("document.documentElement.scrollWidth")

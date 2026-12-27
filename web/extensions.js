@@ -13,7 +13,7 @@ const say = (box, text) => { box.textContent = text; box.hidden = !text; };
 
 /* ---- the list to add from ---- */
 const finder = document.getElementById("find-sources");
-if (finder) finder.addEventListener("change", (e) => { if (e.target.matches("select")) finder.requestSubmit(); });
+document.addEventListener("change", (e) => { if (finder && e.target.form === finder && e.target.matches("select")) finder.requestSubmit(); });
 
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-ext-install]");

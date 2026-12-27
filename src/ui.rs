@@ -674,6 +674,43 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     }
 }
 
+/// A part of a page that folds into one line (web/app.js), kept as it was left on the device.
+pub struct Fold<'a> {
+    /// Its name in the cookie; the page has it as `fold-<key>`.
+    pub key: &'a str,
+    pub symbol: Html,
+    pub name: &'a str,
+    /// Beside or under the name: how many, and what needs a look.
+    pub note: Html,
+    /// On wide screens too; otherwise the part always shows there, without the line.
+    pub everywhere: bool,
+    pub is_open: bool,
+}
+
+impl Fold<'_> {
+    pub fn around(self, body: Html) -> Html {
+        let id = format!("fold-{}", self.key);
+        html! {
+            h2 class={ "mt-3" @if !self.everywhere { " md:hidden" } } {
+                button type="button" class="flex min-h-14 w-full items-center gap-3 rounded-md bg-surface px-3 text-left"
+                    data-phone-fold=(id) data-keep=(self.key) aria-controls=(id) aria-expanded=(self.is_open) {
+                    (self.symbol)
+                    span class="min-w-0 flex-1" { span class="font-medium" { (self.name) } (self.note) }
+                    (icon!("chevron-down"))
+                }
+            }
+            div id=(id) class={ @if self.everywhere { "tools-all" } @else { "tools" } @if self.is_open { " tools-open" } } {
+                div class="phone-fold" { (body) }
+            }
+        }
+    }
+}
+
+/// How many things a folded part holds, after its name.
+pub fn fold_count(count: usize) -> Html {
+    html! { " " span class="tabular-nums text-muted" { (count) } }
+}
+
 /// The head of a part of Settings: it folds, and starts folded (web/settings.js opens the one an
 /// address points at, and the ones searching finds).
 pub fn section_head(symbol: Html, title: &str) -> Html {

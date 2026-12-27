@@ -156,8 +156,9 @@ but Suwayomi and its other apps do not show it.
 
 ![Sources: installed extensions with their language, how many titles use them and where they come from](screenshots/sources.webp)
 
+**Browse > Manage sources** holds what is installed, what can be added and the repositories.
 Add sources without Suwayomi's own page: search everything the repositories offer, by language,
-installed or not, and content warning (remembered on the device), and install with one tap. One
+and content warning (remembered on the device), and install with one tap. One
 with sources in many languages asks which to switch on. Installed ones can be switched on and off
 (the same switch as Suwayomi's page), set up where the source has settings, updated, and removed;
 removing one that titles use names how many and offers to move them first.

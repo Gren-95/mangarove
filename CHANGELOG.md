@@ -1,5 +1,16 @@
 # Changes
 
+## 0.58.0
+
+- **Sources are one page.** Adding, managing and repositories were three; now one search goes through
+  all of them, and each part is a line that opens. Browse has one button for it. Old links still work.
+- **Calmer pages on phones.** What is needed now and then folds into a line, as the sources on Browse
+  do, and stays open once opened: space and new chapters on Downloads, space on On this device, how to
+  read the covers on the Calendar, the lists on Statistics, and the switches above search results.
+- Maintenance folds into parts, as Settings does. Its lines say when titles need attention or errors came.
+- **Holding a page in the reader no longer opens the menu to save the picture** on touch screens. Save
+  this page is still under the page count. Settings > Text selection > Allowed brings the menu back.
+
 ## 0.57.2
 
 - **Back in the reader never ends in a chapter,** at the top and after the last page alike, also when

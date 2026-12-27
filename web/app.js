@@ -144,7 +144,10 @@ document.addEventListener("click", (e) => {
   if (!button) return;
   const isOpen = document.getElementById(button.dataset.phoneFold).classList.toggle("tools-open");
   button.setAttribute("aria-expanded", String(isOpen));
-  if (button.dataset.keep) keep(button.dataset.keep, isOpen ? "open" : "");
+  if (!button.dataset.keep) return;
+  const open = new Set(document.cookie.match(/mangarove_folds=([^;]+)/)?.[1].split("."));
+  open[isOpen ? "add" : "delete"](button.dataset.keep);
+  keep("folds", [...open].join("."));
 });
 
 /* ---- back to the top of a long page (the setting "totop") ---- */

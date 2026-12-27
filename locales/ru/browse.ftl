@@ -8,8 +8,8 @@ browse-title = Обзор
 browse-search = Поиск
 browse-back = Назад
 # The button that opens the page of installed sources.
-browse-manage = Управление
-browse-manage-hint = Включить и выключить источники, изменить их настройки или удалить их
+browse-manage = Управление источниками
+browse-manage-hint = Добавить источники, включить и выключить их, изменить настройки или удалить
 browse-search-all = Искать во всех источниках
 browse-saved = Сохранённые поиски
 browse-no-sources = Источников пока нет
@@ -183,9 +183,6 @@ sources-languages-in-use = Используемые языки
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = Используемые языки ({ $languages })
 sources-all-languages = Все языки
-sources-show-either = Все
-sources-show-installed = Установленные
-sources-show-not-installed = Не установленные
 sources-found = { $count ->
     [one] { $count } расширение
     [few] { $count } расширения
@@ -210,8 +207,6 @@ sources-warning-adults = Его тайтлы только для взрослы�
 sources-warning-some-adults = Некоторые его тайтлы только для взрослых
 # That an extension is installed.
 sources-installed = Установлено
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = Управление
 sources-install = Установить
 sources-install-failed = Не установилось. Ответ Suwayomi: { $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

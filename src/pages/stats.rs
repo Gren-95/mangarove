@@ -272,18 +272,19 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
                     }
                 }
 
-                div class="mt-10 grid gap-10 md:grid-cols-3" {
-                    section aria-labelledby="titles-title" {
-                        h2 id="titles-title" class="font-bold" { (tr!("stats-top-titles")) }
-                        @if titles.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("stats-nothing-yet")) } } @else { (ranked(&titles)) }
-                    }
-                    section aria-labelledby="sources-title" {
-                        h2 id="sources-title" class="font-bold" { (tr!("stats-top-sources")) }
-                        @if sources.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("stats-nothing-yet")) } } @else { (ranked(&sources)) }
-                    }
-                    section aria-labelledby="tags-title" {
-                        h2 id="tags-title" class="font-bold" { (tr!("stats-top-tags")) }
-                        @if tags.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("stats-nothing-yet")) } } @else { (ranked(&tags)) }
+                // The lists: one line each on phones, until opened.
+                div class="mt-10 grid md:grid-cols-3 md:gap-10" {
+                    @for (key, symbol, name, list) in [
+                        ("top-titles", icon!("book"), tr!("stats-top-titles"), &titles),
+                        ("top-sources", icon!("globe2"), tr!("stats-top-sources"), &sources),
+                        ("top-tags", icon!("tag"), tr!("stats-top-tags"), &tags),
+                    ] {
+                        section aria-label=(name) {
+                            h2 class="font-bold max-md:hidden" { (name) }
+                            (Fold { key, symbol, name: &name, note: html! {}, everywhere: false, is_open: frame.settings.is_unfolded(key) }.around(html! {
+                                @if list.is_empty() { p class="mt-2 text-sm text-muted" { (tr!("stats-nothing-yet")) } } @else { (ranked(list)) }
+                            }))
+                        }
                     }
                 }
                 p class="mt-10 max-w-prose text-xs text-muted" {

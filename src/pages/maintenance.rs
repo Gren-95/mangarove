@@ -116,31 +116,16 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     .and_then(Result::ok)
     .flatten();
     let frame = app.frame(settings).await;
-    let link = |id: &str, label: &str| {
-        let symbol = match id {
-            "backup" => icon!("database"),
-            "clearing" => icon!("eraser"),
-            "version" => icon!("info-circle"),
-            "covers" => icon!("images"),
-            "attention" => icon!("exclamation-triangle"),
-            _ => icon!("bug"),
-        };
-        html! { a class=(CHIP) href={ "#" (id) } { (symbol) (label) } }
-    };
-    Ok(layout(&tr!("maintenance-title"), Place::Settings, &frame, &Default::default(), &["maintenance.js"], html! {
+    let counted = |name: String, count: usize| if count > 0 { format!("{name} · {count}") } else { name };
+    Ok(layout(&tr!("maintenance-title"), Place::Settings, &frame, &Default::default(), &["settings.js", "maintenance.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             a class={ (BUTTON) " -ml-3" } href="/settings" data-back { (icon!("arrow-left")) (tr!("maintenance-back")) }
             h1 class="text-2xl font-bold tracking-tight" { (tr!("maintenance-title")) }
             p class="mt-2 text-sm text-muted" { (tr!("maintenance-intro")) }
-            nav class="-ml-1 mt-2 flex flex-wrap gap-1" aria-label=(tr!("maintenance-sections")) {
-                (link("backup", &tr!("maintenance-nav-backups"))) (link("clearing", &tr!("maintenance-nav-clearing")))
-                (link("version", &tr!("maintenance-nav-version"))) (link("covers", &tr!("maintenance-nav-covers")))
-                (link("attention", &tr!("maintenance-nav-attention"))) (link("errors", &tr!("maintenance-nav-errors")))
-            }
             (backup_section())
             (clearing_section())
-            section id="version" class="settings-section" {
-                h2 { (tr!("maintenance-version-heading")) }
+            details id="version" class="settings-section" {
+                (section_head(icon!("info-circle"), &tr!("maintenance-version-heading")))
                 @match &about {
                     Ok(about) => {
                         p id="server-version" class="text-sm" {
@@ -154,8 +139,8 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                     Err(_) => { p class="text-sm text-highlight" { (tr!("maintenance-version-unknown")) } }
                 }
             }
-            section id="covers" class="settings-section" {
-                h2 { (tr!("maintenance-covers-heading")) }
+            details id="covers" class="settings-section" {
+                (section_head(icon!("images"), &tr!("maintenance-covers-heading")))
                 p id="covers-space" class="text-sm" { (tr!("maintenance-covers-kept", count = covers, size = crate::space::size(covers_size))) }
                 @if let Some(bytes) = downloads {
                     p id="downloads-space" class="text-sm" {
@@ -168,8 +153,8 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                     (icon!("image")) (tr!("maintenance-covers-again"))
                 }
             }
-            section id="attention" class="settings-section" {
-                h2 { (tr!("maintenance-attention-heading")) }
+            details id="attention" class="settings-section" {
+                (section_head(icon!("exclamation-triangle"), &counted(tr!("maintenance-attention-heading"), troubled.len())))
                 @if let Err(cause) = &check {
                     p class="text-sm text-highlight" { (tr!("maintenance-attention-unread", cause = crate::failure::scrub(&crate::failure::short(cause)))) }
                 }
@@ -194,8 +179,8 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
                     }
                 }
             }
-            section id="errors" class="settings-section" {
-                h2 { (tr!("maintenance-errors-heading")) }
+            details id="errors" class="settings-section" {
+                (section_head(icon!("bug"), &counted(tr!("maintenance-errors-heading"), errors.len())))
                 @if errors.is_empty() {
                     p class="text-sm text-muted" { (tr!("maintenance-errors-none")) }
                 } @else {
@@ -231,8 +216,8 @@ fn backup_section() -> Html {
         ("includeServerSettings", tr!("maintenance-backup-server-settings"), String::new()),
     ];
     html! {
-        section id="backup" class="settings-section" {
-            h2 { (tr!("maintenance-backup-heading")) }
+        details id="backup" class="settings-section" {
+            (section_head(icon!("database"), &tr!("maintenance-backup-heading")))
             div data-unit {
                 p class="text-sm text-muted" {
                     (tr_html!("maintenance-backup-intro", warning = html! { b class="text-fg" { (tr!("maintenance-backup-intro-warning")) } }))
@@ -279,8 +264,8 @@ fn backup_section() -> Html {
 
 fn clearing_section() -> Html {
     html! {
-        section id="clearing" class="settings-section" {
-            h2 { (tr!("maintenance-clearing-heading")) }
+        details id="clearing" class="settings-section" {
+            (section_head(icon!("eraser"), &tr!("maintenance-clearing-heading")))
             div data-unit {
                 h3 class="text-sm font-semibold" { (tr!("maintenance-clear-images-heading")) }
                 p class="mt-1 text-sm text-muted" { (tr!("maintenance-clear-images-hint")) }

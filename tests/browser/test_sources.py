@@ -23,7 +23,7 @@ def test(browser):
     # On phones the sources start folded, and stay as they were left
     p = browser.page(390, 844)
     p.goto(APP + "/browse")
-    fold, source = p.locator("[data-phone-fold=browse-sources]"), p.locator("a[href$='/browse/1001']")
+    fold, source = p.locator("[data-keep=sources]"), p.locator("a[href$='/browse/1001']")
     ok("on a phone the sources are folded, and the search is not", fold.is_visible() and not source.is_visible() and not p.locator("#extensions").is_visible() and p.locator("main input[type=search]").is_visible())
     ok("the line counts them", re.search(r"Sources\s+\d+", fold.inner_text()) is not None, fold.inner_text())
     shot(p, "browse-phone-folded")
@@ -35,7 +35,7 @@ def test(browser):
     fold.click()
     p.reload()
     ok("and folded again", not source.is_visible())
-    ok("on a wide screen they always show, without the line", source.count() == 1 and g.goto(APP + "/browse") and g.locator("a[href$='/browse/1001']").is_visible() and not g.locator("[data-phone-fold=browse-sources]").is_visible())
+    ok("on a wide screen they always show, without the line", source.count() == 1 and g.goto(APP + "/browse") and g.locator("a[href$='/browse/1001']").is_visible() and not g.locator("[data-keep=sources]").is_visible())
 
     # The bottom bar: one line for each place, within the bar, also with On this device in it
     for width in (320, 390):

@@ -8,8 +8,8 @@ browse-title = Explorar
 browse-search = Buscar
 browse-back = Atrás
 # The button that opens the page of installed sources.
-browse-manage = Gestionar
-browse-manage-hint = Activa y desactiva fuentes, cambia sus ajustes o quítalas
+browse-manage = Gestionar fuentes
+browse-manage-hint = Añade fuentes, actívalas y desactívalas, cambia sus ajustes o quítalas
 browse-search-all = Buscar en todas las fuentes
 browse-saved = Búsquedas guardadas
 browse-no-sources = Aún no hay fuentes
@@ -163,9 +163,6 @@ sources-languages-in-use = Idiomas que usas
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = Idiomas que usas ({ $languages })
 sources-all-languages = Todos los idiomas
-sources-show-either = Instaladas o no
-sources-show-installed = Instaladas
-sources-show-not-installed = No instaladas
 sources-found = { $count ->
     [one] { $count } extensión
    *[other] { $count } extensiones
@@ -186,8 +183,6 @@ sources-warning-adults = Sus títulos son solo para adultos
 sources-warning-some-adults = Algunos de sus títulos son solo para adultos
 # That an extension is installed.
 sources-installed = Instalada
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = Gestionar
 sources-install = Instalar
 sources-install-failed = No se instaló. Suwayomi dijo: { $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

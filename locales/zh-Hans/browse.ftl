@@ -8,8 +8,8 @@ browse-title = 浏览
 browse-search = 搜索
 browse-back = 返回
 # The button that opens the page of installed sources.
-browse-manage = 管理
-browse-manage-hint = 启用或停用图源、修改其设置或移除图源
+browse-manage = 管理图源
+browse-manage-hint = 添加图源、启用或停用、修改设置或移除
 browse-search-all = 搜索所有图源
 browse-saved = 保存的搜索
 browse-no-sources = 还没有图源
@@ -157,9 +157,6 @@ sources-languages-in-use = 你使用的语言
 # $languages are the names of the languages, such as English, French.
 sources-languages-in-use-list = 你使用的语言（{ $languages }）
 sources-all-languages = 所有语言
-sources-show-either = 已安装或未安装
-sources-show-installed = 已安装
-sources-show-not-installed = 未安装
 sources-found = { $count ->
    *[other] { $count } 个扩展
 }
@@ -176,8 +173,6 @@ sources-warning-adults = 其作品仅限成人
 sources-warning-some-adults = 其部分作品仅限成人
 # That an extension is installed.
 sources-installed = 已安装
-# The button that opens an installed extension in the list of installed ones.
-sources-manage = 管理
 sources-install = 安装
 sources-install-failed = 未能安装。Suwayomi 返回：{ $cause }
 # Shown after sources-install-failed, when Suwayomi says nothing went wrong but the extension is not there.

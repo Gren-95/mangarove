@@ -222,6 +222,15 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                         @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
                     }
                 }
+                (Fold {
+                    key: "legend",
+                    symbol: icon!("info-circle"),
+                    name: &tr!("calendar-legend"),
+                    note: html! {},
+                    everywhere: false,
+                    is_open: frame.settings.is_unfolded("legend"),
+                }
+                .around(html! {
                 div class="mt-1 flex flex-wrap items-center gap-x-6 gap-y-1" {
                     p class="text-sm text-muted" {
                         (tr!("calendar-estimated"))
@@ -233,6 +242,7 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                         li { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
                     }
                 }
+                }))
 
                 section id="week" class={ "cal-week" @if is_this_week { " current" } } aria-label=(range) {
                     // On phones this week starts at today; its earlier days open with this.

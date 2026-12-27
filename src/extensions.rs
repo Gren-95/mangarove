@@ -135,7 +135,6 @@ pub fn titles_of<'a>(cards: &'a [Card], pkg: &str) -> Vec<&'a Card> {
 pub struct Wanted {
     pub search: String,
     pub language: Language,
-    pub kept: Kept,
     /// Leave out extensions with a content warning.
     pub hide_warned: bool,
 }
@@ -147,14 +146,6 @@ pub enum Language {
     InUse,
     All,
     One(String),
-}
-
-#[derive(Default, Clone, Copy, Debug, PartialEq)]
-pub enum Kept {
-    #[default]
-    Either,
-    Installed,
-    NotInstalled,
 }
 
 /// How many extensions one page lists; the rest are a page further.
@@ -176,7 +167,7 @@ pub fn languages_in_use(sources: &[SourceOf], chosen: &[String]) -> Vec<String> 
     languages
 }
 
-/// The extensions that fit, installed ones first, then by name.
+/// The extensions that fit and are not installed yet, by name.
 pub fn find<'a>(offered: &'a [Offered], wanted: &Wanted, in_use: &[String]) -> Vec<&'a Offered> {
     let words = crate::search::key(&wanted.search);
     let words: Vec<&str> = words.split(' ').filter(|w| !w.is_empty()).collect();
@@ -190,15 +181,11 @@ pub fn find<'a>(offered: &'a [Offered], wanted: &Wanted, in_use: &[String]) -> V
                     Language::All => true,
                     Language::One(code) => e.lang == *code,
                 }
-                && match wanted.kept {
-                    Kept::Either => true,
-                    Kept::Installed => e.is_installed,
-                    Kept::NotInstalled => !e.is_installed,
-                }
+                && !e.is_installed
                 && !(wanted.hide_warned && e.is_warned())
         })
         .collect();
-    found.sort_by_cached_key(|e| (!e.is_installed, e.name.to_lowercase()));
+    found.sort_by_cached_key(|e| e.name.to_lowercase());
     found
 }
 
@@ -325,18 +312,13 @@ mod tests {
         ];
         let names = |wanted: &Wanted, in_use: &[String]| find(&all, wanted, in_use).iter().map(|e| e.name.as_str()).collect::<Vec<_>>();
         let en = ["en".to_string()];
-        assert_eq!(
-            names(&Wanted::default(), &en),
-            ["Harbor Comics", "Atlas Reader", "Kettle Comics"],
-            "installed first, many languages kept"
-        );
-        assert_eq!(names(&Wanted::default(), &[]).len(), 4, "nothing in use yet: every language");
-        assert_eq!(names(&Wanted { search: "comics".into(), ..Default::default() }, &en), ["Harbor Comics", "Kettle Comics"]);
+        assert_eq!(names(&Wanted::default(), &en), ["Atlas Reader", "Kettle Comics"], "not the installed ones; many languages kept");
+        assert_eq!(names(&Wanted::default(), &[]).len(), 3, "nothing in use yet: every language");
+        assert_eq!(names(&Wanted { search: "comics".into(), ..Default::default() }, &en), ["Kettle Comics"]);
         assert_eq!(names(&Wanted { search: "kett com".into(), ..Default::default() }, &en), ["Kettle Comics"], "every word, anywhere");
         assert_eq!(names(&Wanted { language: Language::One("es".into()), ..Default::default() }, &en), ["Fjord Scans"]);
-        assert_eq!(names(&Wanted { language: Language::All, kept: Kept::NotInstalled, ..Default::default() }, &en).len(), 3);
-        assert_eq!(names(&Wanted { kept: Kept::Installed, ..Default::default() }, &en), ["Harbor Comics"]);
-        assert_eq!(names(&Wanted { hide_warned: true, ..Default::default() }, &en), ["Harbor Comics", "Kettle Comics"]);
+        assert_eq!(names(&Wanted { language: Language::All, ..Default::default() }, &en).len(), 3);
+        assert_eq!(names(&Wanted { hide_warned: true, ..Default::default() }, &en), ["Kettle Comics"]);
     }
 
     #[test]
