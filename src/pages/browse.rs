@@ -293,7 +293,7 @@ async fn results_part(
     let also = other_names(app, &cards, exact.unwrap_or("")).await;
     let known = known_names(app, &cards).await;
     let shown = listing.as_ref().map(|l| browse::show(&l.mangas, exact, &also, &cards, &known)).unwrap_or_default();
-    Ok(results_html(request, listing.as_ref().ok().map(|l| (l, &shown)), is_loose, &app.hidden))
+    Ok(results_html(request, listing.as_ref().map(|l| (l, &shown)).map_err(String::as_str), is_loose, &app.hidden))
 }
 
 /// Other names of the title looked for, from AniList, when a title of the library is linked
@@ -706,18 +706,20 @@ fn results_address(request: &Request, page: u32) -> String {
 }
 
 /// A page of a source's results, or what to do when the source did not answer.
-fn results_html(request: &Request, listing: Option<(&Listing, &Shown)>, is_loose: bool, hidden: &crate::hidden::Hidden) -> Html {
+fn results_html(request: &Request, listing: Result<(&Listing, &Shown), &str>, is_loose: bool, hidden: &crate::hidden::Hidden) -> Html {
     let is_search = !request.search.is_empty() || !request.filters.is_empty();
     let kept = if is_loose { "&loose=1" } else { "" };
     html! {
             @match listing {
-                None => {
+                Err(cause) => {
                     div class=(EMPTY) {
-                        p class="mb-4" { (tr!("browse-no-answer")) }
+                        p class="font-semibold text-fg" { (tr!("common-why-source")) }
+                        p class="mb-4 mt-1" { (crate::failure::said(cause)) }
                         button class=(PRIMARY) data-reload { (icon!("arrow-counterclockwise")) (tr!("browse-try-again")) }
+                        div class="mt-4" { (crate::failure::details(cause)) }
                     }
                 }
-                Some((listing, shown)) => {
+                Ok((listing, shown)) => {
                     @if !request.search.is_empty() {
                         div class="-mt-3 pb-4" { (exactness(&request.address(request.page), is_loose)) }
                     }

@@ -400,7 +400,8 @@ pub fn outcome(result: Result<(), String>) -> Response {
         Err(cause) => {
             eprintln!("action: {cause}");
             crate::failure::remember("Action", &cause);
-            StatusCode::BAD_GATEWAY.into_response()
+            // In words, for the page to show (web/nav.js, send).
+            (StatusCode::BAD_GATEWAY, [("x-mangarove-error", "1")], crate::failure::said(&cause)).into_response()
         }
     }
 }

@@ -315,7 +315,7 @@ def check_live(browser):
     g.locator(".chapter:not([data-read]) [data-toggle]").first.focus()
     g.keyboard.press("Enter")
     g.wait_for_selector("#ask[open]")
-    ok("a failure is told in the site's own dialog", "did not work" in g.evaluate("document.getElementById('ask-text').textContent"))
+    ok("a failure is told in the site's own dialog, with the reason", "Suwayomi did not answer" in g.evaluate("document.getElementById('ask-text').textContent"))
     g.keyboard.press("Enter")
     mock("/__control", {"down": False})
     ok("which gives the focus back", until(g, lambda: g.evaluate("!!document.activeElement.closest('.chapter [data-toggle]')")))

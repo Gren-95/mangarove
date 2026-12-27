@@ -98,7 +98,6 @@ reader-other-sources = 在其他图源中查找
 
 ## A chapter that did not open
 
-reader-source-said = 图源返回：{ $cause }
 reader-update-offer = 此图源有可用更新，通常能解决这个问题。
 reader-update = 更新
 reader-refresh = 刷新章节列表

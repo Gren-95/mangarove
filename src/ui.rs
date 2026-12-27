@@ -179,7 +179,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-totop=(settings.get("totop")) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -808,7 +808,7 @@ pub fn failure(cause: &str) -> Html {
                             li { (tr!("common-failure-down-login")) }
                         }
                     }
-                    _ => { p class="text-muted" { (tr!("common-failure-text")) } }
+                    _ => { p class="text-muted" { (crate::failure::said(cause)) } (crate::failure::details(cause)) }
                 }
                 div class="flex gap-2" {
                     button class=(PRIMARY) data-reload { (icon!("arrow-clockwise")) (tr!("common-try-again")) }
@@ -885,7 +885,7 @@ pub fn source_dot(status: &crate::status::Status) -> Html {
         details = tr!("common-dot-took", state = details, seconds = format!("{:.1}", took.as_secs_f64()));
     }
     if let Some(error) = &status.error {
-        details = tr!("common-dot-error", state = details, error = error.chars().take(160).collect::<String>());
+        details = tr!("common-dot-error", state = details, error = crate::failure::said(error));
     }
     if let Some(at) = status.checked.and_then(|s| jiff::Timestamp::from_second(s).ok()) {
         details = tr!("common-dot-checked", state = details, date = crate::i18n::date_at("day-mon-time", at));

@@ -219,6 +219,8 @@ offline-title = Selles seadmes
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = Saad lugeda seda, mida siin hoitakse; sinu edenemine saadetakse hiljem.
 offline-try-again = Proovi uuesti
+offline-lost-title = Ühendus puudub
+offline-lost-waiting = Leht avaneb ise, kui server vastab. Varem avatud lehed on menüüst endiselt nähtavad sellisena, nagu nad viimati olid.
 offline-empty = Siin pole veel midagi. Ava peatüki menüü ja vali Hoia selles seadmes.
 offline-remove-read = Eemalda loetud peatükid
 offline-remove = Eemalda sellest seadmest
@@ -260,11 +262,14 @@ js-lists-space = Hoitud: { $kept }.
 js-lists-space-limit = Hoitud: { $kept }, kõige rohkem { $limit }.
 js-lists-space-left = Hoitud: { $kept }, sellele saidile jääb veel { $left }.
 js-lists-space-limit-left = Hoitud: { $kept }, kõige rohkem { $limit }, sellele saidile jääb veel { $left }.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = Selles seadmes pole võrku.
 js-lists-offline-unreachable = Server pole kättesaadav. Kodust eemal võib VPN olla välja lülitatud.
 js-lists-offline-down = Server vastab, kuid Mangarove ei tööta.
 js-lists-offline-slow = Server vastab liiga kaua.
+js-lists-copy = Selline oli leht: { $when }.
+js-lists-try-again = Proovi uuesti
+js-lists-lost-kept = Loe siin hoitut ({ $count })
 
 ## The connection check (Settings, This device)
 

@@ -195,14 +195,13 @@ common-dot-unsure = Sekali tidak merespons
 common-dot-failing = Tidak merespons
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, dalam { $seconds } dtk
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Dicek { $date }
 
 ## Pages that did not load
 
 common-failure-title = Halaman ini gagal dimuat
-common-failure-text = Suwayomi atau sumber manga tidak merespons. Bab ini mungkin juga sudah dihapus dari sumbernya.
 common-failure-unreachable = Mangarove tidak bisa menghubungi Suwayomi
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove membaca semuanya lewat Suwayomi, dan sudah menghubunginya di { $address } tanpa jawaban. Biasanya:
@@ -219,8 +218,20 @@ common-why-unknown = Bab ini sudah tidak ada
 common-why-unknown-advice = Daftar bab judul ini berubah sejak tautan ini dibuat. Buka judulnya untuk mencari bab itu lagi.
 common-why-gone = Bab ini sudah hilang di sumbernya
 common-why-gone-advice = Sumbernya menghapus atau mengganti nomornya. Menyegarkan daftar bab biasanya menemukannya lagi, dengan nomor baru.
-common-why-source = Sumber tidak merespons
-common-why-source-advice = Situsnya mungkin sedang down, lambat, atau sudah berubah. Coba lagi nanti, atau pindahkan judul ini ke sumber lain.
+common-why-source = Sumber sedang bermasalah
+common-why-source-advice = Coba lagi nanti, atau pindahkan judul ke sumber lain.
+common-said-uninstalled = Ekstensinya tidak terpasang lagi. Pasang lagi di Jelajahi, atau pindahkan judul ke sumber lain.
+common-said-slow = Situs terlalu lama menjawab.
+common-said-busy = Situs meminta jeda: terlalu banyak kunjungan dalam waktu singkat.
+common-said-blocked = Situs menolak kunjungan, sering kali untuk memeriksa robot.
+common-said-login = Situs meminta kamu masuk. Itu dilakukan di pengaturan sumber.
+common-said-gone = Situs tidak lagi memiliki ini.
+common-said-broken = Situsnya sendiri sedang mengalami gangguan.
+common-said-unreachable = Situs tidak ditemukan atau tidak bisa dijangkau. Mungkin sedang mati atau sudah pindah.
+common-said-empty = Sumber tidak punya bab untuk judul ini.
+common-said-changed = Situs berubah dan ekstensi tidak bisa membacanya. Biasanya pembaruan ekstensi memperbaikinya.
+common-said-unclear = Ada yang salah di sumber.
+common-said-details = Detail teknis
 
 ## Notifications
 

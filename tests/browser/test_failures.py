@@ -11,7 +11,9 @@ def test(browser):
     faults = {str(NEXT): "HTTP error 404", str(NEXT + 1): "HTTP error 503", str(NEXT + 3): "HTTP error 503"}
     mock("/__control", {"fail_pages": faults})
     g.goto(APP + f"/r/{NEXT}", wait_until="domcontentloaded")
-    ok("gone at the source: says so, with the source's words", "gone at the source" in g.inner_text("h1") and "HTTP error 404" in g.inner_text("main"))
+    ok("gone at the source: says so, without code", "gone at the source" in g.inner_text("h1") and "HTTP error 404" not in g.inner_text("main"))
+    g.click("main details summary")
+    ok("the error itself is under Technical details", "HTTP error 404" in g.inner_text("main details"))
     ok("offers the next chapter and moving", g.locator("main a:has-text('Next chapter')").count() == 1 and g.locator("main a:has-text('Move')").count() == 1)
     shot(g, "failure")
     # The page is at that address already, so wait for the navigation itself, not the address.
@@ -26,7 +28,7 @@ def test(browser):
     ok("with a way past it", g.locator("#stuck a:has-text('Skip to the chapter after it')").count() == 1)
 
     g.goto(APP + f"/r/{NEXT + 1}", wait_until="domcontentloaded")
-    ok("a failing source says so, with Try again", "source did not answer" in g.inner_text("h1") and g.locator("button:has-text('Try again')").count() == 1)
+    ok("a failing source says what is wrong, with Try again", "source has a problem" in g.inner_text("h1") and "site itself has a fault" in g.inner_text("main") and "503" not in g.inner_text("main") and g.locator("button:has-text('Try again')").count() == 1)
 
     mock("/__control", {"down": True})
     g.goto(APP + f"/r/{NEXT + 2}", wait_until="domcontentloaded")
@@ -62,6 +64,15 @@ def test(browser):
     mock("/__control", {"fail_pages": {}})  # the update fixed it
     reader_ready(g)
     ok("after the update it tries again by itself", [e["variables"]["ids"] for e in changes("updateExtensions")] == [[PKG]])
+
+    # Browsing a source that sends something else than its extension expects
+    mock("/__control", {"source_faults": {"1001": "code"}})
+    g.goto(APP + "/browse/1001?q=nothing-known-yet")
+    g.wait_for_selector("#results button[data-reload], main button[data-reload]")
+    text = g.inner_text("main")
+    ok("a source's error in code is told in words", "The site changed, and the extension cannot read it" in text and "Exception" not in text and "ArrayDeque" not in text, text[-300:])
+    shot(g, "failure-browse")
+    mock("/__control", {"source_faults": {}})
 
 
 run(test)

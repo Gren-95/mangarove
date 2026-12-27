@@ -35,7 +35,7 @@ Test hooks (not part of Suwayomi):
         "stuck_check": <title id>     a check that stays at 7 of 10, checking that title forever
         "filters_delay": <seconds>    asking a source for its filters takes this long
         "fail_downloads": [<chapter id>] these downloads fail (state ERROR, with tries)
-        "source_faults": {"<source id>": "slow" | "fail" | "fail_once"}
+        "source_faults": {"<source id>": "slow" | "fail" | "fail_once" | "code"}
                                       how a source answers its lists (slow: after 10.5 s)
         "new_covers": [<title id>]    the source has a new cover for these, given when the title's
                                       details are fetched again
@@ -1380,6 +1380,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["log"].append({"at": time.time(), "name": "fetchSourceManga", "variables": variables})
             if fault == "slow":
                 time.sleep(10.5)
+            if fault == "code":
+                return self.send(200, {"data": None, "errors": [{"message": "Exception while fetching data (/fetchSourceManga) : java.util.NoSuchElementException: ArrayDeque is empty.\n\tat a.b(c)"}]})
             if fault in ("fail", "fail_once"):
                 if fault == "fail_once":
                     STATE["faults"]["source_faults"].pop(source)

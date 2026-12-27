@@ -201,6 +201,8 @@ offline-title = 本设备
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = 你可以阅读保存在这里的内容；阅读进度稍后会同步。
 offline-try-again = 重试
+offline-lost-title = 未连接
+offline-lost-waiting = 服务器恢复响应后页面会自动打开。之前打开过的页面仍可从菜单查看，显示的是上次的样子。
 offline-empty = 这里还没有内容。打开章节菜单并选择“保存在本设备”。
 offline-remove-read = 移除已读章节
 offline-remove = 从本设备移除
@@ -241,11 +243,14 @@ js-lists-space = 已保存 { $kept }。
 js-lists-space-limit = 已保存 { $kept }，上限 { $limit }。
 js-lists-space-left = 已保存 { $kept }，此网站还可用 { $left }。
 js-lists-space-limit-left = 已保存 { $kept }，上限 { $limit }，此网站还可用 { $left }。
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = 本设备没有网络。
 js-lists-offline-unreachable = 无法连接服务器。如果不在家，VPN 可能未开启。
 js-lists-offline-down = 服务器有响应，但 Mangarove 没有运行。
 js-lists-offline-slow = 服务器响应太慢。
+js-lists-copy = 这是页面在 { $when } 时的样子。
+js-lists-try-again = 重试
+js-lists-lost-kept = 阅读保存在此设备上的章节（{ $count }）
 
 ## The connection check (Settings, This device)
 

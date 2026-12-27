@@ -98,7 +98,6 @@ reader-other-sources = Otsi teistest allikatest
 
 ## A chapter that did not open
 
-reader-source-said = Allikas ütles: { $cause }
 reader-update-offer = Sellele allikale on saadaval uuendus. See parandab selle sageli.
 reader-update = Uuenda
 reader-refresh = Värskenda peatükkide loendit

@@ -22,7 +22,7 @@ const post = (url, body, keepalive = false) =>
   fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
-const CHANGED = "changed", LIBRARY = "library";
+const CHANGED = "changed", LIBRARY = "library", OPENED_FROM = "opened-from";
 
 // Texts in the page's language, from the page itself (src/i18n.rs). tx(key, { n: 3 }) fills
 // in {n}; a text that depends on a number comes for sample numbers, and the one of the same plural
@@ -64,7 +64,8 @@ function reloadStale() {
  * (work in the background, another device, the Telegram bot), which the server counts. */
 async function reloadIfStale(since) {
   // Never the reader: reading itself changes things, and a reload would lose the place on the page.
-  if (here().startsWith("/r/")) return;
+  // Nor a copy shown while the server is away (web/sw.js): it would come back the same.
+  if (here().startsWith("/r/") || document.documentElement.dataset.offline) return;
   if (+store.getItem(CHANGED) > since) return reloadStale();
   const made = document.documentElement.dataset.changes;
   if (made === undefined) return;
@@ -113,20 +114,31 @@ const leave = (go) => Promise.race([beforeLeaving(), new Promise((resolve) => se
 
 const rememberLibrary = () => { if (here() === "/") store.setItem(LIBRARY, location.pathname + location.search); };
 addEventListener("pagehide", rememberLibrary);
+// The last page outside the reader, for the way back out of it when the browser does not know it
+// any more, for example after signing in again.
+addEventListener("pagehide", () => { if (!here().startsWith("/r/")) store.setItem(OPENED_FROM, location.pathname + location.search); });
+
+// Leaving can take a moment: a second tap meanwhile is not a second step back.
+let leavingSince = 0;
+addEventListener("pageshow", () => { leavingSince = 0; });
 
 document.addEventListener("click", (e) => {
   const link = e.target.closest("a[data-back]");
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const cameFromHere = document.referrer.startsWith(location.origin + "/") && history.length > 1;
+  if (Date.now() - leavingSince < 10000) return e.preventDefault();
+  const cameFromHere = document.referrer.startsWith(location.origin + "/") && !document.referrer.includes("/login") && history.length > 1;
   const from = cameFromHere ? new URL(document.referrer).pathname.slice(BASE.length) : "";
   const inReader = here().startsWith("/r/");
   // The reader keeps one history entry, so the entry behind it is always what opened it.
   if (cameFromHere && (inReader || !from.startsWith("/r/"))) {
     e.preventDefault();
+    leavingSince = Date.now();
     leave(() => history.back());
   } else if (inReader) {
     e.preventDefault();
-    leave(() => location.assign(link.href));
+    leavingSince = Date.now();
+    const address = store.getItem(OPENED_FROM) || link.href;
+    leave(() => location.replace(address));
   } else if (link.getAttribute("href").startsWith(at("/?"))) {
     link.href = store.getItem(LIBRARY) || link.href; // the library as it was left, search included
   }

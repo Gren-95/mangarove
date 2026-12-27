@@ -30,7 +30,7 @@ def test(browser):
     ok("one failure is not red yet", "dot-slow" in dot(g, LANTERN)[0] and "once" in dot(g, LANTERN)[1], dot(g, LANTERN))
     shot(g, "browse-status")
     check_all(g)
-    ok("two failures in a row are red, with the error", "dot-failing" in dot(g, LANTERN)[0] and "503" in dot(g, LANTERN)[1], dot(g, LANTERN))
+    ok("two failures in a row are red, with the reason", "dot-failing" in dot(g, LANTERN)[0] and "site itself has a fault" in dot(g, LANTERN)[1], dot(g, LANTERN))
     ok("Browse says how many do not answer", "1 source does not answer" in g.inner_text("main"))
     g.click("text=Only those that answer")
     g.wait_for_url("**answering=1")

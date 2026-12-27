@@ -451,10 +451,9 @@ pub fn chapter_failure(explained: &Explained) -> Html {
             main class="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-6" {
                 @if let Some(manga) = title { p class="text-sm text-muted" { (manga.title) } }
                 h1 class="text-2xl font-bold" { (why.title()) }
+                @if why == Why::SourceFailed { p { (crate::failure::said(&explained.cause)) } }
                 p class="text-muted" { (why.advice()) }
-                @if matches!(why, Why::GoneAtSource | Why::SourceFailed) {
-                    p class="break-words text-xs text-muted" { (tr!("reader-source-said", cause = crate::failure::short(&explained.cause))) }
-                }
+                @if matches!(why, Why::GoneAtSource | Why::SourceFailed) { (crate::failure::details(&explained.cause)) }
                 @if let Some(extension) = &explained.update {
                     div class="flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
                         p class="min-w-0 flex-1" { (tr!("reader-update-offer")) }
@@ -492,7 +491,10 @@ pub fn part_failure(explained: &Explained) -> Html {
     use crate::failure::Why;
     html! {
         p class="mb-1 font-semibold" { (explained.why.title()) }
-        p class="mx-auto mb-4 max-w-md text-sm text-muted" { (explained.why.advice()) }
+        p class="mx-auto mb-4 max-w-md text-sm text-muted" {
+            @if explained.why == Why::SourceFailed { (crate::failure::said(&explained.cause)) " " }
+            (explained.why.advice())
+        }
         @if let Some(next) = explained.next.filter(|_| matches!(explained.why, Why::GoneAtSource | Why::Unknown)) {
             p class="mb-4" { a class=(BUTTON) href={ "/r/" (next) } { (tr!("reader-skip")) (icon!("arrow-right")) } }
         }

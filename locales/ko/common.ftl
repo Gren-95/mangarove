@@ -194,14 +194,13 @@ common-dot-unsure = 한 번 응답하지 않음
 common-dot-failing = 응답하지 않음
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, { $seconds }초 걸림
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. { $date }에 확인함
 
 ## Pages that did not load
 
 common-failure-title = 이 페이지를 불러오지 못했어요
-common-failure-text = Suwayomi나 만화 소스가 응답하지 않았어요. 소스에서 챕터가 삭제되었을 수도 있어요.
 common-failure-unreachable = Mangarove가 Suwayomi에 연결할 수 없어요
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove는 모든 것을 Suwayomi를 통해 읽는데, { $address }에 요청했지만 응답이 없었어요. 보통 원인은 다음과 같아요:
@@ -218,8 +217,20 @@ common-why-unknown = 이 챕터는 더 이상 없어요
 common-why-unknown-advice = 이 링크를 만든 뒤 작품의 챕터 목록이 바뀌었어요. 작품을 열어 챕터를 다시 찾으세요.
 common-why-gone = 소스에서 이 챕터가 사라졌어요
 common-why-gone-advice = 소스에서 챕터를 삭제했거나 번호를 바꿨어요. 챕터 목록을 새로 고치면 보통 새 번호로 다시 찾을 수 있어요.
-common-why-source = 소스가 응답하지 않았어요
-common-why-source-advice = 사이트가 다운됐거나, 느리거나, 바뀌었을 수 있어요. 나중에 다시 시도하거나 작품을 다른 소스로 옮기세요.
+common-why-source = 소스에 문제가 있어요
+common-why-source-advice = 나중에 다시 시도하거나 작품을 다른 소스로 옮기세요.
+common-said-uninstalled = 확장 프로그램이 더 이상 설치되어 있지 않아요. 다시 설치하거나 작품을 다른 소스로 옮기세요.
+common-said-slow = 사이트가 응답하는 데 너무 오래 걸렸어요.
+common-said-busy = 짧은 시간에 너무 많이 방문해서 사이트가 잠시 쉬어 달라고 해요.
+common-said-blocked = 사이트가 접속을 거부했어요. 로봇인지 확인하려는 경우가 많아요.
+common-said-login = 사이트에서 로그인을 요구해요. 소스 설정에서 할 수 있어요.
+common-said-gone = 사이트에 더 이상 없어요.
+common-said-broken = 지금 사이트 자체에 장애가 있어요.
+common-said-unreachable = 사이트를 찾을 수 없거나 연결할 수 없어요. 멈췄거나 주소가 바뀌었을 수 있어요.
+common-said-empty = 이 소스에는 이 작품의 챕터가 없어요.
+common-said-changed = 사이트가 바뀌어서 확장 프로그램이 읽을 수 없어요. 보통 확장 프로그램을 업데이트하면 해결돼요.
+common-said-unclear = 소스에서 문제가 생겼어요.
+common-said-details = 기술 정보
 
 ## Notifications
 

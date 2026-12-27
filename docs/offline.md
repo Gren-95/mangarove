@@ -40,10 +40,18 @@ These rules belong to the browser on that device, not to the server.
 
 ## Reading without a connection
 
-When the server cannot be reached, the app opens **On this device** and says why: the device has
-no network, the server cannot be reached (away from home, a VPN may be off), the server answers but
-Mangarove is not running, or it takes too long. Kept chapters open in the reader as usual. Progress is stored
-on the device and sent once the server answers again.
+When the server cannot be reached, you stay where you are. The library, Updates, History,
+Bookmarks, Favourites, Calendar, Statistics and the titles you opened before show as they last were (the latest
+40 pages), with a line that says why and from when. Any other page waits at its address, with a way
+to the chapters kept on the device. Either way the real page opens by itself once the server
+answers. The reason is one of: the device has no network, the server cannot be reached (away from
+home, a VPN may be off), or the server answers but Mangarove is not running.
+
+Kept chapters open in the reader as usual. Progress is stored on the device and sent once the server
+answers again.
+
+Copies of pages are not made while private categories are shown. They go when you sign out, when
+what is private changes, and with each new release.
 
 **Settings > Check the connection** (off by default, per device) adds a small line that says when
 Mangarove, Suwayomi or the network is away, or the sign in ended, and what still works. Waiting

@@ -1,4 +1,4 @@
-"""Reading without a connection, the page shown when the server cannot be reached, and moving
+"""Reading without a connection, copies of pages, the page shown when the server cannot be reached, and moving
 to a new address. Goes through tests/failing_proxy.py, which fails on purpose."""
 import atexit, json, subprocess, sys, time
 from common import *
@@ -31,19 +31,58 @@ def test(browser):
         mode(name)
         started = time.time()
         g.goto(PROXY + path, wait_until="commit", timeout=20000)
-        g.wait_for_selector("#device-list a", timeout=15000)
+        g.wait_for_selector("#lost-kept", timeout=15000)
         took = time.time() - started
-        reason = g.inner_text("#device-reason")
-        ok(f"{name}: the kept chapters show within 5 s, saying why", took < 5 and words in reason, f"{took:.1f}s {reason!r}")
+        reason = g.inner_text("#lost-reason")
+        ok(f"{name}: a page says within 5 s why the one asked for is not there, at its address", took < 5 and words in reason and g.url.endswith(path), f"{took:.1f}s {reason!r} {g.url}")
+        ok(f"{name}: and leads to the kept chapters", g.inner_text("#lost-kept") == "Read what is kept here (1)", g.inner_text("#lost-kept"))
+
+    def copy(name, words, path, inside):
+        mode(name)
+        started = time.time()
+        g.goto(PROXY + path, wait_until="commit", timeout=20000)
+        g.wait_for_selector("#connection:not([hidden])", timeout=15000)
+        took, said = time.time() - started, g.inner_text("#connection")
+        ok(f"{name}: {path} shows as it last was, saying so", took < 5 and words in said and "how the page was" in said and g.locator(inside).count() > 0, f"{took:.1f}s {said!r}")
 
     offline("hang", "cannot be reached")
     offline("drop", "cannot be reached")
     offline("down", "not running")
     shot(g, "offline")
+    g.click("#lost-kept")
+    g.wait_for_selector("#device-list a")
+    ok("On this device lists them, saying why there is no more", "not running" in g.inner_text("#device-reason"))
+    offline("down", "not running")
     mode("ok")
-    g.click("#device-again")
-    g.wait_for_function("!document.getElementById('device')")
+    g.click("#lost-again")
+    g.wait_for_selector(".upd")
     ok("Try again opens the page that was asked for", g.url.endswith("/updates"))
+    offline("drop", "cannot be reached", "/history")
+    mode("ok")
+    g.wait_for_function("!document.getElementById('lost') && !document.documentElement.dataset.offline", timeout=15000)
+    ok("once the server answers, the page opens by itself", g.url.endswith("/history"))
+
+    # Pages opened before show as they last were
+    for path in ["/", f"/m/{MIXED}"]:
+        g.goto(PROXY + path)
+    g.wait_for_function(f"caches.keys().then(async (names) => (await (await caches.open(names.find(n => n.startsWith('pages-')))).keys()).some(k => k.url.endsWith('/m/{MIXED}')))", timeout=10000)
+    copy("hang", "cannot be reached", "/", ".card")
+    copy("drop", "cannot be reached", "/updates", ".upd")
+    copy("down", "not running", f"/m/{MIXED}", ".chapter")
+    shot(g, "offline-copy")
+    copy("drop", "cannot be reached", "/?sort=title", ".card")
+    g.evaluate("markChanged()")
+    g.goto(PROXY + "/updates", wait_until="commit")
+    g.wait_for_selector("#connection:not([hidden])")
+    made = g.evaluate("performance.timeOrigin")
+    g.wait_for_timeout(2500)
+    ok("a copy out of date is not loaded over and over", g.evaluate("performance.timeOrigin") == made)
+    mode("ok")
+    g.wait_for_function("!document.documentElement.dataset.offline", timeout=15000)
+    ok("a copy gives way to the page itself once the server answers", g.locator(".upd").count() > 0 and g.url.endswith("/updates"))
+    g.evaluate("fetch(at('/logout'), { method: 'POST' }).catch(() => {})")
+    g.wait_for_function("caches.keys().then((names) => !names.some((n) => n.startsWith('pages-')))", timeout=5000)
+    ok("signing out leaves no copies", True)
     mode("slow")
     started = time.time()
     g.goto(PROXY + "/history", timeout=30000)

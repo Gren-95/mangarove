@@ -1,8 +1,11 @@
 "use strict";
 // What every page but the reader shares. Each page adds its own script for the rest.
-const send = (url, body) =>
-  post(url, body)
-    .then((reply) => { if (!reply.ok) throw new Error(reply.status); markChanged(); });
+// A refusal by Suwayomi or a source comes with its reason in words (src/app.rs, outcome).
+const send = async (url, body) => {
+  const reply = await post(url, body);
+  if (!reply.ok) throw Object.assign(new Error(reply.status), { said: reply.headers.has("x-mangarove-error") ? await reply.text() : "" });
+  markChanged();
+};
 const change = (ids, action) => send(at("/api/chapters"), { ids, action }).then(() => { if (action === "download") window.watchWork?.(true); });
 
 const category = (body) => send(at("/api/category"), body);
@@ -33,8 +36,8 @@ document.addEventListener("click", async (e) => {
   button.disabled = true;
   try {
     if ((await actions[name](button, button.closest("[data-id]"))) === "keep") return;
-  } catch {
-    await notice(tx("js-common-failed"));
+  } catch (error) {
+    await notice(error.said || tx("js-common-failed"));
   }
   button.disabled = false;
   if (hadFocus && focusLost()) button.focus();

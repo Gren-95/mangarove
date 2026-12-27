@@ -202,14 +202,13 @@ common-dot-unsure = No respondió una vez
 common-dot-failing = No responde
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, en { $seconds } s
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Comprobado { $date }
 
 ## Pages that did not load
 
 common-failure-title = Esta página no se cargó
-common-failure-text = Suwayomi o la fuente del manga no respondieron. También puede que el capítulo se haya eliminado en su fuente.
 common-failure-unreachable = Mangarove no puede conectar con Suwayomi
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove lo lee todo a través de Suwayomi, y lo consultó en { $address } sin respuesta. Normalmente:
@@ -226,8 +225,20 @@ common-why-unknown = Este capítulo ya no existe
 common-why-unknown-advice = La lista de capítulos de este título cambió desde que se creó este enlace. Abre el título para volver a encontrar el capítulo.
 common-why-gone = Este capítulo ya no está en la fuente
 common-why-gone-advice = La fuente lo eliminó o lo renumeró. Actualizar la lista de capítulos suele volver a encontrarlo, con un número nuevo.
-common-why-source = La fuente no respondió
-common-why-source-advice = Puede que el sitio esté caído, lento o haya cambiado. Vuelve a intentarlo más tarde, o mueve el título a otra fuente.
+common-why-source = La fuente tiene un problema
+common-why-source-advice = Inténtalo más tarde o mueve el título a otra fuente.
+common-said-uninstalled = Su extensión ya no está instalada. Instálala de nuevo en Explorar o mueve el título a otra fuente.
+common-said-slow = El sitio tardó demasiado en responder.
+common-said-busy = El sitio pide una pausa: demasiadas visitas en poco tiempo.
+common-said-blocked = El sitio rechazó la visita, a menudo para comprobar si es un robot.
+common-said-login = El sitio pide iniciar sesión. Se hace en los ajustes de la fuente.
+common-said-gone = El sitio ya no tiene esto.
+common-said-broken = El propio sitio tiene un fallo ahora mismo.
+common-said-unreachable = No se puede encontrar o alcanzar el sitio. Puede estar caído o haberse mudado.
+common-said-empty = La fuente no tiene capítulos de este título.
+common-said-changed = El sitio cambió y la extensión no puede leerlo. Suele arreglarse con una actualización de la extensión.
+common-said-unclear = Algo salió mal en la fuente.
+common-said-details = Detalles técnicos
 
 ## Notifications
 

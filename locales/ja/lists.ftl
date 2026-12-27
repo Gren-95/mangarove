@@ -201,6 +201,8 @@ offline-title = この端末
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = ここに保存したものは読めます。進捗は後で送られます。
 offline-try-again = 再試行
+offline-lost-title = 接続されていません
+offline-lost-waiting = サーバーが応答すると自動でページが開きます。以前開いたページは、メニューから最後の状態で見られます。
 offline-empty = まだ何もありません。話のメニューを開いて「この端末に保存」を選んでください。
 offline-remove-read = 既読の話を削除
 offline-remove = この端末から削除
@@ -241,11 +243,14 @@ js-lists-space = { $kept }使用中。
 js-lists-space-limit = 上限{ $limit }のうち{ $kept }使用中。
 js-lists-space-left = { $kept }使用中、このサイトの残り{ $left }。
 js-lists-space-limit-left = 上限{ $limit }のうち{ $kept }使用中、このサイトの残り{ $left }。
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = この端末はネットワークに接続していません。
 js-lists-offline-unreachable = サーバーに接続できません。外出先ではVPNがオフになっているかもしれません。
 js-lists-offline-down = サーバーは応答していますが、Mangaroveが動いていません。
 js-lists-offline-slow = サーバーの応答に時間がかかりすぎています。
+js-lists-copy = { $when } 時点のページです。
+js-lists-try-again = 再試行
+js-lists-lost-kept = この端末に保存した話を読む（{ $count }）
 
 ## The connection check (Settings, This device)
 

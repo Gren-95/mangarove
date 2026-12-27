@@ -292,6 +292,8 @@ offline-title = На этом устройстве
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = То, что хранится здесь, можно читать; прогресс отправится позже.
 offline-try-again = Повторить
+offline-lost-title = Нет соединения
+offline-lost-waiting = Страница откроется сама, когда сервер ответит. Уже открытые страницы доступны из меню в последнем виде.
 offline-empty = Здесь пока пусто. Откройте меню главы и выберите «Сохранить на этом устройстве».
 offline-remove-read = Удалить прочитанные главы
 offline-remove = Удалить с этого устройства
@@ -338,11 +340,14 @@ js-lists-space = Занято: { $kept }.
 js-lists-space-limit = Занято: { $kept } из { $limit } допустимых.
 js-lists-space-left = Занято: { $kept }, для этого сайта осталось { $left }.
 js-lists-space-limit-left = Занято: { $kept } из { $limit } допустимых, для этого сайта осталось { $left }.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = На этом устройстве нет сети.
 js-lists-offline-unreachable = Сервер недоступен. Вне дома, возможно, выключен VPN.
 js-lists-offline-down = Сервер отвечает, но Mangarove не запущен.
 js-lists-offline-slow = Сервер отвечает слишком долго.
+js-lists-copy = Так страница выглядела: { $when }.
+js-lists-try-again = Повторить
+js-lists-lost-kept = Читать сохранённое здесь ({ $count })
 
 ## The connection check (Settings, This device)
 

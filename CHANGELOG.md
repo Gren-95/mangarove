@@ -1,5 +1,20 @@
 # Changes
 
+## 0.57.0
+
+- **Without the server you stay where you are.** Mangarove no longer jumps to On this device. The
+  library, Updates, History, Bookmarks, Favourites, Calendar, Statistics and titles you opened before show
+  as they last were, saying from when. Any other page waits at its address, with your kept chapters
+  one tap away. Once the server answers, the real page opens by itself.
+- Copies are never made while private categories are shown, and go when you sign out.
+- **Problems of a source are told in words, not code:** that its site is slow, down, turning visits
+  away or asking for a pause, that it changed and the extension needs an update, or that the
+  extension is gone. The error itself is under Technical details. This goes for chapters, browsing,
+  moving, the dots of the sources, messages and failed buttons.
+- **Back in the reader always leads to the page it was opened from.** A second tap while the reader
+  was saving the place went one page further, from Updates to the library. It also finds the way
+  back when the browser forgot it, for example after signing in again.
+
 ## 0.56.0
 
 - **Updates opens on unread chapters.** Switch "Unread only" off to see the read ones too.

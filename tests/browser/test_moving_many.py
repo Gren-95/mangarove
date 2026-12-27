@@ -57,7 +57,7 @@ def test(browser):
     g.click("text=Look for them")
     g.wait_for_url("**/moves")
     g.wait_for_function("!document.querySelector('#moves [data-busy]')", timeout=60000)
-    ok("a source that does not answer is named", "Lantern Scans" in g.inner_text("#moves") and "503" in g.inner_text("#moves"), g.inner_text("#moves")[:200])
+    ok("a source that does not answer is named", "Lantern Scans" in g.inner_text("#moves") and "site itself has a fault" in g.inner_text("#moves"), g.inner_text("#moves")[:200])
 
     # From the selection bar of the library
     g.goto(APP + "/?sort=title")

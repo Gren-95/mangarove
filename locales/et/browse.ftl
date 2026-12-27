@@ -97,7 +97,6 @@ browse-save-search = Salvesta otsing
 browse-save-search-hint = Hoia see otsing koos filtritega nime all alles, kõigi seadmete jaoks
 # $filters are the names of the filters, as the source calls them.
 browse-lost = Sellel allikal pole enam mõnda salvestatud otsingu filtrit, seega jäeti need välja: { $filters }.
-browse-no-answer = See allikas ei vastanud. See võib olla maas või blokeerida automaatseid külastusi.
 browse-asking = Küsin allikalt { $source } teoseid
 browse-no-exact-page = Sellel leheküljel pole täpset vastet. Ligikaudseid tulemusi on jaotises Kõik tulemused: { $count }.
 browse-nothing = Midagi ei leitud. Proovi vähemate sõnadega.

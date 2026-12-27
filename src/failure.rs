@@ -13,7 +13,124 @@ pub fn short(cause: &str) -> String {
         Some((wrapper, rest)) if wrapper.starts_with("Exception while fetching data") => rest, // not text
         _ => first,
     };
+    let mut plain = plain;
+    // The names of Java's errors in front say nothing to a reader: "a.b.HttpException: HTTP error 500".
+    while let Some((_, rest)) = plain.split_once(": ").filter(|(class, rest)| is_java_name(class) && !rest.is_empty()) {
+        plain = rest;
+    }
     plain.chars().take(200).collect()
+}
+
+fn is_java_name(word: &str) -> bool {
+    word.contains('.') && !word.contains(char::is_whitespace) && (word.ends_with("Exception") || word.ends_with("Error"))
+}
+
+/// What went wrong at a source, as far as its error tells.
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum Trouble {
+    Uninstalled,
+    Slow,
+    Busy,
+    Blocked,
+    Login,
+    Gone,
+    Broken,
+    Unreachable,
+    Empty,
+    /// The extension cannot read what the site sends.
+    Changed,
+    /// Only code: nothing in it to go by.
+    Unclear,
+}
+
+/// Words in the errors of sources, compared without case; the first kind that fits counts.
+const TROUBLES: [(Trouble, &[&str]); 10] = [
+    (Trouble::Uninstalled, &["missing source", "sourcenotinstalled", "source not installed", "source is not installed"]),
+    (Trouble::Slow, &["timeout", "timed out"]),
+    (Trouble::Busy, &["error 429", "too many requests", "rate limit"]),
+    (Trouble::Blocked, &["cloudflare", "captcha", "error 403", "webview", "but had '<'"]),
+    (Trouble::Login, &["error 401", "log in", "logged in", "login"]),
+    (Trouble::Gone, &GONE),
+    (Trouble::Broken, &["http error 5", "error 500", "error 502", "error 503", "error 504"]),
+    (
+        Trouble::Unreachable,
+        &[
+            "unknownhost",
+            "unable to resolve host",
+            "failed to connect",
+            "connection refused",
+            "connection reset",
+            "sslhandshake",
+            "certificate",
+            "unexpected end of stream",
+        ],
+    ),
+    (Trouble::Empty, &["no chapters found"]),
+    (
+        Trouble::Changed,
+        &[
+            "jsondecoding",
+            "unexpected json",
+            "serializ",
+            "serial name",
+            "missingfield",
+            "nosuchelement",
+            "nullpointer",
+            "arraydeque",
+            "outofbounds",
+            "out of bounds",
+            "classcast",
+            "numberformat",
+        ],
+    ),
+];
+
+/// Signs of code in an error, which no one should have to read.
+const CODE: [&str; 7] = ["exception", "java.", "kotlin", "tachiyomi", "null", "at path", "$"];
+
+fn trouble(cause: &str) -> Option<Trouble> {
+    let first = cause.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("").to_lowercase();
+    TROUBLES.iter().find(|(_, words)| words.iter().any(|word| first.contains(word))).map(|(trouble, _)| *trouble).or_else(|| {
+        let text = short(cause).to_lowercase();
+        (text.is_empty() || CODE.iter().any(|sign| text.contains(sign))).then_some(Trouble::Unclear)
+    })
+}
+
+/// An error in words for people. One a source wrote for its readers stays as it is.
+pub fn said(cause: &str) -> String {
+    match Why::of(cause) {
+        Why::SuwayomiDown => return tr!("common-why-down"),
+        Why::SuwayomiLogin => return tr!("common-why-login"),
+        Why::Unknown => return tr!("common-why-unknown"),
+        _ => {}
+    }
+    match trouble(cause) {
+        Some(Trouble::Uninstalled) => tr!("common-said-uninstalled"),
+        Some(Trouble::Slow) => tr!("common-said-slow"),
+        Some(Trouble::Busy) => tr!("common-said-busy"),
+        Some(Trouble::Blocked) => tr!("common-said-blocked"),
+        Some(Trouble::Login) => tr!("common-said-login"),
+        Some(Trouble::Gone) => tr!("common-said-gone"),
+        Some(Trouble::Broken) => tr!("common-said-broken"),
+        Some(Trouble::Unreachable) => tr!("common-said-unreachable"),
+        Some(Trouble::Empty) => tr!("common-said-empty"),
+        Some(Trouble::Changed) => tr!("common-said-changed"),
+        Some(Trouble::Unclear) => tr!("common-said-unclear"),
+        None => scrub(&short(cause)),
+    }
+}
+
+/// The error itself, folded away, for whoever reports or repairs it. Nothing when `said` shows it.
+pub fn details(cause: &str) -> maud::Html {
+    let raw = scrub(&short(cause));
+    maud::html! {
+        @if !raw.is_empty() && raw != said(cause) {
+            details class="text-xs text-muted" {
+                summary class="min-h-11 cursor-pointer content-center" { (tr!("common-said-details")) }
+                p class="break-words" { (raw) }
+            }
+        }
+    }
 }
 
 /// One error kept for the maintenance page, already without addresses or secrets.
@@ -210,6 +327,43 @@ mod tests {
         let raw = "Exception while fetching data (/fetchSourceManga) : HTTP error 404\n\neu.kanade.tachiyomi.network.HttpException: HTTP error 404\n\tat x.y(z)";
         assert_eq!(short(raw), "HTTP error 404");
         assert_eq!(short("Page list is empty"), "Page list is empty");
+        assert_eq!(
+            short("Exception while fetching data (/x) : eu.kanade.tachiyomi.network.HttpException: HTTP error 500"),
+            "HTTP error 500"
+        );
+    }
+
+    #[test]
+    fn errors_of_sources_are_told_in_words() {
+        let kinds = [
+            (
+                "Exception while fetching data (/fetchSourceManga) : eu.kanade.tachiyomi.network.HttpException: HTTP error 500",
+                Trouble::Broken,
+            ),
+            ("Exception while fetching data (/fetchSourceManga) : timeout\njava.io.IOException: timeout", Trouble::Slow),
+            ("java.lang.NullPointerException: Missing source 6353068724409812158", Trouble::Uninstalled),
+            (
+                "kotlinx.serialization.json.JsonDecodingException: Unexpected JSON token at offset 0: Expected start of the object '{', but had '<' instead at path: $",
+                Trouble::Blocked,
+            ),
+            ("kotlinx.serialization.MissingFieldException: Fields are required for type with serial name 'a.B'", Trouble::Changed),
+            ("java.util.NoSuchElementException: ArrayDeque is empty.", Trouble::Changed),
+            ("java.lang.NullPointerException", Trouble::Changed),
+            ("java.lang.Exception: No chapters found", Trouble::Empty),
+            ("HTTP error 404", Trouble::Gone),
+            ("HTTP error 429", Trouble::Busy),
+            ("java.net.UnknownHostException: example.org", Trouble::Unreachable),
+            ("java.lang.IllegalStateException", Trouble::Unclear),
+        ];
+        for (cause, kind) in kinds {
+            assert_eq!(trouble(cause), Some(kind), "{cause}");
+            assert!(!CODE.iter().any(|sign| said(cause).to_lowercase().contains(sign)), "{}", said(cause));
+        }
+        // Written for readers: kept.
+        assert_eq!(
+            said("java.lang.Exception: Choose a language in the settings of this source"),
+            "Choose a language in the settings of this source"
+        );
     }
 
     #[test]

@@ -43,6 +43,7 @@ pub struct Status {
     /// When it was last asked (seconds).
     pub checked: Option<i64>,
     pub took: Option<Duration>,
+    /// As it came: `failure::said` puts it in words.
     pub error: Option<String>,
     failures: u32,
 }
@@ -62,7 +63,7 @@ impl Status {
             Err(cause) => {
                 let failures = self.failures + 1;
                 let health = if failures >= 2 { Health::Failing } else { Health::Unsure };
-                Status { health, checked, took: None, error: Some(crate::failure::short(&cause)), failures }
+                Status { health, checked, took: None, error: Some(cause), failures }
             }
         }
     }
@@ -134,9 +135,9 @@ async fn round(app: &App, only: Option<&str>) -> Result<(), String> {
         let result = match tokio::time::timeout(LIMIT, app.api.browse(&request)).await {
             Ok(Ok(_)) => Ok(started.elapsed()),
             Ok(Err(cause)) => Err(cause),
-            Err(_) => Err(tr!("message-source-no-answer", seconds = LIMIT.as_secs())),
+            Err(_) => Err("timeout".into()), // not text
         };
-        let why = result.as_ref().err().map(|e| crate::failure::short(e));
+        let why = result.as_ref().err().map(|e| crate::failure::said(e));
         if app.source_status.record(&source.id, result) {
             let event = crate::webhooks::Event::new(
                 "failing",

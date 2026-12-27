@@ -200,14 +200,13 @@ common-dot-unsure = Did not answer once
 common-dot-failing = Does not answer
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, in { $seconds } s
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Checked { $date }
 
 ## Pages that did not load
 
 common-failure-title = This page did not load
-common-failure-text = Suwayomi or the manga source did not answer. The chapter may also have been removed at its source.
 common-failure-unreachable = Mangarove cannot reach Suwayomi
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove reads everything through Suwayomi, and asked it at { $address } without an answer. Usually:
@@ -224,8 +223,22 @@ common-why-unknown = This chapter no longer exists
 common-why-unknown-advice = The chapter list of this title changed since this link was made. Open the title to find the chapter again.
 common-why-gone = This chapter is gone at the source
 common-why-gone-advice = The source removed or renumbered it. Refreshing the chapter list usually finds it again, under a new number.
-common-why-source = The source did not answer
-common-why-source-advice = The site may be down, slow, or have changed. Try again later, or move the title to another source.
+common-why-source = The source has a problem
+common-why-source-advice = Try again later, or move the title to another source.
+# What went wrong at a source, in place of the error in code.
+common-said-uninstalled = Its extension is not installed any more. Install it again under Browse, or move the title to another source.
+common-said-slow = The site took too long to answer.
+common-said-busy = The site asks for a pause: too many visits in a short time.
+common-said-blocked = The site turned the visit away, often to check for robots.
+common-said-login = The site wants you to sign in. That is done in the settings of the source.
+common-said-gone = The site no longer has this.
+common-said-broken = The site itself has a fault right now.
+common-said-unreachable = The site cannot be found or reached. It may be down, or have moved.
+common-said-empty = The source lists no chapters for this title.
+common-said-changed = The site changed, and the extension cannot read it. An update of the extension usually fixes that.
+common-said-unclear = Something went wrong at the source.
+# Unfolds the error itself, in English.
+common-said-details = Technical details
 
 ## Notifications
 

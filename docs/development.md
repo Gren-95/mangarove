@@ -133,8 +133,9 @@ new part of the site needs a picture.
    them until the next release. Answers are compressed with Brotli or gzip.
 6. Every answer has a strict Content Security Policy: only scripts, styles, images and fonts from
    the site itself, no inline scripts, and no framing by other sites.
-7. The service worker (`web/sw.js`) keeps the frame and the pages of kept chapters for offline use.
-   Everything else always comes from the server.
+7. The service worker (`web/sw.js`) keeps the frame, the pages of kept chapters, and copies of
+   the lists and titles last opened, shown only while the server is away. Everything else always
+   comes from the server.
 
 Work that runs by itself (downloading ahead, messages, webhooks, source checks, AniList details)
 runs in background tasks started in `src/main.rs`.

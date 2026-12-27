@@ -213,6 +213,8 @@ offline-title = En este dispositivo
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = Puedes leer lo que tienes guardado aquí; tu progreso se envía más tarde.
 offline-try-again = Reintentar
+offline-lost-title = Sin conexión
+offline-lost-waiting = La página se abrirá sola cuando el servidor responda. Las páginas que ya abriste siguen en el menú, tal como estaban.
 offline-empty = Aún no hay nada aquí. Abre el menú de un capítulo y elige Guardar en este dispositivo.
 offline-remove-read = Quitar capítulos leídos
 offline-remove = Quitar de este dispositivo
@@ -254,11 +256,14 @@ js-lists-space = { $kept } guardados.
 js-lists-space-limit = { $kept } guardados de { $limit } como máximo.
 js-lists-space-left = { $kept } guardados, quedan { $left } para este sitio.
 js-lists-space-limit-left = { $kept } guardados de { $limit } como máximo, quedan { $left } para este sitio.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = Este dispositivo no tiene red.
 js-lists-offline-unreachable = No se puede llegar al servidor. Fuera de casa, puede que la VPN esté desactivada.
 js-lists-offline-down = El servidor responde, pero Mangarove no está en marcha.
 js-lists-offline-slow = El servidor tarda demasiado.
+js-lists-copy = Así estaba la página: { $when }.
+js-lists-try-again = Reintentar
+js-lists-lost-kept = Leer lo guardado aquí ({ $count })
 
 ## The connection check (Settings, This device)
 

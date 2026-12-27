@@ -201,6 +201,8 @@ offline-title = Di perangkat ini
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = Kamu bisa membaca yang tersimpan di sini; progresmu dikirim nanti.
 offline-try-again = Coba lagi
+offline-lost-title = Tidak terhubung
+offline-lost-waiting = Halaman akan terbuka sendiri begitu server menjawab. Halaman yang pernah dibuka tetap ada di menu, seperti terakhir kali.
 offline-empty = Belum ada apa-apa di sini. Buka menu sebuah bab dan pilih Simpan di perangkat ini.
 offline-remove-read = Hapus bab yang sudah dibaca
 offline-remove = Hapus dari perangkat ini
@@ -241,11 +243,14 @@ js-lists-space = { $kept } tersimpan.
 js-lists-space-limit = { $kept } tersimpan dari maksimal { $limit }.
 js-lists-space-left = { $kept } tersimpan, sisa { $left } untuk situs ini.
 js-lists-space-limit-left = { $kept } tersimpan dari maksimal { $limit }, sisa { $left } untuk situs ini.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = Perangkat ini tidak terhubung ke jaringan.
 js-lists-offline-unreachable = Server tidak bisa dihubungi. Saat di luar rumah, VPN mungkin mati.
 js-lists-offline-down = Server merespons, tapi Mangarove tidak berjalan.
 js-lists-offline-slow = Server terlalu lama merespons.
+js-lists-copy = Beginilah halaman ini terakhir kali: { $when }.
+js-lists-try-again = Coba lagi
+js-lists-lost-kept = Baca yang disimpan di sini ({ $count })
 
 ## The connection check (Settings, This device)
 

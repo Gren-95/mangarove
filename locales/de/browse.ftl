@@ -97,7 +97,6 @@ browse-save-search = Suche speichern
 browse-save-search-hint = Diese Suche und ihre Filter unter einem Namen behalten, für jedes Gerät
 # $filters are the names of the filters, as the source calls them.
 browse-lost = Diese Quelle hat einige Filter der gespeicherten Suche nicht mehr, daher wurden sie weggelassen: { $filters }.
-browse-no-answer = Diese Quelle hat nicht geantwortet. Sie ist vielleicht nicht erreichbar oder blockiert automatische Besuche.
 browse-asking = Frage { $source } nach Titeln
 browse-no-exact-page = Kein genauer Treffer auf dieser Seite. { $count } ungenauere Ergebnisse stehen unter Alle Ergebnisse.
 browse-nothing = Nichts gefunden. Versuch weniger Wörter.

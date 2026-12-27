@@ -12,7 +12,11 @@ use maud::{Html, html};
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/offline", get(offline)).route("/moved", get(moved)).route("/moved/{*path}", get(moved))
+    Router::new()
+        .route("/offline", get(offline))
+        .route("/not-connected", get(not_connected))
+        .route("/moved", get(moved))
+        .route("/moved/{*path}", get(moved))
 }
 
 /// For an old address of the site: the proxy sends page loads here as `/moved/<path>`. Devices
@@ -29,6 +33,41 @@ pub async fn moved(State(app): Shared, path: Option<Path<String>>, RawQuery(quer
 
 pub async fn offline(State(app): Shared, settings: Settings) -> Response {
     device_page(&app.frame(settings).await).into_response()
+}
+
+pub async fn not_connected(State(app): Shared, settings: Settings) -> Response {
+    lost_page(&app.frame(settings).await).into_response()
+}
+
+/// Titles this browser leaves out itself, as it alone knows what it keeps.
+fn hidden_titles(frame: &Frame) -> String {
+    if frame.privacy.is_shown {
+        return String::new();
+    }
+    frame.privacy.titles.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
+}
+
+/// What web/sw.js shows at the address asked for when the server is away and there is no copy of
+/// that page; web/offline.js fills it in, and opens the page once the server answers.
+pub fn lost_page(frame: &Frame) -> Html {
+    layout(
+        &tr!("offline-lost-title"),
+        Place::Manga,
+        frame,
+        &Default::default(),
+        &[],
+        html! {
+            main id="lost" class="max-w-xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden_titles(frame)) {
+                h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" { (icon!("exclamation-octagon")) (tr!("offline-lost-title")) }
+                p id="lost-reason" class="mt-4" {}
+                p class="mt-2 text-muted" { (tr!("offline-lost-waiting")) }
+                div class="mt-6 flex flex-wrap gap-3" {
+                    button id="lost-again" class=(PRIMARY) { (icon!("arrow-repeat")) (tr!("offline-try-again")) }
+                    a id="lost-kept" hidden class={ (BUTTON) " border border-line" } href="/offline" { (icon!("phone")) span {} }
+                }
+            }
+        },
+    )
 }
 
 /// Limits for what this device keeps, in bytes; 0 is none (its label is a text).
@@ -52,7 +91,7 @@ pub fn moved_page(target: &str) -> Html {
     )
 }
 
-/// Filled in by web/offline.js. This page is also what the app shows without a connection.
+/// Filled in by web/offline.js.
 pub fn device_page(frame: &Frame) -> Html {
     layout(
         &tr!("offline-title"),
@@ -61,9 +100,7 @@ pub fn device_page(frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            // Kept by this browser, so it leaves out titles of private categories itself.
-            @let hidden: Vec<String> = if frame.privacy.is_shown { vec![] } else { frame.privacy.titles.iter().map(i64::to_string).collect() };
-            main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden.join(",")) {
+            main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden_titles(frame)) {
                 h1 class="text-2xl font-bold tracking-tight" { (tr!("offline-title")) }
                 // web/offline.js fills in why, from what web/sw.js found.
                 div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {

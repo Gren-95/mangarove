@@ -65,7 +65,6 @@ message-webhook-private = 비공개 카테고리에 { $count }개
 
 # $why is the source's own error, as it gives it.
 message-source-failing = { $source } 소스가 계속 실패해요: { $why }
-message-source-no-answer = { $seconds }초 안에 응답 없음
 
 ## Room for downloads, shown under Downloads
 

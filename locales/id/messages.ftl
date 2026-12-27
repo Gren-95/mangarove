@@ -65,7 +65,6 @@ message-webhook-private = { $count } di kategori privat
 
 # $why is the source's own error, as it gives it.
 message-source-failing = Sumber { $source } terus gagal: { $why }
-message-source-no-answer = Tidak ada jawaban dalam { $seconds } dtk
 
 ## Room for downloads, shown under Downloads
 

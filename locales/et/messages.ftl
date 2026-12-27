@@ -68,7 +68,6 @@ message-webhook-private = { $count } privaatsetes kategooriates
 
 # $why is the source's own error, as it gives it.
 message-source-failing = Allikas { $source } ebaõnnestub korduvalt: { $why }
-message-source-no-answer = Vastust ei tulnud { $seconds } s jooksul
 
 ## Room for downloads, shown under Downloads
 

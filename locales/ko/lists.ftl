@@ -201,6 +201,8 @@ offline-title = 이 기기
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = 여기 보관된 것은 읽을 수 있고, 진행 상황은 나중에 전송돼요.
 offline-try-again = 다시 시도
+offline-lost-title = 연결되지 않음
+offline-lost-waiting = 서버가 응답하면 페이지가 저절로 열려요. 전에 연 페이지는 메뉴에서 마지막 모습 그대로 볼 수 있어요.
 offline-empty = 아직 아무것도 없어요. 챕터 메뉴를 열고 이 기기에 보관을 고르세요.
 offline-remove-read = 읽은 챕터 삭제
 offline-remove = 이 기기에서 삭제
@@ -241,11 +243,14 @@ js-lists-space = { $kept } 보관 중.
 js-lists-space-limit = 최대 { $limit } 중 { $kept } 보관 중.
 js-lists-space-left = { $kept } 보관 중, 이 사이트에 { $left } 남음.
 js-lists-space-limit-left = 최대 { $limit } 중 { $kept } 보관 중, 이 사이트에 { $left } 남음.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = 이 기기가 네트워크에 연결되어 있지 않아요.
 js-lists-offline-unreachable = 서버에 연결할 수 없어요. 집 밖이라면 VPN이 꺼져 있을 수 있어요.
 js-lists-offline-down = 서버는 응답하지만 Mangarove가 실행 중이 아니에요.
 js-lists-offline-slow = 서버 응답이 너무 오래 걸려요.
+js-lists-copy = { $when } 기준 페이지예요.
+js-lists-try-again = 다시 시도
+js-lists-lost-kept = 여기에 보관한 챕터 읽기 ({ $count })
 
 ## The connection check (Settings, This device)
 

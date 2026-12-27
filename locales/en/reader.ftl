@@ -98,7 +98,6 @@ reader-other-sources = Look in other sources
 
 ## A chapter that did not open
 
-reader-source-said = The source said: { $cause }
 reader-update-offer = An update for this source is available. It often fixes this.
 reader-update = Update
 reader-refresh = Refresh the chapter list

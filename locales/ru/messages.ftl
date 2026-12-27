@@ -87,7 +87,6 @@ message-webhook-private = В приватных категориях: { $count }
 
 # $why is the source's own error, as it gives it.
 message-source-failing = Источник { $source } постоянно выдаёт ошибку: { $why }
-message-source-no-answer = Нет ответа за { $seconds } с
 
 ## Room for downloads, shown under Downloads
 

@@ -136,7 +136,7 @@ impl Moves {
                     Some(Work::Move(old, new)) => {
                         let state = match move_one(&app, old, new).await {
                             Ok(()) => State::Moved,
-                            Err(cause) => State::Failed(crate::failure::short(&cause)),
+                            Err(cause) => State::Failed(crate::failure::said(&cause)),
                         };
                         app.moves.edit(|job| set(job, old, state, None)).await;
                         app.forget();
@@ -209,7 +209,7 @@ async fn look(app: Arc<App>, old: i64) -> (State, Vec<Candidate>) {
             let found = match tokio::time::timeout(std::time::Duration::from_secs(60), app.api.browse(&request)).await {
                 Ok(Ok(listing)) => listing.mangas,
                 Ok(Err(cause)) => {
-                    errors.push(format!("{}: {}", names.get(source).unwrap_or(source), crate::failure::short(&cause)));
+                    errors.push(format!("{}: {}", names.get(source).unwrap_or(source), crate::failure::said(&cause)));
                     continue 'sources;
                 }
                 Err(_) => {

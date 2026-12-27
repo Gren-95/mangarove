@@ -98,7 +98,6 @@ reader-other-sources = 다른 소스에서 찾기
 
 ## A chapter that did not open
 
-reader-source-said = 소스 메시지: { $cause }
 reader-update-offer = 이 소스의 업데이트가 있어요. 업데이트하면 보통 해결돼요.
 reader-update = 업데이트
 reader-refresh = 챕터 목록 새로 고침

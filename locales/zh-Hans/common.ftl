@@ -194,14 +194,13 @@ common-dot-unsure = 有一次未响应
 common-dot-failing = 无响应
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }，用时 { $seconds } 秒
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }：{ $error }
 common-dot-checked = { $state }。检查于 { $date }
 
 ## Pages that did not load
 
 common-failure-title = 此页面未能加载
-common-failure-text = Suwayomi 或漫画图源没有响应。该章节也可能已在图源上被删除。
 common-failure-unreachable = Mangarove 无法连接 Suwayomi
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove 的所有内容都通过 Suwayomi 读取，但向 { $address } 发出的请求没有得到响应。通常原因是：
@@ -218,8 +217,20 @@ common-why-unknown = 此章节已不存在
 common-why-unknown-advice = 自从生成此链接后，这部作品的章节列表已经变化。打开作品重新找到该章节。
 common-why-gone = 此章节已从图源消失
 common-why-gone-advice = 图源删除了它或给它重新编号。刷新章节列表通常能以新编号重新找到它。
-common-why-source = 图源没有响应
-common-why-source-advice = 该网站可能已宕机、速度很慢或已改版。请稍后重试，或将作品迁移到其他图源。
+common-why-source = 图源出了问题
+common-why-source-advice = 请稍后再试，或把作品转移到其他图源。
+common-said-uninstalled = 它的扩展已不再安装。请重新安装，或把作品转移到其他图源。
+common-said-slow = 网站响应时间过长。
+common-said-busy = 网站要求稍等：短时间内访问过多。
+common-said-blocked = 网站拒绝了访问，通常是为了检查是否为机器人。
+common-said-login = 网站要求登录。可在图源设置中登录。
+common-said-gone = 网站上已没有此内容。
+common-said-broken = 网站本身目前出现故障。
+common-said-unreachable = 找不到或无法连接该网站。它可能已停用或更换了地址。
+common-said-empty = 此图源没有这部作品的章节。
+common-said-changed = 网站已改版，扩展无法读取。更新扩展通常可以解决。
+common-said-unclear = 图源出了点问题。
+common-said-details = 技术详情
 
 ## Notifications
 

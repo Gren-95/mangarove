@@ -207,14 +207,13 @@ common-dot-unsure = Один раз не ответил
 common-dot-failing = Не отвечает
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, за { $seconds } с
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Проверено { $date }
 
 ## Pages that did not load
 
 common-failure-title = Страница не загрузилась
-common-failure-text = Suwayomi или источник манги не ответил. Возможно, глава удалена у источника.
 common-failure-unreachable = Mangarove не может связаться с Suwayomi
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove получает всё через Suwayomi, но по адресу { $address } ответа нет. Обычно причина такая:
@@ -231,8 +230,20 @@ common-why-unknown = Этой главы больше нет
 common-why-unknown-advice = Список глав этого тайтла изменился с тех пор, как появилась эта ссылка. Откройте тайтл, чтобы снова найти главу.
 common-why-gone = Глава пропала у источника
 common-why-gone-advice = Источник удалил её или изменил номер. Обычно после обновления списка глав она находится снова, под новым номером.
-common-why-source = Источник не ответил
-common-why-source-advice = Сайт может быть недоступен, работать медленно или измениться. Повторите позже или перенесите тайтл на другой источник.
+common-why-source = У источника неполадка
+common-why-source-advice = Попробуйте позже или перенесите тайтл в другой источник.
+common-said-uninstalled = Его расширение больше не установлено. Установите его снова или перенесите тайтл в другой источник.
+common-said-slow = Сайт слишком долго не отвечал.
+common-said-busy = Сайт просит подождать: слишком много обращений за короткое время.
+common-said-blocked = Сайт отклонил обращение, часто это проверка на робота.
+common-said-login = Сайт просит войти. Это делается в настройках источника.
+common-said-gone = На сайте этого больше нет.
+common-said-broken = На самом сайте сейчас сбой.
+common-said-unreachable = Сайт не найден или недоступен. Возможно, он не работает или переехал.
+common-said-empty = У источника нет глав этого тайтла.
+common-said-changed = Сайт изменился, и расширение не может его прочитать. Обычно помогает обновление расширения.
+common-said-unclear = В источнике что-то пошло не так.
+common-said-details = Технические подробности
 
 ## Notifications
 

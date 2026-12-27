@@ -94,7 +94,6 @@ browse-save-search = 検索を保存
 browse-save-search-hint = この検索とフィルターに名前を付けて、すべての端末用に保存
 # $filters are the names of the filters, as the source calls them.
 browse-lost = 保存した検索の一部のフィルターがこのソースになくなったため、省きました：{ $filters }。
-browse-no-answer = このソースから応答がありませんでした。停止しているか、自動アクセスをブロックしている可能性があります。
 browse-asking = { $source } に作品を問い合わせています
 browse-no-exact-page = このページに完全一致はありません。近い結果{ $count }件が「すべての結果」にあります。
 browse-nothing = 見つかりませんでした。言葉を減らしてみてください。

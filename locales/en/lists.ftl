@@ -212,6 +212,9 @@ offline-title = On this device
 # After the reason there is no connection, such as "This device has no network."
 offline-still-works = You can read what is kept here; your progress is sent later.
 offline-try-again = Try again
+# Shown in place of a page when the server is away and there is no copy of it.
+offline-lost-title = Not connected
+offline-lost-waiting = The page opens by itself once the server answers. Pages you opened before still show from the menu, as they last were.
 offline-empty = Nothing here yet. Open the menu of a chapter and choose Keep on this device.
 offline-remove-read = Remove read chapters
 offline-remove = Remove from this device
@@ -253,11 +256,16 @@ js-lists-space = { $kept } kept.
 js-lists-space-limit = { $kept } kept of { $limit } at most.
 js-lists-space-left = { $kept } kept, { $left } left for this site.
 js-lists-space-limit-left = { $kept } kept of { $limit } at most, { $left } left for this site.
-# Why On this device is shown in place of the page asked for.
+# Why the page asked for could not be loaded.
 js-lists-offline-network = This device has no network.
 js-lists-offline-unreachable = The server cannot be reached. Away from home, the VPN may be off.
 js-lists-offline-down = The server answers, but Mangarove is not running.
 js-lists-offline-slow = The server is taking too long.
+# After one of the reasons above, on a copy of a page; $when is like "Tue, 14:05".
+js-lists-copy = This is how the page was: { $when }.
+js-lists-try-again = Try again
+# A button to On this device; $count chapters are kept there.
+js-lists-lost-kept = Read what is kept here ({ $count })
 
 ## The connection check (Settings, This device)
 

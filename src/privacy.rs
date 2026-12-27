@@ -51,6 +51,24 @@ impl Privacy {
         !self.categories.is_empty()
     }
 
+    /// Tells web/sw.js, which keeps copies of pages, when what is private changed: "shown" while
+    /// private titles are on the pages, and nothing without any.
+    pub fn mark(&self) -> String {
+        if !self.exists() {
+            return String::new();
+        }
+        if self.is_shown {
+            return "shown".into();
+        }
+        let sorted = |ids: &HashSet<i64>| {
+            let mut ids: Vec<i64> = ids.iter().copied().collect();
+            ids.sort_unstable();
+            ids
+        };
+        let digest = Sha256::digest(format!("{:?}{:?}", sorted(&self.categories), sorted(&self.titles)));
+        digest.iter().take(8).map(|byte| format!("{byte:02x}")).collect()
+    }
+
     pub fn hides(&self, title: i64) -> bool {
         !self.is_shown && self.titles.contains(&title)
     }

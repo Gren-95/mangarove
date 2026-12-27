@@ -199,14 +199,13 @@ common-dot-unsure = Ühel korral ei vastanud
 common-dot-failing = Ei vasta
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, { $seconds } s
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Kontrollitud: { $date }
 
 ## Pages that did not load
 
 common-failure-title = See lehekülg ei laadinud
-common-failure-text = Suwayomi või mangaallikas ei vastanud. Võimalik ka, et peatükk on allikast eemaldatud.
 common-failure-unreachable = Mangarove ei saa Suwayomiga ühendust
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove loeb kõike Suwayomi kaudu ja pöördus selle poole aadressil { $address }, kuid vastust ei tulnud. Tavaliselt:
@@ -223,8 +222,20 @@ common-why-unknown = Seda peatükki enam pole
 common-why-unknown-advice = Selle teose peatükkide loend on pärast selle lingi loomist muutunud. Ava teos, et peatükk uuesti üles leida.
 common-why-gone = See peatükk on allikast kadunud
 common-why-gone-advice = Allikas eemaldas selle või nummerdas ümber. Peatükkide loendi värskendamine leiab selle tavaliselt uue numbri all üles.
-common-why-source = Allikas ei vastanud
-common-why-source-advice = Sait võib olla maas, aeglane või muutunud. Proovi hiljem uuesti või vii teos teise allikasse.
+common-why-source = Allikal on probleem
+common-why-source-advice = Proovi hiljem uuesti või vii teos teise allikasse.
+common-said-uninstalled = Selle laiendus pole enam paigaldatud. Paigalda see sirvimise lehel uuesti või vii teos teise allikasse.
+common-said-slow = Sait ei vastanud piisavalt kiiresti.
+common-said-busy = Sait palub pausi: lühikese aja jooksul oli liiga palju külastusi.
+common-said-blocked = Sait lükkas külastuse tagasi, sageli robotite kontrollimiseks.
+common-said-login = Sait nõuab sisselogimist. Seda saab teha allika seadetes.
+common-said-gone = Saidil seda enam pole.
+common-said-broken = Saidil endal on praegu rike.
+common-said-unreachable = Saiti ei leita või sellega ei saa ühendust. See võib olla maas või kolinud.
+common-said-empty = Allikas ei paku sellele teosele ühtegi peatükki.
+common-said-changed = Sait on muutunud ja laiendus ei oska seda lugeda. Tavaliselt aitab laienduse uuendamine.
+common-said-unclear = Allikas läks midagi valesti.
+common-said-details = Tehnilised üksikasjad
 
 ## Notifications
 

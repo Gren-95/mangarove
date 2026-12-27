@@ -98,7 +98,6 @@ reader-other-sources = Buscar en otras fuentes
 
 ## A chapter that did not open
 
-reader-source-said = La fuente dijo: { $cause }
 reader-update-offer = Hay una actualización para esta fuente. Suele arreglar esto.
 reader-update = Actualizar
 reader-refresh = Actualizar la lista de capítulos

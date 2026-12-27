@@ -406,7 +406,7 @@ fn offered_list(query: &AddQuery, list: &AddList) -> Html {
             (toggle(icon!("eye-slash"), &tr!("sources-hide-warned"), list.hide_warned, query.address(!list.hide_warned, 1)))
         }
         @if let Some(cause) = list.look_failed {
-            p class="mt-2 text-sm text-highlight" role="status" { (tr!("sources-look-failed", cause = cause)) }
+            p class="mt-2 text-sm text-highlight" role="status" { (tr!("sources-look-failed", cause = crate::failure::short(cause))) }
         }
         @if found.is_empty() {
             p class=(EMPTY) {
@@ -477,12 +477,12 @@ pub async fn install(State(app): Shared, headers: HeaderMap, Json(body): Json<In
     };
     let in_use = languages_in_use(&app, &before).await;
     if let Err(cause) = app.api.install_extension(&body.pkg).await {
-        return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-failed", cause = cause));
+        return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-failed", cause = crate::failure::short(&cause)));
     }
     forget_sources(&app);
     let after = match app.api.installed_sources().await {
         Ok(sources) => sources,
-        Err(cause) => return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-unread", cause = cause)),
+        Err(cause) => return refuse(StatusCode::BAD_GATEWAY, tr!("sources-install-unread", cause = crate::failure::short(&cause))),
     };
     let new: Vec<&SourceOf> = after.iter().filter(|s| s.pkg() == Some(body.pkg.as_str())).collect();
     if new.len() < 2 {
@@ -560,7 +560,7 @@ pub async fn choose_languages(State(app): Shared, headers: HeaderMap, Json(body)
         if source.info.is_enabled() != wanted
             && let Err(cause) = app.api.set_source_enabled(&source.info.id, wanted).await
         {
-            return refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause));
+            return refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = crate::failure::short(&cause)));
         }
     }
     let chosen: Vec<&SourceOf> = own.iter().copied().filter(|s| body.on.contains(&s.info.id)).collect();
@@ -586,7 +586,7 @@ pub async fn enable(State(app): Shared, headers: HeaderMap, Json(body): Json<Ena
             app.sources.forget();
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = cause)),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-failed", cause = crate::failure::short(&cause))),
     }
 }
 
@@ -615,7 +615,7 @@ pub async fn remove(State(app): Shared, headers: HeaderMap, Json(body): Json<Rem
             forget_sources(&app);
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = cause)),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = crate::failure::short(&cause))),
     }
 }
 
@@ -745,7 +745,7 @@ pub async fn change_preference(State(app): Shared, headers: HeaderMap, Json(body
             app.results.clear();
             StatusCode::NO_CONTENT.into_response()
         }
-        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-not-saved", cause = cause)),
+        Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-not-saved", cause = crate::failure::short(&cause))),
     }
 }
 
@@ -854,7 +854,7 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
                 Err(cause) => return refuse(StatusCode::BAD_GATEWAY, cause),
             }
             if let Err(cause) = app.api.add_store(&address).await {
-                return refuse(StatusCode::BAD_GATEWAY, tr!("sources-repo-unreadable", cause = cause));
+                return refuse(StatusCode::BAD_GATEWAY, tr!("sources-repo-unreadable", cause = crate::failure::short(&cause)));
             }
             // Its extensions show up once Suwayomi has asked for them.
             if let Err(cause) = app.source_updates.look(&app).await {
@@ -864,7 +864,7 @@ pub async fn change_repos(State(app): Shared, headers: HeaderMap, Json(body): Js
         }
         RepoChange::Remove { url } => match app.api.remove_store(&url).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
-            Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = cause)),
+            Err(cause) => refuse(StatusCode::BAD_GATEWAY, tr!("sources-remove-failed", cause = crate::failure::short(&cause))),
         },
     }
 }

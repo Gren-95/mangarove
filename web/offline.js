@@ -178,6 +178,53 @@ async function sendAll() {
   if (sent) markChanged();
 }
 
+/* ---- the server is away: a copy of the page, or one that waits for it ---- */
+// Set by web/sw.js on a page it shows in place of one that could not be loaded.
+const { offline: away, kept: copiedAt } = document.documentElement.dataset;
+const REASONS = {
+  network: tx("js-lists-offline-network"),
+  unreachable: tx("js-lists-offline-unreachable"),
+  down: tx("js-lists-offline-down"),
+  slow: tx("js-lists-offline-slow"),
+};
+const lost = document.getElementById("lost");
+if (away && (lost || copiedAt)) {
+  // The address is still the one asked for, so loading again asks for that page.
+  if (lost) {
+    document.getElementById("lost-reason").textContent = REASONS[away];
+    document.getElementById("lost-again").addEventListener("click", () => location.reload());
+    const hidden = lost.dataset.hidden.split(",");
+    const count = Object.values(onDevice.read()).filter((c) => !hidden.includes(String(c.manga))).length;
+    const link = document.getElementById("lost-kept");
+    link.hidden = !count;
+    link.lastElementChild.textContent = tx("js-lists-lost-kept", { count });
+  } else {
+    const when = new Date(+copiedAt).toLocaleString(document.documentElement.lang || [], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const line = document.getElementById("connection"), retry = document.createElement("button");
+    retry.textContent = tx("js-lists-try-again");
+    retry.addEventListener("click", () => location.reload());
+    line.replaceChildren(`${REASONS[away]} ${tx("js-lists-copy", { when })}`, retry);
+    line.hidden = false;
+  }
+  // Opens the real page by itself once the server answers, unless one is busy on this one.
+  let pause = 3000, timer = 0;
+  const look = async () => {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    const isBusy = document.querySelector("dialog[open], body.selecting") || document.activeElement?.matches("input, textarea, select");
+    try {
+      const reply = await fetch(at("/healthz"), { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(4000) });
+      if (!isBusy && (reply.ok || reply.type === "opaqueredirect")) return location.reload();
+    } catch { /* still away */ }
+    clearTimeout(timer);
+    timer = setTimeout(look, pause);
+    pause = Math.min(pause * 1.5, 30000);
+  };
+  timer = setTimeout(look, pause);
+  addEventListener("online", look);
+  document.addEventListener("visibilitychange", look);
+}
+
 /* ---- the page that lists them ---- */
 const size = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(0)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 const deviceList = document.getElementById("device-list");
@@ -228,17 +275,9 @@ if (deviceList) {
     localStorage.setItem(RULES, JSON.stringify({ limit: +limitField.value, full, dropRead: document.getElementById("device-drop-read").checked }));
     showSpace();
   });
-  // Set by web/sw.js when it shows this page in place of one that could not be loaded.
-  const REASONS = {
-    network: tx("js-lists-offline-network"),
-    unreachable: tx("js-lists-offline-unreachable"),
-    down: tx("js-lists-offline-down"),
-    slow: tx("js-lists-offline-slow"),
-  };
-  const reason = document.documentElement.dataset.offline || (navigator.onLine ? "" : "network");
+  const reason = away || (navigator.onLine ? "" : "network");
   document.getElementById("device-offline").hidden = !reason;
   document.getElementById("device-reason").textContent = REASONS[reason] ?? "";
-  // This page stands in for the one that was asked for, so loading it again asks for that one.
   document.getElementById("device-again").addEventListener("click", () => location.reload());
   document.getElementById("device").addEventListener("click", (e) => {
     const button = e.target.closest("button");
@@ -293,7 +332,7 @@ async function lookAtConnection() {
 function showConnection(state) {
   const line = document.getElementById("connection");
   const was = connection.state;
-  if (!line || state === was) return; // said once, not again on every look
+  if (!line || state === was || away) return; // said once, not again on every look
   connection.state = state;
   if (state === "ok") {
     line.hidden = true;

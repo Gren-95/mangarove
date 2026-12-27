@@ -98,7 +98,6 @@ reader-other-sources = 他のソースで探す
 
 ## A chapter that did not open
 
-reader-source-said = ソースからのメッセージ：{ $cause }
 reader-update-offer = このソースのアップデートがあります。たいていこれで直ります。
 reader-update = アップデート
 reader-refresh = チャプター一覧を更新

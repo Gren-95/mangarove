@@ -65,7 +65,6 @@ message-webhook-private = 私密分类中 { $count } 章
 
 # $why is the source's own error, as it gives it.
 message-source-failing = 图源 { $source } 持续出错：{ $why }
-message-source-no-answer = { $seconds } 秒内无响应
 
 ## Room for downloads, shown under Downloads
 

@@ -98,7 +98,6 @@ reader-other-sources = Cari di sumber lain
 
 ## A chapter that did not open
 
-reader-source-said = Kata sumbernya: { $cause }
 reader-update-offer = Ada pembaruan untuk sumber ini. Biasanya itu memperbaikinya.
 reader-update = Perbarui
 reader-refresh = Segarkan daftar bab

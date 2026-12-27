@@ -2,7 +2,7 @@
 styles or scripts. Other tests switch the policy off to drive the pages, so this one keeps it on."""
 from common import *
 
-PAGES = ["/", f"/m/{MIXED}", f"/r/{MIXED * 10000 + 3}", "/browse", "/updates", "/history", "/bookmarks", "/downloads",
+PAGES = ["/", f"/m/{MIXED}", f"/r/{MIXED * 10000 + 3}", "/browse", "/updates", "/history", "/bookmarks", "/downloads", "/not-connected",
          "/settings", "/calendar?", "/stats", "/stats?by=month", "/offline", "/duplicates", "/duplicates/compare?ids=26,38",
          "/duplicates/keep?keep=26&ids=26,38", "/m/60", "/maintenance",
          "/sources", "/sources/add", "/sources/repos", "/sources/s/1001"]

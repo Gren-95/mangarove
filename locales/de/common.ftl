@@ -199,14 +199,13 @@ common-dot-unsure = Hat einmal nicht geantwortet
 common-dot-failing = Antwortet nicht
 # $state is one of the texts above, or it with more said already.
 common-dot-took = { $state }, in { $seconds } s
-# $error is what the source said, in its own words.
+# $error is one of the common-said- texts, or what the source said in its own words.
 common-dot-error = { $state }: { $error }
 common-dot-checked = { $state }. Geprüft { $date }
 
 ## Pages that did not load
 
 common-failure-title = Diese Seite wurde nicht geladen
-common-failure-text = Suwayomi oder die Manga-Quelle hat nicht geantwortet. Vielleicht wurde das Kapitel auch bei seiner Quelle entfernt.
 common-failure-unreachable = Mangarove erreicht Suwayomi nicht
 # $address is the address Mangarove asked, as code.
 common-failure-down = Mangarove liest alles über Suwayomi und hat es unter { $address } ohne Antwort angefragt. Meistens:
@@ -223,8 +222,20 @@ common-why-unknown = Dieses Kapitel gibt es nicht mehr
 common-why-unknown-advice = Die Kapitelliste dieses Titels hat sich geändert, seit dieser Link erstellt wurde. Öffne den Titel, um das Kapitel wiederzufinden.
 common-why-gone = Dieses Kapitel ist bei der Quelle weg
 common-why-gone-advice = Die Quelle hat es entfernt oder neu nummeriert. Wenn du die Kapitelliste aktualisierst, findet es sich meist wieder, unter einer neuen Nummer.
-common-why-source = Die Quelle hat nicht geantwortet
-common-why-source-advice = Die Website ist vielleicht nicht erreichbar, langsam oder hat sich geändert. Versuch es später noch einmal oder zieh den Titel zu einer anderen Quelle um.
+common-why-source = Die Quelle hat ein Problem
+common-why-source-advice = Versuche es später noch einmal oder verschiebe den Titel zu einer anderen Quelle.
+common-said-uninstalled = Ihre Erweiterung ist nicht mehr installiert. Installiere sie unter Stöbern neu oder verschiebe den Titel zu einer anderen Quelle.
+common-said-slow = Die Website hat zu lange nicht geantwortet.
+common-said-busy = Die Website bittet um eine Pause: zu viele Besuche in kurzer Zeit.
+common-said-blocked = Die Website hat den Besuch abgewiesen, oft um Roboter auszusortieren.
+common-said-login = Die Website verlangt eine Anmeldung. Das geht in den Einstellungen der Quelle.
+common-said-gone = Das gibt es auf der Website nicht mehr.
+common-said-broken = Die Website selbst hat gerade eine Störung.
+common-said-unreachable = Die Website ist nicht zu finden oder nicht erreichbar. Vielleicht ist sie offline oder umgezogen.
+common-said-empty = Die Quelle führt keine Kapitel für diesen Titel.
+common-said-changed = Die Website hat sich geändert, und die Erweiterung kann sie nicht lesen. Meist hilft ein Update der Erweiterung.
+common-said-unclear = Bei der Quelle ist etwas schiefgegangen.
+common-said-details = Technische Details
 
 ## Notifications
 
