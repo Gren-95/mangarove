@@ -134,9 +134,6 @@ setting-blur-manual = メニューで切り替え
 setting-labels = ボタン
 setting-labels-both = アイコンと文字
 setting-labels-icons = アイコンのみ
-setting-progress = 進捗バー
-setting-progress-off = オフ
-setting-progress-on = オン
 setting-brightness = 明るさ
 setting-brightness-100 = 最大
 setting-brightness-80 = 80%
@@ -235,10 +232,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] バーを常に表示
    *[hide] スクロール中はバーを隠す
-}
-settings-summary-progress = { $value ->
-    [on] 進捗バーあり
-   *[off] 進捗バーなし
 }
 settings-summary-awake = { $value ->
     [off] 画面スリープあり

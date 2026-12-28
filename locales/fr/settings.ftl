@@ -134,9 +134,6 @@ setting-blur-manual = Basculer dans le menu
 setting-labels = Boutons
 setting-labels-both = Icône et texte
 setting-labels-icons = Icône seule
-setting-progress = Barre de progression
-setting-progress-off = Désactivée
-setting-progress-on = Activée
 setting-brightness = Luminosité
 setting-brightness-100 = Maximale
 setting-brightness-80 = 80 %
@@ -242,10 +239,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Barres toujours affichées
    *[hide] Barres masquées au défilement
-}
-settings-summary-progress = { $value ->
-    [on] Barre de progression
-   *[off] Sans barre de progression
 }
 settings-summary-awake = { $value ->
     [off] L’écran peut se mettre en veille

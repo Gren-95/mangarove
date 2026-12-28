@@ -134,9 +134,6 @@ setting-blur-manual = 在菜单中切换
 setting-labels = 按钮
 setting-labels-both = 图标和文字
 setting-labels-icons = 仅图标
-setting-progress = 进度条
-setting-progress-off = 关闭
-setting-progress-on = 开启
 setting-brightness = 亮度
 setting-brightness-100 = 最亮
 setting-brightness-80 = 80%
@@ -235,10 +232,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] 工具栏始终显示
    *[hide] 滚动时隐藏工具栏
-}
-settings-summary-progress = { $value ->
-    [on] 进度条
-   *[off] 无进度条
 }
 settings-summary-awake = { $value ->
     [off] 屏幕可休眠

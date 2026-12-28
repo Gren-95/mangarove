@@ -134,9 +134,6 @@ setting-blur-manual = Im Menü umschalten
 setting-labels = Schaltflächen
 setting-labels-both = Symbol und Text
 setting-labels-icons = Nur Symbol
-setting-progress = Fortschrittsbalken
-setting-progress-off = Aus
-setting-progress-on = An
 setting-brightness = Helligkeit
 setting-brightness-100 = Voll
 setting-brightness-80 = 80 %
@@ -242,10 +239,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Leisten immer sichtbar
    *[hide] Leisten verschwinden beim Scrollen
-}
-settings-summary-progress = { $value ->
-    [on] Fortschrittsbalken
-   *[off] Kein Fortschrittsbalken
 }
 settings-summary-awake = { $value ->
     [off] Bildschirm darf ausgehen

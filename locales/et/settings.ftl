@@ -134,9 +134,6 @@ setting-blur-manual = Lülita menüüst
 setting-labels = Nupud
 setting-labels-both = Ikoon ja tekst
 setting-labels-icons = Ainult ikoon
-setting-progress = Edenemisriba
-setting-progress-off = Väljas
-setting-progress-on = Sees
 setting-brightness = Heledus
 setting-brightness-100 = Täis
 setting-brightness-80 = 80%
@@ -242,10 +239,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Ribad alati näha
    *[hide] Ribad peituvad kerimisel
-}
-settings-summary-progress = { $value ->
-    [on] Edenemisriba
-   *[off] Edenemisribata
 }
 settings-summary-awake = { $value ->
     [off] Ekraan võib magama jääda

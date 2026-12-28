@@ -134,9 +134,6 @@ setting-blur-manual = Переключать в меню
 setting-labels = Кнопки
 setting-labels-both = Значок и текст
 setting-labels-icons = Только значок
-setting-progress = Полоса прогресса
-setting-progress-off = Выкл.
-setting-progress-on = Вкл.
 setting-brightness = Яркость
 setting-brightness-100 = Полная
 setting-brightness-80 = 80%
@@ -238,10 +235,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Панели видны всегда
    *[hide] Панели скрываются при прокрутке
-}
-settings-summary-progress = { $value ->
-    [on] Полоса прогресса
-   *[off] Без полосы прогресса
 }
 settings-summary-awake = { $value ->
     [off] Экран может гаснуть

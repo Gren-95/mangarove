@@ -1,5 +1,10 @@
 # Changes
 
+## 0.60.1
+
+- **The reader's progress bar is gone,** with its setting. The page count at the bottom still says how
+  far you are.
+
 ## 0.60.0
 
 - **New reader settings:** a sheet at the bottom on phones, and a panel under the gear on large

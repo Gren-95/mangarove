@@ -37,7 +37,6 @@ def test(browser):
     reader_ready(g)
     toc = g.evaluate("[...document.querySelectorAll('#toc a')].map(a => +a.getAttribute('href').split('/').pop())")
     ok("the chapter list in the reader is newest first", toc == [LAST, SECOND, FIRST], toc)
-    ok("no progress bar unless chosen", not g.locator("#progress").is_visible())
     shot(g, "reader")
 
     # The next chapter joins on at the end, and the address follows the chapter being read
@@ -108,17 +107,6 @@ def test(browser):
     narrow = steady(g)
     ok("also at another width", before[:2] == narrow[:2] and abs(before[2] - narrow[2]) < 0.01, narrow)
     g.set_viewport_size({"width": 1280, "height": 900})
-
-    # The progress bar
-    g.click("#top [data-open=settings]", force=True)
-    g.evaluate("document.documentElement.classList.remove('immersed')")
-    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
-    g.locator("#settings label:has(input[name=progress][value=on])").click()
-    g.keyboard.press("Escape")
-    g.mouse.wheel(0, 600)
-    g.wait_for_timeout(300)
-    scale = g.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('#progress div')).transform).a")
-    ok("the progress bar shows how far the chapter is read", g.locator("#progress").is_visible() and 0 < scale < 1, scale)
 
     # Pages that do not load: two tries by themselves, then a button, without moving the view
     f = browser.page(1280, 900)

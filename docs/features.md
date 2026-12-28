@@ -119,8 +119,8 @@ but Suwayomi and its other apps do not show it.
 - **In the reader's settings:** image quality (original, up to 1080 px wide, up to 540 px wide, or grey
   at the width of the screen),
   empty borders cut off on the server, brightness and a warm filter, the background behind the
-  pages, page width and gaps (also per title), when to load the next chapter, bars that hide while
-  scrolling, and a progress bar.
+  pages, page width and gaps (also per title), when to load the next chapter, and bars that
+  hide while scrolling.
 - The sidebar lists the chapters. Bookmark a chapter, or keep it on the device, from the top bar.
 - The first time the reader opens, a hint shows how to use it.
 

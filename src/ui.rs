@@ -177,7 +177,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
         (DOCTYPE)
         html lang=(crate::i18n::current().code) data-quality=(settings.get("quality")) data-width=(settings.get("width")) data-gap=(settings.get("gap"))
             data-ahead=(settings.get("ahead")) data-tap=(settings.get("tap")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
-            data-labels=(settings.get("labels")) data-progress=(settings.get("progress")) data-speed=(settings.get("speed"))
+            data-labels=(settings.get("labels")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
             data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
             head {
@@ -499,7 +499,6 @@ pub fn setting_icon(key: &str) -> Html {
         "blur" => icon!("eye-slash"),
         "labels" => icon!("type"),
         "totop" => icon!("arrow-up"),
-        "progress" => icon!("align-bottom"),
         "brightness" => icon!("brightness-high"),
         "warm" => icon!("thermometer-sun"),
         "trim" => icon!("crop"),
@@ -520,7 +519,7 @@ const READER_GROUPS: [(&str, &[&str]); 5] = [
     ("light", &["brightness", "warm", "readerbg"]),
     ("images", &["quality", "trim", "ahead"]),
     ("scroll", &["tap", "speed", "autostop"]),
-    ("screen", &["bars", "progress", "awake", "letters", "select"]),
+    ("screen", &["bars", "awake", "letters", "select"]),
 ];
 
 /// A choice as a folded box names it: "Normal width", "No gap", "Full brightness".
@@ -539,7 +538,6 @@ fn summary_part(setting: &settings::Setting, value: &str) -> String {
         "autostop" => tr!("settings-summary-autostop", value = value),
         "tap" => tr!("settings-summary-tap", value = value),
         "bars" => tr!("settings-summary-bars", value = value),
-        "progress" => tr!("settings-summary-progress", value = value),
         "awake" => tr!("settings-summary-awake", value = value),
         "letters" => tr!("settings-summary-letters", value = value),
         "select" => tr!("settings-summary-select", value = value),

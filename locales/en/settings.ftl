@@ -134,9 +134,6 @@ setting-blur-manual = Switch in the menu
 setting-labels = Buttons
 setting-labels-both = Icon and text
 setting-labels-icons = Icon only
-setting-progress = Progress bar
-setting-progress-off = Off
-setting-progress-on = On
 setting-brightness = Brightness
 setting-brightness-100 = Full
 setting-brightness-80 = 80%
@@ -242,10 +239,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Bars always shown
    *[hide] Bars hide while scrolling
-}
-settings-summary-progress = { $value ->
-    [on] Progress bar
-   *[off] No progress bar
 }
 settings-summary-awake = { $value ->
     [off] Screen may sleep

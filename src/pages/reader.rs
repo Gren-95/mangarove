@@ -307,8 +307,6 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                 span id="auto-speed" class="min-w-10 text-center text-sm tabular-nums" {}
                 button id="auto-faster" class=(BUTTON) aria-label=(tr!("reader-faster")) title=(tr!("reader-faster-key")) { (icon!("plus-lg")) }
             }
-            // How far into the chapter, when chosen in the settings. Stays while the bars hide.
-            div id="progress" aria-hidden="true" { div {} }
             // The first time the reader opens: what is where. Once put away it is kept in a cookie
             // (web/reader.js), and the page leaves it out.
             @if !frame.settings.hints_seen {

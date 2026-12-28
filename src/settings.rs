@@ -28,7 +28,7 @@ pub const ACCENT_OWN_COOKIE: &str = "mangarove_accentown";
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 27] = [
+pub const ALL: [Setting; 26] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting {
@@ -63,7 +63,6 @@ pub const ALL: [Setting; 27] = [
     // Manual: a switch in the menu blurs them for a while, as on a shared screen (`blur_now`).
     Setting { key: "blur", default: "off", options: values!["off", "on", "manual"], reader: false },
     Setting { key: "labels", default: "both", options: values!["both", "icons"], reader: false },
-    Setting { key: "progress", default: "off", options: values!["off", "on"], reader: true },
     Setting { key: "brightness", default: "100", options: values!["100", "80", "60", "40"], reader: true },
     Setting { key: "warm", default: "off", options: values!["off", "low", "high"], reader: true },
     Setting { key: "trim", default: "off", options: values!["off", "on"], reader: true },

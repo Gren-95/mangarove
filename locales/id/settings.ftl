@@ -134,9 +134,6 @@ setting-blur-manual = Atur di menu
 setting-labels = Tombol
 setting-labels-both = Ikon dan teks
 setting-labels-icons = Hanya ikon
-setting-progress = Bilah progres
-setting-progress-off = Mati
-setting-progress-on = Nyala
 setting-brightness = Kecerahan
 setting-brightness-100 = Penuh
 setting-brightness-80 = 80%
@@ -235,10 +232,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] Bilah selalu tampil
    *[hide] Bilah tersembunyi saat menggulir
-}
-settings-summary-progress = { $value ->
-    [on] Bilah progres
-   *[off] Tanpa bilah progres
 }
 settings-summary-awake = { $value ->
     [off] Layar boleh mati

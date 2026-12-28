@@ -134,9 +134,6 @@ setting-blur-manual = 메뉴에서 전환
 setting-labels = 버튼
 setting-labels-both = 아이콘과 글자
 setting-labels-icons = 아이콘만
-setting-progress = 진행 막대
-setting-progress-off = 끔
-setting-progress-on = 켬
 setting-brightness = 밝기
 setting-brightness-100 = 최대
 setting-brightness-80 = 80%
@@ -235,10 +232,6 @@ settings-summary-tap = { $value ->
 settings-summary-bars = { $value ->
     [keep] 메뉴 막대 항상 표시
    *[hide] 스크롤할 때 메뉴 막대 숨김
-}
-settings-summary-progress = { $value ->
-    [on] 진행 막대
-   *[off] 진행 막대 없음
 }
 settings-summary-awake = { $value ->
     [off] 화면 꺼짐 허용
