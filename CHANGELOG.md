@@ -1,10 +1,16 @@
 # Changes
 
+## 0.59.0
+
+- **Tap to scroll in the long strip:** in the reader's settings, under Screen and keys, a tap on the
+  page can scroll: down near the bottom of the screen, up near the top. The middle still shows or
+  hides the bars. Off unless chosen; paged reading turns pages with a tap as before.
+
 ## 0.58.1
 
 - **The title and chapter at the top of the reader** could stay blank on iPhones when the bars came back
-  after scrolling down for a while. They are now drawn as
-  part of the bar, and the bars anew each time.
+  after scrolling down for a while. They are now drawn as part of the bar, and the
+  bars anew each time.
 
 ## 0.58.0
 

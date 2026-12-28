@@ -93,6 +93,11 @@ setting-gap-large = Large
 setting-ahead = Load the next chapter
 setting-ahead-early = Early
 setting-ahead-late = Near the end
+# What a tap does in the long strip of the reader.
+setting-tap = A tap on the page
+setting-tap-bars = Shows the bars
+setting-tap-scroll = Scrolls
+settings-tap-note = Scrolls: down near the bottom of the screen, up near the top. The middle shows the bars.
 setting-bars = Bars at the top and bottom
 setting-bars-hide = Hide while scrolling
 setting-bars-keep = Always show
@@ -229,6 +234,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Stops at the end
    *[never] Goes on at the end
+}
+settings-summary-tap = { $value ->
+    [scroll] Taps scroll
+   *[bars] Taps show the bars
 }
 settings-summary-bars = { $value ->
     [keep] Bars always shown

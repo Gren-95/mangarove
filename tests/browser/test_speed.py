@@ -16,7 +16,8 @@ LIMITS = {
     # 53 since 0.46: browsing page after page, warming titles, and the library filter.
     # 54 since 0.48: a page shown again asks the server whether it is out of date.
     # 56 since 0.57: pages kept as they last were, and opened again once the server answers.
-    "scripts_kb": (56, "kB", "every script, compressed"),
+    # 57 since 0.59: tap to scroll.
+    "scripts_kb": (57, "kB", "every script, compressed"),
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
     # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
     "styles_kb": (14, "kB", "the style sheet, compressed"),

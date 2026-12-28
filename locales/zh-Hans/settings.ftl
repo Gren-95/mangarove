@@ -93,6 +93,11 @@ setting-gap-large = 大
 setting-ahead = 预加载下一章
 setting-ahead-early = 提前
 setting-ahead-late = 接近末尾时
+# What a tap does in the long strip of the reader.
+setting-tap = 点按页面
+setting-tap-bars = 显示工具栏
+setting-tap-scroll = 滚动
+settings-tap-note = 滚动：点按下方向下，点按上方向上。中间显示工具栏。
 setting-bars = 顶部和底部工具栏
 setting-bars-hide = 滚动时隐藏
 setting-bars-keep = 始终显示
@@ -222,6 +227,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] 末尾停止
    *[never] 末尾继续
+}
+settings-summary-tap = { $value ->
+    [scroll] 点按滚动
+   *[bars] 点按显示工具栏
 }
 settings-summary-bars = { $value ->
     [keep] 工具栏始终显示

@@ -93,6 +93,11 @@ setting-gap-large = Besar
 setting-ahead = Muat bab berikutnya
 setting-ahead-early = Lebih awal
 setting-ahead-late = Menjelang akhir
+# What a tap does in the long strip of the reader.
+setting-tap = Ketukan pada halaman
+setting-tap-bars = Menampilkan bilah
+setting-tap-scroll = Menggulir
+settings-tap-note = Menggulir: di bawah maju, di atas mundur. Bagian tengah menampilkan bilah.
 setting-bars = Bilah atas dan bawah
 setting-bars-hide = Sembunyikan saat menggulir
 setting-bars-keep = Selalu tampilkan
@@ -222,6 +227,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Berhenti di akhir
    *[never] Lanjut di akhir
+}
+settings-summary-tap = { $value ->
+    [scroll] Ketukan menggulir
+   *[bars] Ketukan menampilkan bilah
 }
 settings-summary-bars = { $value ->
     [keep] Bilah selalu tampil

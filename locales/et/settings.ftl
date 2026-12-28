@@ -93,6 +93,11 @@ setting-gap-large = Suur
 setting-ahead = Laadi järgmine peatükk
 setting-ahead-early = Varakult
 setting-ahead-late = Lõpu lähedal
+# What a tap does in the long strip of the reader.
+setting-tap = Puudutus leheküljel
+setting-tap-bars = Näitab ribasid
+setting-tap-scroll = Kerib
+settings-tap-note = Kerib: all edasi, üleval tagasi. Keskkoht näitab ribasid.
 setting-bars = Ülemine ja alumine riba
 setting-bars-hide = Peida kerimise ajal
 setting-bars-keep = Näita alati
@@ -229,6 +234,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Peatub lõpus
    *[never] Jätkab lõpus
+}
+settings-summary-tap = { $value ->
+    [scroll] Puudutus kerib
+   *[bars] Puudutus näitab ribasid
 }
 settings-summary-bars = { $value ->
     [keep] Ribad alati näha

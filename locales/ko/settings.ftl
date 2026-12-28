@@ -93,6 +93,11 @@ setting-gap-large = 넓게
 setting-ahead = 다음 챕터 불러오기
 setting-ahead-early = 일찍
 setting-ahead-late = 끝날 무렵
+# What a tap does in the long strip of the reader.
+setting-tap = 페이지를 탭하면
+setting-tap-bars = 메뉴 막대 표시
+setting-tap-scroll = 스크롤
+settings-tap-note = 스크롤: 아래쪽은 앞으로, 위쪽은 뒤로 가요. 가운데는 메뉴 막대를 표시해요.
 setting-bars = 위아래 메뉴 막대
 setting-bars-hide = 스크롤할 때 숨기기
 setting-bars-keep = 항상 표시
@@ -222,6 +227,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] 끝에서 정지
    *[never] 끝에서 계속
+}
+settings-summary-tap = { $value ->
+    [scroll] 탭하면 스크롤
+   *[bars] 탭하면 메뉴 막대 표시
 }
 settings-summary-bars = { $value ->
     [keep] 메뉴 막대 항상 표시

@@ -28,7 +28,7 @@ pub const ACCENT_OWN_COOKIE: &str = "mangarove_accentown";
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 26] = [
+pub const ALL: [Setting; 27] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting {
@@ -52,6 +52,8 @@ pub const ALL: [Setting; 26] = [
     Setting { key: "width", default: "normal", options: values!["narrow", "normal", "wide", "full"], reader: true },
     Setting { key: "gap", default: "none", options: values!["none", "small", "large"], reader: true },
     Setting { key: "ahead", default: "early", options: values!["early", "late"], reader: true },
+    // In the long strip; paged reading always turns pages with a tap on a side.
+    Setting { key: "tap", default: "bars", options: values!["bars", "scroll"], reader: true },
     Setting { key: "bars", default: "hide", options: values!["hide", "keep"], reader: true },
     Setting { key: "covers", default: "medium", options: values!["small", "medium", "large"], reader: false },
     Setting { key: "chapters", default: "new", options: values!["new", "old"], reader: false },

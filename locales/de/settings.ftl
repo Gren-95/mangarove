@@ -93,6 +93,11 @@ setting-gap-large = Groß
 setting-ahead = Nächstes Kapitel laden
 setting-ahead-early = Früh
 setting-ahead-late = Kurz vor Ende
+# What a tap does in the long strip of the reader.
+setting-tap = Tippen auf die Seite
+setting-tap-bars = Zeigt die Leisten
+setting-tap-scroll = Scrollt
+settings-tap-note = Scrollt: unten weiter, oben zurück. Die Mitte zeigt die Leisten.
 setting-bars = Leisten oben und unten
 setting-bars-hide = Beim Scrollen ausblenden
 setting-bars-keep = Immer zeigen
@@ -229,6 +234,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Hält am Ende an
    *[never] Läuft am Ende weiter
+}
+settings-summary-tap = { $value ->
+    [scroll] Tippen scrollt
+   *[bars] Tippen zeigt die Leisten
 }
 settings-summary-bars = { $value ->
     [keep] Leisten immer sichtbar

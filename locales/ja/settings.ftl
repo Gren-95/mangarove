@@ -93,6 +93,11 @@ setting-gap-large = 大
 setting-ahead = 次の話の読み込み
 setting-ahead-early = 早めに
 setting-ahead-late = 終わり近くで
+# What a tap does in the long strip of the reader.
+setting-tap = ページのタップ
+setting-tap-bars = バーを表示
+setting-tap-scroll = スクロール
+settings-tap-note = スクロール：下側で進み、上側で戻ります。中央はバーを表示します。
 setting-bars = 上下のバー
 setting-bars-hide = スクロール中は隠す
 setting-bars-keep = 常に表示
@@ -222,6 +227,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] 終わりで停止
    *[never] 終わりで続ける
+}
+settings-summary-tap = { $value ->
+    [scroll] タップでスクロール
+   *[bars] タップでバーを表示
 }
 settings-summary-bars = { $value ->
     [keep] バーを常に表示

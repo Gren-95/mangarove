@@ -423,8 +423,21 @@ strip.addEventListener("click", (e) => {
     if (at < 1 / 3) return turn(forward() === "left" ? 1 : -1);
     if (at > 2 / 3) return turn(forward() === "right" ? 1 : -1);
   }
-  root.classList.toggle("immersed");
+  const step = tapStep(e);
+  if (!step) return root.classList.toggle("immersed");
+  // Not when the tap was for a button, or stopped the scrolling by itself.
+  if (!button && performance.now() - autoStopped > 500) tapScroll(step);
 });
+/** In the strip, when chosen: 1 for a tap near the bottom of the screen, -1 near the top, 0 in the middle. */
+const tapStep = ({ clientY }) => (isPaged() || setting("tap") !== "scroll" ? 0 : Math.trunc((clientY / innerHeight) * 3) - 1);
+// Most of a screen, so the last lines read stay in view. A tap during the last one's glide adds to it.
+let tapAt = -1000, tapTo = 0;
+function tapScroll(step) {
+  const now = performance.now();
+  tapTo = (now - tapAt < 400 ? tapTo : scrollY) + step * innerHeight * 0.75;
+  tapAt = now;
+  scrollTo({ top: tapTo, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 $("mark").onclick = async () => {
   const target = part, isOn = !("marked" in target.dataset);
   try {
@@ -490,7 +503,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { rem
 // A steady speed in screens a minute, whatever the refresh rate: each frame moves by the time
 // that passed. Touching, scrolling, a key or a dialog hands control back.
 const SPEEDS = [2, 4, 6, 10, 16]; // keep in step with the "speed" setting in src/settings.rs
-let autoRunning = false, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null;
+let autoRunning = false, autoStopped = -1000, autoFrame = 0, autoLast = 0, autoY = 0, autoPart = null;
 const speed = () => +setting("speed") || 4;
 const showSpeed = () => { $("auto-speed").textContent = tx("js-reader-speed", { n: speed() }); };
 function startAuto() {
@@ -509,6 +522,7 @@ function startAuto() {
 function stopAuto() {
   if (!autoRunning) return;
   autoRunning = false;
+  autoStopped = performance.now();
   cancelAnimationFrame(autoFrame);
   $("autoscroll").hidden = true;
   $("auto").setAttribute("aria-pressed", "false");
@@ -659,7 +673,7 @@ function zoomStep(step, x, y) {
   if (next !== undefined) setZoom(next, x, y);
 }
 strip.addEventListener("dblclick", (e) => {
-  if (e.target.closest(".page-failed")) return;
+  if (e.target.closest(".page-failed") || tapStep(e)) return;
   setZoom(zoom > 1 ? 1 : 2, e.clientX, e.clientY);
 });
 addEventListener("wheel", (e) => {

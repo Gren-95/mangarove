@@ -93,6 +93,11 @@ setting-gap-large = Grande
 setting-ahead = Carregar o próximo capítulo
 setting-ahead-early = Cedo
 setting-ahead-late = Perto do fim
+# What a tap does in the long strip of the reader.
+setting-tap = Um toque na página
+setting-tap-bars = Mostra as barras
+setting-tap-scroll = Rola
+settings-tap-note = Rola: embaixo avança, em cima volta. O meio mostra as barras.
 setting-bars = Barras no topo e embaixo
 setting-bars-hide = Ocultar ao rolar
 setting-bars-keep = Sempre mostrar
@@ -229,6 +234,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Para no fim
    *[never] Continua no fim
+}
+settings-summary-tap = { $value ->
+    [scroll] Toques rolam
+   *[bars] Toques mostram as barras
 }
 settings-summary-bars = { $value ->
     [keep] Barras sempre visíveis

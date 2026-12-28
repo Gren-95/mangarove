@@ -93,6 +93,11 @@ setting-gap-large = Большой
 setting-ahead = Загружать следующую главу
 setting-ahead-early = Заранее
 setting-ahead-late = Ближе к концу
+# What a tap does in the long strip of the reader.
+setting-tap = Нажатие на страницу
+setting-tap-bars = Показывает панели
+setting-tap-scroll = Прокручивает
+settings-tap-note = Прокручивает: внизу вперёд, вверху назад. Середина показывает панели.
 setting-bars = Панели сверху и снизу
 setting-bars-hide = Скрывать при прокрутке
 setting-bars-keep = Показывать всегда
@@ -225,6 +230,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] Стоп в конце
    *[never] Продолжает в конце
+}
+settings-summary-tap = { $value ->
+    [scroll] Нажатие прокручивает
+   *[bars] Нажатие показывает панели
 }
 settings-summary-bars = { $value ->
     [keep] Панели видны всегда

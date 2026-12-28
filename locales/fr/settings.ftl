@@ -93,6 +93,11 @@ setting-gap-large = Grand
 setting-ahead = Charger le chapitre suivant
 setting-ahead-early = Tôt
 setting-ahead-late = Vers la fin
+# What a tap does in the long strip of the reader.
+setting-tap = Toucher la page
+setting-tap-bars = Affiche les barres
+setting-tap-scroll = Fait défiler
+settings-tap-note = Fait défiler : en bas on avance, en haut on recule. Le milieu affiche les barres.
 setting-bars = Barres en haut et en bas
 setting-bars-hide = Masquer au défilement
 setting-bars-keep = Toujours afficher
@@ -229,6 +234,10 @@ settings-summary-speed = { $count ->
 settings-summary-autostop = { $value ->
     [chapter] S’arrête à la fin
    *[never] Continue à la fin
+}
+settings-summary-tap = { $value ->
+    [scroll] Toucher fait défiler
+   *[bars] Toucher affiche les barres
 }
 settings-summary-bars = { $value ->
     [keep] Barres toujours affichées

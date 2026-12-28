@@ -456,7 +456,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   /* Only what applies to the reading mode: the direction when turning pages, the gap and scrolling by
      itself in the long strip. */
   html[data-mode="strip"] [data-setting="direction"],
-  html:not([data-mode="strip"]) [data-setting="gap"],
+  html:not([data-mode="strip"]) :is([data-setting="gap"], [data-setting="tap"]),
   html:not([data-mode="strip"]) [data-group="scroll"] { display: none; }
   /* The page width only matters on large screens. */
   @media (width < 48rem) { [data-setting="width"] { display: none; } }
