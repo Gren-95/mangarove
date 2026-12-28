@@ -1,5 +1,5 @@
-"""Tap to scroll in the long strip: chosen in the reader's settings; near the bottom of the screen on,
-near the top back, the middle for the bars; quick taps add up instead of zooming."""
+"""Tap to scroll in the long strip: chosen in the reader's settings; the lower half of the screen goes on,
+near the top goes back, in between is for the bars; quick taps add up instead of zooming."""
 from common import *
 
 HIDDEN = "document.documentElement.classList.contains('immersed')"
@@ -23,12 +23,9 @@ def test(browser):
     tap(400)
 
     p.click("[data-open='settings']")
-    p.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")
-    shot(p, "tap-setting-top")
-    p.locator("[data-setting=tap]").scroll_into_view_if_needed()
-    shot(p, "tap-setting")
+    p.click("#reader-tab-scroll")
     p.check("#settings-form input[name='tap'][value='scroll']", force=True)
-    ok("the folded group says so", "Taps scroll" in p.evaluate("document.querySelector('#settings [data-group=screen] .group-summary').textContent"))
+    ok("the setting says where to tap once chosen", p.is_visible(".tap-note"))
     ok("and it is kept on this device", cookie(p, "tap") == "scroll")
     p.click("#settings [data-close]")
     p.wait_for_timeout(300)
@@ -37,13 +34,21 @@ def test(browser):
     tap(650)
     ok("a tap near the bottom scrolls most of a screen on", abs(y() - start - 600) < 5, y() - start)
     ok("which hides the bars", p.evaluate(HIDDEN))
-    tap(400)
-    ok("a tap in the middle shows them, and stays there", not p.evaluate(HIDDEN) and abs(y() - start - 600) < 5)
+    tap(300)
+    ok("a tap in between shows them, and stays there", not p.evaluate(HIDDEN) and abs(y() - start - 600) < 5)
     tap(150)
     ok("a tap near the top scrolls back", abs(y() - start) < 5, y() - start)
-    tap(650, 120)
+    ok("without the bars coming back, where they would catch the next tap", p.evaluate(HIDDEN))
+    tap(450, 120)
     tap(650)
     ok("two quick taps scroll twice, and do not zoom", abs(y() - start - 1200) < 8 and not p.evaluate("document.getElementById('strip').classList.contains('zoomed')"), y() - start)
+
+    # A chapter leaving or coming above moves the page during the glide
+    before = y()
+    p.touchscreen.tap(195, 650)
+    p.evaluate("scrollBy(0, -100)")
+    p.wait_for_timeout(700)
+    ok("a correction of the place during the glide does not cut it short", abs(y() - before - 500) < 8, y() - before)
 
     p.evaluate("document.getElementById('auto').click()")
     p.wait_for_timeout(300)

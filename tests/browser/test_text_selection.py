@@ -13,11 +13,8 @@ def test(browser):
     ok("with a mouse, selecting is allowed by default", g.evaluate(SELECT) != "none", g.evaluate(SELECT))
 
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")
-    ok("the setting is in the reader, under Screen and keys",
-       g.locator("#settings [data-group=screen] [data-setting=select]").count() == 1)
-    ok("and the folded group says what is chosen",
-       "Text selection off on touch screens" in g.inner_text("#settings [data-group=screen] .group-summary"))
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")
+    ok("the setting is in the reader, under Screen", g.locator("#reader-panel-screen [data-setting=select]").count() == 1)
     tops = g.evaluate("[...document.querySelectorAll('#settings [data-setting=select] .choices span')].map(s => Math.round(s.getBoundingClientRect().top))")
     ok("its three choices fit on one row", len(tops) == 3 and len(set(tops)) == 1, tops)
     g.check("#settings-form input[name='select'][value='off']", force=True)

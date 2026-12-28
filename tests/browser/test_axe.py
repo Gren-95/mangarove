@@ -30,7 +30,8 @@ RUN = """async ([tags, off]) => {
 # Folded parts are hidden from axe, so they are opened first; dialogs are scanned open.
 BEFORE = {
     "/settings": "document.querySelectorAll('details').forEach(d => d.open = true)",
-    f"/r/{LONG_STRIP * 10000 + 1}#settings": "document.getElementById('settings').showModal(); document.querySelectorAll('#settings details').forEach(d => d.open = true)",
+    **{f"/r/{LONG_STRIP * 10000 + 1}#settings-{tab}": f"document.getElementById('settings').showModal(); document.getElementById('reader-tab-{tab}').click()"
+       for tab in ("pages", "light", "scroll", "screen", "more")},
     "/#tags": "document.getElementById('tags').showModal()",
     "/browse#filters": "document.getElementById('filters')?.showModal()",
     f"/m/{MIXED}#groups": "document.getElementById('groups-edit').showModal()",

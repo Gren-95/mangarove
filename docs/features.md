@@ -106,7 +106,7 @@ but Suwayomi and its other apps do not show it.
 - **Long strip.** The browser scrolls the original images itself, so very tall pages stay smooth.
   It resumes where you stopped and runs into the next chapter. Zoom with two fingers, a double tap,
   Ctrl and the wheel, or the keys, without losing the place; go to a page; save or share one; full
-  screen; scroll by itself, or with a tap near the top or bottom if you choose so; and the screen
+  screen; scroll by itself, or with a tap on the lower half or near the top if you choose so; and the screen
   stays on while you read.
 - **Paged reading.** One page or two side by side, right to left or left to right, chosen in the
   reader and kept per title if you like. Tap a side, swipe or use the arrow keys to turn pages;

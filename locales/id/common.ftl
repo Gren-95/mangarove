@@ -84,7 +84,6 @@ common-cancel = Batal
 common-ok = OK
 common-show = Tampilkan
 common-close = Tutup
-common-done = Selesai
 common-try-again = Coba lagi
 common-go-to-library = Ke pustaka
 common-titles = { $count ->

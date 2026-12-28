@@ -237,7 +237,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .work-bar { display: block; width: 100%; height: .3rem; margin-top: .3rem; accent-color: var(--color-brand); }
   dialog.setup h2:focus { outline: none; }
   .choices { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: 8px; background: var(--color-canvas); }
-  .choices label { flex: 1 1 auto; cursor: pointer; }
+  .choices label { position: relative; flex: 1 1 auto; cursor: pointer; }
   .choices input { position: absolute; opacity: 0; }
   .choices span { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 .75rem; border-radius: 6px;
     font-size: .875rem; color: var(--color-muted); white-space: nowrap; }
@@ -413,12 +413,39 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .drawer-list { overflow-y: auto; overscroll-behavior: contain; padding: .5rem .75rem calc(.75rem + env(safe-area-inset-bottom)); }
   .drawer-list .side-link[aria-current] { background: var(--color-raised); color: var(--color-fg); font-weight: 700; }
   @media (prefers-reduced-motion: no-preference) {
-    dialog.drawer[open] { animation: drawer-up .18s ease-out; }
-    @keyframes drawer-up { from { transform: translateY(40%); opacity: 0; } }
+    dialog:is(.drawer, .sheet)[open] { animation: drawer-up .18s ease-out; }
+    @keyframes drawer-up { from { transform: translateY(100%); } }
   }
-  /* The reader's bookmark, keep and full screen: icons in the bar, with words in the settings. */
-  .action-label { display: none; }
-  #reader-actions .action-label { display: inline; }
+  /* The reader's settings. The page behind stays in sight, so a change shows at once. */
+  dialog.sheet { width: 100vw; max-width: 100vw; max-height: min(30rem, 66dvh); margin: auto 0 0; overflow: hidden;
+    border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px rgb(0 0 0 / .35); }
+  dialog.sheet[open] { display: flex; flex-direction: column; }
+  dialog.sheet::backdrop { background: none; }
+  .sheet-head { display: flex; align-items: center; padding: .375rem .375rem 0 1.25rem; }
+  .sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: .25rem 1.25rem 1rem; }
+  /* A name and its choices share a line where they fit. The float only lets the legend take part. */
+  .sheet fieldset { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem 1rem; margin-top: .75rem; }
+  /* On one line the name takes the room; on two, the choices fill theirs. */
+  .sheet .setting-legend { float: left; flex: 999 1 auto; margin: 0; font-weight: 500; }
+  .sheet .setting-legend .bi { display: none; }
+  .sheet .choices { flex: 1 1 auto; max-width: 100%; padding: 3px; }
+  .sheet .choices label { min-width: 0; }
+  .sheet .choices span { padding: 0 .625rem; text-align: center; line-height: 1.2; }
+  .sheet .choices input:checked + span { background: var(--color-fg); color: var(--color-surface); }
+  .sheet .tap-note { flex-basis: 100%; margin: 0; }
+  #reader-tabs { display: flex; padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-line); }
+  #reader-tabs button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: .25rem; min-height: 3.25rem; border-radius: 8px;
+    font-size: .6875rem; font-weight: 500; color: var(--color-muted); }
+  #reader-tabs span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #reader-tabs [aria-selected="true"] { color: var(--color-fg); font-weight: 700; }
+  #reader-tabs [aria-selected="true"] .bi { color: var(--color-highlight); }
+  @media (width >= 40rem) {
+    dialog.sheet { width: 26rem; max-height: calc(100dvh - 5rem); margin: 4rem .75rem auto auto; border-width: 1px; border-radius: 12px; }
+    dialog.sheet[open] { animation: none; }
+  }
+  /* Keys are for keyboards; Settings still has them for a tablet with one. */
+  @media (pointer: coarse) { .sheet :is([data-setting="letters"], [data-open="keys"]) { display: none !important; } }
+  html:not([data-tap="scroll"]) .tap-note { display: none; }
   /* On phones, controls that open from one button (data-phone-fold in web/app.js). */
   .tools-all:not(.tools-open) > .phone-fold { display: none; }
   @media (width < 48rem) {
@@ -457,9 +484,9 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
      itself in the long strip. */
   html[data-mode="strip"] [data-setting="direction"],
   html:not([data-mode="strip"]) :is([data-setting="gap"], [data-setting="tap"]),
-  html:not([data-mode="strip"]) [data-group="scroll"] { display: none; }
+  html:not([data-mode="strip"]) [data-group="scroll"] { display: none !important; }
   /* The page width only matters on large screens. */
-  @media (width < 48rem) { [data-setting="width"] { display: none; } }
+  @media (width < 48rem) { [data-setting="width"] { display: none !important; } }
   /* An unfolding button's arrow points up once open. */
   :is([data-unfold], [data-phone-fold]) > .bi-chevron-down { transition: transform .15s; }
   :is([data-unfold], [data-phone-fold])[aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }

@@ -84,7 +84,6 @@ common-cancel = 取消
 common-ok = 确定
 common-show = 显示
 common-close = 关闭
-common-done = 完成
 common-try-again = 重试
 common-go-to-library = 前往书库
 common-titles = { $count ->

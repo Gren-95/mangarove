@@ -40,7 +40,7 @@ def bars(g):
 def choose(g, name, value):
     bars(g)
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # some are folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     g.check(f"#settings-form input[name='{name}'][value='{value}']", force=True)
     g.click("#settings [data-close]")
 
@@ -58,7 +58,7 @@ def test(browser):
     shot(g, "reader-keys")
     g.keyboard.press("Escape")
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     g.click("#settings [data-open='keys']")
     ok("the reader settings lead to the list too", opened(g) == "keys")
     g.keyboard.press("Escape")
@@ -183,7 +183,7 @@ def test(browser):
     general = cookie(g, "width")
     bars(g)
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     g.check("#own-layout", force=True)
     g.check("#settings-form input[name='width'][value='wide']", force=True)
     g.check("#settings-form input[name='gap'][value='large']", force=True)
@@ -199,7 +199,7 @@ def test(browser):
     ok("the title opens with its own", g.evaluate("[document.documentElement.dataset.width, document.documentElement.dataset.gap]") == ["wide", "large"]
        and g.is_checked("#own-layout"))
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     g.uncheck("#own-layout", force=True)
     g.click("#settings [data-close]")
     ok("and goes back to the general choice", cookie(g, "layout") == "" and g.evaluate("document.documentElement.dataset.width") == "normal"
@@ -212,9 +212,9 @@ def test(browser):
     ok("pages come whole unless chosen", g.evaluate("document.querySelector('.page').naturalWidth") == 720)
     bars(g)
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     with g.expect_navigation():
-        g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # trim is folded
+        g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
         g.check("#settings-form input[name='trim'][value='on']", force=True)
     reader_ready(g)
     g.wait_for_function("document.querySelector('.page').complete && document.querySelector('.page').naturalWidth")

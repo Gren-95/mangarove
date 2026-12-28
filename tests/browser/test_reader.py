@@ -112,7 +112,7 @@ def test(browser):
     # The progress bar
     g.click("#top [data-open=settings]", force=True)
     g.evaluate("document.documentElement.classList.remove('immersed')")
-    g.evaluate("document.querySelectorAll('#settings details').forEach(d => d.open = true)")  # the progress bar is folded under Screen
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     g.locator("#settings label:has(input[name=progress][value=on])").click()
     g.keyboard.press("Escape")
     g.mouse.wheel(0, 600)

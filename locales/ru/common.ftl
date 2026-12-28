@@ -85,7 +85,6 @@ common-cancel = Отмена
 common-ok = ОК
 common-show = Показать
 common-close = Закрыть
-common-done = Готово
 common-try-again = Повторить
 common-go-to-library = В библиотеку
 common-titles = { $count ->

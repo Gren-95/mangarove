@@ -97,7 +97,7 @@ setting-ahead-late = Kurz vor Ende
 setting-tap = Tippen auf die Seite
 setting-tap-bars = Zeigt die Leisten
 setting-tap-scroll = Scrollt
-settings-tap-note = Scrollt: unten weiter, oben zurück. Die Mitte zeigt die Leisten.
+settings-tap-note = In der unteren Hälfte weiter, ganz oben zurück. Dazwischen zeigt ein Tippen die Leisten.
 setting-bars = Leisten oben und unten
 setting-bars-hide = Beim Scrollen ausblenden
 setting-bars-keep = Immer zeigen
@@ -110,14 +110,14 @@ setting-chapters = Kapitelliste eines Titels
 setting-chapters-new = Neueste zuerst
 setting-chapters-old = Älteste zuerst
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Tempo, in Bildschirmen pro Minute
+setting-speed = Automatisch scrollen: Tempo, in Bildschirmen pro Minute
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = Am Ende eines Kapitels
+setting-autostop = Automatisch scrollen: Am Ende eines Kapitels
 setting-autostop-never = Weiter
 setting-autostop-chapter = Anhalten
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Seiten
 group-light = Licht
 group-images = Bildqualität und Laden
-group-scroll = Automatisch scrollen
+group-scroll = Scrollen
 group-screen = Bildschirm und Tasten
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Einstellungen der Leseansicht
-settings-reader-dialog-note = Auf diesem Gerät gespeichert.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Bilder
+settings-tab-screen = Anzeige
+settings-tab-more = Mehr
 settings-reader-at-source = Dieses Kapitel auf der Website der Quelle öffnen
 settings-reader-keys = Tastenkürzel
 settings-reader-all = Alle Einstellungen

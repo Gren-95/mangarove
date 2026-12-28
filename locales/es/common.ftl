@@ -84,7 +84,6 @@ common-cancel = Cancelar
 common-ok = Aceptar
 common-show = Mostrar
 common-close = Cerrar
-common-done = Listo
 common-try-again = Reintentar
 common-go-to-library = Ir a la biblioteca
 common-titles = { $count ->

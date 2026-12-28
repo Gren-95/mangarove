@@ -511,16 +511,16 @@ pub fn setting_icon(key: &str) -> Html {
     }
 }
 
-/// The reader's settings in groups, each in a box of its own, folded until opened; a folded box
-/// says what is chosen in it. Settings that do not apply to the reading mode are hidden by
+/// The reader's settings in groups: tabs in the reader itself, and on the Settings page a box each,
+/// folded until opened; a folded box says what is chosen in it. Settings that do not apply to the reading mode are hidden by
 /// web/tailwind.css (`data-setting`, `data-group`). The page names each `group-<key>`
 /// (locales/en/settings.ftl).
 const READER_GROUPS: [(&str, &[&str]); 5] = [
     ("pages", &["mode", "direction", "width", "gap"]),
     ("light", &["brightness", "warm", "readerbg"]),
     ("images", &["quality", "trim", "ahead"]),
-    ("scroll", &["speed", "autostop"]),
-    ("screen", &["tap", "bars", "progress", "awake", "letters", "select"]),
+    ("scroll", &["tap", "speed", "autostop"]),
+    ("screen", &["bars", "progress", "awake", "letters", "select"]),
 ];
 
 /// A choice as a folded box names it: "Normal width", "No gap", "Full brightness".
@@ -604,7 +604,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                     }
                 }
                 @if setting.key == "accent" { (accent_own(chosen)) }
-                @if setting.key == "tap" { p class="mt-1 text-xs text-muted" { (tr!("settings-tap-note")) } }
+                @if setting.key == "tap" { p class="tap-note mt-2 text-xs text-muted" { (tr!("settings-tap-note")) } }
             }
         }
     };
@@ -625,7 +625,9 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                             }
                         }
                     };
-                    details class="setting-group" data-group=(key) {
+                    @if reader_only {
+                        div id={ "reader-panel-" (key) } role="tabpanel" aria-labelledby={ "reader-tab-" (key) } data-group=(key) hidden[key != "pages"] { (body) }
+                    } @else { details class="setting-group" data-group=(key) {
                         summary {
                             (group_icon(key))
                             span class="min-w-0 flex-1" {
@@ -635,7 +637,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                             (icon!("chevron-down"))
                         }
                         div class="pb-4" { (body) }
-                    }
+                    } }
                 }
             }
         }
@@ -720,25 +722,44 @@ pub fn section_head(symbol: Html, title: &str) -> Html {
     html! { summary { h2 { (symbol) span { (title) } } (icon!("chevron-down")) } }
 }
 
-/// The reader's short settings, so changing one does not leave the chapter.
+/// The reader's short settings, so changing one does not leave the chapter: a sheet at the bottom on
+/// phones and a panel under the gear elsewhere, with the page in sight above or beside it. Its tabs
+/// are at the lower edge, by the thumb, and stay in place when a part is shorter (web/reader.js).
 pub fn reader_settings_dialog(frame: &Frame) -> Html {
-    dialog(
-        "settings",
-        &tr!("settings-reader-dialog"),
-        html! {
-            // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
-            div id="reader-actions" class="-ml-3 mb-4 grid justify-items-start" {}
-            p class="text-sm text-muted" { (tr!("settings-reader-dialog-note")) }
-            (device_settings(frame, true))
-            // web/reader.js points it at the chapter being read.
-            a id="at-source" class={ (BUTTON) " mt-4 -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("settings-reader-at-source")) }
-            button class={ (BUTTON) " -ml-3 flex" } data-open="keys" { (icon!("keyboard")) (tr!("settings-reader-keys")) }
-            div class="mt-6 flex items-center justify-between" {
-                a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) (tr!("settings-reader-all")) }
-                button class=(PRIMARY) data-close { (icon!("check2")) (tr!("common-done")) }
+    let tab = |key: &str| match key {
+        "images" => tr!("settings-tab-images"),
+        "screen" => tr!("settings-tab-screen"),
+        "more" => tr!("settings-tab-more"),
+        _ => crate::i18n::text_of(&format!("group-{key}")),
+    };
+    html! {
+        dialog id="settings" class="sheet" aria-labelledby="settings-title" {
+            div class="sheet-head" {
+                h2 id="settings-title" class="min-w-0 flex-1 truncate font-bold" { (tr!("settings-reader-dialog")) }
+                // Bookmark, keep and full screen, on phones (web/reader.js moves them here).
+                div id="reader-actions" class="contents" {}
+                button class=(BUTTON) data-close aria-label=(tr!("common-close")) { (icon!("x-lg")) }
             }
-        },
-    )
+            div class="sheet-body" {
+                (device_settings(frame, true))
+                div id="reader-panel-more" role="tabpanel" aria-labelledby="reader-tab-more" class="grid justify-items-start" hidden {
+                    // web/reader.js points it at the chapter being read.
+                    a id="at-source" class={ (BUTTON) " -ml-3" } target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("settings-reader-at-source")) }
+                    button class={ (BUTTON) " -ml-3" } data-open="keys" { (icon!("keyboard")) (tr!("settings-reader-keys")) }
+                    a class={ (BUTTON) " -ml-3" } href="/settings" { (icon!("gear")) (tr!("settings-reader-all")) }
+                }
+            }
+            div id="reader-tabs" role="tablist" aria-labelledby="settings-title" {
+                @for key in READER_GROUPS.iter().map(|(key, _)| *key).chain(["more"]) {
+                    button type="button" role="tab" id={ "reader-tab-" (key) } aria-controls={ "reader-panel-" (key) } data-group=(key)
+                        aria-selected=(key == "pages") tabindex=(if key == "pages" { "0" } else { "-1" }) autofocus[key == "pages"] {
+                        (if key == "more" { icon!("three-dots") } else { group_icon(key) })
+                        span { (tab(key)) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Order and hide the places in the menu. web/nav.js keeps the result in a cookie.

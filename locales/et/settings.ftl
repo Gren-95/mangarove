@@ -97,7 +97,7 @@ setting-ahead-late = Lõpu lähedal
 setting-tap = Puudutus leheküljel
 setting-tap-bars = Näitab ribasid
 setting-tap-scroll = Kerib
-settings-tap-note = Kerib: all edasi, üleval tagasi. Keskkoht näitab ribasid.
+settings-tap-note = Ekraani alumises pooles edasi, üleval tagasi. Vahepeal näitab puudutus ribasid.
 setting-bars = Ülemine ja alumine riba
 setting-bars-hide = Peida kerimise ajal
 setting-bars-keep = Näita alati
@@ -110,14 +110,14 @@ setting-chapters = Teose peatükkide loend
 setting-chapters-new = Uusimad eespool
 setting-chapters-old = Vanimad eespool
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Kiirus, ekraani minutis
+setting-speed = Ise kerimine: kiirus, ekraani minutis
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = Peatüki lõpus
+setting-autostop = Ise kerimine: peatüki lõpus
 setting-autostop-never = Jätka
 setting-autostop-chapter = Peata
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Leheküljed
 group-light = Valgus
 group-images = Pildikvaliteet ja laadimine
-group-scroll = Ise kerimine
+group-scroll = Kerimine
 group-screen = Ekraan ja klahvid
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Lugeja seaded
-settings-reader-dialog-note = Salvestatud selles seadmes.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Pildid
+settings-tab-screen = Ekraan
+settings-tab-more = Rohkem
 settings-reader-at-source = Ava see peatükk allika saidil
 settings-reader-keys = Kiirklahvid
 settings-reader-all = Kõik seaded

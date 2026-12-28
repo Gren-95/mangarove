@@ -12,9 +12,9 @@ def test(browser):
 
     # Switch them off in the reader's settings
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")  # the groups start folded
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")  # one part shows at a time
     ok("the setting is in the reader, under Screen and keys",
-       "Screen and keys" in g.inner_text("#settings [data-group=screen] summary") and g.locator("#settings [data-setting=letters]").count() == 1)
+       g.locator("#reader-panel-screen [data-setting=letters]").count() == 1)
     g.check("#settings-form input[name='letters'][value='off']", force=True)
     g.wait_for_function("document.documentElement.dataset.letters === 'off'")
     g.click("#settings [data-close]")
@@ -31,6 +31,7 @@ def test(browser):
 
     # The list of keys says which are off
     g.click("[data-open='settings']")
+    g.click("#reader-tab-more")
     g.click("#settings [data-open='keys']")
     ok("the list of keys says letter keys are off", g.locator("#keys .letters-off-note").is_visible())
     struck = g.evaluate("getComputedStyle(document.querySelector('#keys .letter-key')).textDecorationLine")

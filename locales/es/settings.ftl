@@ -97,7 +97,7 @@ setting-ahead-late = Cerca del final
 setting-tap = Un toque en la página
 setting-tap-bars = Muestra las barras
 setting-tap-scroll = Desplaza
-settings-tap-note = Desplaza: abajo avanza, arriba retrocede. El centro muestra las barras.
+settings-tap-note = En la mitad inferior avanza, arriba retrocede. Entre medias, un toque muestra las barras.
 setting-bars = Barras superior e inferior
 setting-bars-hide = Ocultar al desplazar
 setting-bars-keep = Mostrar siempre
@@ -110,14 +110,14 @@ setting-chapters = Lista de capítulos de un título
 setting-chapters-new = Más recientes primero
 setting-chapters-old = Más antiguos primero
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Velocidad, en pantallas por minuto
+setting-speed = Automático: velocidad, en pantallas por minuto
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = Al final de un capítulo
+setting-autostop = Automático: al final de un capítulo
 setting-autostop-never = Seguir
 setting-autostop-chapter = Parar
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Páginas
 group-light = Luz
 group-images = Calidad de imagen y carga
-group-scroll = Desplazamiento automático
+group-scroll = Desplazamiento
 group-screen = Pantalla y teclas
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Ajustes del lector
-settings-reader-dialog-note = Se guarda en este dispositivo.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Imágenes
+settings-tab-screen = Pantalla
+settings-tab-more = Más
 settings-reader-at-source = Abrir este capítulo en el sitio de la fuente
 settings-reader-keys = Atajos de teclado
 settings-reader-all = Todos los ajustes

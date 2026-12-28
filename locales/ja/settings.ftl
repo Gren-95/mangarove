@@ -97,7 +97,7 @@ setting-ahead-late = 終わり近くで
 setting-tap = ページのタップ
 setting-tap-bars = バーを表示
 setting-tap-scroll = スクロール
-settings-tap-note = スクロール：下側で進み、上側で戻ります。中央はバーを表示します。
+settings-tap-note = 画面の下半分で進み、上の方で戻ります。その間をタップするとバーを表示します。
 setting-bars = 上下のバー
 setting-bars-hide = スクロール中は隠す
 setting-bars-keep = 常に表示
@@ -110,14 +110,14 @@ setting-chapters = 作品のチャプター一覧
 setting-chapters-new = 新しい順
 setting-chapters-old = 古い順
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = 速度（1分あたりの画面数）
+setting-speed = 自動スクロール：速度（1分あたりの画面数）
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = 話の終わりで
+setting-autostop = 自動スクロール：話の終わりで
 setting-autostop-never = 続ける
 setting-autostop-chapter = 停止
 # Whether Mangarove and Suwayomi can be reached.
@@ -174,7 +174,7 @@ js-settings-hidden-count = { $count } 作品を非表示
 group-pages = ページ
 group-light = 明るさ
 group-images = 画質と読み込み
-group-scroll = 自動スクロール
+group-scroll = スクロール
 group-screen = 画面とキー
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -257,7 +257,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = リーダーの設定
-settings-reader-dialog-note = この端末に保存されます。
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = 画像
+settings-tab-screen = 画面
+settings-tab-more = その他
 settings-reader-at-source = この話をソースのサイトで開く
 settings-reader-keys = キーボードショートカット
 settings-reader-all = すべての設定

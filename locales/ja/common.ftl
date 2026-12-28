@@ -84,7 +84,6 @@ common-cancel = キャンセル
 common-ok = OK
 common-show = 表示
 common-close = 閉じる
-common-done = 完了
 common-try-again = 再試行
 common-go-to-library = ライブラリへ
 common-titles = { $count ->

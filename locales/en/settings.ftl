@@ -97,7 +97,7 @@ setting-ahead-late = Near the end
 setting-tap = A tap on the page
 setting-tap-bars = Shows the bars
 setting-tap-scroll = Scrolls
-settings-tap-note = Scrolls: down near the bottom of the screen, up near the top. The middle shows the bars.
+settings-tap-note = Down in the lower half of the screen, up near the top. In between, a tap shows the bars.
 setting-bars = Bars at the top and bottom
 setting-bars-hide = Hide while scrolling
 setting-bars-keep = Always show
@@ -110,14 +110,14 @@ setting-chapters = Chapter list of a title
 setting-chapters-new = Newest first
 setting-chapters-old = Oldest first
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Speed, in screens a minute
+setting-speed = Auto-scroll: speed, in screens a minute
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = At the end of a chapter
+setting-autostop = Auto-scroll: at the end of a chapter
 setting-autostop-never = Go on
 setting-autostop-chapter = Stop
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Pages
 group-light = Light
 group-images = Image quality and loading
-group-scroll = Scrolling by itself
+group-scroll = Scrolling
 group-screen = Screen and keys
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Reader settings
-settings-reader-dialog-note = Saved on this device.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Images
+settings-tab-screen = Screen
+settings-tab-more = More
 settings-reader-at-source = Open this chapter on the source's site
 settings-reader-keys = Keyboard shortcuts
 settings-reader-all = All settings

@@ -97,7 +97,7 @@ setting-ahead-late = Menjelang akhir
 setting-tap = Ketukan pada halaman
 setting-tap-bars = Menampilkan bilah
 setting-tap-scroll = Menggulir
-settings-tap-note = Menggulir: di bawah maju, di atas mundur. Bagian tengah menampilkan bilah.
+settings-tap-note = Maju di paruh bawah layar, mundur di dekat atas. Di antaranya, ketukan menampilkan bilah.
 setting-bars = Bilah atas dan bawah
 setting-bars-hide = Sembunyikan saat menggulir
 setting-bars-keep = Selalu tampilkan
@@ -110,14 +110,14 @@ setting-chapters = Daftar bab judul
 setting-chapters-new = Terbaru dulu
 setting-chapters-old = Terlama dulu
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Kecepatan, layar per menit
+setting-speed = Gulir otomatis: kecepatan, layar per menit
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = Di akhir bab
+setting-autostop = Gulir otomatis: di akhir bab
 setting-autostop-never = Lanjut
 setting-autostop-chapter = Berhenti
 # Whether Mangarove and Suwayomi can be reached.
@@ -174,7 +174,7 @@ js-settings-hidden-count = { $count } judul disembunyikan
 group-pages = Halaman
 group-light = Cahaya
 group-images = Kualitas gambar dan pemuatan
-group-scroll = Gulir otomatis
+group-scroll = Gulir
 group-screen = Layar dan tombol
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -257,7 +257,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Pengaturan pembaca
-settings-reader-dialog-note = Disimpan di perangkat ini.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Gambar
+settings-tab-screen = Layar
+settings-tab-more = Lainnya
 settings-reader-at-source = Buka bab ini di situs sumbernya
 settings-reader-keys = Pintasan keyboard
 settings-reader-all = Semua pengaturan

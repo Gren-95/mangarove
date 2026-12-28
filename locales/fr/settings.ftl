@@ -97,7 +97,7 @@ setting-ahead-late = Vers la fin
 setting-tap = Toucher la page
 setting-tap-bars = Affiche les barres
 setting-tap-scroll = Fait défiler
-settings-tap-note = Fait défiler : en bas on avance, en haut on recule. Le milieu affiche les barres.
+settings-tap-note = On avance dans la moitié basse, on recule tout en haut. Entre les deux, toucher affiche les barres.
 setting-bars = Barres en haut et en bas
 setting-bars-hide = Masquer au défilement
 setting-bars-keep = Toujours afficher
@@ -110,14 +110,14 @@ setting-chapters = Liste des chapitres d’un titre
 setting-chapters-new = Plus récents d’abord
 setting-chapters-old = Plus anciens d’abord
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Vitesse, en écrans par minute
+setting-speed = Défilement auto : vitesse, en écrans par minute
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = À la fin d’un chapitre
+setting-autostop = Défilement auto : à la fin d’un chapitre
 setting-autostop-never = Continuer
 setting-autostop-chapter = S’arrêter
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Pages
 group-light = Lumière
 group-images = Qualité d’image et chargement
-group-scroll = Défilement auto
+group-scroll = Défilement
 group-screen = Écran et touches
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Paramètres du lecteur
-settings-reader-dialog-note = Enregistrés sur cet appareil.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Images
+settings-tab-screen = Écran
+settings-tab-more = Plus
 settings-reader-at-source = Ouvrir ce chapitre sur le site de la source
 settings-reader-keys = Raccourcis clavier
 settings-reader-all = Tous les paramètres

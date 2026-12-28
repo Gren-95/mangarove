@@ -61,7 +61,7 @@ def forward(g):
 def choose(g, name, value):
     g.evaluate("document.documentElement.classList.remove('immersed')")
     g.click("[data-open='settings']")
-    g.evaluate("document.querySelectorAll('#settings-form details').forEach(d => d.open = true)")
+    g.evaluate("document.querySelectorAll('#settings [role=tabpanel]').forEach(p => p.hidden = false)")
     g.check(f"#settings-form input[name='{name}'][value='{value}']", force=True)
     g.click("#settings [data-close]")
     g.wait_for_timeout(400)

@@ -84,7 +84,6 @@ common-cancel = Loobu
 common-ok = OK
 common-show = Näita
 common-close = Sulge
-common-done = Valmis
 common-try-again = Proovi uuesti
 common-go-to-library = Mine kogusse
 common-titles = { $count ->

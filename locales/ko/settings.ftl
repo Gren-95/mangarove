@@ -97,7 +97,7 @@ setting-ahead-late = 끝날 무렵
 setting-tap = 페이지를 탭하면
 setting-tap-bars = 메뉴 막대 표시
 setting-tap-scroll = 스크롤
-settings-tap-note = 스크롤: 아래쪽은 앞으로, 위쪽은 뒤로 가요. 가운데는 메뉴 막대를 표시해요.
+settings-tap-note = 화면 아래 절반은 앞으로, 맨 위쪽은 뒤로 가요. 그 사이를 탭하면 메뉴 막대가 나타나요.
 setting-bars = 위아래 메뉴 막대
 setting-bars-hide = 스크롤할 때 숨기기
 setting-bars-keep = 항상 표시
@@ -110,14 +110,14 @@ setting-chapters = 작품의 챕터 목록
 setting-chapters-new = 최신순
 setting-chapters-old = 오래된순
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = 속도 (분당 화면 수)
+setting-speed = 자동 스크롤: 속도 (분당 화면 수)
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = 챕터가 끝나면
+setting-autostop = 자동 스크롤: 챕터가 끝나면
 setting-autostop-never = 계속
 setting-autostop-chapter = 정지
 # Whether Mangarove and Suwayomi can be reached.
@@ -174,7 +174,7 @@ js-settings-hidden-count = 작품 { $count }개 숨김
 group-pages = 페이지
 group-light = 밝기
 group-images = 이미지 품질 및 불러오기
-group-scroll = 자동 스크롤
+group-scroll = 스크롤
 group-screen = 화면 및 키
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -257,7 +257,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = 뷰어 설정
-settings-reader-dialog-note = 이 기기에 저장돼요.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = 이미지
+settings-tab-screen = 화면
+settings-tab-more = 더보기
 settings-reader-at-source = 소스 사이트에서 이 챕터 열기
 settings-reader-keys = 키보드 단축키
 settings-reader-all = 모든 설정

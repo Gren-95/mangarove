@@ -392,7 +392,7 @@ addEventListener("scroll", () => {
     queued = false;
     if (held.isConnected) travelled += heldTop - held.getBoundingClientRect().top;
     if (Math.abs(travelled) > 12) {
-      if (moved && setting("bars") === "hide") root.classList.toggle("immersed", travelled > 0);
+      if (moved && setting("bars") === "hide" && performance.now() > glideUntil) root.classList.toggle("immersed", travelled > 0);
       travelled = 0;
     }
     locate();
@@ -428,16 +428,32 @@ strip.addEventListener("click", (e) => {
   // Not when the tap was for a button, or stopped the scrolling by itself.
   if (!button && performance.now() - autoStopped > 500) tapScroll(step);
 });
-/** In the strip, when chosen: 1 for a tap near the bottom of the screen, -1 near the top, 0 in the middle. */
-const tapStep = ({ clientY }) => (isPaged() || setting("tap") !== "scroll" ? 0 : Math.trunc((clientY / innerHeight) * 3) - 1);
-// Most of a screen, so the last lines read stay in view. A tap during the last one's glide adds to it.
-let tapAt = -1000, tapTo = 0;
-function tapScroll(step) {
-  const now = performance.now();
-  tapTo = (now - tapAt < 400 ? tapTo : scrollY) + step * innerHeight * 0.75;
-  tapAt = now;
-  scrollTo({ top: tapTo, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+/** In the strip, when chosen: 1 for a tap in the lower half of the screen, -1 near the top, 0 in between. */
+function tapStep({ clientY }) {
+  if (isPaged() || setting("tap") !== "scroll") return 0;
+  return clientY > innerHeight / 2 ? 1 : clientY < innerHeight / 4 ? -1 : 0;
 }
+// Most of a screen, so the last lines read stay in view. A tap during the last one's glide adds to it.
+// Step by step from wherever the page is, so a chapter coming or leaving above does not cut it short.
+let glideLeft = 0, glideFrame = 0, glideUntil = 0;
+function tapScroll(step) {
+  const total = glideLeft + step * Math.round(innerHeight * 0.75), start = performance.now();
+  const time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 220;
+  let done = 0;
+  // Out of the way in both directions: bars that came back would catch the next tap.
+  if (setting("bars") === "hide") root.classList.add("immersed");
+  glideUntil = start + time + 150;
+  const move = (now) => {
+    const at = Math.min(1, Math.max(0, (now - start) / time)), to = Math.round(total * (1 - (1 - at) ** 3));
+    scrollBy(0, to - done);
+    done = to;
+    glideLeft = total - to;
+    if (at < 1) glideFrame = requestAnimationFrame(move);
+  };
+  cancelAnimationFrame(glideFrame);
+  glideFrame = requestAnimationFrame(move);
+}
+for (const type of ["wheel", "touchmove"]) addEventListener(type, () => { cancelAnimationFrame(glideFrame); glideLeft = 0; }, { passive: true });
 $("mark").onclick = async () => {
   const target = part, isOn = !("marked" in target.dataset);
   try {
@@ -599,6 +615,27 @@ const placeActions = () => {
 };
 placeActions();
 narrow.addEventListener("change", placeActions);
+
+/* ---- the settings: one part at a time ---- */
+{
+  const tabs = [...$("reader-tabs").children];
+  const show = (tab) => {
+    for (const one of tabs) {
+      one.setAttribute("aria-selected", String(one === tab));
+      one.tabIndex = one === tab ? 0 : -1;
+      $(one.getAttribute("aria-controls")).hidden = one !== tab;
+    }
+  };
+  for (const tab of tabs) tab.onclick = () => show(tab);
+  $("reader-tabs").onkeydown = (e) => {
+    const seen = tabs.filter((tab) => tab.offsetParent);
+    const to = seen[(seen.indexOf(e.target) + { ArrowRight: 1, ArrowLeft: -1 }[e.key] + seen.length) % seen.length];
+    if (!to) return;
+    e.preventDefault();
+    show(to);
+    to.focus();
+  };
+}
 
 /* ---- the first time: what is where ---- */
 // Put away once, it is kept in a cookie and the server leaves it out of the page. Devices that put it

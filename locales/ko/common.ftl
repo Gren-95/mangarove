@@ -84,7 +84,6 @@ common-cancel = 취소
 common-ok = 확인
 common-show = 보기
 common-close = 닫기
-common-done = 완료
 common-try-again = 다시 시도
 common-go-to-library = 서재로 가기
 common-titles = { $count ->

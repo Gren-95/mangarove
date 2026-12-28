@@ -264,10 +264,10 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                 button id="auto" class=(BUTTON) aria-label=(tr!("reader-auto")) title=(tr!("reader-auto-key")) aria-pressed="false" { (icon!("play-fill")) }
                 // On phones web/reader.js moves these three into the reader settings, so the title has room.
                 span id="bar-actions" class="contents" {
-                button id="mark" class=(BUTTON) aria-label=(tr!("reader-bookmark")) aria-pressed="false" title=(tr!("reader-bookmark-short")) { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } span class="action-label" { (tr!("reader-bookmark")) } }
-                button id="keep" class=(BUTTON) aria-label=(tr!("reader-keep")) aria-pressed="false" title=(tr!("reader-keep")) { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } span class="action-label" { (tr!("reader-keep")) } }
+                button id="mark" class=(BUTTON) aria-label=(tr!("reader-bookmark")) aria-pressed="false" title=(tr!("reader-bookmark-short")) { span class="unless-marked" { (icon!("bookmark")) } span class="if-marked text-highlight" { (icon!("bookmark-fill")) } }
+                button id="keep" class=(BUTTON) aria-label=(tr!("reader-keep")) aria-pressed="false" title=(tr!("reader-keep")) { span class="unless-device" { (icon!("phone")) } span class="if-device text-highlight" { (icon!("phone-fill")) } }
                 // Shown by web/reader.js where the browser can do it.
-                button id="full" hidden class=(BUTTON) aria-label=(tr!("reader-full")) title=(tr!("reader-full-key")) aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } span class="action-label" { (tr!("reader-full")) } }
+                button id="full" hidden class=(BUTTON) aria-label=(tr!("reader-full")) title=(tr!("reader-full-key")) aria-pressed="false" { span class="unless-full" { (icon!("arrows-fullscreen")) } span class="if-full" { (icon!("fullscreen-exit")) } }
                 }
                 button class=(BUTTON) data-open="settings" aria-label=(tr!("reader-settings")) title=(tr!("reader-settings")) { (icon!("gear")) }
             }

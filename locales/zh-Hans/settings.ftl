@@ -97,7 +97,7 @@ setting-ahead-late = 接近末尾时
 setting-tap = 点按页面
 setting-tap-bars = 显示工具栏
 setting-tap-scroll = 滚动
-settings-tap-note = 滚动：点按下方向下，点按上方向上。中间显示工具栏。
+settings-tap-note = 点按屏幕下半部分向下，点按顶部附近向上。点按两者之间显示工具栏。
 setting-bars = 顶部和底部工具栏
 setting-bars-hide = 滚动时隐藏
 setting-bars-keep = 始终显示
@@ -110,14 +110,14 @@ setting-chapters = 作品的章节列表
 setting-chapters-new = 最新的在前
 setting-chapters-old = 最早的在前
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = 速度（每分钟屏数）
+setting-speed = 自动滚动：速度（每分钟屏数）
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = 章节末尾时
+setting-autostop = 自动滚动：章节末尾时
 setting-autostop-never = 继续
 setting-autostop-chapter = 停止
 # Whether Mangarove and Suwayomi can be reached.
@@ -174,7 +174,7 @@ js-settings-hidden-count = 已隐藏 { $count } 部作品
 group-pages = 页面
 group-light = 亮度
 group-images = 图片质量和加载
-group-scroll = 自动滚动
+group-scroll = 滚动
 group-screen = 屏幕和按键
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -257,7 +257,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = 阅读器设置
-settings-reader-dialog-note = 保存在本设备。
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = 图片
+settings-tab-screen = 屏幕
+settings-tab-more = 更多
 settings-reader-at-source = 在图源网站上打开本章
 settings-reader-keys = 键盘快捷键
 settings-reader-all = 全部设置

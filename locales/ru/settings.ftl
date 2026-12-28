@@ -97,7 +97,7 @@ setting-ahead-late = Ближе к концу
 setting-tap = Нажатие на страницу
 setting-tap-bars = Показывает панели
 setting-tap-scroll = Прокручивает
-settings-tap-note = Прокручивает: внизу вперёд, вверху назад. Середина показывает панели.
+settings-tap-note = В нижней половине экрана вперёд, у верхнего края назад. Между ними нажатие показывает панели.
 setting-bars = Панели сверху и снизу
 setting-bars-hide = Скрывать при прокрутке
 setting-bars-keep = Показывать всегда
@@ -110,14 +110,14 @@ setting-chapters = Список глав тайтла
 setting-chapters-new = Сначала новые
 setting-chapters-old = Сначала старые
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Скорость, экранов в минуту
+setting-speed = Автопрокрутка: скорость, экранов в минуту
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = В конце главы
+setting-autostop = Автопрокрутка: в конце главы
 setting-autostop-never = Продолжать
 setting-autostop-chapter = Остановиться
 # Whether Mangarove and Suwayomi can be reached.
@@ -174,7 +174,7 @@ js-settings-hidden-count = Скрыто тайтлов: { $count }
 group-pages = Страницы
 group-light = Свет
 group-images = Качество и загрузка изображений
-group-scroll = Автопрокрутка
+group-scroll = Прокрутка
 group-screen = Экран и клавиши
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -260,7 +260,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Настройки читалки
-settings-reader-dialog-note = Сохраняются на этом устройстве.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Картинки
+settings-tab-screen = Экран
+settings-tab-more = Ещё
 settings-reader-at-source = Открыть эту главу на сайте источника
 settings-reader-keys = Сочетания клавиш
 settings-reader-all = Все настройки

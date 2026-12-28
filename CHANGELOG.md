@@ -1,5 +1,13 @@
 # Changes
 
+## 0.60.0
+
+- **New reader settings:** a sheet at the bottom on phones, and a panel under the gear on large
+  screens. The page stays in sight, so a change shows at once. One part at a time, in tabs by the thumb.
+- **Tap to scroll works better:** the whole lower half of the screen goes on, only the top quarter goes
+  back, and the bars stay away while tapping, where they caught the next tap. It moves faster, and a
+  chapter loading above no longer cuts it short. The setting is now under Scrolling.
+
 ## 0.59.0
 
 - **Tap to scroll in the long strip:** in the reader's settings, under Screen and keys, a tap on the

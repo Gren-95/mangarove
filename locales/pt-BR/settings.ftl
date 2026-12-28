@@ -97,7 +97,7 @@ setting-ahead-late = Perto do fim
 setting-tap = Um toque na página
 setting-tap-bars = Mostra as barras
 setting-tap-scroll = Rola
-settings-tap-note = Rola: embaixo avança, em cima volta. O meio mostra as barras.
+settings-tap-note = Na metade de baixo avança, no topo volta. Entre as duas, um toque mostra as barras.
 setting-bars = Barras no topo e embaixo
 setting-bars-hide = Ocultar ao rolar
 setting-bars-keep = Sempre mostrar
@@ -110,14 +110,14 @@ setting-chapters = Lista de capítulos de um título
 setting-chapters-new = Mais recentes primeiro
 setting-chapters-old = Mais antigos primeiro
 # Scrolling by itself in the reader. The choices are numbers of screens.
-setting-speed = Velocidade, em telas por minuto
+setting-speed = Automática: velocidade, em telas por minuto
 setting-speed-2 = 2
 setting-speed-4 = 4
 setting-speed-6 = 6
 setting-speed-10 = 10
 setting-speed-16 = 16
 # Scrolling by itself, at the end of a chapter.
-setting-autostop = No fim de um capítulo
+setting-autostop = Automática: no fim de um capítulo
 setting-autostop-never = Continuar
 setting-autostop-chapter = Parar
 # Whether Mangarove and Suwayomi can be reached.
@@ -180,7 +180,7 @@ js-settings-hidden-count = { $count ->
 group-pages = Páginas
 group-light = Luz
 group-images = Qualidade da imagem e carregamento
-group-scroll = Rolagem automática
+group-scroll = Rolagem
 group-screen = Tela e teclas
 
 ## What a folded group says is chosen in it, such as "Long strip, Normal width, No gap".
@@ -264,7 +264,10 @@ settings-summary-select = { $value ->
 ## The reader's short settings, in a dialog
 
 settings-reader-dialog = Configurações do leitor
-settings-reader-dialog-note = Salvas neste dispositivo.
+# The tabs of the reader settings, beside Pages, Light and Scrolling: short, six share a phone.
+settings-tab-images = Imagens
+settings-tab-screen = Tela
+settings-tab-more = Mais
 settings-reader-at-source = Abrir este capítulo no site da fonte
 settings-reader-keys = Atalhos de teclado
 settings-reader-all = Todas as configurações
