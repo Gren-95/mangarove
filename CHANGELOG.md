@@ -1,5 +1,11 @@
 # Changes
 
+## 0.58.1
+
+- **The title and chapter at the top of the reader** could stay blank on iPhones when the bars came back
+  after scrolling down for a while. They are now drawn as
+  part of the bar, and the bars anew each time.
+
 ## 0.58.0
 
 - **Sources are one page.** Adding, managing and repositories were three; now one search goes through

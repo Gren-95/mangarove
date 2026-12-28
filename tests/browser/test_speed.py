@@ -18,7 +18,8 @@ LIMITS = {
     # 56 since 0.57: pages kept as they last were, and opened again once the server answers.
     "scripts_kb": (56, "kB", "every script, compressed"),
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
-    "styles_kb": (13.5, "kB", "the style sheet, compressed"),
+    # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
+    "styles_kb": (14, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

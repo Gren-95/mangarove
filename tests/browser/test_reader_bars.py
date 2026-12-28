@@ -31,8 +31,11 @@ def test(browser):
 
     wheel(g, 400, 5)
     ok("scrolling down hides the bars", g.evaluate(HIDDEN))
+    # Kept but invisible, they returned on iPhones without their text (not seen in the browsers here).
+    ok("and takes them out of the page, so they are drawn anew", g.evaluate("[...document.querySelectorAll('.bar')].map(b => getComputedStyle(b).display)") == ["none", "none"])
     wheel(g, -60, 4)
     ok("scrolling up shows them", not g.evaluate(HIDDEN))
+    ok("with the title and the chapter", all(g.locator(f"#top {part}").is_visible() and g.locator(f"#top {part}").inner_text().strip() for part in ("h1", "#where")))
     ok("a page above loads taller, the view stays", grow(g))
     ok("and the bars stay shown", not g.evaluate(HIDDEN))
     wheel(g, -5, 6)
@@ -53,6 +56,21 @@ def test(browser):
     wheel(g, -20, 2)
     ok("scrolling up after a long way down shows the bars", not g.evaluate(HIDDEN))
     ok("with the chapter's name", g.evaluate("document.getElementById('where').textContent") != "")
+
+    # On a touch screen: the name is part of the bar, not a layer of its own, and stays clear of the buttons.
+    phone = browser.browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, bypass_csp=True, **({"is_mobile": True} if BROWSER == "chromium" else {}))
+    phone.add_cookies([{"name": "mangarove_hints", "value": "seen", "url": APP}])
+    p = phone.new_page()
+    p.goto(APP + f"/r/{BIG * 10000 + 1}")
+    reader_ready(p)
+    if p.evaluate("matchMedia('(pointer: coarse)').matches"):
+        ok("on a phone the title and chapter are drawn with the bar", p.evaluate("[...document.querySelectorAll('#top h1, #where')].map(e => getComputedStyle(e).overflow)") == ["visible", "visible"])
+        shot(p, "reader-bar-phone")
+        p.evaluate("document.querySelector('#top h1').textContent = 'A very long name that goes on and on past every button there is '.repeat(3)")
+        shot(p, "reader-bar-phone-long")
+        over = p.evaluate("[...document.querySelectorAll('#top > button')].every(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })")
+        ok("a long name stays under the buttons, and the page does not get wider", over and p.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+    phone.close()
 
 
 run(test)
