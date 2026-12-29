@@ -61,6 +61,15 @@ setting-accent-blue = Biru
 setting-accent-teal = Hijau toska
 setting-accent-green = Hijau
 setting-accent-own = Pilihan sendiri
+setting-pattern = Pola latar
+setting-pattern-mangrove = Bakau
+setting-pattern-manga = Manga
+setting-pattern-cats = Kucing
+setting-pattern-night = Malam
+setting-pattern-waves = Ombak
+setting-pattern-hemp = Daun rami
+setting-pattern-dots = Titik
+setting-pattern-off = Tanpa pola
 settings-accent-own = Warnamu
 settings-accent-adjusted = Dibuat sedikit lebih terang atau gelap di beberapa tempat, supaya teks di atas dan di sebelahnya tetap terbaca.
 # Behind the pages, in the reader.

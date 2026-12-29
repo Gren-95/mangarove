@@ -31,7 +31,7 @@ pub const UPDATES_SEEN_COOKIE: &str = "mangarove_updatesseen";
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 26] = [
+pub const ALL: [Setting; 27] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting {
@@ -46,6 +46,13 @@ pub const ALL: [Setting; 26] = [
         key: "accent",
         default: "yellow",
         options: values!["yellow", "orange", "red", "pink", "purple", "blue", "teal", "green", "own"],
+        reader: false,
+    },
+    // Behind the pages (web/tailwind.css), but not in Paper.
+    Setting {
+        key: "pattern",
+        default: "mangrove",
+        options: values!["mangrove", "manga", "cats", "night", "waves", "hemp", "dots", "off"],
         reader: false,
     },
     Setting { key: "readerbg", default: "theme", options: values!["theme", "black", "grey", "white"], reader: true },

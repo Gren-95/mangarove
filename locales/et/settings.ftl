@@ -61,6 +61,15 @@ setting-accent-blue = Sinine
 setting-accent-teal = Sinakasroheline
 setting-accent-green = Roheline
 setting-accent-own = Oma
+setting-pattern = Taustamuster
+setting-pattern-mangrove = Mangroov
+setting-pattern-manga = Manga
+setting-pattern-cats = Kassid
+setting-pattern-night = Öö
+setting-pattern-waves = Lained
+setting-pattern-hemp = Kanepileht
+setting-pattern-dots = Täpid
+setting-pattern-off = Puudub
 settings-accent-own = Sinu värv
 settings-accent-adjusted = Kohati veidi heledamaks või tumedamaks tehtud, et tekst selle peal ja kõrval jääks loetavaks.
 # Behind the pages, in the reader.

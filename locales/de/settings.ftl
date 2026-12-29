@@ -61,6 +61,15 @@ setting-accent-blue = Blau
 setting-accent-teal = Türkis
 setting-accent-green = Grün
 setting-accent-own = Eigene
+setting-pattern = Hintergrundmuster
+setting-pattern-mangrove = Mangrove
+setting-pattern-manga = Manga
+setting-pattern-cats = Katzen
+setting-pattern-night = Nacht
+setting-pattern-waves = Wellen
+setting-pattern-hemp = Hanfblatt
+setting-pattern-dots = Punkte
+setting-pattern-off = Keins
 settings-accent-own = Deine Farbe
 settings-accent-adjusted = Stellenweise etwas heller oder dunkler gemacht, damit Text darauf und daneben lesbar bleibt.
 # Behind the pages, in the reader.

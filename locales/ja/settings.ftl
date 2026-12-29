@@ -61,6 +61,15 @@ setting-accent-blue = 青
 setting-accent-teal = ティール
 setting-accent-green = 緑
 setting-accent-own = カスタム
+setting-pattern = 背景の模様
+setting-pattern-mangrove = マングローブ
+setting-pattern-manga = 漫画
+setting-pattern-cats = ねこ
+setting-pattern-night = 夜
+setting-pattern-waves = 青海波
+setting-pattern-hemp = 麻の葉
+setting-pattern-dots = ドット
+setting-pattern-off = なし
 settings-accent-own = 好きな色
 settings-accent-adjusted = 色の上や横の文字が読みやすいように、場所によって少し明るく、または暗く調整しています。
 # Behind the pages, in the reader.

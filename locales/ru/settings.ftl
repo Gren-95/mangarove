@@ -61,6 +61,15 @@ setting-accent-blue = Синий
 setting-accent-teal = Бирюзовый
 setting-accent-green = Зелёный
 setting-accent-own = Свой
+setting-pattern = Фоновый узор
+setting-pattern-mangrove = Мангры
+setting-pattern-manga = Манга
+setting-pattern-cats = Кошки
+setting-pattern-night = Ночь
+setting-pattern-waves = Волны
+setting-pattern-hemp = Лист конопли
+setting-pattern-dots = Точки
+setting-pattern-off = Нет
 settings-accent-own = Свой цвет
 settings-accent-adjusted = Местами чуть светлее или темнее, чтобы текст на нём и рядом с ним оставался читаемым.
 # Behind the pages, in the reader.

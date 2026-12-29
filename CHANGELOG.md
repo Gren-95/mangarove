@@ -1,5 +1,10 @@
 # Changes
 
+## 0.68.0
+
+- **More patterns behind the pages:** Settings, This device, now offers Mangrove, Manga, Cats, Night, Waves,
+  Hemp leaf, Dots or none. The page shows the choice at once.
+
 ## 0.67.1
 
 - **A chapter that several groups made is listed once**, in the reader's chapter list and on the title's

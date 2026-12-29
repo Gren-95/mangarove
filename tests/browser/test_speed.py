@@ -28,7 +28,8 @@ LIMITS = {
     # 16 since 0.64: the filters of every page in one design.
     # 17 since 0.65: lists, rows and menus in one look.
     # 18 since 0.67: rows that are swiped.
-    "styles_kb": (18, "kB", "the style sheet, compressed"),
+    # 20 since 0.68: a choice of patterns behind the pages.
+    "styles_kb": (20, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

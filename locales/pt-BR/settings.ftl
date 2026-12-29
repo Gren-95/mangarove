@@ -61,6 +61,15 @@ setting-accent-blue = Azul
 setting-accent-teal = Verde-azulado
 setting-accent-green = Verde
 setting-accent-own = Personalizada
+setting-pattern = Padrão de fundo
+setting-pattern-mangrove = Mangue
+setting-pattern-manga = Mangá
+setting-pattern-cats = Gatos
+setting-pattern-night = Noite
+setting-pattern-waves = Ondas
+setting-pattern-hemp = Folha de cânhamo
+setting-pattern-dots = Pontos
+setting-pattern-off = Nenhum
 settings-accent-own = Sua cor
 settings-accent-adjusted = Um pouco mais clara ou mais escura em alguns lugares, para que o texto sobre ela e ao lado dela continue legível.
 # Behind the pages, in the reader.

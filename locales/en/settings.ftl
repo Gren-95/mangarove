@@ -61,6 +61,15 @@ setting-accent-blue = Blue
 setting-accent-teal = Teal
 setting-accent-green = Green
 setting-accent-own = Your own
+setting-pattern = Background pattern
+setting-pattern-mangrove = Mangrove
+setting-pattern-manga = Manga
+setting-pattern-cats = Cats
+setting-pattern-night = Night
+setting-pattern-waves = Waves
+setting-pattern-hemp = Hemp leaf
+setting-pattern-dots = Dots
+setting-pattern-off = None
 settings-accent-own = Your colour
 settings-accent-adjusted = Made a little lighter or darker in places, so text on it and next to it stays readable.
 # Behind the pages, in the reader.

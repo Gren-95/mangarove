@@ -96,6 +96,23 @@ def test(browser):
     ok("the menu opens it too", until(g, lambda: g.locator("#find").evaluate("(d) => d.open")))
     g.keyboard.press("Escape")
 
+    # The pattern behind the pages
+    behind = "(() => { const s = getComputedStyle(document.body, '::before'); return s.content === 'none' ? '' : s.maskImage; })()"
+    g.goto(APP + "/settings#device")
+    first = g.evaluate(behind)
+    field = g.locator("select[name=pattern]")
+    field.select_option("cats")
+    second = g.evaluate(behind)
+    ok("another pattern shows at once", "svg" in first and "svg" in second and first != second)
+    g.goto(APP + "/history")
+    ok("and stays", g.evaluate(behind) == second)
+    g.goto(APP + f"/r/{MIXED * 10000 + 3}")
+    reader_ready(g)
+    ok("never behind what is read", g.evaluate(behind) == "")
+    g.goto(APP + "/settings#device")
+    field.select_option("off")
+    ok("or there is none", g.evaluate(behind) == "")
+
     # From page to page
     if g.evaluate("'onpagereveal' in window && 'startViewTransition' in document"):
         g.add_init_script("addEventListener('pagereveal', (e) => { window.faded = !!e.viewTransition; e.viewTransition?.ready.then(() => { window.grew = document.getAnimations().some((a) => a.effect.pseudoElement?.includes('(cover)')); }, () => {}); })")

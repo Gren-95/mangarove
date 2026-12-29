@@ -254,6 +254,7 @@ Settings of a device are kept in its cookies, so each phone or computer can have
 
 - The language: the browser's, or one chosen here. See [Translating](translating.md).
 - The page the app opens on: the library as you left it, one category, Updates or another place.
+- Pattern behind the pages: mangrove, manga, cats, night, waves, hemp leaf, dots or none.
 - Theme (system, light, dark, black or paper), and an accent colour: yellow, seven other ready
   colours or your own. Each gets its own shades per theme, so text on it and next to it stays readable;
   your own is made a little lighter or darker where it needs to be, and the page says so. Paper

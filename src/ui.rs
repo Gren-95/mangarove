@@ -209,7 +209,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-tap=(settings.get("tap")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-pattern=(settings.get("pattern")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -557,6 +557,7 @@ pub fn setting_icon(key: &str) -> Html {
     match key {
         "theme" => icon!("circle-half"),
         "accent" => icon!("palette"),
+        "pattern" => icon!("flower1"),
         "readerbg" => icon!("palette"),
         "quality" => icon!("image"),
         "mode" => icon!("files"),
@@ -667,7 +668,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
             fieldset class="mt-4" data-setting=(setting.key) {
                 legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
                 // More than fit side by side on a phone.
-                @if matches!(setting.key, "lang" | "theme" | "accent" | "check" | "quality") {
+                @if matches!(setting.key, "lang" | "theme" | "accent" | "pattern" | "check" | "quality") {
                     div class={ "relative flex items-center" @if reader_only { " w-48" } } {
                         // The colour chosen, beside its name (web/tailwind.css, .swatch).
                         @if setting.key == "accent" { i class="swatch pointer-events-none absolute left-3" data-swatch=(chosen.get("accent")) aria-hidden="true" {} }

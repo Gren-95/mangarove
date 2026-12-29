@@ -61,6 +61,15 @@ setting-accent-blue = 파랑
 setting-accent-teal = 청록
 setting-accent-green = 초록
 setting-accent-own = 직접 지정
+setting-pattern = 배경 무늬
+setting-pattern-mangrove = 맹그로브
+setting-pattern-manga = 만화
+setting-pattern-cats = 고양이
+setting-pattern-night = 밤
+setting-pattern-waves = 물결
+setting-pattern-hemp = 삼잎
+setting-pattern-dots = 점
+setting-pattern-off = 없음
 settings-accent-own = 내 색상
 settings-accent-adjusted = 그 위와 옆의 글자가 잘 읽히도록 군데군데 조금 밝거나 어둡게 조정했어요.
 # Behind the pages, in the reader.
