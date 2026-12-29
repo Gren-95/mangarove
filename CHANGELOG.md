@@ -1,5 +1,12 @@
 # Changes
 
+## 0.60.2
+
+- **The long strip no longer jumps back in Safari:** when pages you had already passed finished loading
+  above you, taller than their placeholder, the reader could end up in an earlier chapter.
+- **Read chapters stand out in the reader's chapter list:** dimmer, with a tick. A chapter finished
+  while reading is now marked there at once, not only after opening the reader again.
+
 ## 0.60.1
 
 - **The reader's progress bar is gone,** with its setting. The page count at the bottom still says how

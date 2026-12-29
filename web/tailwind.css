@@ -67,6 +67,9 @@ html[data-theme="paper"] {
 /* Scrolling back fast reaches the top of the page before the chapter above is there; pulling on would
    make a phone load the page again. */
 html:has(#strip) { overscroll-behavior-y: none; }
+/* web/reader.js keeps the view in place itself (steadyView): the browser's own way did not hold in
+   Safari's engine when pages above loaded, and the reader ended up in an earlier chapter. */
+html:has(#strip), body:has(#strip) { overflow-anchor: none; }
 /* The reader's own background, when chosen. */
 html[data-reader-bg="black"] body:has(#strip) { background: #000; }
 html[data-reader-bg="grey"] body:has(#strip) { background: #3a3c44; }
@@ -310,9 +313,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .page { display: block; width: 100%; height: auto; }
   .page.unsized { min-height: 100vh; background: var(--color-surface); }
   .page-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem;
-    text-align: center; background: var(--color-surface);
-    /* Its text moves when the buttons hide; the browser must not scroll to follow it. */
-    overflow-anchor: none; }
+    text-align: center; background: var(--color-surface); }
   /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */
   /* The calendar. This week leads: seven columns with the date large, covers framed by how sure the
      estimate is (solid: keeps to a day, dashed: around then, ticked: out). On phones, a list of the
@@ -557,6 +558,8 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
 /* In the reader's chapter lists, unread chapters stand out and read ones step back. */
 #drawer-toc .chapter-link:not([data-read]), #toc .chapter-link:not([data-read]) { color: var(--color-fg); }
 #drawer-toc .chapter-link[aria-current] { color: var(--color-fg); font-weight: 700; }
+/* And a tick at the end of the line, as the colours are close in some themes. */
+:is(#drawer-toc, #toc) .chapter-link[data-read]::after { content: ""; flex: none; width: .4rem; height: .75rem; margin: -.2rem .3rem 0 auto; border: solid var(--color-highlight); border-width: 0 2px 2px 0; rotate: 45deg; }
 .chapter[data-read] [data-toggle] { color: var(--color-highlight); }
 .if-marked:not([data-marked] *), [data-marked] .unless-marked { display: none; }
 .if-device:not([data-device] *), [data-device] .unless-device { display: none; }

@@ -12,9 +12,8 @@ const RETRY_PAUSES = [2000, 6000];
 // The exact place is kept for this many chapters.
 const PLACES_KEPT = 200;
 const PLACE_DELAY = 400;
-// Long strip: chapters kept before the one being read. Further back, a chapter leaves the page once
-// it is this many screens above the view, and comes back when the reader scrolls to within this
-// many screens of the oldest chapter left. Apart, so one does not undo the other.
+// Long strip: chapters kept before the one being read, and how many screens above the view the others
+// leave the page (drop) and come back (add). Apart, so one does not undo the other.
 const KEEP_BEHIND = 1;
 const BEHIND = { add: 2, drop: 5 };
 // The page is changed above the view only once scrolling rests, so a fling is never cut short.
@@ -58,9 +57,34 @@ const near = new IntersectionObserver((entries) => {
   pump();
 }, { rootMargin: "100% 0px" });
 
+/* ---- the view stays while pages above it change height ---- */
+// A page of unknown size is one screen tall until it loads, then may be many. Why not overflow-anchor:
+// web/tailwind.css.
+const sized = new WeakMap(); // page -> its size when last seen
+function moveView(shift) {
+  if (Math.abs(shift) < 0.5) return;
+  scrollBy(0, shift);
+  if (autoRunning) autoY += shift;
+}
+function steadyView() {
+  let shift = 0, isAbove = !!held?.isConnected;
+  for (const target of strip.querySelectorAll(".page")) {
+    if (target === held) isAbove = false;
+    const was = sized.get(target), now = target.getBoundingClientRect();
+    sized.set(target, now);
+    // Another width: a new layout, not a page that loaded.
+    if (isAbove && was && Math.abs(was.width - now.width) < 1) shift += now.height - was.height;
+  }
+  moveView(shift);
+}
+const steady = new ResizeObserver(steadyView);
+function swapped(from, to) {
+  sized.set(to, sized.get(from));
+  if (held === from) held = to;
+}
+
 /* ---- pages that did not load ---- */
-// A failed page is replaced by a box of the same height, so nothing above or below moves while it
-// is asked for again. The image loads on its own and takes the box's place once it is there.
+// A box of the same height stands in until the image has loaded, so nothing moves meanwhile.
 const failed = new Map(); // box -> { img, src, number, tries, isLoading }
 function broken(img, src) {
   const box = $("failed-page").content.firstElementChild.cloneNode(true);
@@ -70,6 +94,7 @@ function broken(img, src) {
   else box.style.height = `${Math.max(img.getBoundingClientRect().height, 192)}px`;
   const number = [...img.parentElement.querySelectorAll(".page")].indexOf(img) + 1;
   img.replaceWith(box);
+  swapped(img, box);
   failed.set(box, { img, src, number, tries: 0, isLoading: false });
   later(box);
 }
@@ -99,6 +124,7 @@ function retry(box) {
     failed.delete(box);
     img.classList.remove("unsized");
     box.replaceWith(img);
+    swapped(box, img);
     offerAll();
     locate();
   };
@@ -117,7 +143,11 @@ const retryAll = () => { for (const box of failed.keys()) retry(box); };
 let busy = false, isOfflineEnd = false;
 const parts = () => strip.children;
 function adopt(part) {
-  for (const page of part.querySelectorAll("img")) near.observe(page);
+  for (const page of part.querySelectorAll("img")) {
+    near.observe(page);
+    steady.observe(page);
+  }
+  steadyView(); // their sizes now
   pump();
 }
 async function addNext() {
@@ -154,28 +184,21 @@ async function addNext() {
 }
 
 /* ---- only a few chapters in the page ---- */
-// Chapters far behind leave the page, so the scrollbar describes a few chapters and the images of
-// a long session do not pile up. Scrolling back brings them again, the same way the next one comes.
+// Chapters far behind leave the page, so images do not pile up. Scrolling back brings them again.
 const dropped = new Map(); // chapter id -> whether it was read, for chapters taken out in front
 let isAddingPrevious = false, previousAgainAt = 0, tidyTimer = 0;
 /** Changes the page above the view, and puts the view back where it was before the next frame. */
 function keepView(change) {
   const anchor = part || parts()[0];
   const before = anchor.getBoundingClientRect().top;
-  // The browser's own anchoring would correct as well, at a moment of its choosing.
-  root.style.overflowAnchor = document.body.style.overflowAnchor = "none";
   change();
-  const shift = anchor.getBoundingClientRect().top - before;
-  if (Math.abs(shift) >= 0.5) {
-    scrollBy(0, shift);
-    if (autoRunning) autoY += shift;
-  }
-  requestAnimationFrame(() => { root.style.overflowAnchor = document.body.style.overflowAnchor = ""; });
+  moveView(anchor.getBoundingClientRect().top - before);
 }
 /** Takes a chapter out of the page, with everything still waiting on its pages. */
 function drop(gone) {
   for (const img of gone.querySelectorAll("img")) {
     near.unobserve(img);
+    steady.unobserve(img);
     img.onload = img.onerror = null;
     img.removeAttribute("src"); // its picture can be let go at once
   }
@@ -261,12 +284,14 @@ function flush(keepalive = false) {
   markChanged();
   saving = saveProgress(body, keepalive).catch(() => {});
 }
+/** Both chapter lists, with a chapter's line in each. */
+const listed = (id) => [$("toc"), $("drawer-toc")].map((list) => [list, list.querySelector(`[href="${at(`/r/${id}`)}"]`)]);
 function note(chapter, index, read) {
   if ("read" in chapter.dataset) return; // never move a finished chapter back
   if (pending && pending.id !== +chapter.dataset.id) flush();
   if (read) {
     chapter.dataset.read = "";
-    $("toc").querySelector(`[href="${at(`/r/${chapter.dataset.id}`)}"]`)?.setAttribute("data-read", "");
+    for (const [, entry] of listed(chapter.dataset.id)) entry?.setAttribute("data-read", "");
   }
   pending = { id: +chapter.dataset.id, page: index, read };
   clearTimeout(timer);
@@ -298,6 +323,7 @@ function remember() {
 const rememberSoon = () => { clearTimeout(placeTimer); placeTimer = setTimeout(remember, PLACE_DELAY); };
 
 function locate() {
+  steadyView();
   const middle = innerHeight / 2;
   let current = parts()[0];
   for (const candidate of parts()) if (candidate.getBoundingClientRect().top <= middle) current = candidate;
@@ -344,9 +370,8 @@ function locate() {
     showKept();
     $("mark").toggleAttribute("data-marked", "marked" in part.dataset);
     $("mark").setAttribute("aria-pressed", String("marked" in part.dataset));
-    for (const list of [$("toc"), $("drawer-toc")]) {
+    for (const [list, entry] of listed(id)) {
       list.querySelector("[aria-current]")?.removeAttribute("aria-current");
-      const entry = list.querySelector(`[href="${at(`/r/${id}`)}"]`);
       if (entry) {
         entry.setAttribute("aria-current", "page");
         list.scrollTop = entry.offsetTop - list.offsetTop - list.clientHeight / 3;
