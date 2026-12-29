@@ -150,3 +150,5 @@ js-library-removed-from = { $count ->
 js-library-downloading = { $count ->
    *[other] { $count }作品のダウンロード中です。「ダウンロード」で確認できます。
 }
+library-continue-reading = 続きを読む
+library-resume-unread = 未読{ $count }話

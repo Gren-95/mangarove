@@ -192,3 +192,9 @@ js-library-downloading = { $count ->
     [many] Загрузка для { $count } тайтлов. Подробности в разделе «Загрузки».
    *[other] Загрузка для { $count } тайтла. Подробности в разделе «Загрузки».
 }
+library-continue-reading = Продолжить чтение
+library-resume-unread = { $count ->
+    [one] { $count } непрочитанная глава
+    [few] { $count } непрочитанные главы
+   *[many] { $count } непрочитанных глав
+}

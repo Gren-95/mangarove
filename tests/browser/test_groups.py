@@ -62,7 +62,8 @@ def test(browser):
     ok("so one chapter less is unread", obi(g, ".cover") == "4", obi(g, ".cover"))
 
     # Hiding a group
-    g.click("[data-open='groups-edit']")
+    tool(g, "#chapters-more [data-open='groups-edit']")
+    g.click("#chapters-more [data-open='groups-edit']")
     items = g.evaluate("[...document.querySelectorAll('#group-order li')].map(li => li.dataset.group)")
     shot(g, "groups-dialog")
     ok("the groups are listed", sorted(items) == ["Night Owls", "Team Tide"], items)
@@ -83,13 +84,15 @@ def test(browser):
 
     # Moving a group up, then back to how it was
     g.goto(APP + f"/m/{T}")
-    g.click("[data-open='groups-edit']")
+    tool(g, "#chapters-more [data-open='groups-edit']")
+    g.click("#chapters-more [data-open='groups-edit']")
     g.check("#group-order li[data-group='Team Tide'] input")
     g.click("#group-order li[data-group='Team Tide'] [data-step='-1']")
     ok("a group moves up", g.evaluate("document.querySelector('#group-order li').dataset.group") == "Team Tide")
     with g.expect_navigation():
         g.click("#groups-save")
-    g.click("[data-open='groups-edit']")
+    tool(g, "#chapters-more [data-open='groups-edit']")
+    g.click("#chapters-more [data-open='groups-edit']")
     ok("the order is kept", g.evaluate("[...document.querySelectorAll('#group-order li')].map(li => li.dataset.group)") == ["Team Tide", "Night Owls"])
     with g.expect_navigation():
         g.click("#groups-reset")

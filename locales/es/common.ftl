@@ -295,3 +295,10 @@ common-login-oidc-token = { $provider } respondió, pero su respuesta no era vá
 common-login-oidc-group = Has iniciado sesión allí, pero no estás en un grupo que pueda usar Mangarove.
 # On the login page after signing out.
 common-login-signed-out = Has cerrado sesión.
+common-updates-fresh = { $count ->
+    [one] Un título tiene capítulos nuevos
+   *[other] { $count } títulos tienen capítulos nuevos
+}
+common-find = Buscar en todo
+common-find-what = Títulos, páginas y ajustes
+js-common-find-sources = Buscar «{ $text }» en todas las fuentes

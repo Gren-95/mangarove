@@ -9,6 +9,8 @@ use std::{
 };
 
 const FRESH: Duration = Duration::from_secs(20);
+/// How old a value may be that is only glanced at (`Cached::glance`).
+const GLANCE: Duration = Duration::from_secs(300);
 
 struct State<T> {
     value: Option<(Instant, T)>,
@@ -19,6 +21,8 @@ struct State<T> {
     /// Times a fetch brought something else than was known: a change made elsewhere, such as
     /// a download Suwayomi finished. Counted with `digest`, if given.
     seen_changes: u64,
+    /// When a glance last asked for news.
+    asked: Option<Instant>,
 }
 
 pub struct Cached<T> {
@@ -29,7 +33,7 @@ pub struct Cached<T> {
 
 impl<T: Clone + Send + 'static> Cached<T> {
     pub fn new() -> Self {
-        Self { state: Arc::new(Mutex::new(State { value: None, version: 0, is_stale: false, seen_changes: 0 })), digest: None }
+        Self { state: Arc::new(Mutex::new(State { value: None, version: 0, is_stale: false, seen_changes: 0, asked: None })), digest: None }
     }
 
     /// One whose changes from elsewhere are counted too (`version`), by what `digest` gives.
@@ -76,6 +80,32 @@ impl<T: Clone + Send + 'static> Cached<T> {
         self.state.locked().value.as_ref().map(|(_, value)| value.clone())
     }
 
+    /// Whatever is known right now, asking for news in the background when it is a while old: for
+    /// side information on every page, which waits for nothing.
+    pub fn glance<F, Fut>(&self, api: &Suwayomi, fetch: F) -> Option<T>
+    where
+        F: FnOnce(Suwayomi) -> Fut,
+        Fut: Future<Output = Res<T>> + Send + 'static,
+    {
+        let mut state = self.state.locked();
+        let patience = if state.is_stale { FRESH } else { GLANCE };
+        let is_known_since = |at: Option<Instant>| at.is_some_and(|at| at.elapsed() < patience);
+        let is_old = state.is_stale || !is_known_since(state.value.as_ref().map(|(at, _)| *at));
+        if is_old && !is_known_since(state.asked) {
+            state.asked = Some(Instant::now());
+            let (kept, version, job) = (self.state.clone(), state.version, fetch(api.clone()));
+            tokio::spawn(async move {
+                let Ok(value) = job.await else { return };
+                let mut state = kept.locked();
+                if state.version == version {
+                    state.value = Some((Instant::now(), value));
+                    state.is_stale = false;
+                }
+            });
+        }
+        state.value.as_ref().map(|(_, value)| value.clone())
+    }
+
     /// Applies a change made here without fetching everything again.
     pub fn edit(&self, change: impl FnOnce(&mut T)) {
         let mut state = self.state.locked();
@@ -117,6 +147,17 @@ impl<T: Clone + Send + 'static> Cached<T> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn a_glance_waits_for_nothing_and_asks_once() {
+        let cached = super::Cached::<i32>::new();
+        let api = crate::suwayomi::Suwayomi::new(String::new(), None);
+        assert_eq!(cached.glance(&api, |_| async { Ok(1) }), None);
+        tokio::task::yield_now().await;
+        assert_eq!(cached.glance(&api, |_| async { Ok(2) }), Some(1));
+        tokio::task::yield_now().await;
+        assert_eq!(cached.peek(), Some(1), "still new enough");
+    }
+
     #[tokio::test]
     async fn a_fetch_that_brings_something_else_counts_as_a_change() {
         let cache: Cached<i32> = Cached::watching(|value| *value as u64);

@@ -7,6 +7,7 @@ pub mod downloads;
 pub mod duplicates;
 pub mod favourites;
 pub mod feeds;
+pub mod find;
 pub mod library;
 pub mod lists;
 pub mod login;

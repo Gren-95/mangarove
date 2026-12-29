@@ -150,3 +150,5 @@ js-library-removed-from = { $count ->
 js-library-downloading = { $count ->
    *[other] 작품 { $count }개를 다운로드하는 중이에요. 다운로드에서 확인하세요.
 }
+library-continue-reading = 이어서 읽기
+library-resume-unread = 읽지 않은 화 { $count }개

@@ -292,3 +292,10 @@ common-login-oidc-token = { $provider } vastas, kuid vastus ei olnud korras. Ser
 common-login-oidc-group = Oled seal sisse logitud, aga mitte grupis, mis tohib Mangarove'i kasutada.
 # On the login page after signing out.
 common-login-signed-out = Oled välja logitud.
+common-updates-fresh = { $count ->
+    [one] Ühel teosel on uusi peatükke
+   *[other] { $count } teosel on uusi peatükke
+}
+common-find = Otsi kõigest
+common-find-what = Teosed, lehed ja seaded
+js-common-find-sources = Otsi kõigist allikatest: „{ $text }“

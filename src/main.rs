@@ -292,6 +292,7 @@ async fn main() {
         .merge(pages::setup::routes())
         .merge(pages::work::routes())
         .merge(pages::feeds::routes())
+        .merge(pages::find::routes())
         .merge(pages::privacy::routes())
         .merge(pages::calendar::routes())
         .merge(pages::stats::routes())

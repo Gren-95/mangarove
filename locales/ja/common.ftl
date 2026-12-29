@@ -286,3 +286,7 @@ common-login-oidc-token = { $provider }から応答がありましたが、内�
 common-login-oidc-group = ログインはできていますが、Mangaroveを使えるグループに入っていません。
 # On the login page after signing out.
 common-login-signed-out = ログアウトしました。
+common-updates-fresh = 新しい話がある作品：{ $count }件
+common-find = すべてを検索
+common-find-what = 作品・ページ・設定
+js-common-find-sources = すべてのソースで「{ $text }」を検索

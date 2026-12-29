@@ -286,3 +286,7 @@ common-login-oidc-token = { $provider }이(가) 응답했지만 응답을 검증
 common-login-oidc-group = 그곳에는 로그인되어 있지만 Mangarove를 사용할 수 있는 그룹에 속해 있지 않아요.
 # On the login page after signing out.
 common-login-signed-out = 로그아웃했어요.
+common-updates-fresh = 새 화가 있는 작품 { $count }개
+common-find = 전체 검색
+common-find-what = 작품, 페이지, 설정
+js-common-find-sources = 모든 소스에서 “{ $text }” 검색

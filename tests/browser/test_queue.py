@@ -21,6 +21,7 @@ def test(browser):
     until(g, lambda: changes("stopDownloader"))
     for title in (MIXED, OTHER):
         g.goto(APP + f"/m/{title}?order=old&by=source&f=")
+        tool(g, "button[data-download-next='5']")
         g.click("button[data-download-next='5']")
         g.wait_for_url("**/downloads")
     rows = order(g)

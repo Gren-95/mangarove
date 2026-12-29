@@ -36,7 +36,7 @@ const CHIP: &str = "inline-flex min-h-9 items-center gap-2 rounded-full border b
 pub fn filter_button(count: usize) -> Html {
     html! {
         button type="button" class=(TOGGLE) data-open="filters" aria-haspopup="dialog" {
-            (icon!("sliders")) (tr!("common-filters"))
+            (icon!("sliders")) span class="name" { (tr!("common-filters")) }
             span data-filter-count=(count) class="min-w-5 rounded-full bg-brand px-1.5 text-center text-xs font-bold leading-5 tabular-nums text-on-brand" hidden[count == 0] { (count) }
         }
     }
@@ -46,7 +46,7 @@ pub fn filter_button(count: usize) -> Html {
 pub fn order_button(chosen: &str) -> Html {
     html! {
         button type="button" class=(TOGGLE) data-open="order" aria-haspopup="dialog" title=(tr!("library-sort-by")) {
-            (icon!("sort-down")) (chosen)
+            (icon!("sort-down")) span class="name" { (chosen) }
         }
     }
 }

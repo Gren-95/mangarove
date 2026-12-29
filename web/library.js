@@ -18,6 +18,8 @@ if (filter) {
       if (!card.hidden) shown++;
     }
     document.getElementById("none").hidden = shown > 0;
+    const resume = document.getElementById("resume");
+    if (resume) resume.hidden = search !== "";
     // A heading over favourites or the other titles goes with the last of its titles.
     for (const head of document.querySelectorAll("[data-head]")) {
       head.hidden = !cards.some((card) => !card.hidden && card.dataset.group === head.dataset.head);
@@ -39,6 +41,11 @@ if (filter) {
     if (e.key === "/" && document.documentElement.dataset.letters !== "off" && e.target !== filter && !document.querySelector("dialog[open]")) { e.preventDefault(); filter.focus(); }
   });
 }
+
+document.querySelector("[data-dupes-seen]")?.addEventListener("click", ({ currentTarget: button }) => {
+  keep("dupes", button.dataset.dupesSeen);
+  document.getElementById("duplicates-note").remove();
+});
 
 /* ---- choosing several titles and changing them at once ---- */
 const bar = document.getElementById("selection");
@@ -136,18 +143,6 @@ if (bar) {
     markChanged();
     return reply.json();
   };
-  /** A message, with Undo when it can be undone. */
-  function tell(text, undo) {
-    toast.replaceChildren(text);
-    if (undo) {
-      const button = document.createElement("button");
-      button.className = "ml-3 font-semibold text-highlight underline";
-      button.textContent = tx("js-library-undo");
-      button.onclick = () => { toast.replaceChildren(); undo().catch(() => tell(tx("js-library-undo-failed"))); };
-      toast.append(button);
-    }
-    clearToast(undo ? 10000 : 5000);
-  }
   /** Keeps only the titles where it did not work selected, and says why. */
   function failures(outcome, verb) {
     if (!outcome.failed.length) return false;
@@ -177,6 +172,7 @@ if (bar) {
   bar.addEventListener("click", (e) => {
     const what = e.target.closest("[data-select]")?.dataset.select;
     const list = ids();
+    if (what) e.target.closest("dialog")?.close(); // the menu with the rest
     if (what === "done") return stop(false);
     if (what === "all") {
       for (const card of cards()) if (!card.hidden) mark(card, true);
@@ -219,7 +215,7 @@ if (bar) {
     const gone = chosen();
     for (const card of gone) { mark(card, false); card.hidden = true; }
     show();
-    tell(tx("js-library-removed", { count: list.length }), async () => {
+    tell(tx("js-library-removed", { count: list.length }), true, async () => {
       await change({ action: "add", ids: list });
       for (const card of gone) card.hidden = false;
     });
@@ -257,7 +253,7 @@ if (bar) {
         setCategory(changing, category, on);
         const name = target.closest("label").textContent.trim();
         const values = { count: list.length, name };
-        tell(on ? tx("js-library-added-to", values) : tx("js-library-removed-from", values), async () => {
+        tell(on ? tx("js-library-added-to", values) : tx("js-library-removed-from", values), true, async () => {
           await change({ action: on ? "remove_from_category" : "add_to_category", ids: list, category });
           setCategory(changing, category, !on);
         });

@@ -149,3 +149,5 @@ js-library-removed-from = { $count ->
 js-library-downloading = { $count ->
    *[other] 正在为 { $count } 部作品下载。请查看下载页。
 }
+library-continue-reading = 继续阅读
+library-resume-unread = { $count } 话未读

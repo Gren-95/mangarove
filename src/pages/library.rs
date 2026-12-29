@@ -49,6 +49,7 @@ pub async fn home(
     let queue = app.queue_known().await;
     frame.downloads = queue.unwrap_or_default();
     frame.work = app.work_lines(&privacy, queue.map(|q| q.0));
+    frame.fresh = app.fresh_titles(&privacy, &frame.settings);
     frame.privacy = privacy;
     frame.changes = changes;
     let menus = Menus {
@@ -154,12 +155,19 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
         &["library.js"],
         html! {
             header class="z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
-                div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
+                div class="flex flex-wrap items-center gap-x-2 gap-y-2 pb-2 md:gap-x-6" {
                     h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
-                    div class="relative flex-1 basis-56" {
+                    div class="relative min-w-0 flex-1 md:basis-56" {
                         span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
                         input id="filter" type="search" placeholder=(tr!("library-search", count = cards.len())) aria-label=(tr!("library-search-label"))
                             autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
+                    }
+                    @let on = filters_on(view);
+                    // On phones beside the search, as icons.
+                    div class="flex items-center gap-1 md:basis-full md:gap-2 max-md:[&_.name]:sr-only" {
+                        (filter_ui::filter_button(on.len()))
+                        (filter_ui::order_button(&sort.choice()))
+                        button id="select-start" class={ (BUTTON) " md:ml-auto" } title=(tr!("library-select-hint")) { (icon!("check2-circle")) span class="name" { (tr!("library-select")) } }
                     }
                     nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label=(tr!("library-categories")) {
                         a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { (tr!("library-all")) }
@@ -170,23 +178,19 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         }
                         a href="/settings#categories" class=(CHIP) aria-label=(tr!("library-edit-categories")) { (icon!("pencil")) }
                     }
-                    @let on = filters_on(view);
-                    div class="flex basis-full flex-wrap items-center gap-2 pb-1" {
-                        (filter_ui::filter_button(on.len()))
-                        (filter_ui::order_button(&sort.choice()))
-                        button id="select-start" class={ (BUTTON) " ml-auto" } title=(tr!("library-select-hint")) { (icon!("check2-circle")) (tr!("library-select")) }
-                        (filter_ui::chips(&on))
-                    }
+                    (filter_ui::chips(&on))
                 }
             }
             main class="p-3 sm:px-6 sm:pb-12" {
-                @if menus.duplicates > 0 && !view.is_filtered() && category.is_none() {
-                    p id="duplicates-note" class="mb-3 text-sm text-muted" {
+                @if menus.duplicates > 0 && menus.duplicates != frame.settings.dupes_seen && !view.is_filtered() && category.is_none() {
+                    div id="duplicates-note" class="mb-3 flex items-center text-sm text-muted" {
                         a class="inline-flex min-h-6 items-center gap-2 underline hover:text-fg" href="/duplicates" {
                             (icon!("files")) " " (tr!("library-duplicates", count = menus.duplicates))
                         }
+                        button type="button" class={ (BUTTON) " -my-2.5 text-muted" } data-dupes-seen=(menus.duplicates) aria-label=(tr!("work-dismiss")) title=(tr!("work-dismiss")) { (icon!("x-lg")) }
                     }
                 }
+                @if !view.is_filtered() && category.is_none() && view.search.is_empty() { (resume_row(cards)) }
                 // Favourites first, under their own heading, when there are others too; the filter
                 // shows them alone.
                 @let (favourites, others): (Vec<&Card>, Vec<&Card>) = cards.iter().partition(|card| card.is_favourite());
@@ -203,24 +207,23 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                 }
                 (filter_panels(menus, view))
                 // Choosing several titles: web/library.js shows this bar and does the work.
-                div id="selection" hidden role="toolbar" aria-label=(tr!("library-selected")) {
-                    span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
-                    button class=(BUTTON) data-select="all" title=(tr!("library-select-all")) { (act(icon!("check2-circle"), &tr!("library-all-shown"))) }
-                    button class=(BUTTON) data-select="categories" data-needs title=(tr!("library-categories")) { (act(icon!("collection"), &tr!("library-categories"))) }
-                    @if crate::favourites::is_on() {
-                        button class=(BUTTON) data-select="favourite" data-needs title=(tr!("library-favourite-hint")) { (act(icon!("star-fill"), &tr!("library-favourite"))) }
-                        button class=(BUTTON) data-select="unfavourite" data-needs title=(tr!("library-unfavourite-hint")) { (act(icon!("star"), &tr!("library-unfavourite"))) }
-                    }
-                    button class=(BUTTON) data-select="read" data-needs title=(tr!("library-mark-read-hint")) { (act(icon!("check2"), &tr!("library-mark-read"))) }
-                    button class=(BUTTON) data-select="unread" data-needs title=(tr!("library-mark-unread-hint")) { (act(icon!("arrow-counterclockwise"), &tr!("library-mark-unread"))) }
-                    button class=(BUTTON) data-select="download" data-needs title=(tr!("library-download-hint")) { (act(icon!("cloud-download"), &tr!("library-download"))) }
-                    button class=(BUTTON) data-select="delete_downloads" data-needs title=(tr!("library-delete-downloads-hint")) { (act(icon!("trash3"), &tr!("library-delete-downloads"))) }
-                    button class=(BUTTON) data-select="refresh" data-needs title=(tr!("library-refresh-hint")) { (act(icon!("arrow-repeat"), &tr!("library-refresh"))) }
-                    button class=(BUTTON) data-select="move" data-needs title=(tr!("library-move-hint")) { (act(icon!("shuffle"), &tr!("library-move"))) }
-                    button class=(BUTTON) data-select="compare" data-needs title=(tr!("library-compare-hint")) { (act(icon!("layout-split"), &tr!("library-compare"))) }
-                    button class=(BUTTON) data-select="remove" data-needs title=(tr!("library-remove-hint")) { (act(icon!("x-lg"), &tr!("library-remove"))) }
-                    button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) (tr!("library-done")) }
-                }
+                (crate::ui::selection_bar(&tr!("library-selected"), html! {
+                    button class=(BUTTON) data-select="categories" data-needs title=(tr!("library-categories")) { (act_wide(icon!("collection"), &tr!("library-categories"))) }
+                    button class=(BUTTON) data-select="read" data-needs title=(tr!("library-mark-read-hint")) { (act_wide(icon!("check2"), &tr!("library-mark-read"))) }
+                    button class=(BUTTON) data-select="download" data-needs title=(tr!("library-download-hint")) { (act_wide(icon!("cloud-download"), &tr!("library-download"))) }
+                }, html! {
+                        button class=(MENU_LINE) data-select="all" title=(tr!("library-select-all")) { (icon!("check2-circle")) (tr!("library-all-shown")) }
+                        button class=(MENU_LINE) data-select="unread" data-needs title=(tr!("library-mark-unread-hint")) { (icon!("arrow-counterclockwise")) (tr!("library-mark-unread")) }
+                        @if crate::favourites::is_on() {
+                            button class=(MENU_LINE) data-select="favourite" data-needs title=(tr!("library-favourite-hint")) { (icon!("star-fill")) (tr!("library-favourite")) }
+                            button class=(MENU_LINE) data-select="unfavourite" data-needs title=(tr!("library-unfavourite-hint")) { (icon!("star")) (tr!("library-unfavourite")) }
+                        }
+                        button class=(MENU_LINE) data-select="refresh" data-needs title=(tr!("library-refresh-hint")) { (icon!("arrow-repeat")) (tr!("library-refresh")) }
+                        button class=(MENU_LINE) data-select="move" data-needs title=(tr!("library-move-hint")) { (icon!("shuffle")) (tr!("library-move")) }
+                        button class=(MENU_LINE) data-select="compare" data-needs title=(tr!("library-compare-hint")) { (icon!("layout-split")) (tr!("library-compare")) }
+                        button class=(MENU_LINE) data-select="delete_downloads" data-needs title=(tr!("library-delete-downloads-hint")) { (icon!("trash3")) (tr!("library-delete-downloads")) }
+                        button class=(MENU_LINE) data-select="remove" data-needs title=(tr!("library-remove-hint")) { (icon!("x-lg")) (tr!("library-remove")) }
+                }, &tr!("library-done")))
                 (dialog("select-categories", &tr!("library-categories"), html! {
                     p class="text-sm text-muted" { (tr!("library-categories-hint")) }
                     div class="mt-3" {
@@ -261,6 +264,38 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
             }
         },
     )
+}
+
+/// Titles the row to read on has at most.
+const RESUME: usize = 8;
+
+/// The titles read last that have more to read: one tap goes on in the reader.
+fn resume_row(cards: &[Card]) -> Html {
+    let read_at = |card: &Card| card.last_read_chapter.as_ref().and_then(|c| c.last_read_at.parse::<i64>().ok()).unwrap_or(0);
+    let mut recent: Vec<&Card> = cards.iter().filter(|card| card.unread_count > 0 && read_at(card) > 0).collect();
+    recent.sort_by_key(|card| std::cmp::Reverse(read_at(card)));
+    recent.truncate(RESUME);
+    html! {
+        @if !recent.is_empty() {
+            section id="resume" class="mb-5 in-[.selecting]:hidden" aria-labelledby="resume-title" {
+                h2 id="resume-title" class="mb-2 font-bold" { (tr!("library-continue-reading")) }
+                ul class="-mx-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6" {
+                    @for card in recent {
+                        li class="w-60 shrink-0 snap-start" {
+                            a href={ "/m/" (card.id) "/continue" } class="flex items-center gap-3 rounded-lg bg-surface p-2 pr-3 -outline-offset-2 hover:bg-raised" {
+                                span class="cover w-10 shrink-0" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" decoding="async"; }
+                                span class="min-w-0 flex-1" {
+                                    span class="block truncate text-sm font-semibold" { (card.title) }
+                                    span class="block truncate text-xs text-muted" { (tr!("library-resume-unread", count = card.unread_count)) }
+                                }
+                                span class="text-highlight" { (icon!("play-fill")) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// A title in a grid of covers, with its unread count and, for a favourite, a star. `group` sorts

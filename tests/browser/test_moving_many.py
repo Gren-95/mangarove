@@ -90,7 +90,7 @@ def test(browser):
     g.goto(APP + "/?sort=title")
     g.click("#select-start")
     g.locator("#cards .card").first.click()
-    g.click("[data-select=move]")
+    select_do(g, "move")
     g.wait_for_url("**/move?titles=**")
     ok("Move in the selection bar opens the move page", True)
 

@@ -1,5 +1,21 @@
 # Changes
 
+## 0.67.0
+
+- **Search everything** from any page: Ctrl+K, or the box at the top of the menu, finds titles, pages and
+  parts of Settings, and can go on to search all sources.
+- **Continue reading:** the library starts with the titles read last that have more to read; one tap opens
+  the reader where it was left.
+- **Updates shows a number:** how many titles got new chapters since the page was last opened on this device.
+- **Swipe a chapter or an update to the left** to mark it read, or a read chapter unread, with Undo.
+- **Pull down** on Updates or a title's page to look for new chapters, in the app on the home screen.
+- **Pages fade into each other**, and a cover grows into its title's page, in browsers that can do it.
+- **A quiet pattern behind the pages:** mangrove roots, leaves, a crab and a book, in every theme but
+  Paper and never behind what is being read.
+- **Fewer buttons at once.** The bar for several titles or chapters is one row with a "⋮" menu, the
+  chapter list has one Download button and a "⋮" menu, and on phones the library's filters, order and
+  Select are beside the search. The note about titles in the library twice can be put away.
+
 ## 0.66.0
 
 - **What takes a while shows that it goes on.** The button pressed turns its icon into a spinner, a page

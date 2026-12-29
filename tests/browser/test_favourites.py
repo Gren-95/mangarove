@@ -66,7 +66,7 @@ def test(browser):
     others = [c for c in ids(g) if c != MIXED][:2]
     for other in others:
         g.click(f".card[data-id='{other}']")
-    g.click("[data-select=favourite]")
+    select_do(g, "favourite")
     g.wait_for_load_state("load")
     until(g, lambda: g.locator(".fav-mark").count() == 3)
     ok("Select marks several at once", g.locator(".fav-mark").count() == 3, g.locator(".fav-mark").count())
@@ -96,7 +96,7 @@ def test(browser):
     g.click("#select-start")
     for favourite in [MIXED, *others]:
         g.click(f".card[data-id='{favourite}']")
-    g.click("[data-select=unfavourite]")
+    select_do(g, "unfavourite")
     g.wait_for_load_state("load")
     until(g, lambda: g.locator(".fav-mark").count() == 0)
     ok("Select takes the marks off again", g.locator(".fav-mark").count() == 0 and g.locator("[data-head]").count() == 0)

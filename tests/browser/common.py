@@ -118,6 +118,20 @@ def until(page, check, limit=10.0):
     return check()
 
 
+def select_do(page, what):
+    """Something for the titles or chapters chosen: from the bar, or from the menu with the rest."""
+    button = page.locator(f"[data-select={what}]")
+    if not button.is_visible():
+        page.click("[data-open=selection-more]")
+    button.click()
+
+
+def tool(page, selector):
+    """A tool of the chapter list, from the menu it is in."""
+    page.click("[data-open=chapters-download]" if "download-next" in selector else "[data-open=chapters-more]")
+    page.locator(selector).wait_for()
+
+
 def choose(page, row, choice, panel="filters"):
     """Opens the filters (or panel="order") unless they are, and takes a choice in a row."""
     if not page.locator(f"#{panel}[open]").count():

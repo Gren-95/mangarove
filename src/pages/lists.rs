@@ -58,7 +58,19 @@ pub async fn updates_page(State(app): Shared, settings: Settings, Query(query): 
         status.skipped.iter().map(|t| (t.clone(), why_skipped(t.id, &cards, &categories, &rules))).collect();
     let what = what_is_checked(&rules, &categories, status.last, &skipped);
     let stalled = app.stalled(&status);
-    Ok(updates_view(&days, &status, stalled, older, query.unread, what, &app.frame(settings).await).into_response())
+    let mut frame = app.frame(settings).await;
+    let page = |frame: &Frame| updates_view(&days, &status, stalled, older, query.unread, what, frame);
+    if query.from > 0 {
+        return Ok(page(&frame).into_response());
+    }
+    // All of it is in sight now, so nothing in the menu is new.
+    frame.fresh = 0;
+    let seen = format!(
+        "{}={}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly",
+        crate::settings::UPDATES_SEEN_COOKIE,
+        now.timestamp().as_second()
+    );
+    Ok(([(axum::http::header::SET_COOKIE, seen)], page(&frame)).into_response())
 }
 
 /// Titles of private categories leave the state of a check too.
@@ -249,9 +261,9 @@ pub fn updates_view(
         Place::Updates,
         frame,
         &View::default(),
-        &["updates.js"],
+        &["updates.js", "touch.js"],
         html! {
-            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" data-only-unread[only_unread] {
                 div class="flex items-center gap-1" {
                     h1 class={ (HEADING) " flex-1" } { (tr!("lists-updates")) }
                     (toggle(icon!("circle"), &tr!("lists-unread-only"), only_unread, if only_unread { "/updates?unread=0".into() } else { "/updates".into() }))
@@ -342,7 +354,9 @@ pub fn update_row(group: &[Update]) -> Html {
         _ => String::new(),
     };
     html! {
-        li class={ "upd " (ROW) @if unread == 0 { " [&_img]:opacity-55" } } data-read[unread == 0] {
+        // Swiped to the left on a touch screen, its unread chapters are marked read (web/touch.js).
+        li class={ "upd touch-pan-y data-read:[&_img]:opacity-55 " (ROW) } data-read[unread == 0] data-name=(manga.title)
+            data-swipe=[(unread > 0).then(|| chapters.iter().filter(|c| !c.is_read).map(|c| c.id.to_string()).collect::<Vec<_>>().join(","))] {
             (row_cover(manga, unread))
             div class="min-w-0 flex-1" {
                 @if let Some(chapter) = chapters.iter().find(|c| !c.is_read).or(chapters.last()) {

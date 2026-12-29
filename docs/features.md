@@ -39,6 +39,8 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
   tap away. All of it is kept in the address, and remembered on the device.
 - **Sidebar.** Categories fold under the library and can have an icon; the other places can be
   reordered and hidden. Phones get a bottom bar instead.
+- **Continue reading:** the titles read last that have more to read, one tap from the reader.
+- **Search everything** with Ctrl+K or from the menu: titles, pages and parts of Settings.
 - **Select** several titles to change them at once: categories, mark read or unread, download,
   refresh, move to another source, compare, or remove from the library.
 - A hint shows when titles are probably [in the library twice](#duplicates).
@@ -63,6 +65,8 @@ but Suwayomi and its other apps do not show it.
 
 - **Continue** where you stopped, chapters newest or oldest first, filters for unread, bookmarked,
   downloaded and kept on this device, and a box to jump to a chapter number.
+- **Swipe** a chapter to the left to mark it read or unread, with Undo. In the app on the home screen,
+  pulling the page down refreshes the title.
 - **Select** chapters to mark them read or unread, bookmark, download, delete, or keep on the
   device at once.
 - **Groups and missing chapters.** When a source has a chapter from several groups, reading stays
@@ -177,6 +181,10 @@ as a dot (see [Automation](automation.md#checking-sources)).
 ## Updates
 
 ![Updates: new chapters grouped by day and title](screenshots/updates.webp)
+
+The menu shows how many titles got new chapters since Updates was last opened on the device. A title
+swiped to the left is marked read, with Undo; in the app on the home screen, pulling the page down
+checks for new chapters.
 
 New chapters by day, a row per title: the cover with its unread count, which chapters came. A tap
 on the row opens the first unread one, and one on the cover the title; all of them open on request, and titles read already step back.

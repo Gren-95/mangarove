@@ -85,7 +85,7 @@ def test(browser):
     g.click("#select-start")
     g.click(f"#cards li[data-id='{MIXED}']")
     g.click(f"#cards li[data-id='{BIG}']")
-    g.click("[data-select='compare']")
+    select_do(g, "compare")
     g.wait_for_url("**/duplicates/compare**")
     ok("any titles chosen in the library can be compared", g.locator(".compare-facts").count() == 2)
     phone = browser.page(390, 844)

@@ -78,7 +78,7 @@ pub fn title_page(page: &TitlePage) -> Html {
         Place::Manga,
         frame,
         &View::default(),
-        &["title.js"],
+        &["title.js", "touch.js"],
         html! {
             // Loads again once background work on this title is done (web/app.js).
             main class="relative isolate max-w-7xl px-3 pb-12 sm:px-6" data-work-title=(manga.id) {
@@ -128,7 +128,7 @@ fn hero(page: &TitlePage, list: &Chapters) -> Html {
     let &Chapters { all: chapters, unread, next, started, .. } = list;
     html! {
         section class="grid grid-cols-[auto_minmax(0,1fr)] gap-5 pt-4 pb-6 sm:gap-7 lg:grid-rows-[1fr_auto] lg:gap-x-12 lg:gap-y-5 lg:pt-2 lg:pb-10" {
-                    button type="button" class="cover book w-34 self-end rounded-[2px_4px_4px_2px] sm:w-44 lg:row-[1/3] lg:mx-4 lg:w-64" data-open="cover-view" title=(tr!("title-larger-cover")) {
+                    button type="button" class="cover book [view-transition-name:cover] w-34 self-end rounded-[2px_4px_4px_2px] sm:w-44 lg:row-[1/3] lg:mx-4 lg:w-64" data-open="cover-view" title=(tr!("title-larger-cover")) {
                         // Named by the picture's words and the unread count it shows.
                         img src={ "/cover/" (manga.id) } alt=(tr!("title-larger-cover")) width="320" height="480";
                         (obi(unread as i64))
@@ -326,7 +326,7 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
     let gaps = if view.filters.is_empty() && view.by != chapters::By::Date { groups::gaps(chapters, choice) } else { Vec::new() };
     let gap_after = |index: usize| gaps.iter().find(|g| g.after == index);
     html! {
-        section id="chapter-tools" class={ (PANEL) " tools mt-4 lg:mt-0" } {
+        section id="chapter-tools" class={ (PANEL) " mt-4 lg:mt-0" } {
             @let listed = chapters.len() - hidden_count - note_count;
             @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
             div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
@@ -334,16 +334,16 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
                     (tr!("title-chapter-count", count = listed))
                     @if shown < listed { span id="chapters-shown" class="whitespace-nowrap text-sm font-normal tracking-normal text-muted" { (tr!("title-chapters-shown", count = shown)) } }
                 }
-                div id="chapter-options" class="phone-fold flex basis-full flex-wrap gap-1 md:basis-auto" {
-                    @if has_groups {
-                        button class=(BUTTON) data-open="groups-edit" title=(tr!("title-groups-hint")) { (act(icon!("people"), &tr!("title-groups"))) }
-                    }
-                    button class=(BUTTON) data-download-next="5" title=(tr!("title-next-5-hint")) { (act(icon!("cloud-download"), &tr!("title-next-5"))) }
-                    button class=(BUTTON) data-download-next="9999" title=(tr!("title-all-unread-hint")) { (act(icon!("cloud-download"), &tr!("title-all-unread"))) }
-                    button id="chapters-select" class=(BUTTON) title=(tr!("title-select-hint")) { (act(icon!("check2-circle"), &tr!("title-select"))) }
-                }
+                button type="button" class=(BUTTON) data-open="chapters-download" aria-haspopup="dialog" title=(tr!("title-download-to-server")) { (act_wide(icon!("cloud-download"), &tr!("title-download"))) }
+                button id="chapters-select" class=(BUTTON) title=(tr!("title-select-hint")) { (act_wide(icon!("check2-circle"), &tr!("title-select"))) }
             }
-            (chapter_controls(manga.id, view, next.is_some() || started))
+            (filter_ui::panel("chapters-download", &tr!("title-download"), None, html! {
+                div class="-mx-2" {
+                    button class=(MENU_LINE) data-download-next="5" title=(tr!("title-next-5-hint")) { (icon!("cloud-download")) (tr!("title-next-5")) }
+                    button class=(MENU_LINE) data-download-next="9999" title=(tr!("title-all-unread-hint")) { (icon!("cloud-download")) (tr!("title-all-unread")) }
+                }
+            }))
+            (chapter_controls(manga.id, view, next.is_some() || started, has_groups))
             @if chapters.is_empty() { p class=(EMPTY) { (tr!("title-no-chapters")) } }
             // Every chapter is in the list, in reading order in data-order, so "Next 5" and
             // the chapter menu mean the same whatever is shown.
@@ -419,24 +419,26 @@ fn cover_dialog(manga: &Manga) -> Html {
 
 /// Choosing several chapters: web/title.js shows this bar and does the work.
 fn selection_bar() -> Html {
-    html! {
-        div id="selection" hidden role="toolbar" aria-label=(tr!("title-selected")) {
-            span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
-            button class=(BUTTON) data-select="all" title=(tr!("title-all-shown-hint")) { (act(icon!("check2-circle"), &tr!("title-all-shown"))) }
-            button class=(BUTTON) data-select="read" data-needs title=(tr!("title-mark-read")) { (act(icon!("check2"), &tr!("title-read"))) }
-            button class=(BUTTON) data-select="unread" data-needs title=(tr!("title-mark-unread")) { (act(icon!("arrow-counterclockwise"), &tr!("title-unread"))) }
-            button class=(BUTTON) data-select="bookmark" data-needs title=(tr!("title-bookmark")) { (act(icon!("bookmark"), &tr!("title-bookmark"))) }
-            button class=(BUTTON) data-select="unbookmark" data-needs title=(tr!("title-remove-bookmarks")) { (act(icon!("bookmark-fill"), &tr!("title-unbookmark"))) }
-            button class=(BUTTON) data-select="download" data-needs title=(tr!("title-download-to-server")) { (act(icon!("cloud-download"), &tr!("title-download"))) }
-            button class=(BUTTON) data-select="keep" data-needs title=(tr!("title-keep-on-device")) { (act(icon!("phone"), &tr!("title-keep-here"))) }
-            button class=(BUTTON) data-select="delete" data-needs title=(tr!("title-delete-from-server")) { (act(icon!("trash3"), &tr!("title-delete"))) }
-            button class={ (PRIMARY) " ml-auto" } data-select="done" { (icon!("check2")) (tr!("title-done")) }
-        }
-    }
+    crate::ui::selection_bar(
+        &tr!("title-selected"),
+        html! {
+            button class=(BUTTON) data-select="read" data-needs title=(tr!("title-mark-read")) { (act_wide(icon!("check2"), &tr!("title-read"))) }
+            button class=(BUTTON) data-select="bookmark" data-needs title=(tr!("title-bookmark")) { (act_wide(icon!("bookmark"), &tr!("title-bookmark"))) }
+            button class=(BUTTON) data-select="download" data-needs title=(tr!("title-download-to-server")) { (act_wide(icon!("cloud-download"), &tr!("title-download"))) }
+        },
+        html! {
+            button class=(MENU_LINE) data-select="all" title=(tr!("title-all-shown-hint")) { (icon!("check2-circle")) (tr!("title-all-shown")) }
+            button class=(MENU_LINE) data-select="unread" data-needs title=(tr!("title-mark-unread")) { (icon!("arrow-counterclockwise")) (tr!("title-unread")) }
+            button class=(MENU_LINE) data-select="unbookmark" data-needs title=(tr!("title-remove-bookmarks")) { (icon!("bookmark-fill")) (tr!("title-unbookmark")) }
+            button class=(MENU_LINE) data-select="keep" data-needs title=(tr!("title-keep-on-device")) { (icon!("phone")) (tr!("title-keep-here")) }
+            button class=(MENU_LINE) data-select="delete" data-needs title=(tr!("title-delete-from-server")) { (icon!("trash3")) (tr!("title-delete")) }
+        },
+        &tr!("title-done"),
+    )
 }
 
 /// Filters, order and jumps for the chapter list of a title.
-fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html {
+fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool, has_groups: bool) -> Html {
     let here = |query: String| format!("/m/{manga}{query}");
     let name = |flag| match flag {
         chapters::Flag::Unread => tr!("title-filter-unread"),
@@ -454,17 +456,20 @@ fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html {
         div class="flex flex-wrap items-center gap-2 py-3" {
             (filter_ui::filter_button(on.len()))
             (filter_ui::order_button(&if view.newest_first { tr!("title-newest-first") } else { tr!("title-oldest-first") }))
-            // On phones the rest of the tools open from here.
-            button type="button" class={ (BUTTON) " ml-auto md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" aria-label=(tr!("title-more")) title=(tr!("title-more")) { (icon!("three-dots")) }
-            div class="phone-fold flex flex-wrap items-center gap-2 md:ml-auto" {
-                @if has_place { button class=(BUTTON) data-jump="stopped" title=(tr!("title-where-stopped-hint")) { (act(icon!("play-fill"), &tr!("title-where-stopped"))) } }
-                form class="flex items-center gap-1" data-jump="number" {
-                    input name="n" type="number" step="any" min="0" placeholder=(tr!("title-chapter-short")) aria-label=(tr!("title-go-to-number")) autocomplete="off" class={ (FIELD) " w-20" };
-                    button class=(BUTTON) aria-label=(tr!("title-go-to")) title=(tr!("title-go-to")) { (icon!("arrow-right")) }
-                }
-            }
+            button type="button" class={ (BUTTON) " ml-auto" } data-open="chapters-more" aria-haspopup="dialog" aria-label=(tr!("title-more")) title=(tr!("title-more")) { (icon!("three-dots-vertical")) }
             (filter_ui::chips(&on))
         }
+        (filter_ui::panel("chapters-more", &tr!("title-more"), None, html! {
+            div class="-mx-2" {
+                @if has_place { button class=(MENU_LINE) data-jump="stopped" title=(tr!("title-where-stopped-hint")) { (icon!("play-fill")) (tr!("title-where-stopped")) } }
+                @if has_groups { button class=(MENU_LINE) data-open="groups-edit" title=(tr!("title-groups-hint")) { (icon!("people")) (tr!("title-groups")) } }
+            }
+            form class="mt-1 flex items-center gap-2 px-1 text-sm" data-jump="number" {
+                label for="jump-number" class="flex-1 text-muted" { (tr!("title-go-to-number")) }
+                input id="jump-number" name="n" type="number" step="any" min="0" placeholder=(tr!("title-chapter-short")) autocomplete="off" class={ (FIELD) " w-24" };
+                button class=(BUTTON) aria-label=(tr!("title-go-to")) title=(tr!("title-go-to")) { (icon!("arrow-right")) }
+            }
+        }))
         (filter_ui::panel("filters", &tr!("common-filters"), (!on.is_empty()).then(|| here(view.with(|v| v.filters.clear()))), html! {
             @for (flag, _, _) in chapters::FLAGS {
                 (filter_ui::any_only_hide(&name(flag), view.state(flag), |state| here(view.with_flag(flag, state))))
@@ -486,7 +491,7 @@ fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: boo
         .filter(|_| chapters::upload(chapter) > 0)
         .map(|t| crate::i18n::date("day-mon-year", &t.to_zoned_datetime(jiff::tz::TimeZone::system())));
     html! {
-        li class="chapter flex items-center" data-id=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
+        li class="chapter relative flex touch-pan-y items-center" data-id=(chapter.id) data-swipe=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
             data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] data-note[is_note] hidden[is_hidden] {
             a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
                 span class="name block truncate font-medium" { (chapter.name) }

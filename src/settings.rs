@@ -25,6 +25,9 @@ macro_rules! values {
 /// The reader's own accent colour, six hex digits, for the setting "accent" set to "own".
 pub const ACCENT_OWN_COOKIE: &str = "mangarove_accentown";
 
+/// When Updates was last opened on this device (src/pages/lists.rs).
+pub const UPDATES_SEEN_COOKIE: &str = "mangarove_updatesseen";
+
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
@@ -186,6 +189,10 @@ pub struct Settings {
     pub open_ok: bool,
     /// The reader's hints, what is where, were put away on this device.
     pub hints_seen: bool,
+    /// The note about titles in the library twice was put away when it counted this many.
+    pub dupes_seen: usize,
+    /// When Updates was last opened on this device, in seconds.
+    pub updates_seen: Option<i64>,
     /// With covers blurred by hand: whether the menu's switch is on now.
     pub blur_now: bool,
     /// The reader's own accent colour, six lower-case hex digits.
@@ -205,7 +212,7 @@ pub fn forget_legacy_library() -> String {
 }
 
 /// Cookies the page's scripts write, without the prefix: the settings of `ALL`, and these.
-const WRITTEN_BY_SCRIPTS: [&str; 9] = ["accentown", "blurnow", "open_ok", "sidebar", "tree", "folds", "layout", "start", "hints"];
+const WRITTEN_BY_SCRIPTS: [&str; 10] = ["dupes", "accentown", "blurnow", "open_ok", "sidebar", "tree", "folds", "layout", "start", "hints"];
 
 /// Says the cookies were sent again lately (`renew`).
 const RENEWED_COOKIE: &str = "mangarove_renewed";
@@ -273,6 +280,8 @@ impl Default for Settings {
             signed_in: None,
             open_ok: false,
             hints_seen: false,
+            dupes_seen: 0,
+            updates_seen: None,
             blur_now: false,
             accent_own: None,
         }
@@ -357,6 +366,8 @@ impl Settings {
                 crate::privacy::SHOWN_COOKIE => settings.shown = Some(value.to_string()),
                 "mangarove_open_ok" => settings.open_ok = value == "1",
                 "mangarove_hints" => settings.hints_seen = value == "seen",
+                "mangarove_dupes" => settings.dupes_seen = value.parse().unwrap_or(0),
+                UPDATES_SEEN_COOKIE => settings.updates_seen = value.parse().ok(),
                 BLUR_NOW_COOKIE => settings.blur_now = value == "on",
                 ACCENT_OWN_COOKIE => {
                     settings.accent_own = crate::accent::Rgb::parse(value).map(|_| value.trim_start_matches('#').to_ascii_lowercase())

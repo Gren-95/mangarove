@@ -30,14 +30,14 @@ def test(browser):
     g.goto(APP + f"/?sort=title&cat={READING}")
     shown = g.locator("#cards .card").count()
     g.click("#select-start")
-    g.click("[data-select=all]")
+    select_do(g, "all")
     ok("All shown takes only what the category shows", len(selected(g)) == shown < LIBRARY_SIZE, (len(selected(g)), shown))
 
     # Categories: half ticked, one call for all, undo
     g.goto(APP + "/?sort=title")
     g.click("#select-start")
-    g.click("[data-select=all]")
-    g.click("[data-select=categories]")
+    select_do(g, "all")
+    select_do(g, "categories")
     reading = g.locator(f"#select-categories [data-category='{READING}']")
     ok("a category only some have is half ticked", reading.evaluate("b => b.indeterminate && !b.checked"))
     later = g.locator(f"#select-categories [data-category='{LATER}']")
@@ -60,7 +60,7 @@ def test(browser):
     card(g, 0).click()
     card(g, 1).click()
     first, second = selected(g)
-    g.click("[data-select=read]")
+    select_do(g, "read")
     agree(g)
     g.wait_for_load_state()
     g.wait_for_function("!document.getElementById('selection') || document.getElementById('selection').hidden")
@@ -72,7 +72,7 @@ def test(browser):
     g.click("#select-start")
     card(g, 2).click()
     gone = selected(g)
-    g.click("[data-select=remove]")
+    select_do(g, "remove")
     g.wait_for_function("document.getElementById('toast').textContent.includes('Removed')")
     ok("Remove takes it out of the library and off the page", changes("updateMangas")[-1]["variables"] == {"ids": gone, "in": False}
        and g.locator(f"#cards .card[data-id='{gone[0]}']").is_hidden())
@@ -87,7 +87,7 @@ def test(browser):
         card(g, n).click()
     chosen = selected(g)
     mock("/__control", {"fail_refresh": chosen[1:3]})
-    g.click("[data-select=refresh]")
+    select_do(g, "refresh")
     g.wait_for_function("document.getElementById('toast').textContent.includes('in the background')")
     ok("refreshing goes on in the background, and choosing ends", not selected(g) and not g.locator("#selection").is_visible())
     g.wait_for_function("[...document.querySelectorAll('aside [data-work] [data-task]')].some(l => !l.dataset.running)", timeout=15000)
@@ -104,7 +104,7 @@ def test(browser):
     rows.nth(40).locator("a").click()
     rows.nth(44).locator("a").click(modifiers=["Shift"])
     ok("chapters are chosen the same way", g.locator(".chapter.selected").count() == 5)
-    g.click("[data-select=bookmark]")
+    select_do(g, "bookmark")
     g.wait_for_function("!document.querySelector('.chapter.selected')")
     marked = changes("updateChapters")[-1]["variables"]
     ok("and changed at once", sorted(marked["ids"]) == [MIXED * 10000 + n for n in range(41, 46)] and marked["on"] is True

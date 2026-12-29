@@ -50,6 +50,53 @@ function spinWhile(request) {
   addEventListener("pagehide", arrived); // a page kept in memory comes back without it
 }
 
+/* ---- finding anything by name: Ctrl+K, or the button in the menu ---- */
+{
+  const find = () => {
+    if (window.openFind) return openFind();
+    const script = document.createElement("script");
+    script.src = document.querySelector("script[src*='/nav.js']").src.replace("/nav.js", "/find.js");
+    document.head.append(script); // opens it once it is here
+  };
+  if (/Mac/.test(navigator.platform)) for (const hint of document.querySelectorAll("[data-find] kbd")) hint.textContent = "⌘K";
+  addEventListener("click", (e) => { if (e.target.closest?.("[data-find]")) find(); });
+  addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && document.getElementById("find")) { e.preventDefault(); find(); }
+  });
+}
+
+/* ---- pages fade into each other, and a cover grows into the book on its title's page ---- */
+// The book has its name in the page (src/pages/title/view.rs); the cover that leads to it gets the
+// same for that moment, on the way there and back. Browsers that cannot do it change pages as before.
+{
+  // Left out or broken off, a fade is no error: the page changes all the same.
+  const calm = (change) => { for (const part of [change.ready, change.finished, change.updateCallbackDone]) part?.catch(() => {}); };
+  const pathOf = (address) => (address ? new URL(address).pathname.slice(BASE.length) || "/" : "");
+  const lift = (path, change) => {
+    if (!/^\/m\/\d+$/.test(path) || document.querySelector(".book")) return;
+    const cover = [...document.querySelectorAll(`a[href="${at(path)}"]`)].map((a) => (a.matches(".cover") ? a : a.querySelector(".cover")))
+      .find((c) => { const { top, bottom, width } = c?.getBoundingClientRect() ?? {}; return width && bottom > 0 && top < innerHeight; });
+    if (!cover) return;
+    cover.style.viewTransitionName = "cover";
+    const done = () => { cover.style.viewTransitionName = ""; };
+    change.finished.then(done, done);
+  };
+  addEventListener("pageswap", ({ viewTransition: change, activation }) => {
+    if (!change) return;
+    calm(change);
+    const to = pathOf(activation?.entry?.url);
+    // Not to or from the reader, whose pages are huge, for a filter on the same page, nor from the
+    // page a tracker's site comes back to, which is left before it is drawn.
+    if (to === here() || document.getElementById("tracker-callback") || to.startsWith("/r/") || to.endsWith("/continue") || here().startsWith("/r/")) return change.skipTransition();
+    lift(to, change);
+  });
+  addEventListener("pagereveal", ({ viewTransition: change }) => {
+    if (!change) return;
+    calm(change);
+    lift(pathOf(window.navigation?.activation?.from?.url), change);
+  });
+}
+
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library", OPENED_FROM = "opened-from";
@@ -252,12 +299,14 @@ document.addEventListener("click", (e) => {
     const from = document.activeElement;
     this.focusBack = from?.closest?.("dialog")?.focusBack ?? from;
     showModal.call(this);
-    // The filters and the order: under their button, where there is room beside it.
+    // The filters, the order and menus: under their button, or over one low in the window.
     if (!("under" in this.dataset)) return;
-    const { left, bottom } = (this.opener ?? document.querySelector(`[data-open=${this.id}]`)).getBoundingClientRect();
-    const top = Math.max(8, Math.min(bottom + 8, innerHeight - 360)), isWide = innerWidth >= 640;
+    const { left, top: above, bottom } = (this.opener ?? document.querySelector(`[data-open=${this.id}]`)).getBoundingClientRect();
+    this.style.maxHeight = "";
+    const isLow = innerHeight - bottom < 200;
+    const top = Math.max(8, isLow ? above - 8 - this.offsetHeight : Math.min(bottom + 8, innerHeight - 360)), isWide = innerWidth >= 640;
     this.style.margin = isWide ? `${top}px auto auto ${Math.min(left, innerWidth - this.offsetWidth - 12)}px` : "";
-    this.style.maxHeight = isWide ? `${innerHeight - top - 12}px` : "";
+    this.style.maxHeight = isWide ? `${(isLow ? above - 8 : innerHeight - 12) - top}px` : "";
   };
   document.addEventListener("close", ({ target }) => {
     const to = target.focusBack;

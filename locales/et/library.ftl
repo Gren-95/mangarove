@@ -163,3 +163,8 @@ js-library-downloading = { $count ->
     [one] Laadin alla { $count } teose jaoks. Vaata allalaadimisi.
    *[other] Laadin alla { $count } teose jaoks. Vaata allalaadimisi.
 }
+library-continue-reading = Jätka lugemist
+library-resume-unread = { $count ->
+    [one] Üks lugemata peatükk
+   *[other] { $count } lugemata peatükki
+}

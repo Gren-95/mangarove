@@ -45,6 +45,7 @@ def test(browser):
     # Actions keep their meaning whatever is shown
     g.goto(APP + f"/m/{MIXED}?order=new&by=number&f=downloaded")
     expected = g.evaluate(f"{READING_ORDER}.filter(r => !('read' in r.dataset) && !('saved' in r.dataset)).slice(0, 5).map(r => +r.dataset.id)")
+    tool(g, "button[data-download-next='5']")
     g.click("button[data-download-next='5']")
     g.wait_for_url("**/downloads")
     queued = [i for entry in changes("enqueueChapterDownloads") for i in entry["variables"]["ids"]]
@@ -60,8 +61,10 @@ def test(browser):
     # Jumps
     g.goto(APP + f"/m/{MIXED}?order=new&by=source&f=")
     in_view = "(r => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight })"
+    tool(g, "[data-jump=stopped]")
     g.click("[data-jump=stopped]")
     ok("Where I stopped scrolls to the chapter to read next", g.evaluate(f"{in_view}(document.querySelector('.chapter[data-next]'))"))
+    tool(g, "form[data-jump=number] input")
     g.fill("form[data-jump=number] input", "77")
     g.press("form[data-jump=number] input", "Enter")
     g.wait_for_function(f"(r => {in_view}(r) && r.classList.contains('flash'))(document.querySelector('.chapter[data-number=\"77\"]'))", timeout=3000)
@@ -69,6 +72,7 @@ def test(browser):
     # A jump over a thousand rows has to land right too.
     g.goto(APP + f"/m/{BIG}?order=old&by=source&f=")
     number = g.evaluate("[...document.querySelectorAll('.chapter')].at(-40).dataset.number")
+    tool(g, "form[data-jump=number] input")
     g.fill("form[data-jump=number] input", number)
     g.press("form[data-jump=number] input", "Enter")
     ok("Go to chapter lands right in a list of 1,200", until(g, lambda: g.evaluate(f"{in_view}(document.querySelector('.chapter[data-number=\"{number}\"]'))"), 4), number)

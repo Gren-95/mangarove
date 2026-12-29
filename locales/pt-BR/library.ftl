@@ -166,3 +166,8 @@ js-library-downloading = { $count ->
     [one] Baixando para { $count } título. Veja em Downloads.
    *[other] Baixando para { $count } títulos. Veja em Downloads.
 }
+library-continue-reading = Continuar lendo
+library-resume-unread = { $count ->
+    [one] Um capítulo não lido
+   *[other] { $count } capítulos não lidos
+}

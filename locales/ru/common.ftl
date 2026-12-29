@@ -302,3 +302,10 @@ common-login-oidc-token = { $provider } ответил, но его ответ �
 common-login-oidc-group = Вход там выполнен, но вы не состоите в группе, которой разрешён Mangarove.
 # On the login page after signing out.
 common-login-signed-out = Вы вышли.
+common-updates-fresh = { $count ->
+    [one] Новые главы у { $count } произведения
+   *[many] Новые главы у { $count } произведений
+}
+common-find = Искать везде
+common-find-what = Произведения, страницы и настройки
+js-common-find-sources = Искать «{ $text }» во всех источниках

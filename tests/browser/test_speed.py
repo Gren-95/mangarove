@@ -20,13 +20,15 @@ LIMITS = {
     # 58 since 0.62: the latest titles of every source, and leaving sources out of them.
     # 60 since 0.65: settings that open as pages, and categories put in order by dragging.
     # 61 since 0.66: spinners on buttons, on slow pages and in the reader.
-    "scripts_kb": (61, "kB", "every script, compressed"),
+    # 65 since 0.67: finding by name, swiping and pulling, pages that fade into each other.
+    "scripts_kb": (65, "kB", "every script, compressed"),
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
     # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
     # 15 since 0.63: the title page with depth: backdrop, book, panels.
     # 16 since 0.64: the filters of every page in one design.
     # 17 since 0.65: lists, rows and menus in one look.
-    "styles_kb": (17, "kB", "the style sheet, compressed"),
+    # 18 since 0.67: rows that are swiped.
+    "styles_kb": (18, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

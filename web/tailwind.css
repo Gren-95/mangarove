@@ -157,13 +157,13 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .shelf-head svg { color: var(--color-brand); }
   .card.selected .cover::after { content: "✓"; position: absolute; top: .4rem; right: .4rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
     border-radius: 999px; background: var(--color-brand); color: var(--color-on-brand); font-weight: 800; }
-  #selection { position: fixed; z-index: 15; left: .5rem; right: .5rem; bottom: calc(4rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap;
+  #selection { position: fixed; z-index: 15; left: .5rem; right: .5rem; bottom: calc(4rem + env(safe-area-inset-bottom)); display: flex;
     align-items: center; gap: .125rem; padding: .375rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface);
     box-shadow: 0 4px 16px rgb(0 0 0 / .5); }
   #selection[hidden] { display: none; }
   @media (width >= 48rem) { #selection { left: 16rem; right: 1.5rem; bottom: 1rem; } }
-  .selecting main { padding-bottom: 9rem; }
-  .selecting #toast { bottom: 10rem; }
+  .selecting main { padding-bottom: 5rem; }
+  .selecting #toast { bottom: 9rem; }
   .selecting .chapter a { cursor: pointer; }
   .chapter.selected { background: color-mix(in srgb, var(--color-brand) 18%, transparent); }
   .chapter.selected .name::before { content: "✓ "; color: var(--color-brand); }
@@ -200,6 +200,13 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .dot-slow { background: #f59e0b; }
   .dot-failing { background: #f87171; }
   @media (hover: hover) { .chapter:not([data-next], .selected):hover { background: var(--color-raised); } }
+  /* Swiped to the left (web/touch.js): what that does comes in behind the row, bright once it counts. */
+  :has(> .swiping) { overflow-x: clip; }
+  [data-swipe]:not(.swiping) { transition: translate .15s; }
+  .swiping::after { content: "✓"; position: absolute; inset: 0 auto 0 100%; display: grid; place-items: center; width: 7rem; font-size: 1.25rem; font-weight: 800;
+    background: var(--color-raised); color: var(--color-muted); }
+  .swiping[data-read]::after { content: "↺"; }
+  .swiping.armed::after { background: var(--color-brand); color: var(--color-on-brand); }
   .chapter.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--color-brand) 35%, transparent); } to { background: transparent; } }
   /* A button whose work takes a while, such as installing an extension. */
@@ -552,3 +559,15 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
 /* A part of Settings open as a page: only it shows (web/settings.js). Outside the
    layers, so it also hides what a class gives a display. */
 main[data-part] > :not(:has([data-current]), dialog), main[data-part] .settings-section:not([data-current]) { display: none; }
+
+/* Behind every page: mangrove roots, leaves, a crab and a book, in the text's colour. Not behind
+   what is being read, nor on e-ink and paper, where it would only be specks. */
+html:not([data-theme="paper"]) body:not(:has(#strip))::before { --leaves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M62 18v34M62 34c-16 2-24 16-25 40M62 34c16 2 24 16 25 40M62 44c-8 4-12 14-12 30M62 44c8 4 12 14 12 30M26 80q6-5 12 0t12 0 12 0 12 0 12 0 12 0'/%3E%3Cpath d='M178 92c14-18 20-34 22-58M198 48c-12 0-19-7-20-19 12 0 20 7 20 19zM194 62c11-2 19 3 23 14-11 3-20-2-23-14zM188 76c-12 2-20-3-24-13 12-3 21 2 24 13zM200 34c-4-9-2-17 5-24 6 8 4 17-5 24z'/%3E%3Cpath d='M112 168c-10-7-22-8-34-4v34c12-4 24-3 34 4 10-7 22-8 34-4v-34c-12-4-24-3-34 4zM112 168v34M86 174c6-1 12 0 18 3M86 184c6-1 12 0 18 3M120 177c6-3 12-4 18-3'/%3E%3Cpath d='M206 176c0-9 9-14 20-14s20 5 20 14c0 7-9 11-20 11s-20-4-20-11zM220 162v-6M232 162v-6M207 170c-8-2-12-8-11-16 6 1 9 5 8 10M245 170c8-2 12-8 11-16-6 1-9 5-8 10M208 182l-9 5M212 186l-7 8M244 182l9 5M240 186l7 8M222 178q4 3 8 0'/%3E%3Cpath d='M170 252q7-6 14 0t14 0 14 0 14 0M184 264q7-6 14 0t14 0M22 238c10-10 22-14 36-11-8 12-21 16-36 11zM22 238c-6 2-10 5-13 10M30 236c7-1 13-3 19-6'/%3E%3C/svg%3E");
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--color-fg); opacity: .045; mask: var(--leaves) 0 0 / 280px; }
+@media print, (forced-colors: active) { body::before { display: none; } }
+
+/* From page to page (web/nav.js). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; }

@@ -46,10 +46,18 @@ function clearToast(after) {
     else toast.replaceChildren();
   }, after);
 }
-function tell(text, isDone = true) {
-  toast.textContent = text;
+/** A message; with `undo`, a way back that does it. */
+function tell(text, isDone = true, undo = null) {
+  toast.replaceChildren(text);
   clearTimeout(toastTimer);
-  if (isDone) clearToast(4000);
+  if (undo) {
+    const button = document.createElement("button");
+    button.className = "ml-3 font-semibold text-highlight underline";
+    button.textContent = tx("js-library-undo");
+    button.onclick = () => { toast.replaceChildren(); undo().catch(() => tell(tx("js-library-undo-failed"))); };
+    toast.append(button);
+  }
+  if (isDone) clearToast(undo ? 10000 : 5000);
 }
 
 /* ---- saving ---- */

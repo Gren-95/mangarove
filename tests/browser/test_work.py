@@ -59,7 +59,7 @@ def test(browser):
     g.click("#select-start")
     for n in range(2):
         g.locator("#cards .card:visible").nth(n).click()
-    g.click("[data-select=refresh]")
+    select_do(g, "refresh")
     g.wait_for_function("document.getElementById('toast').textContent.includes('in the background')")
     g.goto(APP + "/history")
     ok("leaving the page, the menu still shows how far it is", "Refreshing" in line(g) or "Refreshed 2 titles" in line(g), line(g))
@@ -159,6 +159,7 @@ def test(browser):
     # Downloads: how many of those queued are done, in the menu and on phones above the bottom bar.
     mock("/__control", {})
     g.goto(APP + "/m/8?order=old&by=source&f=")  # a title with unread chapters, none downloaded
+    tool(g, "button[data-download-next='5']")
     g.click("button[data-download-next='5']")
     g.wait_for_url("**/downloads")
     g.wait_for_function("document.querySelector('aside [data-work]')?.innerText.includes('Downloading chapters')")

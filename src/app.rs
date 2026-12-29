@@ -140,6 +140,7 @@ impl App {
         let queue = self.queue_known().await;
         frame.downloads = queue.unwrap_or_default();
         frame.work = self.work_lines(&privacy, queue.map(|q| q.0));
+        frame.fresh = self.fresh_titles(&privacy, &frame.settings);
         frame.privacy = privacy;
         frame.changes = changes;
         frame
@@ -245,6 +246,15 @@ impl App {
         tokio::try_join!(self.cards(), self.latest_updates()).map(drop)
     }
 
+    /// Titles with unread chapters that came since Updates was last opened on this device; before the
+    /// first time, those of the last day. From what is known right now, so it never holds a page up.
+    pub fn fresh_titles(&self, privacy: &Privacy, settings: &Settings) -> usize {
+        let Some((updates, _)) = self.updates.glance(&self.api, |api| async move { api.updates(0).await }) else { return 0 };
+        let since = settings.updates_seen.unwrap_or_else(|| jiff::Timestamp::now().as_second() - 24 * 3600);
+        let is_fresh = |u: &&Update| !u.is_read && u.fetched_at.parse().unwrap_or(0) > since && !privacy.hides(u.manga.id);
+        updates.iter().filter(is_fresh).map(|u| u.manga.id).collect::<std::collections::HashSet<_>>().len()
+    }
+
     pub async fn latest_updates(&self) -> Result<(Vec<Update>, Option<usize>), String> {
         let latest = self.updates.get(&self.api, |api| async move { api.updates(0).await }).await?;
         // These are the chapters messages and the Updates page link to.
@@ -302,7 +312,7 @@ pub fn shelve(cards: &[Card], categories: Vec<Category>, settings: Settings) -> 
         .map(|c| (cards.iter().filter(|card| card.is_in(c.id)).count(), c))
         .filter(|(count, c)| *count > 0 || c.id != DEFAULT_CATEGORY)
         .collect();
-    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default(), work: vec![], changes: 0 }
+    Frame { total: cards.len(), tabs, settings, downloads: (0, 0), privacy: Privacy::default(), work: vec![], changes: 0, fresh: 0 }
 }
 
 pub type Shared = State<Arc<App>>;

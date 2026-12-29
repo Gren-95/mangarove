@@ -150,3 +150,5 @@ js-library-removed-from = { $count ->
 js-library-downloading = { $count ->
    *[other] Mengunduh untuk { $count } judul. Lihat Unduhan.
 }
+library-continue-reading = Lanjutkan membaca
+library-resume-unread = { $count } bab belum dibaca

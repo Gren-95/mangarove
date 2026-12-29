@@ -177,6 +177,7 @@ if (chapterList) {
   applyDeviceFilter();
 
   const jumpTo = (row) => {
+    document.getElementById("chapters-more").close();
     if (!row) return notice(tx("js-title-no-such-chapter"));
     row.hidden = false;
     row.scrollIntoView({ block: "center" });
@@ -263,6 +264,7 @@ if (bar && chapterList) {
   bar.addEventListener("click", async (e) => {
     const what = e.target.closest("[data-select]")?.dataset.select;
     if (!what) return;
+    e.target.closest("dialog")?.close(); // the menu with the rest
     if (what === "done") return stop(false);
     if (what === "all") {
       for (const row of rows()) if (!row.hidden) mark(row, true);

@@ -287,3 +287,7 @@ common-login-oidc-token = { $provider } merespons, tapi jawabannya tidak lolos p
 common-login-oidc-group = Kamu sudah masuk di sana, tapi tidak berada di grup yang boleh memakai Mangarove.
 # On the login page after signing out.
 common-login-signed-out = Kamu sudah keluar.
+common-updates-fresh = { $count } judul punya bab baru
+common-find = Cari semuanya
+common-find-what = Judul, halaman, dan setelan
+js-common-find-sources = Cari “{ $text }” di semua sumber

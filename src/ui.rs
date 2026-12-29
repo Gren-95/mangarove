@@ -68,7 +68,7 @@ pub const ICON_MASKABLE: &[u8] = include_bytes!("../assets/icon-maskable-512.png
 
 /// Every script, by the name it is served under. Each page loads nav.js and offline.js, the
 /// reader reader.js, and the other pages app.js and their own.
-pub const SCRIPTS: [(&str, &str); 18] = [
+pub const SCRIPTS: [(&str, &str); 20] = [
     ("app.js", include_str!("../web/app.js")),
     ("nav.js", include_str!("../web/nav.js")),
     ("offline.js", include_str!("../web/offline.js")),
@@ -87,6 +87,8 @@ pub const SCRIPTS: [(&str, &str); 18] = [
     ("duplicates.js", include_str!("../web/duplicates.js")),
     ("maintenance.js", include_str!("../web/maintenance.js")),
     ("setup.js", include_str!("../web/setup.js")),
+    ("touch.js", include_str!("../web/touch.js")),
+    ("find.js", include_str!("../web/find.js")),
 ];
 
 pub const MANIFEST: &str = include_str!("../web/manifest.json");
@@ -129,6 +131,27 @@ pub fn act(icon: Html, label: &str) -> Html {
     html! { (icon) span class="label" { (label) } }
 }
 
+/// The same where a phone has room for the icon only; its words stay for screen readers.
+pub fn act_wide(icon: Html, label: &str) -> Html {
+    html! { (icon) span class="label max-md:sr-only" { (label) } }
+}
+
+/// The bar while several things are chosen: how many, what is done most, the rest behind one button.
+pub fn selection_bar(label: &str, most: Html, rest: Html, done: &str) -> Html {
+    html! {
+        div id="selection" hidden role="toolbar" aria-label=(label) {
+            span id="selection-count" class="min-w-0 flex-1 truncate px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
+            (most)
+            button type="button" class=(BUTTON) data-open="selection-more" aria-haspopup="dialog" aria-label=(tr!("common-more")) title=(tr!("common-more")) { (icon!("three-dots-vertical")) }
+            button class=(PRIMARY) data-select="done" { (act_wide(icon!("x-lg"), done)) }
+            (crate::filter_ui::panel("selection-more", &tr!("common-more"), None, html! { div class="-mx-2" { (rest) } }))
+        }
+    }
+}
+
+/// A line of a menu: a button as wide as the menu.
+pub const MENU_LINE: &str = "side-link w-full disabled:opacity-40";
+
 pub const BUTTON: &str = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium \
                       text-fg hover:bg-raised disabled:opacity-40";
 
@@ -169,6 +192,8 @@ pub struct Frame {
     pub work: Vec<crate::work::Line>,
     /// `App::changes` when the page was made.
     pub changes: u64,
+    /// Titles with chapters that came since Updates was last opened on this device.
+    pub fresh: usize,
 }
 
 /// Something is on its way: the ring that turns, beside the words that say what.
@@ -279,6 +304,8 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
                     img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="32" height="32" class="size-8"; "Mangarove"
                 }
+                // Everything by name, also with Ctrl+K (web/find.js).
+                button type="button" class="side-link mb-3 w-full gap-2 border border-line text-sm" data-find aria-haspopup="dialog" { (icon!("search")) span class="min-w-0 flex-1 truncate text-left" { (tr!("common-find")) } kbd class="shrink-0 text-xs" { "Ctrl K" } }
                 nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                     div class="flex items-center" {
                         a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
@@ -302,6 +329,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                         @for (label, path, icon, target) in &shown {
                             a class="side-link" href=(path) aria-current=[is_here(*target)] {
                                 (icon) span class="flex-1" { (label) }
+                                @if *target == Place::Updates { (fresh_mark(frame.fresh, "")) }
                                 @if *target == Place::Downloads && frame.downloads != (0, 0) {
                                     span class="tabular-nums" title=(tr!("common-downloads-waiting-failed", waiting = frame.downloads.0, failed = frame.downloads.1)) {
                                         (frame.downloads.0) @if frame.downloads.1 > 0 { span class="text-highlight" { " · " (tr!("common-downloads-failed", count = frame.downloads.1)) } }
@@ -321,20 +349,28 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
             }
             (body)
             nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
-                (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library)))
+                (tab(&view.address(), &tr!("common-library"), icon!("collection"), is_here(Place::Library), 0))
                 @for (label, path, icon, target) in shown.iter().take(TABS_ON_PHONES) {
                     // Its own name is too long for the bar.
                     @let label = if *target == Place::Device { tr!("place-device-short") } else { label.clone() };
-                    (tab(path, &label, icon.clone(), is_here(*target)))
+                    (tab(path, &label, icon.clone(), is_here(*target), if *target == Place::Updates { frame.fresh } else { 0 }))
                 }
                 @for _ in shown.len().min(TABS_ON_PHONES)..TABS_ON_PHONES { span {} }
                 button data-open="more" class=(TAB) { span class="text-base" { (icon!("three-dots")) } (tr!("common-more")) }
             }
+            dialog id="find" aria-label=(tr!("common-find")) class="mx-auto mt-[12dvh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden p-0" {
+                div class="relative border-b border-line" {
+                    span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted" { (icon!("search")) }
+                    input id="find-text" type="search" role="combobox" aria-expanded="true" aria-controls="find-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" autofocus
+                        placeholder=(tr!("common-find-what")) aria-label=(tr!("common-find")) class="min-h-14 w-full bg-transparent pl-12 pr-4 text-base outline-none placeholder:text-muted";
+                }
+                ul id="find-list" role="listbox" aria-label=(tr!("common-find")) class="max-h-[60dvh] overflow-y-auto p-2" {}
+            }
             // The places that do not fit in the bottom bar.
             (dialog("more", &tr!("common-more"), html! {
                 nav aria-label=(tr!("common-more")) class="-mx-2" {
-                    @for (label, path, icon, _) in shown.iter().skip(TABS_ON_PHONES) {
-                        a class="side-link" href=(path) { (icon) (label) }
+                    @for (label, path, icon, target) in shown.iter().skip(TABS_ON_PHONES) {
+                        a class="side-link" href=(path) { (icon) (label) @if *target == Place::Updates { (fresh_mark(frame.fresh, "ml-auto")) } }
                     }
                     (privacy_switches(frame))
                     a class="side-link" href="/settings" { (icon!("gear")) (tr!("common-settings")) }
@@ -446,10 +482,22 @@ fn show_private_dialog(frame: &Frame) -> Html {
 pub const TAB: &str =
     "flex min-h-14 flex-col items-center justify-center gap-1 text-muted aria-[current]:font-semibold aria-[current]:text-highlight";
 
-pub fn tab(href: &str, label: &str, icon: Html, current: Option<&str>) -> Html {
+/// How many titles have something new, on the way to Updates.
+fn fresh_mark(count: usize, place: &str) -> Html {
+    html! {
+        @if count > 0 {
+            span data-fresh class={ "min-w-5 rounded-full bg-brand px-1.5 text-center text-xs font-bold leading-5 tabular-nums text-on-brand " (place) } title=(tr!("common-updates-fresh", count = count)) {
+                span aria-hidden="true" { @if count > 99 { "99+" } @else { (count) } }
+                span class="sr-only" { (tr!("common-updates-fresh", count = count)) }
+            }
+        }
+    }
+}
+
+pub fn tab(href: &str, label: &str, icon: Html, current: Option<&str>, fresh: usize) -> Html {
     html! {
         a href=(href) aria-current=[current] class=(TAB) {
-            span class="text-base" { (icon) } span class="max-w-full truncate px-0.5" { (label) }
+            span class="relative text-base" { (icon) (fresh_mark(fresh, "absolute -top-1.5 left-[60%]")) } span class="max-w-full truncate px-0.5" { (label) }
         }
     }
 }

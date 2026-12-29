@@ -286,3 +286,7 @@ common-login-oidc-token = { $provider } 有响应，但其回复未通过校验�
 common-login-oidc-group = 你已在那里登录，但不在可以使用 Mangarove 的组中。
 # On the login page after signing out.
 common-login-signed-out = 你已退出登录。
+common-updates-fresh = { $count } 部作品有新章节
+common-find = 搜索全部
+common-find-what = 作品、页面和设置
+js-common-find-sources = 在所有图源中搜索“{ $text }”
