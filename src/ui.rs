@@ -889,6 +889,16 @@ pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 round
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand \
                       aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand";
 
+/// The way back, on every page under another: a round button, named for screen readers and in its
+/// tooltip. It stands beside the heading.
+pub fn back(address: &str, label: &str) -> Html {
+    html! {
+        a class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg \
+                 shadow-sm transition-transform hover:bg-raised active:scale-90 motion-reduce:transition-none"
+            href=(address) data-back aria-label=(label) title=(label) { (icon!("chevron-left")) }
+    }
+}
+
 /// A lone filter that is on or off: its own symbol when off, a tick when on. Pages with more of them
 /// use the panel (src/filter_ui.rs).
 pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {

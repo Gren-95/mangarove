@@ -119,8 +119,10 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
     let counted = |name: String, count: usize| if count > 0 { format!("{name} · {count}") } else { name };
     Ok(layout(&tr!("maintenance-title"), Place::Settings, &frame, &Default::default(), &["settings.js", "maintenance.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href="/settings" data-back { (icon!("arrow-left")) (tr!("maintenance-back")) }
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("maintenance-title")) }
+            div class="flex items-center gap-3" {
+                (back("/settings", &tr!("maintenance-back")))
+                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("maintenance-title")) }
+            }
             p class="mt-2 text-sm text-muted" { (tr!("maintenance-intro")) }
             (backup_section())
             (clearing_section())

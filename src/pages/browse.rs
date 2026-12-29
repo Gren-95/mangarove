@@ -223,8 +223,10 @@ fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -
         &["browse.js"],
         html! {
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-                h1 class="pb-3 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
+                div class="flex items-center gap-3 pb-3" {
+                    (back("/browse", &tr!("browse-back")))
+                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
+                }
                 @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else {
                     // Sources only for adults can be left out; others one by one, on their row.
                     (result_filters(rows.iter().any(|(s, _)| s.is_mature()), None))
@@ -944,10 +946,10 @@ pub fn source_page(
         &["browse.js"],
         html! {
             main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
                 div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4" {
                     // The name alone is the heading; on phones the buttons beside it are icons, so it fits a line.
-                    div class="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-3" {
+                    div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:gap-3" {
+                        (back("/browse", &tr!("browse-back")))
                         h1 class="flex min-w-0 flex-1 items-center gap-3 text-2xl font-bold tracking-tight sm:flex-none" {
                             span class="truncate" { (source.display_name) } (source_dot(status))
                         }

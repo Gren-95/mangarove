@@ -135,6 +135,9 @@ def test(browser):
 
     # A title that is not in the library yet
     g.goto(APP + f"/m/{NOT_IN_LIBRARY}")
+    ok("Add to library stands beside the button to read, in another colour", g.evaluate("""(() => {
+        const [read, add] = ["a[href$='/continue']", "[data-manga-do=add]"].map((s) => document.querySelector(s)), [r, a] = [read, add].map((e) => e.getBoundingClientRect());
+        return a.left >= r.right && Math.abs(a.top - r.top) < 2 && getComputedStyle(read).backgroundColor !== getComputedStyle(add).backgroundColor; })()"""))
     g.click("text=Add to library")
     g.wait_for_selector("text=In library")
     ok("a title from a source can be added", True)

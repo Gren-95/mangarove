@@ -8,9 +8,13 @@ const PANEL: &str = "-mx-1 rounded-2xl border border-line bg-surface p-3.5 \
                      shadow-[inset_0_1px_0_rgb(255_255_255/.05),0_12px_32px_-16px_rgb(0_0_0/.35)] sm:mx-0 sm:p-4";
 
 /// The button to read on.
-const READ_ON: &str = "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-base font-bold text-on-brand \
+const READ_ON: &str = "inline-flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-base font-bold text-on-brand \
                        shadow-[inset_0_1px_0_rgb(255_255_255/.4),0_8px_20px_-6px_color-mix(in_srgb,var(--color-brand)_60%,transparent)] \
-                       hover:brightness-110 sm:w-auto sm:min-w-72";
+                       hover:brightness-110 sm:min-w-60 sm:flex-initial";
+
+/// Beside it while the title is not in the library: green, so the two are not mistaken for each other.
+const ADD: &str = "inline-flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base \
+                   font-bold leading-tight text-white hover:brightness-110 disabled:opacity-40 sm:flex-none sm:px-6 paper:border paper:border-line paper:bg-surface paper:text-fg";
 
 /// The buttons under it: the picture above its word on a phone, beside it on larger screens.
 const TILE: &str = "inline-flex min-h-16 min-w-11 flex-[1_1_4.5rem] flex-col items-center justify-center gap-2 rounded-xl border border-line \
@@ -84,8 +88,8 @@ pub fn title_page(page: &TitlePage) -> Html {
                     img class="absolute inset-[37.5%] size-1/4 scale-[5.2] object-cover opacity-32 blur-md saturate-180" src={ "/cover/" (manga.id) } alt="" width="320" height="480";
                 }
                 // Solid over the list, and clear over the glow at the top (web/title.js).
-                div class="title-bar bg-canvas [&.at-top]:bg-transparent md:bg-transparent sticky top-0 z-5 -mx-3 flex items-center px-1 py-2 sm:-mx-6 sm:px-4 md:static md:pt-5" {
-                    a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title=(tr!("title-back")) { (act(icon!("arrow-left"), &tr!("title-back"))) }
+                div class="title-bar bg-canvas [&.at-top]:bg-transparent md:bg-transparent sticky top-0 z-5 -mx-3 flex items-center px-3 py-2 sm:-mx-6 sm:px-6 md:static md:pt-5" {
+                    (back(&frame.settings.library.address(), &tr!("title-back")))
                 }
                 (hero(page, &list))
                 div class="gap-6 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]" {
@@ -135,28 +139,31 @@ fn hero(page: &TitlePage, list: &Chapters) -> Html {
                         @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
                     }
                 div class="col-span-full lg:col-[2]" {
-                @if let Some(chapter) = next.or(chapters.last()) {
-                    a class=(READ_ON) href={ "/m/" (manga.id) "/continue" } {
-                        (icon!("play-fill"))
-                        span class="truncate" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
+                @if !manga.in_library && !same.is_empty() {
+                    div id="already-there" class="mb-3 rounded-lg bg-surface p-3 text-sm" {
+                        p { (tr!("title-already-there")) }
+                        ul class="mt-1" {
+                            @for (other, name, source) in same {
+                                li { a class="underline hover:text-highlight" href={ "/m/" (other) } { (name) } span class="text-muted" { " " (tr!("title-already-from", source = source)) } }
+                            }
+                        }
+                        a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
+                    }
+                }
+                div class="flex gap-2" data-id=(manga.id) {
+                    @if let Some(chapter) = next.or(chapters.last()) {
+                        a class=(READ_ON) href={ "/m/" (manga.id) "/continue" } {
+                            (icon!("play-fill"))
+                            span class="line-clamp-2 text-center leading-tight wrap-anywhere" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
+                        }
+                    }
+                    @if !manga.in_library {
+                        button class=(ADD) data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
                     }
                 }
                 div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
                     @if manga.in_library {
                         button class=(TILE) data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
-                    } @else {
-                        @if !same.is_empty() {
-                            div id="already-there" class="basis-full rounded-lg bg-surface p-3 text-sm" {
-                                p { (tr!("title-already-there")) }
-                                ul class="mt-1" {
-                                    @for (other, name, source) in same {
-                                        li { a class="underline hover:text-highlight" href={ "/m/" (other) } { (name) } span class="text-muted" { " " (tr!("title-already-from", source = source)) } }
-                                    }
-                                }
-                                a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
-                            }
-                        }
-                        button class="inline-flex min-h-11 basis-full items-center justify-center gap-2 rounded-xl border border-brand bg-surface px-3 text-sm font-medium text-fg hover:bg-raised disabled:opacity-40" data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
                     }
                     @if manga.in_library && crate::favourites::is_on() {
                         @let is_favourite = crate::favourites::is_marked(&manga.meta);

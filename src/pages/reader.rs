@@ -252,11 +252,11 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
         html! {
             // Sits in the empty margin of wide screens, so the pages do not move.
             aside id="contents" class="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-surface xl:flex" {
-                a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) span class="truncate" { (manga.title) } }
+                a class="side-link m-3 mb-0" href={ "/m/" (manga.id) } data-back { (icon!("chevron-left")) span class="truncate" { (manga.title) } }
                 nav id="toc" aria-label=(tr!("reader-chapters")) class="flex-1 overflow-y-auto p-3 text-sm" { (chapter_links) }
             }
             header id="top" class="bar top-0 border-b xl:pl-62" {
-                a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label=(tr!("reader-back")) { (icon!("arrow-left")) }
+                a class=(BUTTON) href={ "/m/" (manga.id) } data-back aria-label=(tr!("reader-back")) { (icon!("chevron-left")) }
                 div class="min-w-0 flex-1" {
                     h1 class="truncate text-sm font-semibold" { (manga.title) }
                     p id="where" class="truncate text-xs text-muted" {}
@@ -277,7 +277,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                 p id="end-text" class="text-muted" {
                     @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { (tr!("reader-end-finished")) } @else { (tr!("reader-end-latest")) }
                 }
-                a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("reader-back")) }
+                a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("chevron-left")) (tr!("reader-back")) }
             }
             // web/reader.js puts this in place of a page that did not load.
             template id="failed-page" {
@@ -475,7 +475,7 @@ pub fn chapter_failure(explained: &Explained) -> Html {
                         a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("reader-move")) }
                     }
                     @match title {
-                        Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("reader-title")) } }
+                        Some(manga) => { a class=(BUTTON) href={ "/m/" (manga.id) } data-back { (icon!("chevron-left")) (tr!("reader-title")) } }
                         None => { a class=(BUTTON) href=(View::default().address()) { (icon!("collection")) (tr!("reader-library")) } }
                     }
                 }

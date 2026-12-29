@@ -143,7 +143,7 @@ pub async fn chapter_at_source(State(app): Shared, settings: Settings, Path(id):
                     main class="max-w-xl px-3 pt-6 sm:px-6" {
                         h1 class="text-xl font-bold" { (tr!("title-no-web-page")) }
                         p class="mt-2 text-muted" { (tr!("title-no-web-address")) }
-                        a class={ (BUTTON) " mt-4 -ml-3" } href={ "/r/" (id) } { (icon!("arrow-left")) (tr!("title-back-to-chapter")) }
+                        a class={ (BUTTON) " mt-4 -ml-3" } href={ "/r/" (id) } { (icon!("chevron-left")) (tr!("title-back-to-chapter")) }
                     }
                 },
             )

@@ -155,8 +155,10 @@ pub async fn sources_page(
         &["extensions.js"],
         html! {
             main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-title")) }
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
+                div class="flex items-center gap-3" {
+                    (back("/browse", &tr!("browse-title")))
+                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
+                }
                 // One search, through the installed ones and those to add.
                 form id="find-sources" action="/sources" role="search" class="mt-4 flex gap-2" {
                     input name="q" type="search" autocomplete="off" aria-label=(tr!("sources-search")) placeholder=(tr!("sources-search")) value=(query.q) class={ (FIELD) " min-w-0 flex-1" };
@@ -631,9 +633,11 @@ pub fn settings_view(configured: &Configured, frame: &Frame) -> Html {
         &["extensions.js"],
         html! {
             main class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href=(back) data-back { (icon!("arrow-left")) (tr!("sources-title")) }
-                h1 class="text-2xl font-bold tracking-tight" {
-                    (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
+                div class="flex items-center gap-3" {
+                    (crate::ui::back(&back, &tr!("sources-title")))
+                    h1 class="min-w-0 text-2xl font-bold tracking-tight" {
+                        (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
+                    }
                 }
                 p class="mt-1 text-sm text-muted" { (tr!("sources-settings-text")) }
                 @if shown.is_empty() {

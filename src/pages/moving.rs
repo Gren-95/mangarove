@@ -149,8 +149,10 @@ pub fn move_search_page(
         &["browse.js"],
         html! {
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href={ "/m/" (manga.id) } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-                h1 class="text-2xl font-bold tracking-tight text-balance" { (tr!("moving-heading", title = &manga.title)) }
+                div class="flex items-center gap-3" {
+                    (back(&format!("/m/{}", manga.id), &tr!("browse-back")))
+                    h1 class="min-w-0 text-2xl font-bold tracking-tight text-balance" { (tr!("moving-heading", title = &manga.title)) }
+                }
                 p class="mt-2 max-w-prose text-sm text-muted" { (tr!("moving-text")) }
                 form action=(path) role="search" class="mt-4 flex max-w-2xl gap-2" {
                     input name="q" type="search" required autocomplete="off" aria-label=(tr!("moving-look-for")) value=(search) class={ (FIELD) " flex-1" };
@@ -191,8 +193,10 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
         &["moving.js"],
         html! {
             main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                a class={ (BUTTON) " -ml-3" } href={ "/m/" (old.id) "/move" } data-back { (icon!("arrow-left")) (tr!("browse-back")) }
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-confirm")) }
+                div class="flex items-center gap-3" {
+                    (back(&format!("/m/{}/move", old.id), &tr!("browse-back")))
+                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("moving-confirm")) }
+                }
                 div class="mt-5 flex gap-6" { (side(old, &tr!("moving-from"))) (side(new, &tr!("moving-to"))) }
                 ul class="mt-6 space-y-2 text-sm" {
                     li { (tr!("moving-plan-read", count = plan.read.len(), read = was_read)) }

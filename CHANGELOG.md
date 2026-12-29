@@ -1,5 +1,13 @@
 # Changes
 
+## 0.64.1
+
+- On the page of a title that is not in the library, **Add to library** is green and stands beside
+  the button to read.
+- **Back is a round button** beside the heading, the same on every page, instead of an arrow and a
+  word on a line of its own.
+- The Share icon no longer has a name that ad blockers may hide.
+
 ## 0.64.0
 
 - **Filters look and work the same everywhere:** in the library, in a title's chapters and in Browse,

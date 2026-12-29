@@ -13,7 +13,7 @@ def test(browser):
     # Four more sources, so there are rows out of sight
     mock("/api/graphql", {"query": "mutation($i:UpdateExtensionInput!){updateExtension(input:$i){extension{pkgName isInstalled}}}",
                           "variables": {"i": {"id": "org.example.atlas", "patch": {"install": True}}}})
-    g = browser.page(390, 560)
+    g = browser.page(390, 480)
     wanted = []
     g.on("request", lambda q: wanted.append(q.url) if q.url.endswith("/latest") and "/browse/1" in q.url else None)
     g.goto(APP + "/browse")

@@ -194,8 +194,10 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
     let all = ids_text(&ids);
     Ok(layout(&tr!("duplicates-compare-title"), Place::Library, &frame, &Default::default(), &[], html! {
         main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href="/duplicates" data-back { (icon!("arrow-left")) (tr!("duplicates-title")) }
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-compare-title")) }
+            div class="flex items-center gap-3" {
+                (back("/duplicates", &tr!("duplicates-title")))
+                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("duplicates-compare-title")) }
+            }
             form action="/duplicates/compare" class="mt-3 flex flex-wrap items-center gap-2 text-sm" {
                 input type="hidden" name="ids" value=(all);
                 label for="compare-chapter" { (tr!("duplicates-open-chapter-label")) }
@@ -278,8 +280,10 @@ pub async fn keep_page(State(app): Shared, settings: Settings, Query(ask): Query
     let frame = app.frame(settings).await;
     Ok(layout(&tr!("duplicates-keep-title"), Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            a class={ (BUTTON) " -ml-3" } href={ "/duplicates/compare?ids=" (ids_text(&ids)) } data-back { (icon!("arrow-left")) (tr!("duplicates-compare-title")) }
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-keep-heading")) }
+            div class="flex items-center gap-3" {
+                (back(&format!("/duplicates/compare?ids={}", ids_text(&ids)), &tr!("duplicates-compare-title")))
+                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("duplicates-keep-heading")) }
+            }
             div class="mt-4 flex gap-4" {
                 div class="cover w-24 shrink-0" { img src={ "/cover/" (kept.id) } alt="" width="320" height="480"; }
                 div class="min-w-0" {
