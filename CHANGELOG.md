@@ -1,5 +1,10 @@
 # Changes
 
+## 0.65.5
+
+- **Sign out** moved from Settings to the bottom of the menu, and on phones to More, with the name of
+  who is signed in.
+
 ## 0.65.4
 
 - In the list of categories, the "⋮" button no longer touches the edge of the box when pointed at.

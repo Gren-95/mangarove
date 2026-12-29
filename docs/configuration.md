@@ -66,8 +66,8 @@ the line it prints in `AUTH_PASSWORD_HASH`. The hash is full of `$` signs, which
 read as variables: in a Compose file or its env file, put it in single quotes,
 `AUTH_PASSWORD_HASH='$argon2id$…'`.
 
-- A login lasts 30 days, also across restarts. **Sign out** is at the top of Settings and ends that
-  session at once. Changing the password does not end other sessions: delete `sessions.json` in
+- A login lasts 30 days, also across restarts. **Sign out** is at the bottom of the menu (on
+  phones under More) and ends that session at once. Changing the password does not end other sessions: delete `sessions.json` in
   the data folder for that.
 - After five wrong tries in 15 minutes, signing in waits until the first of them is 15 minutes old.
   A wrong name and a wrong password get the same answer.

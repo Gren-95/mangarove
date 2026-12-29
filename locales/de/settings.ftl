@@ -321,6 +321,3 @@ js-settings-pin-remove-confirm = Private Kategorien ab jetzt ohne PIN anzeigen?
 js-settings-pin-remove = PIN entfernen
 js-settings-back = Zurück zu den Einstellungen
 js-settings-tracker-not-ours = Diese Anmeldung wurde nicht auf dieser Seite begonnen. Starte sie in den Einstellungen neu.
-
-settings-signed-in = Angemeldet als { $user }.
-settings-sign-out = Abmelden

@@ -36,13 +36,13 @@ def test(browser):
     names = [c["name"] for c in g.context.cookies()]
     ok("a session of Mangarove's own, and the sign in's cookie gone", "mangarove_session" in names and "mangarove_oidc" not in names, names)
     g.goto(APP_OIDC + "/settings")
-    ok("Settings names who signed in", "Signed in as kim." in g.inner_text("main"))
+    ok("the menu names who signed in", "kim" in g.inner_text("aside form[action$='/logout']"))
     scenario(g, down=True)
     g.goto(APP_OIDC + "/updates")
     ok("while the provider is down, the session keeps working", "/updates" in g.url and g.locator("h1").count() > 0, g.url)
     scenario(g)
     g.goto(APP_OIDC + "/settings")
-    g.click("form[action$='/logout'] button")
+    g.click("aside form[action$='/logout'] button")
     g.wait_for_load_state()
     ok("signing out stays on the login page, rather than going straight back to the provider",
        "/login" in g.url and "You are signed out." in g.inner_text("main") and "Sign in with Test ID" in g.inner_text("main"), g.url)
@@ -68,7 +68,7 @@ def test(browser):
     provider_sign_in(g)
     ok("a short token, as Authelia gives: the name and groups come from userinfo", g.url.endswith(f"/m/{MIXED}"), g.url)
     g.goto(APP_OIDC + "/settings")
-    ok("and the name shown is from there", "Signed in as kim." in g.inner_text("main") and g.request.get(MOCK + "/__oidc").json().get("userinfo"))
+    ok("and the name shown is from there", "kim" in g.inner_text("aside form[action$='/logout']") and g.request.get(MOCK + "/__oidc").json().get("userinfo"))
 
 
 if __name__ == "__main__":

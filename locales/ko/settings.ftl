@@ -314,6 +314,3 @@ js-settings-pin-remove-confirm = 앞으로 PIN 없이 비공개 카테고리를 
 js-settings-pin-remove = PIN 삭제
 js-settings-back = 설정으로 돌아가기
 js-settings-tracker-not-ours = 이 로그인은 이 페이지에서 시작되지 않았어요. 설정에서 다시 시작하세요.
-
-settings-signed-in = { $user }(으)로 로그인됨.
-settings-sign-out = 로그아웃

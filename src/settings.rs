@@ -180,6 +180,8 @@ pub struct Settings {
     pub shown: Option<String>,
     /// The request came straight from the browser, not through a proxy.
     pub direct: bool,
+    /// Who is signed in with this browser, with the built-in login (src/auth.rs).
+    pub signed_in: Option<String>,
     /// The warning about a missing login was put away on this device.
     pub open_ok: bool,
     /// The reader's hints, what is where, were put away on this device.
@@ -268,6 +270,7 @@ impl Default for Settings {
             title: None,
             shown: None,
             direct: false,
+            signed_in: None,
             open_ok: false,
             hints_seen: false,
             blur_now: false,
@@ -432,6 +435,7 @@ impl<S: Sync> FromRequestParts<S> for Settings {
         settings.direct = !["x-forwarded-for", "forwarded", "x-real-ip", "remote-user", "x-forwarded-user"]
             .iter()
             .any(|h| parts.headers.contains_key(*h));
+        settings.signed_in = crate::auth::get().and_then(|auth| auth.name_of(&parts.headers));
         Ok(settings)
     }
 }

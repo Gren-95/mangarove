@@ -321,6 +321,3 @@ js-settings-pin-remove-confirm = Afficher désormais les catégories privées sa
 js-settings-pin-remove = Supprimer le PIN
 js-settings-back = Retour aux paramètres
 js-settings-tracker-not-ours = Cette connexion n’a pas été lancée depuis cette page. Relance-la dans les Paramètres.
-
-settings-signed-in = Connecté en tant que { $user }.
-settings-sign-out = Se déconnecter

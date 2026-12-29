@@ -307,6 +307,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                     (privacy_switches(frame))
                     a class="side-link" href="/settings" aria-current=[is_here(Place::Settings)] { (icon!("gear")) (tr!("common-settings")) }
                     a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
+                    (sign_out(&frame.settings))
                 }
             }
             (body)
@@ -329,6 +330,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                     (privacy_switches(frame))
                     a class="side-link" href="/settings" { (icon!("gear")) (tr!("common-settings")) }
                     a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
+                    (sign_out(&frame.settings))
                 }
             }))
             @if frame.privacy.exists() && !frame.privacy.is_shown { (show_private_dialog(frame)) }
@@ -383,6 +385,20 @@ fn privacy_switches(frame: &Frame) -> Html {
         // Only when blurring is set to be done by hand (Settings, Blur covers).
         button class=(item) data-blur-switch aria-pressed=(frame.settings.blur_now) hidden[frame.settings.get("blur") != "manual"] title=(tr!("common-blur-switch-title")) {
             span class="blur-mark" { (icon!("eye-slash")) } (tr!("common-blur-switch"))
+        }
+    }
+}
+
+/// The way out, with who is signed in; nothing without the built-in login.
+fn sign_out(settings: &Settings) -> Html {
+    html! {
+        @if let Some(name) = &settings.signed_in {
+            form method="post" action="/logout" title=(tr!("common-signed-in", user = name)) {
+                button class="side-link w-full" {
+                    (icon!("box-arrow-right")) span class="shrink-0" { (tr!("common-sign-out")) }
+                    span class="ml-auto min-w-0 truncate text-xs" { (name) }
+                }
+            }
         }
     }
 }

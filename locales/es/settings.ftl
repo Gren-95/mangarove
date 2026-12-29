@@ -321,6 +321,3 @@ js-settings-pin-remove-confirm = ¿Mostrar las categorías privadas sin PIN a pa
 js-settings-pin-remove = Quitar PIN
 js-settings-back = Volver a Ajustes
 js-settings-tracker-not-ours = Este inicio de sesión no se empezó desde esta página. Vuelve a empezarlo en Ajustes.
-
-settings-signed-in = Sesión iniciada como { $user }.
-settings-sign-out = Cerrar sesión

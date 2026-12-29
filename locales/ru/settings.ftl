@@ -317,6 +317,3 @@ js-settings-pin-remove-confirm = Показывать приватные кат�
 js-settings-pin-remove = Удалить PIN
 js-settings-back = Назад к настройкам
 js-settings-tracker-not-ours = Этот вход начат не с этой страницы. Начните его заново в настройках.
-
-settings-signed-in = Вход выполнен: { $user }.
-settings-sign-out = Выйти
