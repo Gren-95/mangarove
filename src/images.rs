@@ -48,8 +48,7 @@ impl Pages {
         if quality == Quality::Original && !trim {
             return None;
         }
-        let _turn = crate::decode::turn().await.ok()?;
-        tokio::task::spawn_blocking(move || quality::prepare(&page, quality, trim, screen)).await.ok()?
+        crate::decode::in_turn(move || quality::prepare(&page, quality, trim, screen)).await.ok()?
     }
 
     /// Pulls the next chapters into Suwayomi's cache, one page at a time. Opening another

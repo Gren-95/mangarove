@@ -1,5 +1,11 @@
 # Changes
 
+## 0.63.1
+
+- **No more restarts for lack of memory:** scrolling fast or leaving a chapter while its pages were
+  still being made smaller let unfinished pictures pile up, until the server ran out of memory and
+  started again. At most two are now worked on at a time, also when nobody waits for them any more.
+
 ## 0.63.0
 
 - **A new look for a title's page:** its cover, blurred, lights the top of the page, and the cover

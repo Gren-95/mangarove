@@ -224,9 +224,8 @@ impl Covers {
             let _slot = self.fetching.acquire().await.map_err(|e| e.to_string())?;
             api.bytes(&api.thumbnail_url(manga).await?).await?
         };
-        let _turn = crate::decode::turn().await?;
         let copy = original.clone();
-        let Ok(small) = tokio::task::spawn_blocking(move || shrink(&copy)).await.map_err(|e| e.to_string())? else {
+        let Ok(small) = crate::decode::in_turn(move || shrink(&copy)).await? else {
             // A format we cannot read, such as AVIF. The browser probably can.
             return Ok((mime, original.to_vec()));
         };
