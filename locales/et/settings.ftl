@@ -73,6 +73,15 @@ setting-pattern-dots = Täpid
 setting-pattern-cushion = Padi
 setting-pattern-paper = Paber
 setting-pattern-off = Puudub
+setting-strength = Mustri tugevus
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = Sinu värv
 settings-accent-adjusted = Kohati veidi heledamaks või tumedamaks tehtud, et tekst selle peal ja kõrval jääks loetavaks.
 # Behind the pages, in the reader.

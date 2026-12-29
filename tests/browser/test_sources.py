@@ -94,8 +94,10 @@ def test(browser):
     # Downloads: freeing space
     g.goto(APP + "/downloads")
     ok("downloaded chapters are listed by title", g.locator("#stored li").count() == 1)
+    g.click("#stored li [data-open=stored-menu]")
+    ok("its menu is for that title", g.inner_text("#stored-menu-title") == g.locator("#stored li a").nth(1).inner_text())
     with g.expect_navigation():  # it loads the page again when done
-        g.click("#stored [data-prune=read] >> nth=0")
+        g.click("#stored-menu [data-prune=read]")
         agree(g)
     deleted = [i for e in changes("deleteDownloadedChapters") for i in e["variables"]["ids"]]
     ok("Delete read deletes only read chapters", sorted(deleted) == [MIXED * 10000 + n for n in (7, 14, 21, 28)], deleted)

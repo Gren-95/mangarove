@@ -180,6 +180,8 @@ downloads-disk = 磁盘共 { $total }，剩余 { $free }。
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = 磁盘共 { $total }，剩余 { $free }，{ $warning }。
 downloads-disk-nearly-full = 快满了
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = 如何查看占用的空间
 downloads-stored-none = 没有已下载的章节。
 downloads-stored-summary = { $titles } 部作品的 { $count } 章，其中 { $read } 章已读。
 # The button that confirms deleting, in the question before it.
@@ -187,28 +189,18 @@ downloads-delete-yes = 删除
 downloads-delete-read-confirm = { $count ->
    *[other] 删除 { $count } 个你已读过的章节？加了书签的会保留。
 }
-downloads-delete-read-title = 删除已读章节
 downloads-delete-read = 删除已读
 downloads-delete-all-confirm = { $count ->
    *[other] 从服务器删除全部 { $count } 章？
 }
-downloads-delete-all-title = 删除所有下载
 downloads-delete-all = 全部删除
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
     [0] { $count } 章
    *[other] { $count } 章，已读 { $read } 章
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }，{ $size }
 downloads-title-delete-read-confirm = 删除 { $title } 的已读章节？
-downloads-title-delete-read-label = 删除 { $title } 的已读章节
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = 已读
 downloads-title-delete-all-confirm = 删除 { $title } 的所有已下载章节？
-downloads-title-delete-all-label = 删除 { $title } 的所有下载
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = 全部
 
 ## Downloads: new chapters
 
@@ -247,9 +239,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = 清空
 downloads-queue-hint = 打开作品即可将章节保存到服务器。
 downloads-queue-first-title = 优先下载这些
-downloads-queue-first = 优先
 downloads-queue-cancel-title = 取消这部作品的所有下载
 downloads-queue-cancel-label = 取消 { $title } 的所有下载
+# The button that shows them.
+downloads-queue-chapters = { $title } 的章节
 # After the name of a chapter that failed to download.
 downloads-item-failed = · 失败
 downloads-item-failed-after = { $tries ->

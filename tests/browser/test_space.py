@@ -29,6 +29,7 @@ def test(browser):
     ok("the Downloads page says why", "disk is nearly full" in g.inner_text("#held"))
     space = g.inner_text("#space")
     ok("and shows the disk and Mangarove's own share", "of 100 at most" in space and "free of 16 MB" in space and "nearly full" in space, space)
+    ok("and what the downloads take", g.inner_text("#space-used") == "3 MB" and "3 MB" in g.inner_text("#stored li"), space)
 
     # The device: a limit, then making room, then removing what was read
     g.goto(APP + "/offline")

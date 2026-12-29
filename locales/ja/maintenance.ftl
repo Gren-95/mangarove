@@ -180,6 +180,8 @@ downloads-disk = ディスクの空き：{ $total }中{ $free }。
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = ディスクの空き：{ $total }中{ $free }、{ $warning }。
 downloads-disk-nearly-full = ほぼ満杯
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = 使用容量を表示する方法
 downloads-stored-none = ダウンロードした話はありません。
 downloads-stored-summary = { $titles }作品の{ $count }話（うち既読{ $read }話）。
 # The button that confirms deleting, in the question before it.
@@ -187,28 +189,18 @@ downloads-delete-yes = 削除
 downloads-delete-read-confirm = { $count ->
    *[other] 既読の{ $count }話を削除しますか？ブックマークした話は残ります。
 }
-downloads-delete-read-title = 既読の話を削除
 downloads-delete-read = 既読を削除
 downloads-delete-all-confirm = { $count ->
    *[other] サーバーから{ $count }話をすべて削除しますか？
 }
-downloads-delete-all-title = すべてのダウンロードを削除
 downloads-delete-all = すべて削除
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
     [0] { $count }話
    *[other] { $count }話、既読{ $read }話
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }、{ $size }
 downloads-title-delete-read-confirm = { $title }の既読の話を削除しますか？
-downloads-title-delete-read-label = { $title }の既読の話を削除
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = 既読
 downloads-title-delete-all-confirm = { $title }のダウンロードした話をすべて削除しますか？
-downloads-title-delete-all-label = { $title }のダウンロードをすべて削除
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = すべて
 
 ## Downloads: new chapters
 
@@ -248,9 +240,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = クリア
 downloads-queue-hint = 作品を開いて、話をサーバーに保存してください。
 downloads-queue-first-title = これを先にダウンロード
-downloads-queue-first = 先に
 downloads-queue-cancel-title = この作品をすべてキャンセル
 downloads-queue-cancel-label = { $title }をすべてキャンセル
+# The button that shows them.
+downloads-queue-chapters = { $title }の章
 # After the name of a chapter that failed to download.
 downloads-item-failed = ・失敗
 downloads-item-failed-after = { $tries ->

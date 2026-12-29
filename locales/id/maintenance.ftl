@@ -180,6 +180,8 @@ downloads-disk = Disk masih kosong { $free } dari { $total }.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = Disk masih kosong { $free } dari { $total }, { $warning }.
 downloads-disk-nearly-full = hampir penuh
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = Cara melihat ruang yang dipakai
 downloads-stored-none = Tidak ada bab yang diunduh.
 downloads-stored-summary = { $count ->
    *[other] { $count } bab
@@ -191,12 +193,10 @@ downloads-delete-yes = Hapus
 downloads-delete-read-confirm = { $count ->
    *[other] Hapus { $count } bab yang sudah kamu baca? Yang dimarkahi tetap disimpan.
 }
-downloads-delete-read-title = Hapus bab yang sudah dibaca
 downloads-delete-read = Hapus yang dibaca
 downloads-delete-all-confirm = { $count ->
    *[other] Hapus semua { $count } bab dari server?
 }
-downloads-delete-all-title = Hapus semua unduhan
 downloads-delete-all = Hapus semua
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
@@ -207,16 +207,8 @@ downloads-title-chapters = { $read ->
        *[other] { $count } bab, { $read } sudah dibaca
     }
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = Hapus bab yang sudah dibaca dari { $title }?
-downloads-title-delete-read-label = Hapus bab yang sudah dibaca dari { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = Dibaca
 downloads-title-delete-all-confirm = Hapus semua bab yang diunduh dari { $title }?
-downloads-title-delete-all-label = Hapus semua unduhan { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = Semua
 
 ## Downloads: new chapters
 
@@ -256,9 +248,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = Kosongkan
 downloads-queue-hint = Buka judul untuk menyimpan bab ke server.
 downloads-queue-first-title = Unduh ini dulu
-downloads-queue-first = Dulukan
 downloads-queue-cancel-title = Batalkan semua dari judul ini
 downloads-queue-cancel-label = Batalkan semua dari { $title }
+# The button that shows them.
+downloads-queue-chapters = Bab { $title }
 # After the name of a chapter that failed to download.
 downloads-item-failed = · gagal
 downloads-item-failed-after = { $tries ->

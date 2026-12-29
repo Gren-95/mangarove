@@ -30,6 +30,13 @@ def test(browser):
     ok("a paused queue says so, with Go on", "Paused" in g.inner_text("#queue") and g.locator("[data-queue=start]").count() == 1)
     shot(g, "downloads-queue")
 
+    ok("one line for each title, its chapters on request", g.locator(".queue-row:visible").count() == 0)
+    for n in range(2):
+        g.locator("[data-queue=chapters]").nth(n).click()
+    ok("which stay open while the list follows the queue", g.locator(".queue-row:visible").count() == len(rows))
+    g.wait_for_timeout(2500)
+    ok("also after it was fetched again", g.locator(".queue-row:visible").count() == len(rows))
+
     first = rows[0]
     g.locator(f".queue-row[data-id='{first}'] [data-queue=down]").click()
     g.wait_for_function(f"document.querySelectorAll('.queue-row')[1]?.dataset.id === '{first}'")

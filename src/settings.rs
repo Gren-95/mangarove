@@ -31,7 +31,7 @@ pub const UPDATES_SEEN_COOKIE: &str = "mangarove_updatesseen";
 /// The menu's switch for blurring covers by hand (setting "blur", manual).
 pub const BLUR_NOW_COOKIE: &str = "mangarove_blurnow";
 
-pub const ALL: [Setting; 27] = [
+pub const ALL: [Setting; 28] = [
     // Automatic follows the browser's languages (src/i18n.rs). Each language of
     // `crate::i18n::LANGUAGES` goes in here too, with its `setting-lang-<code>` text.
     Setting {
@@ -55,6 +55,8 @@ pub const ALL: [Setting; 27] = [
         options: values!["mangrove", "manga", "cats", "night", "waves", "hemp", "dots", "cushion", "paper", "off"],
         reader: false,
     },
+    // How strong the pattern is, in percent of its usual strength: a slider, in even steps.
+    Setting { key: "strength", default: "100", options: values!["25", "50", "75", "100", "125", "150", "175", "200"], reader: false },
     Setting { key: "readerbg", default: "theme", options: values!["theme", "black", "grey", "white"], reader: true },
     Setting { key: "quality", default: "original", options: values!["original", "medium", "low", "grey"], reader: true },
     Setting { key: "mode", default: "strip", options: values!["strip", "single", "double"], reader: true },

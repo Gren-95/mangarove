@@ -184,6 +184,8 @@ downloads-disk = Le disque a { $free } libres sur { $total }.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = Le disque a { $free } libres sur { $total }, { $warning }.
 downloads-disk-nearly-full = presque plein
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = Comment voir l’espace qu’ils occupent
 downloads-stored-none = Aucun chapitre n’est téléchargé.
 downloads-stored-summary = { $count ->
     [one] { $count } chapitre
@@ -198,13 +200,11 @@ downloads-delete-read-confirm = { $count ->
     [one] Supprimer { $count } chapitre que tu as lu ? Ceux en marque-page restent.
    *[other] Supprimer { $count } chapitres que tu as lus ? Ceux en marque-page restent.
 }
-downloads-delete-read-title = Supprimer les chapitres lus
 downloads-delete-read = Supprimer les lus
 downloads-delete-all-confirm = { $count ->
     [one] Supprimer le { $count } chapitre du serveur ?
    *[other] Supprimer les { $count } chapitres du serveur ?
 }
-downloads-delete-all-title = Supprimer tous les téléchargements
 downloads-delete-all = Tout supprimer
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
@@ -217,16 +217,8 @@ downloads-title-chapters = { $read ->
        *[other] { $count } chapitres, { $read } lus
     }
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = Supprimer les chapitres lus de { $title } ?
-downloads-title-delete-read-label = Supprimer les chapitres lus de { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = Lus
 downloads-title-delete-all-confirm = Supprimer tous les chapitres téléchargés de { $title } ?
-downloads-title-delete-all-label = Supprimer tous les téléchargements de { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = Tous
 
 ## Downloads: new chapters
 
@@ -266,9 +258,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = Vider
 downloads-queue-hint = Ouvre un titre pour enregistrer des chapitres sur le serveur.
 downloads-queue-first-title = Télécharger ceux-ci en premier
-downloads-queue-first = En premier
 downloads-queue-cancel-title = Tout annuler pour ce titre
 downloads-queue-cancel-label = Tout annuler pour { $title }
+# The button that shows them.
+downloads-queue-chapters = Chapitres de { $title }
 # After the name of a chapter that failed to download.
 downloads-item-failed = · échec
 downloads-item-failed-after = { $tries ->

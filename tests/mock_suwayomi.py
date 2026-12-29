@@ -43,7 +43,7 @@ Test hooks (not part of Suwayomi):
     POST /__extensions [..]  replace the installed extensions (what the repository offers stays)
     GET  /__log              the changes made since the last reset, oldest first
 """
-import gzip, json, random, re, struct, sys, threading, time, urllib.parse, zlib
+import os, gzip, json, random, re, struct, sys, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import mock_oidc  # a stand-in identity provider at /oidc (tests/mock_oidc.py)
 
@@ -395,22 +395,12 @@ def png(width, height, color, stripe, border=0):
     return encode(width, height, rows())
 
 
-def panels(width, height, color, turn):
-    """A made-up comic page: three tiers of panels with white gutters, running off the edges like
-    a printed page, so nothing counts as an empty border. `turn` mirrors the split tiers."""
-    light, white, gutter = bytes(min(255, c + 45) for c in color), b"\xff\xff\xff", 14
-    plain = bytes(color)
-    def tier(split, light_first):
-        left, right = (light, plain) if light_first else (plain, light)
-        at = int(width * (1 - split if turn else split))
-        return b"\x00" + left * at + white * gutter + right * (width - at - gutter)
-    lines = [b"\x00" + plain * width, b"\x00" + white * width, tier(0.58, True), tier(0.36, False)]
-    ends = [int(height * 0.3), int(height * 0.64)]
-    def line(y):
-        if any(end <= y < end + gutter for end in ends):
-            return lines[1]
-        return lines[0] if y < ends[0] else lines[2] if y < ends[1] else lines[3]
-    return encode(width, height, b"".join(line(y) for y in range(height)))
+def drawn(name):
+    """One of the pictures beside this file, drawn by tests/pictures/make.py."""
+    if name not in PICTURES:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictures", name + ".png"), "rb") as file:
+            PICTURES[name] = file.read()
+    return PICTURES[name]
 
 
 def encode(width, height, raw):
@@ -1442,15 +1432,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, picture(("tall", order, number), 720, height, color_of(order * 10 + number), number), "image/png")
             if mid == BORDERED:  # pages in a white frame, to cut off
                 return self.send(200, picture(("framed", number), 720, 1100, color_of(number), 99, 80), "image/png")
-            group = (mid % 6, number % 5)
-            if ("page",) + group not in PICTURES:
-                PICTURES[("page",) + group] = panels(720, 1100, color_of(group[0] * 10 + group[1]), number % 2)
-            return self.send(200, PICTURES[("page",) + group], "image/png")
+            return self.send(200, drawn(f"page-{(mid * 5 + number) % 10}"), "image/png")
         cover = re.match(r"/api/v1/manga/(\d+)/thumbnail", self.path)
         if cover:
             mid = int(cover.group(1))
-            changed = STATE["covers"].get(mid, 0)  # a new cover at the source has another colour
-            return self.send(200, picture(("cover", mid, changed), 320, 480, color_of(mid + 1000 * changed), stripe=mid % 10), "image/png")
+            changed = STATE["covers"].get(mid, 0)  # a new cover at the source is another card
+            return self.send(200, drawn(f"cover-{(mid + 7 * changed) % 52:02}"), "image/png")
         backup = re.match(r"/api/graphql/files/backup/([\w.-]+)$", self.path)
         if backup and backup.group(1) in STATE["backups"]:
             return self.send(200, STATE["backups"][backup.group(1)], "application/octet-stream")

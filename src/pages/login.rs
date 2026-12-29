@@ -86,7 +86,7 @@ fn login_page(headers: &HeaderMap, next: &str, problem: Option<String>, status: 
     let settings = crate::settings::Settings::from_cookies(headers.get(header::COOKIE).and_then(|c| c.to_str().ok()).unwrap_or(""));
     let page = html! {
         (DOCTYPE)
-        html lang=(crate::i18n::current().code) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-pattern=(settings.get("pattern")) {
+        html lang=(crate::i18n::current().code) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-pattern=(settings.get("pattern")) data-strength=(settings.get("strength")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1";

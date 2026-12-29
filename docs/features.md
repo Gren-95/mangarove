@@ -229,7 +229,7 @@ comes along; nothing read becomes unread. Adding a title that is there already s
 Save chapters to the server, follow the queue (pause, change the order, try again), and free space
 again: delete the read chapters or all of them, for one title or the whole library. With
 [`DOWNLOADS_DIR`](configuration.md#where-mangarove-listens-and-keeps-its-data) it also shows the
-space each title uses and what is left on the disk.
+space the downloads take, in all and for each title, and what is left on the disk.
 
 Downloading ahead and cleaning up by themselves are in [Automation](automation.md).
 
@@ -255,6 +255,7 @@ Settings of a device are kept in its cookies, so each phone or computer can have
 - The language: the browser's, or one chosen here. See [Translating](translating.md).
 - The page the app opens on: the library as you left it, one category, Updates or another place.
 - Pattern behind the pages: mangrove, manga, cats, night, waves, hemp leaf, dots, cushion, rough paper or none.
+  A slider sets how strong it is.
   Themes and patterns are chosen from previews, which also open as large as the screen.
 - Theme (system, light, dark, black, rustic or emerald), and an accent colour: yellow, seven other ready
   colours or your own. Each gets its own shades per theme, so text on it and next to it stays readable;

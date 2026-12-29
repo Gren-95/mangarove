@@ -73,6 +73,15 @@ setting-pattern-dots = 점
 setting-pattern-cushion = 쿠션
 setting-pattern-paper = 종이
 setting-pattern-off = 없음
+setting-strength = 무늬 진하기
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = 내 색상
 settings-accent-adjusted = 그 위와 옆의 글자가 잘 읽히도록 군데군데 조금 밝거나 어둡게 조정했어요.
 # Behind the pages, in the reader.

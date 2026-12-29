@@ -197,6 +197,8 @@ downloads-disk = На диске свободно { $free } из { $total }.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = На диске свободно { $free } из { $total }, { $warning }.
 downloads-disk-nearly-full = почти заполнен
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = Как увидеть, сколько места они занимают
 downloads-stored-none = Скачанных глав нет.
 downloads-stored-summary = { $count ->
     [one] { $count } глава
@@ -217,7 +219,6 @@ downloads-delete-read-confirm = { $count ->
     [many] Удалить { $count } прочитанных глав? Главы в закладках останутся.
    *[other] Удалить { $count } прочитанной главы? Главы в закладках останутся.
 }
-downloads-delete-read-title = Удалить прочитанные главы
 downloads-delete-read = Удалить прочитанные
 downloads-delete-all-confirm = { $count ->
     [one] Удалить { $count } главу с сервера?
@@ -225,7 +226,6 @@ downloads-delete-all-confirm = { $count ->
     [many] Удалить все { $count } глав с сервера?
    *[other] Удалить все { $count } главы с сервера?
 }
-downloads-delete-all-title = Удалить все загрузки
 downloads-delete-all = Удалить все
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
@@ -242,16 +242,8 @@ downloads-title-chapters = { $read ->
        *[other] { $count } главы, прочитано: { $read }
     }
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = Удалить прочитанные главы { $title }?
-downloads-title-delete-read-label = Удалить прочитанные главы { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = Прочит.
 downloads-title-delete-all-confirm = Удалить все скачанные главы { $title }?
-downloads-title-delete-all-label = Удалить все загрузки { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = Все
 
 ## Downloads: new chapters
 
@@ -296,9 +288,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = Очистить
 downloads-queue-hint = Откройте тайтл, чтобы сохранить главы на сервер.
 downloads-queue-first-title = Скачать это первым
-downloads-queue-first = Первым
 downloads-queue-cancel-title = Отменить всё для этого тайтла
 downloads-queue-cancel-label = Отменить всё для { $title }
+# The button that shows them.
+downloads-queue-chapters = Главы: { $title }
 # After the name of a chapter that failed to download.
 downloads-item-failed = · ошибка
 downloads-item-failed-after = { $tries ->

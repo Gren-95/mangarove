@@ -24,6 +24,8 @@ PAGES = [
     ("updates", "/updates", None),
     ("history", "/history", None),
     ("settings", "/settings", None),
+    ("themes", "/settings#device", None),
+    ("downloads", "/downloads", None),
     ("automation", "/automation", None),
     ("calendar", "/calendar", None),
     ("statistics", "/stats", None),
@@ -31,6 +33,8 @@ PAGES = [
     ("sources", "/sources?open=org.example.harbor", None),
     ("maintenance", "/maintenance", None),
 ]
+# The library in other looks, once each: theme, accent and pattern.
+LOOKS = [("rustic", "orange", "paper"), ("emerald", "yellow", "cushion")]
 ON_PHONE = ["library", "title", "reader", "updates"]
 
 
@@ -53,6 +57,8 @@ def take(page, name, address, wait):
     page.evaluate("document.fonts.ready.then(() => {})")
     # The window as it is: no caret, nothing half animated, no passing message.
     page.evaluate("document.activeElement?.blur(); document.getElementById('toast')?.setAttribute('hidden', '')")
+    if name.startswith("themes"):
+        page.evaluate("document.querySelector('[data-setting=theme]').scrollIntoView({ block: 'start' }); scrollBy(0, -24)")
     page.wait_for_timeout(300)
     size = page.viewport_size
     # Chromium writes the WebP itself. Phones come at twice the size, as their screens show them.
@@ -78,6 +84,9 @@ def test(browser):
         for name, address, wait in PAGES:
             if name in ON_PHONE:
                 take(phone, f"phone-{name}{ending}", address, wait)
+    for theme, accent, pattern in LOOKS:
+        look = {"theme": theme, "accent": accent, "pattern": pattern}
+        take(window(browser, DESKTOP, settings=look), f"look-{theme}", "/", None)
 
 
 if BROWSER == "chromium":

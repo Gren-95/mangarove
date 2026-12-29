@@ -112,7 +112,19 @@ def test(browser):
     g.goto(APP + "/settings#device")
     pattern("cushion")
     ok("the cushion has its own light and shadow", g.evaluate("(() => { const s = getComputedStyle(document.body, '::before'); return s.maskImage === 'none' && s.backgroundImage.includes('svg') && +s.opacity > 0; })()"))
+    # How strong it is
+    opacity = lambda: g.evaluate("+getComputedStyle(document.body, '::before').opacity")
+    usual = opacity()
+    g.locator("#strength").focus()
+    for _ in range(4):
+        g.keyboard.press("ArrowRight")
+    ok("the slider makes it up to twice as strong, at once", abs(opacity() - 2 * usual) < .01 and g.inner_text("output[for=strength]") == "200%", (usual, opacity()))
+    ok("it is kept", cookie(g, "strength") == "200")
+    g.goto(APP + "/history")
+    ok("and the server sends it", abs(opacity() - 2 * usual) < .01 and 'data-strength="200"' in g.request.get(APP + "/history").text())
+    g.goto(APP + "/settings#device")
     pattern("off")
+    ok("without a pattern there is no slider", g.locator("#strength").is_hidden())
     ok("or there is none", g.evaluate(behind) == "")
 
     # The previews as large as the screen

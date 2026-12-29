@@ -73,6 +73,15 @@ setting-pattern-dots = Точки
 setting-pattern-cushion = Стёганый
 setting-pattern-paper = Бумага
 setting-pattern-off = Нет
+setting-strength = Яркость узора
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = Свой цвет
 settings-accent-adjusted = Местами чуть светлее или темнее, чтобы текст на нём и рядом с ним оставался читаемым.
 # Behind the pages, in the reader.

@@ -180,6 +180,8 @@ downloads-disk = 디스크 공간: { $total } 중 { $free } 남음.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = 디스크 공간: { $total } 중 { $free } 남음, { $warning }.
 downloads-disk-nearly-full = 거의 가득 참
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = 사용 공간을 보는 방법
 downloads-stored-none = 다운로드한 챕터가 없어요.
 downloads-stored-summary = 작품 { $titles }개의 { $count }화, 그중 { $read }화 읽음.
 # The button that confirms deleting, in the question before it.
@@ -187,28 +189,18 @@ downloads-delete-yes = 삭제
 downloads-delete-read-confirm = { $count ->
    *[other] 읽은 챕터 { $count }화를 삭제할까요? 북마크한 챕터는 남아요.
 }
-downloads-delete-read-title = 읽은 챕터 삭제
 downloads-delete-read = 읽은 것 삭제
 downloads-delete-all-confirm = { $count ->
    *[other] 서버에서 { $count }화를 모두 삭제할까요?
 }
-downloads-delete-all-title = 모든 다운로드 삭제
 downloads-delete-all = 모두 삭제
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
     [0] { $count }화
    *[other] { $count }화, { $read }화 읽음
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = { $title }의 읽은 챕터를 삭제할까요?
-downloads-title-delete-read-label = { $title }의 읽은 챕터 삭제
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = 읽음
 downloads-title-delete-all-confirm = { $title }의 다운로드한 챕터를 모두 삭제할까요?
-downloads-title-delete-all-label = { $title }의 모든 다운로드 삭제
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = 전체
 
 ## Downloads: new chapters
 
@@ -247,9 +239,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = 지우기
 downloads-queue-hint = 작품을 열어 챕터를 서버에 저장하세요.
 downloads-queue-first-title = 이것 먼저 다운로드
-downloads-queue-first = 먼저
 downloads-queue-cancel-title = 이 작품 모두 취소
 downloads-queue-cancel-label = { $title } 모두 취소
+# The button that shows them.
+downloads-queue-chapters = { $title }의 화
 # After the name of a chapter that failed to download.
 downloads-item-failed = · 실패
 downloads-item-failed-after = { $tries ->

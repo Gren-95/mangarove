@@ -73,6 +73,15 @@ setting-pattern-dots = ドット
 setting-pattern-cushion = クッション
 setting-pattern-paper = ペーパー
 setting-pattern-off = なし
+setting-strength = 模様の濃さ
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = 好きな色
 settings-accent-adjusted = 色の上や横の文字が読みやすいように、場所によって少し明るく、または暗く調整しています。
 # Behind the pages, in the reader.

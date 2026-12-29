@@ -1,5 +1,15 @@
 # Changes
 
+## 0.70.0
+
+- **Pattern strength,** a slider under the patterns: from barely there to twice as strong. The page shows it
+  while you drag.
+- **Accent colours have a grid of dots of their own** under the themes, with your own colour last. A tap changes
+  the colour and leaves the theme as it is.
+- **Downloads, tidied up:** the space all downloads take stands at the top, with a bar of the disk. The queue
+  shows one line per title with its progress, and the chapters on request. Titles on the server have their
+  cover and size, the largest first, and one menu for deleting.
+
 ## 0.69.0
 
 - **Two themes:** Rustic, a warm red-brown, and Emerald, an old green a shade lighter than the dark themes.

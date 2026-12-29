@@ -43,18 +43,18 @@
 
 /* The small previews in Settings show each theme on a page of another; `--chosen` is the page's accent. */
 html { --chosen: var(--color-brand); }
-.theme-card { --cushion: 1; --color-brand: var(--chosen); }
+.theme-card { --cushion: .5; --color-brand: var(--chosen); }
 .theme-card:is([data-theme="dark"], [data-theme="system"]) { --color-canvas: #171a27; --color-surface: #1f2334; --color-raised: #2b3047; --color-line: #2f354d; --color-fg: #eeecf3; --color-muted: #a0a5bd; }
 :is(html, .theme-card)[data-theme="light"] {
     --color-canvas: #f5f4ef; --color-surface: #ffffff; --color-raised: #e9e7df; --color-line: #d6d3c8;
     --color-fg: #1b1d27; --color-muted: #555a6e; --color-brand: #f2cf5b; --color-highlight: #7a5600; --color-on-brand: #1b1d27; --color-series: #a87400;
-    color-scheme: light; --cushion: .4; --paper: .24;
+    color-scheme: light; --cushion: .2; --paper: .24;
 }
 @media (prefers-color-scheme: light) {
   :is(html, .theme-card)[data-theme="system"] {
     --color-canvas: #f5f4ef; --color-surface: #ffffff; --color-raised: #e9e7df; --color-line: #d6d3c8;
     --color-fg: #1b1d27; --color-muted: #555a6e; --color-brand: #f2cf5b; --color-highlight: #7a5600; --color-on-brand: #1b1d27; --color-series: #a87400;
-    color-scheme: light; --cushion: .4; --paper: .24;
+    color-scheme: light; --cushion: .2; --paper: .24;
   }
 }
 :is(html, .theme-card)[data-theme="black"] {
@@ -578,13 +578,15 @@ main[data-part] > :not(:has([data-current]), dialog), main[data-part] .settings-
 [data-pattern="hemp"] { --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='110.85' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 37L32 55.4M-32 55.4L32 55.4M0 0L32 55.4M0 0L32 18.5M32 18.5L64 0M32 18.5L32 55.4M0 0L64 0M32 55.4L64 0M32 55.4L64 37M32 55.4L96 55.4M0 73.9L32 55.4M0 110.9L32 55.4M0 110.9L32 92.4M32 92.4L64 110.9M32 55.4L32 92.4M0 110.9L64 110.9M32 55.4L64 110.9M32 55.4L64 73.9'/%3E%3C/svg%3E"); --pattern-strength: .035; }
 [data-pattern="dots"] { --pattern: radial-gradient(circle, #000 1.5px, #0000 2px) 0 0 / 14px 14px, radial-gradient(circle, #000 1.5px, #0000 2px) 7px 7px / 14px 14px; }
 /* Quilted, with its own light and shadow instead of one colour. */
-[data-pattern="cushion"] { --pattern: none; --pattern-strength: initial; --pattern-paint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='112'%3E%3CradialGradient id='a' cx='.5' cy='.42' r='.6'%3E%3Cstop stop-color='%23fff' stop-opacity='.05'/%3E%3Cstop offset='.55' stop-color='%23fff' stop-opacity='.012'/%3E%3Cstop offset='.6' stop-opacity='.01'/%3E%3Cstop offset='1' stop-opacity='.13'/%3E%3C/radialGradient%3E%3Cg fill='url(%23a)'%3E%3Cpath d='M44 0L88 56L44 112L0 56z'/%3E%3Cpath d='M0 -56L44 0L0 56L-44 0z'/%3E%3Cpath d='M88 -56L132 0L88 56L44 0z'/%3E%3Cpath d='M0 56L44 112L0 168L-44 112z'/%3E%3Cpath d='M88 56L132 112L88 168L44 112z'/%3E%3C/g%3E%3Cpath d='M44 0L88 56L44 112L0 56z' fill='none' stroke='%23000' stroke-opacity='.05'/%3E%3Cg fill-opacity='.1'%3E%3Ccircle cx='44' cy='0' r='2.5'/%3E%3Ccircle cx='88' cy='56' r='2.5'/%3E%3Ccircle cx='44' cy='112' r='2.5'/%3E%3Ccircle cx='0' cy='56' r='2.5'/%3E%3C/g%3E%3C/svg%3E") 50% 0; }
+[data-pattern="cushion"] { --pattern: none; --pattern-strength: initial; --pattern-paint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='112'%3E%3CradialGradient id='a' cx='.5' cy='.42' r='.6'%3E%3Cstop stop-color='%23fff' stop-opacity='.1'/%3E%3Cstop offset='.55' stop-color='%23fff' stop-opacity='.024'/%3E%3Cstop offset='.6' stop-opacity='.02'/%3E%3Cstop offset='1' stop-opacity='.26'/%3E%3C/radialGradient%3E%3Cg fill='url(%23a)'%3E%3Cpath d='M44 0L88 56L44 112L0 56z'/%3E%3Cpath d='M0 -56L44 0L0 56L-44 0z'/%3E%3Cpath d='M88 -56L132 0L88 56L44 0z'/%3E%3Cpath d='M0 56L44 112L0 168L-44 112z'/%3E%3Cpath d='M88 56L132 112L88 168L44 112z'/%3E%3C/g%3E%3Cpath d='M44 0L88 56L44 112L0 56z' fill='none' stroke='%23000' stroke-opacity='.1'/%3E%3Cg fill-opacity='.2'%3E%3Ccircle cx='44' cy='0' r='2.5'/%3E%3Ccircle cx='88' cy='56' r='2.5'/%3E%3Ccircle cx='44' cy='112' r='2.5'/%3E%3Ccircle cx='0' cy='56' r='2.5'/%3E%3C/g%3E%3C/svg%3E") 50% 0; }
 /* Rough paper: bumps lit from one side. */
 [data-pattern="paper"] { --pattern: none; --pattern-strength: var(--paper, .17); --pattern-paint: url("paper.webp") 0 0 / 320px; }
 [data-pattern="off"] { --pattern-strength: 0; }
+/* The slider beside it; the usual strength needs no rule. */
+[data-strength="25"] { --strength: 0.25; } [data-strength="50"] { --strength: 0.5; } [data-strength="75"] { --strength: 0.75; } [data-strength="125"] { --strength: 1.25; } [data-strength="150"] { --strength: 1.5; } [data-strength="175"] { --strength: 1.75; } [data-strength="200"] { --strength: 2; }
 html:not([data-pattern="off"]) body:not(:has(#strip))::before, .theme-card::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--pattern-paint, var(--color-fg));
-  opacity: calc(var(--pattern-strength, var(--cushion, 1)) * var(--pattern-boost, 1)); mask: var(--pattern); }
+  opacity: calc(var(--pattern-strength, var(--cushion, .5)) * var(--strength, 1) * var(--pattern-boost, 1)); mask: var(--pattern); }
 .theme-card { isolation: isolate; }
 .theme-card::before { position: absolute; }
 /* In small: half the size, and stronger to be seen at all. */

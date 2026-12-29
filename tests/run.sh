@@ -67,6 +67,8 @@ suite() {
     curl -sf -X POST -d '{}' http://127.0.0.1:$mock/__reset >/dev/null
     docker restart -t 1 "mt-app-$lane" >/dev/null
     wait_for http://127.0.0.1:$app/healthz || return
+    # Something in the downloads folder, for the sizes shown; the restart emptied it.
+    docker exec -u 0 "mt-app-$lane" sh -c 'mkdir -p "/downloads/mangas/Harbor Comics (EN)/Ember Station" && head -c 3145728 /dev/zero > "/downloads/mangas/Harbor Comics (EN)/Ember Station/Chapter 7.cbz" && chmod -R a+rX /downloads'
     local start=$SECONDS
     docker exec "mt-run-$lane" timeout 300 python3 -W ignore "/t/browser/$test.py" "$browser" >"$out/$test-$browser.log" 2>&1
     local verdict

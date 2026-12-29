@@ -211,7 +211,7 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
             data-ahead=(settings.get("ahead")) data-tap=(settings.get("tap")) data-bars=(settings.get("bars")) data-covers=(settings.get("covers"))
             data-labels=(settings.get("labels")) data-speed=(settings.get("speed"))
             data-autostop=(settings.get("autostop")) data-brightness=(settings.get("brightness")) data-warm=(settings.get("warm"))
-            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-pattern=(settings.get("pattern")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
+            data-trim=(settings.get("trim")) data-awake=(settings.get("awake")) data-letters=(settings.get("letters")) data-select=(settings.get("select")) data-blur=(if settings.blurs() { "on" } else { "off" }) data-blur-mode=(settings.get("blur")) data-check=(settings.get("check")) data-mode=(settings.get("mode")) data-direction=(settings.get("direction")) data-theme=(settings.get("theme")) data-accent=(settings.get("accent")) data-pattern=(settings.get("pattern")) data-strength=(settings.get("strength")) data-reader-bg=(settings.get("readerbg")) data-made=(made()) data-changes=(frame.changes) data-private=(frame.privacy.mark()) data-totop=(settings.get("totop")) {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover";
@@ -564,6 +564,7 @@ pub fn setting_icon(key: &str) -> Html {
         "theme" => icon!("circle-half"),
         "accent" => icon!("palette"),
         "pattern" => icon!("flower1"),
+        "strength" => icon!("droplet"),
         "readerbg" => icon!("palette"),
         "quality" => icon!("image"),
         "mode" => icon!("files"),
@@ -717,6 +718,19 @@ fn pattern_cards(setting: &settings::Setting, chosen: &Settings) -> Html {
     }
 }
 
+/// How strong the pattern is. The page behind and the previews follow while it moves (web/settings.js).
+fn strength_slider(setting: &settings::Setting, chosen: &Settings) -> Html {
+    let now = chosen.get(setting.key);
+    let value = |at: Option<&(&'static str, ())>| at.map_or("", |(value, ())| *value);
+    html! {
+        div class="flex min-h-11 items-center gap-4" {
+            input id="strength" type="range" name=(setting.key) min=(value(setting.options.first())) max=(value(setting.options.last())) step="25" value=(now) autocomplete="off"
+                aria-label=(setting.label()) aria-valuetext=(setting.option_label(now)) class="h-11 min-w-0 flex-1 cursor-pointer accent-highlight";
+            output for="strength" class="w-12 text-right text-sm tabular-nums text-muted" { (setting.option_label(now)) }
+        }
+    }
+}
+
 /// Themes as large as the screen, one beside the other, on titles of the library; the accent and
 /// the pattern are tried there too, and nothing changes before "Use this" (web/settings.js).
 pub fn look_dialog(chosen: &Settings) -> Html {
@@ -795,10 +809,9 @@ fn sample_page() -> Html {
 const DOT: &str =
     "grid size-8 cursor-pointer place-items-center rounded-full border-2 border-transparent hover:border-line aria-pressed:border-fg";
 
-/// The themes as small pages side by side, each with the accents: a tap on one takes both
-/// (web/settings.js). The keyboard stops only at the accents of the theme chosen.
+/// The themes as small pages side by side.
 fn theme_cards(setting: &settings::Setting, chosen: &Settings) -> Html {
-    let (theme, accent) = (chosen.get("theme"), chosen.get("accent"));
+    let theme = chosen.get("theme");
     html! {
         div id="themes" class=(CARDS) {
             @for (value, _) in setting.options {
@@ -808,21 +821,23 @@ fn theme_cards(setting: &settings::Setting, chosen: &Settings) -> Html {
                         // System is light or dark, as the device is: half of each.
                         @if *value == "system" { (theme_card("light", "")) (theme_card("dark", "[clip-path:polygon(100%_0,100%_100%,0_100%)]")) } @else { (theme_card(value, "")) }
                     }))
-                    div class="mt-1 grid grid-cols-4 justify-items-center" {
-                        @for (colour, _) in crate::accent::READY {
-                            @let name = crate::i18n::text_of(&format!("setting-accent-{colour}"));
-                            button type="button" tabindex=(if theme == *value { "0" } else { "-1" }) data-theme-accent=(colour) aria-label={ (label) ", " (name) } title=(name) aria-pressed=(theme == *value && accent == colour) class=(DOT) { i class="swatch" data-swatch=(colour) {} }
-                        }
-                    }
                 }
             }
         }
-        // The accent of any theme, saved like the other settings (web/nav.js).
-        input type="hidden" name="accent" value=(accent) autocomplete="off";
-        button type="button" data-theme-accent="own" aria-pressed=(accent == "own")
-            class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-surface px-4 text-sm hover:bg-raised aria-pressed:border-fg aria-pressed:font-semibold" {
-            i class="swatch" data-swatch="own" {}
-            (crate::i18n::text_of("setting-accent")) ": " (crate::i18n::text_of("setting-accent-own"))
+    }
+}
+
+/// The accent colours as a grid of dots, for whichever theme is chosen; the last is the reader's own.
+fn accent_dots(setting: &settings::Setting, chosen: &Settings) -> Html {
+    html! {
+        div class="grid w-fit grid-cols-5 gap-2 sm:grid-cols-9" {
+            @for (value, _) in setting.options {
+                @let name = setting.option_label(value);
+                label title=(name) class="grid size-11 cursor-pointer place-items-center rounded-full border-2 border-transparent hover:border-line has-checked:border-fg has-focus-visible:outline-4 has-focus-visible:outline-offset-2 has-focus-visible:outline-highlight" {
+                    input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value] aria-label=(name) class="absolute opacity-0";
+                    i class="swatch size-7" data-swatch=(value) {}
+                }
+            }
         }
         (accent_own(chosen))
     }
@@ -834,10 +849,12 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let start = chosen.start.value();
     let field = |setting: &settings::Setting| {
         html! {
-            fieldset class="mt-4" data-setting=(setting.key) {
+            fieldset class={ "mt-4" @if setting.key == "strength" { " in-data-[pattern=off]:hidden" } } data-setting=(setting.key) {
                 legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
                 @if setting.key == "theme" { (theme_cards(setting, chosen)) }
+                @else if setting.key == "accent" { (accent_dots(setting, chosen)) }
                 @else if setting.key == "pattern" { (pattern_cards(setting, chosen)) }
+                @else if setting.key == "strength" { (strength_slider(setting, chosen)) }
                 // More than fit side by side on a phone.
                 @else if matches!(setting.key, "lang" | "check" | "quality") {
                     div class={ "relative flex items-center" @if reader_only { " w-48" } } {
@@ -860,7 +877,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let choices = |reader: bool| {
         html! {
             @if !reader {
-                @for setting in settings::ALL.iter().filter(|s| !s.reader && s.key != "accent") { (field(setting)) }
+                @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
             } @else {
                 @for (key, keys) in READER_GROUPS {
                     @let body = html! {

@@ -73,6 +73,15 @@ setting-pattern-dots = Titik
 setting-pattern-cushion = Bantalan
 setting-pattern-paper = Kertas
 setting-pattern-off = Tanpa pola
+setting-strength = Kekuatan pola
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = Warnamu
 settings-accent-adjusted = Dibuat sedikit lebih terang atau gelap di beberapa tempat, supaya teks di atas dan di sebelahnya tetap terbaca.
 # Behind the pages, in the reader.

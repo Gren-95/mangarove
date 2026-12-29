@@ -20,8 +20,7 @@ def pick(g, name, value):
     if name == "theme":
         pick_theme(g, value)
     else:
-        theme = g.evaluate("document.documentElement.dataset.theme")
-        g.click("button[data-theme-accent=own]" if value == "own" else f"[data-card={theme}] [data-theme-accent={value}]")
+        g.click(f"label:has(> input[name=accent][value={value}])")
     g.wait_for_timeout(300)  # the accent's stylesheet loads
 
 
@@ -31,7 +30,9 @@ def test(browser):
     unfold(g)
     ok("yellow is the default, with no stylesheet of its own",
        g.evaluate("document.documentElement.dataset.accent") == "yellow" and g.locator("#accent-css").count() == 0)
-    ok("every colour is on offer under each theme, and the one chosen is marked", g.locator("[data-card=dark] [data-theme-accent]").count() == len(READY) and g.locator("[data-card=system] [data-theme-accent=yellow]").get_attribute("aria-pressed") == "true")
+    chosen = lambda: g.input_value("input[name=accent]:checked")
+    ok("every colour is a dot in one grid, your own last, and the one chosen is marked",
+       g.locator("input[name=accent]").evaluate_all("(all) => all.map(i => i.value)") == READY + ["own"] and chosen() == "yellow")
 
     for theme in ("dark", "light", "black", "rustic", "emerald"):
         pick(g, "theme", theme)
@@ -42,7 +43,7 @@ def test(browser):
 
     pick(g, "theme", "dark")
     pick(g, "accent", "blue")
-    ok("the mark follows the choice", g.locator("[data-card=dark] [data-theme-accent=blue]").get_attribute("aria-pressed") == "true")
+    ok("the mark follows the choice", chosen() == "blue")
     ok("the choice applies at once", g.evaluate(BRAND) == "#7db4f7", g.evaluate(BRAND))
     page = g.request.get(APP + "/").text()
     ok("the server sends it after, so nothing flashes", 'data-accent="blue"' in page and "accent-blue.css?v=" in page)
@@ -51,11 +52,11 @@ def test(browser):
     g.goto(APP + "/settings")
     unfold(g)
 
-    g.click("[data-card=rustic] [data-theme-accent=teal]")
-    g.wait_for_timeout(300)
-    ok("a colour under a preview takes the theme and the accent", g.evaluate("[document.documentElement.dataset.theme, document.documentElement.dataset.accent]") == ["rustic", "teal"]
-       and cookie(g, "theme") == "rustic" and cookie(g, "accent") == "teal" and g.input_value("input[name=accent]") == "teal")
-    ok("and only that one is marked", g.evaluate("[...document.querySelectorAll('[data-theme-accent][aria-pressed=true]')].map(d => d.closest('[data-card]').dataset.card + d.dataset.themeAccent)") == ["rusticteal"])
+    look = "[document.documentElement.dataset.theme, document.documentElement.dataset.accent]"
+    pick(g, "accent", "teal")
+    ok("a colour leaves the theme as it is", g.evaluate(look) == ["dark", "teal"] and cookie(g, "accent") == "teal", g.evaluate(look))
+    pick(g, "theme", "rustic")
+    ok("and a theme the colour", g.evaluate(look) == ["rustic", "teal"] and cookie(g, "theme") == "rustic" and chosen() == "teal", g.evaluate(look))
     ok("each preview has its theme's colours", g.evaluate("new Set([...document.querySelectorAll('.theme-card')].map(c => getComputedStyle(c).backgroundColor)).size") == 5)
     g.reload()
     unfold(g)

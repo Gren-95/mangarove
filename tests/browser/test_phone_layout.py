@@ -24,8 +24,10 @@ def test(browser):
     ok("big enough for a thumb", min(sizes) >= 44, min(sizes))
 
     g.goto(APP + "/downloads")
-    tops = g.evaluate("[...document.querySelectorAll('button[data-prune]')].slice(0, 2).map(b => Math.round(b.getBoundingClientRect().top))")
-    ok("Delete read and Delete all stay side by side", len(tops) == 2 and tops[0] == tops[1], tops)
+    g.click("[data-open=downloads-more]")
+    ok("deleting downloads is behind one button", g.locator("#downloads-more [data-prune]:visible").count() == 2)
+    g.click("#downloads-more [data-close]")
+    ok("and the page is no wider than the phone", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     # A title's page: the bar with Back is clear over the cover's glow and solid over the chapters.
     g.goto(APP + f"/m/{MIXED}")

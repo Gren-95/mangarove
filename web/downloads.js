@@ -2,10 +2,20 @@
 // Downloads: the queue as it goes, and freeing space.
 const queue = document.querySelector("[data-poll]");
 let dragging = null;
+const unfolded = new Set(); // titles whose chapters are shown
+const unfold = () => {
+  for (const title of queue.querySelectorAll("[data-manga]")) {
+    const isOpen = unfolded.has(title.dataset.manga);
+    title.querySelector("ul").hidden = !isOpen;
+    title.querySelector("[aria-expanded]").setAttribute("aria-expanded", isOpen);
+  }
+};
 const reloadQueue = async () => {
   try {
     const reply = await fetch(queue.dataset.poll);
-    if (reply.ok) queue.innerHTML = await reply.text();
+    if (!reply.ok) return;
+    queue.innerHTML = await reply.text();
+    unfold();
   } catch { /* the next poll retries */ }
 };
 // Never while a row is dragged: it would vanish from under the pointer.
@@ -17,6 +27,10 @@ actions.queue = async (button) => {
   const what = button.dataset.queue;
   const row = button.closest("[data-place]");
   const title = button.closest("[data-manga]");
+  if (what === "chapters") {
+    if (!unfolded.delete(title.dataset.manga)) unfolded.add(title.dataset.manga);
+    return unfold();
+  }
   if (what === "clear" && !(await sure(button.dataset.confirm, button.dataset.yes))) return;
   if (what === "up" || what === "down") return queueChange({ op: "move", chapter: +row.dataset.id, to: +row.dataset.place + (what === "up" ? -1 : 1) });
   if (what === "first" || what === "cancel_title") return queueChange({ op: what, manga: +title.dataset.manga });
@@ -67,6 +81,17 @@ actions.do = async (button, row) => {
   await change([+row.dataset.id], button.dataset.do);
   if (button.dataset.do === "cancel") row.remove();
 };
+// One menu for all titles on the server: it takes the title it was opened for.
+document.addEventListener("click", (e) => {
+  const title = e.target.closest("[data-open=stored-menu]")?.closest("[data-id]");
+  if (!title) return;
+  const menu = document.getElementById("stored-menu"), read = menu.querySelector("[data-prune=read]");
+  menu.dataset.id = title.dataset.id;
+  document.getElementById("stored-menu-title").textContent = title.dataset.name;
+  read.disabled = title.dataset.spare === "0";
+  read.dataset.confirm = title.dataset.sureRead;
+  menu.querySelector("[data-prune=all]").dataset.confirm = title.dataset.sureAll;
+});
 actions.prune = async (button, row) => {
   if (!(await sure(button.dataset.confirm, button.dataset.yes))) return;
   await send(at("/api/prune"), { manga: row ? +row.dataset.id : null, all: button.dataset.prune === "all" });

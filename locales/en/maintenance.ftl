@@ -184,6 +184,8 @@ downloads-disk = The disk has { $free } free of { $total }.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = The disk has { $free } free of { $total }, { $warning }.
 downloads-disk-nearly-full = nearly full
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = How to see the space they take
 downloads-stored-none = No chapters are downloaded.
 downloads-stored-summary = { $count ->
     [one] { $count } chapter
@@ -198,13 +200,11 @@ downloads-delete-read-confirm = { $count ->
     [one] Delete { $count } chapter that you have read? Bookmarked ones stay.
    *[other] Delete { $count } chapters that you have read? Bookmarked ones stay.
 }
-downloads-delete-read-title = Delete read chapters
 downloads-delete-read = Delete read
 downloads-delete-all-confirm = { $count ->
     [one] Delete all { $count } chapter from the server?
    *[other] Delete all { $count } chapters from the server?
 }
-downloads-delete-all-title = Delete all downloads
 downloads-delete-all = Delete all
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
@@ -217,16 +217,8 @@ downloads-title-chapters = { $read ->
        *[other] { $count } chapters, { $read } read
     }
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = Delete the read chapters of { $title }?
-downloads-title-delete-read-label = Delete read chapters of { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = Read
 downloads-title-delete-all-confirm = Delete every downloaded chapter of { $title }?
-downloads-title-delete-all-label = Delete all downloads of { $title }
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = All
 
 ## Downloads: new chapters
 
@@ -266,9 +258,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = Clear
 downloads-queue-hint = Open a title to save chapters to the server.
 downloads-queue-first-title = Download these first
-downloads-queue-first = First
 downloads-queue-cancel-title = Cancel all of this title
 downloads-queue-cancel-label = Cancel all of { $title }
+# The button that shows them.
+downloads-queue-chapters = Chapters of { $title }
 # After the name of a chapter that failed to download.
 downloads-item-failed = · failed
 downloads-item-failed-after = { $tries ->

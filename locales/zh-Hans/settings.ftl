@@ -73,6 +73,15 @@ setting-pattern-dots = 圆点
 setting-pattern-cushion = 软垫
 setting-pattern-paper = 纸张
 setting-pattern-off = 无
+setting-strength = 图案深浅
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = 你的颜色
 settings-accent-adjusted = 部分地方会稍微调亮或调暗，以便其上和旁边的文字保持清晰可读。
 # Behind the pages, in the reader.

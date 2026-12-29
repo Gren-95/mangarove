@@ -73,6 +73,15 @@ setting-pattern-dots = Punkte
 setting-pattern-cushion = Polster
 setting-pattern-paper = Papier
 setting-pattern-off = Keins
+setting-strength = Stärke des Musters
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = Deine Farbe
 settings-accent-adjusted = Stellenweise etwas heller oder dunkler gemacht, damit Text darauf und daneben lesbar bleibt.
 # Behind the pages, in the reader.

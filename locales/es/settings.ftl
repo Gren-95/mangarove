@@ -73,6 +73,15 @@ setting-pattern-dots = Puntos
 setting-pattern-cushion = Acolchado
 setting-pattern-paper = Papel
 setting-pattern-off = Ninguno
+setting-strength = Intensidad del dibujo
+setting-strength-25 = 25%
+setting-strength-50 = 50%
+setting-strength-75 = 75%
+setting-strength-100 = 100%
+setting-strength-125 = 125%
+setting-strength-150 = 150%
+setting-strength-175 = 175%
+setting-strength-200 = 200%
 settings-accent-own = Tu color
 settings-accent-adjusted = Un poco más claro u oscuro en algunos sitios, para que el texto encima y al lado siga siendo legible.
 # Behind the pages, in the reader.

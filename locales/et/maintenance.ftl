@@ -184,6 +184,8 @@ downloads-disk = Kettal on vaba { $free }, kokku { $total }.
 # $warning is downloads-disk-nearly-full, highlighted.
 downloads-disk-full = Kettal on vaba { $free }, kokku { $total }, { $warning }.
 downloads-disk-nearly-full = peaaegu täis
+# Link to the documentation, where the sizes cannot be shown yet.
+downloads-space-how = Kuidas näha, kui palju ruumi need võtavad
 downloads-stored-none = Ühtegi peatükki pole alla laaditud.
 downloads-stored-summary = { $count ->
     [one] { $count } peatükk
@@ -198,13 +200,11 @@ downloads-delete-read-confirm = { $count ->
     [one] Kas kustutada { $count } loetud peatükk? Järjehoidjaga peatükid jäävad alles.
    *[other] Kas kustutada { $count } loetud peatükki? Järjehoidjaga peatükid jäävad alles.
 }
-downloads-delete-read-title = Kustuta loetud peatükid
 downloads-delete-read = Kustuta loetud
 downloads-delete-all-confirm = { $count ->
     [one] Kas kustutada serverist see { $count } peatükk?
    *[other] Kas kustutada serverist kõik { $count } peatükki?
 }
-downloads-delete-all-title = Kustuta kõik allalaadimised
 downloads-delete-all = Kustuta kõik
 # Under each title: its downloaded chapters, and how many of them are read.
 downloads-title-chapters = { $read ->
@@ -217,16 +217,8 @@ downloads-title-chapters = { $read ->
        *[other] { $count } peatükki, { $read } loetud
     }
 }
-# $facts is downloads-title-chapters; $size is the space they take, such as 85 MB.
-downloads-title-size = { $facts }, { $size }
 downloads-title-delete-read-confirm = Kas kustutada teose { $title } loetud peatükid?
-downloads-title-delete-read-label = Kustuta teose { $title } loetud peatükid
-# Short button beside each title, next to its icon.
-downloads-title-delete-read = Loetud
 downloads-title-delete-all-confirm = Kas kustutada teose { $title } kõik alla laaditud peatükid?
-downloads-title-delete-all-label = Kustuta teose { $title } kõik allalaadimised
-# Short button beside each title, next to its icon.
-downloads-title-delete-all = Kõik
 
 ## Downloads: new chapters
 
@@ -266,9 +258,10 @@ downloads-queue-clear-confirm = { $count ->
 downloads-queue-clear = Tühjenda
 downloads-queue-hint = Ava teos, et peatükke serverisse salvestada.
 downloads-queue-first-title = Laadi need esimesena alla
-downloads-queue-first = Esimesena
 downloads-queue-cancel-title = Tühista kõik selle teose omad
 downloads-queue-cancel-label = Tühista teose { $title } kõik allalaadimised
+# The button that shows them.
+downloads-queue-chapters = Teose { $title } peatükid
 # After the name of a chapter that failed to download.
 downloads-item-failed = · ebaõnnestus
 downloads-item-failed-after = { $tries ->
