@@ -189,6 +189,9 @@ common-letters-off = Tasten mit einem Buchstaben oder Zeichen sind in den Einste
 
 common-about-text = Ein schneller Web-Reader für deine Suwayomi-Bibliothek.
 common-about-keyboard = Tastatur
+common-about-website = Website
+# What changed in this version.
+common-about-new = Was ist neu
 common-about-source = Quellcode
 common-about-report = Problem melden
 common-about-donate = Mangarove unterstützen

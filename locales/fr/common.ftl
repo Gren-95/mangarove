@@ -192,6 +192,9 @@ common-letters-off = Les touches d’une seule lettre ou d’un seul signe sont 
 
 common-about-text = Un lecteur web rapide pour ta bibliothèque Suwayomi.
 common-about-keyboard = Clavier
+common-about-website = Site web
+# What changed in this version.
+common-about-new = Nouveautés
 common-about-source = Code source
 common-about-report = Signaler un problème
 common-about-donate = Soutenir Mangarove

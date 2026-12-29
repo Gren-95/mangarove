@@ -197,6 +197,9 @@ common-letters-off = Клавиши с одной буквой или знако
 
 common-about-text = Быстрая веб-читалка для библиотеки Suwayomi.
 common-about-keyboard = Клавиатура
+common-about-website = Сайт
+# What changed in this version.
+common-about-new = Что нового
 common-about-source = Исходный код
 common-about-report = Сообщить о проблеме
 common-about-donate = Поддержать Mangarove

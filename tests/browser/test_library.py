@@ -81,6 +81,7 @@ def test(browser):
     ok("a section opens as a page of its own", folded() == ["about"] and g.url.endswith("/settings#about") and not g.locator("#settings-search").is_visible() and not g.locator("#reader").is_visible(), folded())
     g.reload()
     ok("and it stays open after a reload", folded() == ["about"], folded())
+    ok("and links to what changed in this version", "/releases/tag/v" in g.locator("#about nav a").nth(1).get_attribute("href"))
     ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
     ok("About says when Suwayomi is a version that was not tested", "was tested with Suwayomi builds" in g.inner_text("#about-facts"))
     g.click("#about > summary")

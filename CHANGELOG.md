@@ -1,5 +1,10 @@
 # Changes
 
+## 0.70.1
+
+- **About has a new look:** mangroves under a moon in your accent colour, and the Mangarove volume with the
+  version on its band. The links are tiles, with the website and what is new among them.
+
 ## 0.70.0
 
 - **Pattern strength,** a slider under the patterns: from barely there to twice as strong. The page shows it

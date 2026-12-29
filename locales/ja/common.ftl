@@ -184,6 +184,9 @@ common-letters-off = 1文字や記号1つのキーは設定でオフになって
 
 common-about-text = Suwayomiライブラリのための高速なWebリーダーです。
 common-about-keyboard = キーボード
+common-about-website = ウェブサイト
+# What changed in this version.
+common-about-new = 新機能
 common-about-source = ソースコード
 common-about-report = 問題を報告
 common-about-donate = Mangaroveを支援

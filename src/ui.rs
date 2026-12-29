@@ -1071,6 +1071,8 @@ pub fn menu_editor(settings: &Settings) -> Html {
 
 pub const REPOSITORY: &str = "https://github.com/Gren-95/mangarove";
 
+pub const WEBSITE: &str = "https://gren-95.github.io/mangarove-site/";
+
 pub const DONATE: &str = "https://paypal.me/gren9559";
 
 /// The keys About lists, each with what it does.
@@ -1087,25 +1089,84 @@ fn shortcuts() -> [(Html, String); 6] {
     ]
 }
 
-pub fn about(facts: Html) -> Html {
-    let link = |href: String, label: &str| html! { a class="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:text-highlight" href=(href) target="_blank" rel="noopener" { (label) } };
+/// A mangrove on its roots, `size` 1 being 200 high, with the waterline at 0.
+fn mangrove(x: i32, size: f32) -> Html {
     html! {
-        p class="text-sm text-muted" { (tr!("common-about-text")) }
-        dl id="about-facts" class="facts" { (facts) }
-        h3 class="mt-5 text-sm font-semibold" { (tr!("common-about-keyboard")) }
-        dl class="facts" {
-            @for (keys, action) in shortcuts() {
-                dt { (action) }
-                dd { (keys) }
+        g transform={ "translate(" (x) " 250) scale(" (size) ")" } {
+            g class="fill-none stroke-(--tree)" stroke-linecap="round" {
+                path stroke-width="13" d="M0 -58C-4 -88 6 -108 0 -140" {}
+                path stroke-width="7" d="M-2 -104C-22 -118 -34 -126 -46 -140M3 -112C20 -124 32 -130 48 -142" {}
+                path stroke-width="6" d="M0 -62C-16 -52 -24 -30 -27 8M0 -62C16 -52 24 -30 27 8M0 -72C-34 -62 -50 -32 -56 8M0 -72C34 -62 50 -32 56 8M0 -82C-54 -74 -78 -36 -86 8M0 -82C54 -74 78 -36 86 8M0 -58V8" {}
+            }
+            g class="fill-(--tree)" {
+                @for (cx, cy, rx, ry) in [(-62, -146, 44, 24), (60, -148, 46, 25), (0, -152, 58, 28), (-34, -172, 46, 26), (36, -174, 46, 26), (0, -192, 38, 20)] {
+                    ellipse cx=(cx) cy=(cy) rx=(rx) ry=(ry) {}
+                }
             }
         }
-        (letters_off_note())
-        p class="mt-4 flex flex-wrap gap-x-5 text-sm" {
-            (link(REPOSITORY.into(), &tr!("common-about-source")))
-            (link(format!("{REPOSITORY}/issues"), &tr!("common-about-report")))
-            (link(DONATE.into(), &tr!("common-about-donate")))
+    }
+}
+
+/// What Mangarove is named after, in the colours of the theme, with its volume in front. The band
+/// around the volume says the version.
+fn about_scene() -> Html {
+    html! {
+        div class="group/scene relative h-60 overflow-hidden rounded-xl border border-line bg-linear-to-b from-raised to-surface sm:h-72" {
+            svg class="absolute inset-0 size-full" viewBox="0 0 800 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true" {
+                g class="fill-highlight/50" {
+                    @for (cx, cy, r) in [(210, 40, 2), (300, 86, 1), (352, 34, 2), (430, 62, 1), (478, 24, 2), (640, 48, 1), (688, 96, 2), (120, 78, 2), (60, 30, 1), (742, 30, 2)] { circle cx=(cx) cy=(cy) r=(r) {} }
+                }
+                circle class="fill-brand motion-safe:animate-[moonrise_1.4s_ease-out]" cx="512" cy="84" r="40" {}
+                g class="[--tree:color-mix(in_oklab,var(--color-fg)_12%,var(--color-raised))]" { (mangrove(330, 0.62)) (mangrove(690, 0.7)) (mangrove(60, 0.66)) }
+                // Solid, as it stands before the moon.
+                g class="[--tree:color-mix(in_oklab,var(--color-fg)_32%,var(--color-raised))]" { (mangrove(590, 1.02)) }
+                rect class="fill-canvas/80" y="250" width="800" height="70" {}
+                // The moon on the water, then the ripples.
+                g class="fill-brand/45" {
+                    @for (x, y, width) in [(470, 260, 84), (482, 272, 60), (476, 284, 72), (492, 296, 40), (486, 308, 52)] { rect x=(x) y=(y) width=(width) height="4" rx="2" {} }
+                }
+                path class="fill-none stroke-fg/20" stroke-width="2" stroke-linecap="round" d="M40 268h70M150 288h110M300 264h60M350 304h80M600 276h90M660 298h70M730 262h40M20 306h60" {}
+            }
+            // The volume of the icon, as thick as the one on a title's page.
+            div class="book absolute bottom-7 left-6 aspect-[232/376] w-24 rounded-[2px_4px_4px_2px] bg-[#eeecf3] transition-transform duration-500 group-hover/scene:-translate-y-1 group-hover/scene:-rotate-2 sm:left-12 sm:w-30 motion-reduce:transition-none" {
+                span class="absolute right-[18%] top-[11%] flex h-[42%] w-[20%] items-center justify-center rounded-xs bg-[#171a27] text-[0.6rem] font-bold tracking-widest text-[#eeecf3] [writing-mode:vertical-rl] sm:text-xs" aria-hidden="true" { "Mangarove" }
+                span class="absolute -inset-x-1 bottom-[13%] z-1 flex h-[23%] items-center justify-center rounded-xs bg-brand text-sm font-extrabold tabular-nums text-on-brand shadow-md sm:text-base" { span class="sr-only" { "Mangarove " } (env!("CARGO_PKG_VERSION")) }
+            }
         }
-        p class="mt-2 text-xs text-muted" { (tr!("common-about-license")) }
+    }
+}
+
+pub fn about(facts: Html) -> Html {
+    let tile = |href: String, symbol: Html, label: &str, size: &str| {
+        html! {
+            a class={ "flex min-h-14 items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium hover:border-highlight hover:bg-raised " (size) } href=(href) target="_blank" rel="noopener" {
+                span class="text-lg text-highlight" { (symbol) } span class="min-w-0" { (label) }
+            }
+        }
+    };
+    html! {
+        (about_scene())
+        p class="mt-5 text-lg font-semibold" { (tr!("common-about-text")) }
+        nav class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label=(tr!("common-about")) {
+            (tile(WEBSITE.into(), icon!("globe2"), &tr!("common-about-website"), ""))
+            (tile(format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")), icon!("stars"), &tr!("common-about-new"), ""))
+            (tile(REPOSITORY.into(), icon!("window"), &tr!("common-about-source"), ""))
+            (tile(format!("{REPOSITORY}/issues"), icon!("bug"), &tr!("common-about-report"), ""))
+            (tile(DONATE.into(), icon!("cup-hot"), &tr!("common-about-donate"), "col-span-2"))
+        }
+        dl id="about-facts" class="facts mt-6" { (facts) }
+        // Of use only where there are keys.
+        div class="pointer-coarse:hidden" {
+            h3 class="mt-6 border-t border-line pt-5 font-semibold" { (tr!("common-about-keyboard")) }
+            dl class="facts" {
+                @for (keys, action) in shortcuts() {
+                    dt { (action) }
+                    dd { (keys) }
+                }
+            }
+            (letters_off_note())
+        }
+        p class="mt-6 border-t border-line pt-4 text-sm text-muted" { (tr!("common-about-license")) }
     }
 }
 

@@ -184,6 +184,9 @@ common-letters-off = 글자나 기호 하나로 된 단축키는 설정에서 �
 
 common-about-text = Suwayomi 서재를 위한 빠른 웹 뷰어예요.
 common-about-keyboard = 키보드
+common-about-website = 웹사이트
+# What changed in this version.
+common-about-new = 새로운 기능
 common-about-source = 소스 코드
 common-about-report = 문제 신고
 common-about-donate = Mangarove 후원하기

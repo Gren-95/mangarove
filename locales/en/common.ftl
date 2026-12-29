@@ -194,6 +194,9 @@ common-letters-off = Keys with one letter or sign are off in the settings. The a
 
 common-about-text = A fast web reader for your Suwayomi library.
 common-about-keyboard = Keyboard
+common-about-website = Website
+# What changed in this version.
+common-about-new = What is new
 common-about-source = Source code
 common-about-report = Report a problem
 common-about-donate = Support Mangarove

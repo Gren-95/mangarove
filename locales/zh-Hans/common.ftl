@@ -184,6 +184,9 @@ common-letters-off = 单个字母或符号的快捷键已在设置中关闭。�
 
 common-about-text = 一款快速的网页阅读器，用于你的 Suwayomi 书库。
 common-about-keyboard = 键盘
+common-about-website = 网站
+# What changed in this version.
+common-about-new = 更新内容
 common-about-source = 源代码
 common-about-report = 报告问题
 common-about-donate = 支持 Mangarove

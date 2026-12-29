@@ -217,6 +217,8 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .swiping[data-read]::after { content: "↺"; }
   .swiping.armed::after { background: var(--color-brand); color: var(--color-on-brand); }
   .chapter.flash { animation: flash 1.6s ease-out; }
+  /* The moon over the mangroves in About, once as it opens. */
+  @keyframes moonrise { from { transform: translateY(8rem); opacity: 0; } }
   @keyframes flash { from { background: color-mix(in srgb, var(--color-brand) 35%, transparent); } to { background: transparent; } }
   /* A button whose work takes a while, such as installing an extension. */
   /* Its icon turns into the spinner of src/ui.rs; without an icon, one comes in front. */
@@ -309,7 +311,7 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .facts dd { text-align: right; }
   html[data-letters="off"] .letter-key { text-decoration: line-through; opacity: .55; }
   html:not([data-letters="off"]) .letters-off-note { display: none; }
-  .facts kbd { display: inline-block; min-width: 1.75rem; padding: 0 .4rem; border: 1px solid var(--color-line); border-radius: 4px; text-align: center; }
+  .facts kbd { display: inline-block; min-width: 1.75rem; padding: 0 .4rem; border: 1px solid var(--color-line); border-bottom-width: 3px; border-radius: 6px; text-align: center; background: var(--color-surface); }
   .cycle { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--color-line);
     border-radius: 6px; font-size: .875rem; color: var(--color-muted); }
   .cycle .on, .cycle .off { display: none; }

@@ -189,6 +189,9 @@ common-letters-off = Ühetähelised ja ühemärgilised klahvid on seadetes välj
 
 common-about-text = Kiire veebilugeja sinu Suwayomi kogu jaoks.
 common-about-keyboard = Klaviatuur
+common-about-website = Veebileht
+# What changed in this version.
+common-about-new = Mis on uut
 common-about-source = Lähtekood
 common-about-report = Teata probleemist
 common-about-donate = Toeta Mangarove'i

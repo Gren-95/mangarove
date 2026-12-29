@@ -31,7 +31,8 @@ LIMITS = {
     # 18 since 0.67: rows that are swiped.
     # 20 since 0.68: a choice of patterns behind the pages.
     # 21 since 0.69: two themes, and their previews.
-    "styles_kb": (21, "kB", "the style sheet, compressed"),
+    # 22 since 0.70.1: the drawn scene in About.
+    "styles_kb": (22, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

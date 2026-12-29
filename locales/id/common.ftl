@@ -185,6 +185,9 @@ common-letters-off = Tombol satu huruf atau tanda dimatikan di pengaturan. Panah
 
 common-about-text = Pembaca web yang cepat untuk pustaka Suwayomi kamu.
 common-about-keyboard = Keyboard
+common-about-website = Situs web
+# What changed in this version.
+common-about-new = Apa yang baru
 common-about-source = Kode sumber
 common-about-report = Laporkan masalah
 common-about-donate = Dukung Mangarove

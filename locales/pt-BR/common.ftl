@@ -192,6 +192,9 @@ common-letters-off = As teclas de uma letra ou símbolo estão desativadas nas c
 
 common-about-text = Um leitor web rápido para a sua biblioteca do Suwayomi.
 common-about-keyboard = Teclado
+common-about-website = Site
+# What changed in this version.
+common-about-new = O que há de novo
 common-about-source = Código-fonte
 common-about-report = Relatar um problema
 common-about-donate = Apoiar o Mangarove
