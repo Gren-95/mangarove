@@ -148,6 +148,7 @@ but Suwayomi and its other apps do not show it.
 - **Popular, latest and filtered** titles of every source. Filters of a source can be saved under
   a name, and recent searches are remembered on the device.
 - **Latest titles** shows what every source added or updated last on one page, a row for each source.
+  Any source can be left out, and those only for adults with one switch.
 - **One search through all sources.** Search is exact unless you ask for all results: exact means
   the words you typed, whole and in that order.
 - Add a title to the library, or read it first.

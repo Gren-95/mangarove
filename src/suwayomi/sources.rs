@@ -10,9 +10,24 @@ pub struct SourceInfo {
     pub lang: String,
     pub supports_latest: bool,
     pub meta: Vec<Meta>,
+    #[serde(default)]
+    pub extension: Option<Rated>,
+}
+
+/// What the repository says about the content of an extension: SAFE, MIXED or NSFW.
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Rated {
+    #[serde(default)]
+    pub content_warning: String,
 }
 
 impl SourceInfo {
+    /// All of it is for adults; a source that only has some of that is not counted.
+    pub fn is_mature(&self) -> bool {
+        self.extension.as_ref().is_some_and(|e| e.content_warning == "NSFW")
+    }
+
     /// Suwayomi's own web page keeps this choice; following it keeps both in step.
     pub fn is_enabled(&self) -> bool {
         !self.meta.iter().any(|m| m.key == "webUI_isEnabled" && m.value == "false")
@@ -89,7 +104,7 @@ impl Suwayomi {
     pub async fn sources(&self) -> Res<(Vec<SourceInfo>, Vec<String>)> {
         let data = self
             .gql(
-                "{sources{nodes{id displayName lang supportsLatest meta{key value}}} \
+                "{sources{nodes{id displayName lang supportsLatest meta{key value} extension{contentWarning}}} \
                  metas(filter:{key:{equalTo:\"webUI_browseLanguages\"}}){nodes{value}}}",
                 json!({}),
             )

@@ -577,7 +577,7 @@ def source_of(manga):
 
 
 def source_obj(x):
-    return {k: x[k] for k in ("id", "displayName", "lang", "supportsLatest", "meta", "isConfigurable")} | {"extension": {"pkgName": x["pkg"]}}
+    return {k: x[k] for k in ("id", "displayName", "lang", "supportsLatest", "meta", "isConfigurable")} | {"extension": {"pkgName": x["pkg"], "contentWarning": next((o[3] for o in OFFERED if o[0] == x["pkg"]), "SAFE")}}
 
 
 def aliased(preference):

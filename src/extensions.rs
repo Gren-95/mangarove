@@ -296,7 +296,14 @@ mod tests {
     fn source(id: &str, lang: &str, pkg: Option<&str>, enabled: bool) -> SourceOf {
         let meta = if enabled { vec![] } else { vec![crate::suwayomi::Meta { key: "webUI_isEnabled".into(), value: "false".into() }] };
         SourceOf {
-            info: crate::suwayomi::SourceInfo { id: id.into(), display_name: id.into(), lang: lang.into(), supports_latest: false, meta },
+            info: crate::suwayomi::SourceInfo {
+                id: id.into(),
+                display_name: id.into(),
+                lang: lang.into(),
+                supports_latest: false,
+                meta,
+                extension: None,
+            },
             is_configurable: false,
             extension: pkg.map(|p| Pkg { pkg_name: p.into() }),
         }

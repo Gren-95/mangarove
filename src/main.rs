@@ -173,6 +173,7 @@ async fn main() {
         work: work::Work::default(),
         check_progress: Default::default(),
         hidden: hidden::Hidden::new(data.join("hidden-titles.json")),
+        hidden_sources: hidden::Hidden::new(data.join("hidden-titles-sources.json")),
         queue_counts: Cached::new(),
         feed_key: feeds::Key::new(data.join("feed-key")),
         keeper: privacy::Keeper::new(data.join("privacy-key")),

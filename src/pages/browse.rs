@@ -109,6 +109,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/browse/{source}/part", get(browse_part))
         .route("/browse/{source}/results", get(browse_results))
         .route("/api/browse/hide", post(hide_title))
+        .route("/api/browse/hide-source", post(hide_source))
         .route("/browse/{source}/filters", get(browse_filters))
         .route("/source-icon/{source}", get(source_icon))
         .route("/api/sources/check", post(check_sources))
@@ -158,11 +159,13 @@ pub async fn latest(State(app): Shared, settings: Settings) -> Result<Response, 
     let rows: Vec<(&SourceInfo, Option<Html>)> = sources
         .iter()
         .map(|source| {
-            let listing = app.results.peek_fresh(&Request::latest(&source.id));
+            // Not there at once when it may be left out on this device, so its covers never flash by.
+            let listing =
+                app.results.peek_fresh(&Request::latest(&source.id)).filter(|_| !source.is_mature() && !is_left_out(&app, source));
             (source, listing.map(|l| latest_row(&app, source, Ok(&browse::show(&l.mangas, None, &[], &cards, &known)))))
         })
         .collect();
-    Ok(latest_page(&rows, &app.frame(settings).await).into_response())
+    Ok(latest_page(&app, &rows, &app.frame(settings).await).into_response())
 }
 
 /// One source's row of the latest titles.
@@ -178,21 +181,30 @@ pub async fn latest_part(State(app): Shared, settings: Settings, Path(id): Path<
     Ok(latest_row(&app, &source, shown.as_ref().map_err(|cause| cause.as_str())).into_response())
 }
 
-fn latest_heading(app_status: Option<&crate::status::Status>, source: &SourceInfo) -> Html {
+/// Left out of Latest titles by hand.
+fn is_left_out(app: &App, source: &SourceInfo) -> bool {
+    source.id.parse().is_ok_and(|id| app.hidden_sources.has(id))
+}
+
+fn latest_heading(app: &App, source: &SourceInfo) -> Html {
     html! {
-        h2 class="mt-6 border-b border-line pb-1" {
+        div class="mt-6 flex items-center border-b border-line pb-1" {
+        h2 class="min-w-0 flex-1" {
             a href={ "/browse/" (source.id) "?listed=latest" } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
                 (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) }
-                @if let Some(status) = app_status { (source_dot(status)) }
+                (source_dot(&app.source_status.of(&source.id)))
                 (icon!("arrow-right"))
             }
+        }
+        button type="button" class={ (BUTTON) " text-muted" } data-hide-source=(source.id) data-title=(source.display_name) aria-pressed=(is_left_out(app, source))
+            aria-label=(tr!("browse-hide-source", source = &source.display_name)) title=(tr!("browse-hide-source", source = &source.display_name)) { (icon!("eye-slash")) }
         }
     }
 }
 
 fn latest_row(app: &App, source: &SourceInfo, shown: Result<&Shown, &str>) -> Html {
     html! {
-        (latest_heading(Some(&app.source_status.of(&source.id)), source))
+        (latest_heading(app, source))
         @match shown {
             Ok(shown) if shown.titles.is_empty() => p class="py-4 text-sm text-muted" { (tr!("browse-nothing-here")) },
             Ok(shown) => ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown, None, &app.hidden)) } },
@@ -201,7 +213,7 @@ fn latest_row(app: &App, source: &SourceInfo, shown: Result<&Shown, &str>) -> Ht
     }
 }
 
-fn latest_page(rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -> Html {
+fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -> Html {
     layout(
         &tr!("browse-latest-titles"),
         Place::Browse,
@@ -212,13 +224,20 @@ fn latest_page(rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -> Html {
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
                 h1 class="pb-3 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
-                @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else { (result_filters(None)) }
+                @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else {
+                    // Adult sources can be switched off; others one by one, on their row.
+                    (result_filters(rows.iter().any(|(s, _)| s.is_mature()).then(|| html! {
+                        button type="button" class=(TOGGLE) data-switch="hide-mature" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-mature-hint")) {
+                            span class="toggle-off" { (icon!("eye-slash")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-mature"))
+                        }
+                    })))
+                }
                 @for (source, row) in rows {
-                    section data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
+                    section data-mature[source.is_mature()] data-hidden[is_left_out(app, source)] data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
                         @match row {
                             Some(row) => { (row) }
                             // As tall as the row that comes, so nothing moves.
-                            None => { (latest_heading(None, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
+                            None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
                         }
                     }
                 }
@@ -547,6 +566,22 @@ pub async fn hide_title(State(app): Shared, headers: axum::http::HeaderMap, axum
         return axum::http::StatusCode::BAD_REQUEST.into_response();
     }
     outcome(app.hidden.set(body.id, &body.title, body.hidden))
+}
+
+#[derive(Deserialize)]
+pub struct HideSource {
+    /// As text: longer than a number in a script can be.
+    id: String,
+    title: String,
+    hidden: bool,
+}
+
+/// Leaves a source out of Latest titles, or takes it back in.
+pub async fn hide_source(State(app): Shared, headers: axum::http::HeaderMap, axum::Json(body): axum::Json<HideSource>) -> Response {
+    match body.id.parse() {
+        Ok(id) if is_own_request(&headers) => outcome(app.hidden_sources.set(id, &body.title, body.hidden)),
+        _ => axum::http::StatusCode::BAD_REQUEST.into_response(),
+    }
 }
 
 /// The list of sources, or a search through all of them.

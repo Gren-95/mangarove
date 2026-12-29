@@ -57,6 +57,8 @@ pub struct App {
     pub check_progress: Mutex<Option<((i64, i64), std::time::Instant)>>,
     /// Titles hidden from browsing by hand.
     pub hidden: crate::hidden::Hidden,
+    /// Sources left out of Latest titles by hand.
+    pub hidden_sources: crate::hidden::Hidden,
     /// Refreshing, moving and asking for sources, after the page that started it is closed.
     pub work: crate::work::Work,
     /// Whether each source answers.
@@ -119,7 +121,7 @@ impl App {
     /// this browser, another device, work in the background, the Telegram bot. A page shown again
     /// (going back) compares it with the one it was made with, and loads again if they differ.
     pub fn changes(&self) -> u64 {
-        self.library.version() + self.categories.version() + self.updates.version() + self.hidden.version()
+        self.library.version() + self.categories.version() + self.updates.version() + self.hidden.version() + self.hidden_sources.version()
     }
 
     pub async fn frame(&self, settings: Settings) -> Frame {

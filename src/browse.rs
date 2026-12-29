@@ -213,7 +213,14 @@ mod tests {
 
     fn source(name: &str, lang: &str, enabled: Option<&str>) -> SourceInfo {
         let meta = enabled.map(|value| Meta { key: "webUI_isEnabled".into(), value: value.into() });
-        SourceInfo { id: "1".into(), display_name: name.into(), lang: lang.into(), supports_latest: true, meta: meta.into_iter().collect() }
+        SourceInfo {
+            id: "1".into(),
+            display_name: name.into(),
+            lang: lang.into(),
+            supports_latest: true,
+            meta: meta.into_iter().collect(),
+            extension: None,
+        }
     }
 
     #[test]

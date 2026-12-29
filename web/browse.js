@@ -200,11 +200,11 @@ if (resultsBox) {
       document.dispatchEvent(new Event("browse-filtered"));
       return;
     }
-    const hide = e.target.closest("[data-hide]");
+    const hide = e.target.closest("[data-hide], [data-hide-source]");
     if (!hide) return;
-    const card = hide.closest(".card");
+    const source = hide.dataset.hideSource, card = hide.closest(source ? "section" : ".card");
     const change = async (hidden) => {
-      await send(at("/api/browse/hide"), { id: +hide.dataset.hide, title: hide.dataset.title, hidden });
+      await send(at(source ? "/api/browse/hide-source" : "/api/browse/hide"), { id: source || +hide.dataset.hide, title: hide.dataset.title, hidden });
       card.toggleAttribute("data-hidden", hidden);
       hide.setAttribute("aria-pressed", String(hidden));
       document.dispatchEvent(new Event("browse-filtered"));
@@ -213,7 +213,7 @@ if (resultsBox) {
       const hidden = hide.getAttribute("aria-pressed") !== "true";
       await change(hidden);
       if (hidden) {
-        toast.replaceChildren(tx("js-browse-hidden"));
+        toast.replaceChildren(source ? tx("js-browse-source-hidden") : tx("js-browse-hidden"));
         const undo = document.createElement("button");
         undo.className = "ml-3 font-semibold text-highlight underline";
         undo.textContent = tx("js-library-undo");

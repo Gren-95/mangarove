@@ -378,6 +378,8 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
      unless shown again to unhide them. */
   html[data-hide-dupes="on"] .card[data-elsewhere], html:not([data-show-hidden="on"]) .card[data-hidden] { display: none; }
   html[data-show-hidden="on"] .card[data-hidden] .cover { opacity: .45; }
+  /* Latest titles: sources left out, by hand or for being all adult. */
+  html:not([data-show-hidden="on"]) section[data-hidden], html[data-hide-mature="on"] section[data-mature] { display: none; }
   .card { position: relative; }
   .result-filters { flex-wrap: wrap; }
   .result-filters:has(.phone-fold[aria-pressed="true"]) > [data-phone-fold] { border-color: var(--color-brand); color: var(--color-fg); }

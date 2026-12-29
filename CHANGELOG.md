@@ -1,5 +1,11 @@
 # Changes
 
+## 0.62.0
+
+- **Choose what Latest titles shows:** Hide mature leaves out sources that are only for adults (kept on
+  the device), and the crossed eye on a row leaves out that source, on every device. Show hidden
+  brings it back.
+
 ## 0.61.0
 
 - **Latest titles, in Browse:** what your sources added or updated last, for finding something new. A

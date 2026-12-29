@@ -65,4 +65,43 @@ def trouble(browser):
     ok("a source that does not answer is left out", g.locator(f"main h2 a[href*='/browse/{HARBOR}?']").count() == 0)
 
 
-run(lambda browser: (test(browser), trouble(browser)))
+def left_out(browser):
+    """Sources switched off: one by hand, and those only for adults together."""
+    mock("/__control", {})
+    mock("/api/graphql", {"query": "mutation($i:UpdateExtensionInput!){updateExtension(input:$i){extension{pkgName isInstalled}}}",
+                          "variables": {"i": {"id": "org.example.nightshelf", "patch": {"install": True}}}})
+    g = browser.page(390, 844)
+    row = lambda name: g.locator("main section", has=g.locator(f"h2:has-text('{name}')"))
+    # The list of sources is kept for a while: until the new one is in it
+    def there():
+        g.goto(APP + "/browse/latest")
+        return row("Night Shelf").count() == 1
+    until(g, there, 40)
+    ok("a source only for adults is shown unless switched off", row("Night Shelf").is_visible())
+    shot(g, "browse-latest-switch")
+    g.click("[data-switch=hide-mature]")
+    ok("Hide mature leaves it out, and no others, not even mixed ones", not row("Night Shelf").is_visible() and row("Atlas Reader (de)").is_visible())
+    before = []
+    g.on("request", lambda q: before.append(q.url) if q.url.endswith("/latest") else None)
+    g.reload()
+    g.wait_for_timeout(800)
+    night = row("Night Shelf").get_attribute("data-latest")
+    ok("which is kept, and it is not even asked", not row("Night Shelf").is_visible() and night and not any(u.endswith(night) for u in before), before)
+
+    g.click("[data-hide-source]:visible >> nth=0")
+    g.wait_for_function("document.getElementById('toast').textContent.includes('Left out')")
+    gone = g.locator("main section[data-hidden]")
+    name = gone.locator("h2").text_content().strip()
+    ok("the crossed eye leaves one source out", gone.count() == 1 and not gone.is_visible(), name)
+    other = browser.page()  # another device
+    other.goto(APP + "/browse/latest")
+    ok("on every device", not other.locator("main section", has=other.locator(f"h2:has-text('{name}')")).is_visible())
+    other.click("[data-switch=show-hidden]")
+    eye = other.locator("section[data-hidden] [data-hide-source]")
+    eye.click()
+    until(other, lambda: other.locator("section[data-hidden]").count() == 0)
+    ok("Show hidden brings it back", other.locator("section[data-hidden]").count() == 0)
+    ok("nothing scrolls sideways", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+
+run(lambda browser: (test(browser), trouble(browser), left_out(browser)))
