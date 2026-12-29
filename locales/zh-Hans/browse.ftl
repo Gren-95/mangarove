@@ -22,12 +22,10 @@ browse-hide-source = 在最新作品中不显示 { $source }
 browse-saved = 保存的搜索
 browse-no-sources = 还没有图源
 browse-no-sources-text = 图源是作品来自的网站。每个图源都包含在扩展中，而扩展来自扩展仓库。
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
    *[other] { $count } 个图源无响应
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }。
+browse-checks = 检查与更新
 browse-asked-note = 会不时检查每个图源是否仍有响应。
 browse-only-answering = 只看有响应的
 browse-checking = 检查中…

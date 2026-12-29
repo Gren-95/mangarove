@@ -22,13 +22,11 @@ browse-hide-source = Leave { $source } out of Latest titles
 browse-saved = Saved searches
 browse-no-sources = No sources yet
 browse-no-sources-text = Sources are the sites titles come from. Each comes in an extension, and extensions come from a repository.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
     [one] { $count } source does not answer
    *[other] { $count } sources do not answer
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = Checks and updates
 browse-asked-note = Each one is asked now and then whether it still answers.
 browse-only-answering = Only those that answer
 browse-checking = Checking…

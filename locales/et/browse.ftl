@@ -22,13 +22,11 @@ browse-hide-source = Jäta { $source } uusimatest teostest välja
 browse-saved = Salvestatud otsingud
 browse-no-sources = Allikaid veel pole
 browse-no-sources-text = Allikad on saidid, kust teosed pärinevad. Iga allikas tuleb laienduses ja laiendused tulevad repositooriumist.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
     [one] { $count } allikas ei vasta
    *[other] { $count } allikat ei vasta
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = Kontroll ja uuendused
 browse-asked-note = Igaühelt neist küsitakse aeg-ajalt, kas see veel vastab.
 browse-only-answering = Ainult need, mis vastavad
 browse-checking = Kontrollin…

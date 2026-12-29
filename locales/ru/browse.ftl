@@ -22,15 +22,13 @@ browse-hide-source = Не показывать { $source } в новых тай�
 browse-saved = Сохранённые поиски
 browse-no-sources = Источников пока нет
 browse-no-sources-text = Источники это сайты, откуда берутся тайтлы. Каждый входит в расширение, а расширения берутся из репозитория.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
     [one] { $count } источник не отвечает
     [few] { $count } источника не отвечают
     [many] { $count } источников не отвечают
    *[other] { $count } источника не отвечают
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = Проверки и обновления
 browse-asked-note = Каждый время от времени проверяется, отвечает ли он ещё.
 browse-only-answering = Только отвечающие
 browse-checking = Проверка…

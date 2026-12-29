@@ -7,6 +7,10 @@ def extension(pkg, name, update=False, obsolete=False):
     return {"pkgName": pkg, "name": name, "versionName": "1.4.2", "hasUpdate": update, "isObsolete": obsolete}
 
 
+def checks(g):
+    g.click("#sources [data-open=source-checks]")
+
+
 def test(browser):
     g = browser.page()
 
@@ -51,6 +55,8 @@ def test(browser):
     # Source updates
     mock("/__extensions", [extension("org.example.harbor", "Harbor Comics", update=True), extension("org.example.lantern", "Lantern Scans", update=True)])
     g.goto(APP + "/browse")
+    ok("updates waiting show beside the sources", g.locator("#sources [data-open]:has-text('2 source updates')").is_visible())
+    g.click("#sources [data-open]:has-text('2 source updates')")
     ok("updates are counted", "2 source updates" in g.inner_text("#extensions"))
     shot(g, "browse-updates")
     g.click("text=Update all")
@@ -60,6 +66,7 @@ def test(browser):
     mock("/__extensions", [extension("org.example.harbor", "Harbor Comics", update=True)])
     mock("/__control", {"update_fails": ["org.example.harbor"]})
     g.goto(APP + "/browse")
+    checks(g)
     g.click("text=Update all")
     g.wait_for_function("document.querySelector('#extensions').innerText.includes('Failed')", timeout=20000)
     ok("a failed update says so, with Try again", g.locator("#extensions button:has-text('Try again')").count() == 1)
@@ -69,7 +76,8 @@ def test(browser):
     ok("Try again works once the update does", True)
     mock("/__extensions", [extension("org.example.lantern", "Lantern Scans", obsolete=True)])
     g.goto(APP + "/browse")
-    g.click("text=no longer gets updates")
+    checks(g)
+    g.click("#extensions >> text=no longer gets updates")
     ok("an extension without updates lists its titles, each with Move", g.locator("#extensions details a:has-text('Move')").count() >= 5)
     g.click("#extensions [data-extensions=look]")
     g.wait_for_function("document.querySelector('#extensions').innerText.includes('Looked')")

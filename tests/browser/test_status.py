@@ -12,6 +12,7 @@ def dot(g, source):
 
 def check_all(g):
     g.goto(APP + "/browse")
+    g.click("#sources [data-open=source-checks]")
     g.click("button[data-sources-check='']")
     # First the round starts (the button stops saying Check now), then it ends: waiting only for the
     # end could return before the start, and the next round would meet this one.
@@ -32,6 +33,7 @@ def test(browser):
     check_all(g)
     ok("two failures in a row are red, with the reason", "dot-failing" in dot(g, LANTERN)[0] and "site itself has a fault" in dot(g, LANTERN)[1], dot(g, LANTERN))
     ok("Browse says how many do not answer", "1 source does not answer" in g.inner_text("main"))
+    g.click("#sources [data-open]:has-text('does not answer')")
     g.click("text=Only those that answer")
     g.wait_for_url("**answering=1")
     ok("and can leave them out", g.locator(f"a[href$='/browse/{LANTERN}']").count() == 0 and g.locator(f"a[href$='/browse/{HARBOR}']").count() == 1)

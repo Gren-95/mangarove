@@ -22,12 +22,10 @@ browse-hide-source = Lewati { $source } di Judul terbaru
 browse-saved = Pencarian tersimpan
 browse-no-sources = Belum ada sumber
 browse-no-sources-text = Sumber adalah situs asal judul-judul. Setiap sumber ada di dalam ekstensi, dan ekstensi berasal dari repositori.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
    *[other] { $count } sumber tidak merespons
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = Pemeriksaan dan pembaruan
 browse-asked-note = Setiap sumber sesekali ditanya apakah masih merespons.
 browse-only-answering = Hanya yang merespons
 browse-checking = Mengecek…

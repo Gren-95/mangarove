@@ -22,13 +22,11 @@ browse-hide-source = Omitir { $source } en Títulos recientes
 browse-saved = Búsquedas guardadas
 browse-no-sources = Aún no hay fuentes
 browse-no-sources-text = Las fuentes son los sitios de los que vienen los títulos. Cada una viene en una extensión, y las extensiones vienen de un repositorio.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
     [one] { $count } fuente no responde
    *[other] { $count } fuentes no responden
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = Comprobaciones y actualizaciones
 browse-asked-note = A cada una se le pregunta de vez en cuando si sigue respondiendo.
 browse-only-answering = Solo las que responden
 browse-checking = Comprobando…

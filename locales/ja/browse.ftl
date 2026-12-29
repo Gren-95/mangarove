@@ -22,12 +22,10 @@ browse-hide-source = { $source } を最新の作品から外す
 browse-saved = 保存した検索
 browse-no-sources = ソースはまだありません
 browse-no-sources-text = ソースは作品を提供するサイトです。ソースは拡張機能に含まれ、拡張機能はリポジトリから入手します。
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
    *[other] { $count }件のソースが応答しません
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }。
+browse-checks = 確認と更新
 browse-asked-note = 各ソースには、まだ応答するかを時々確認しています。
 browse-only-answering = 応答するソースのみ
 browse-checking = 確認中…

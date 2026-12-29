@@ -22,12 +22,10 @@ browse-hide-source = 최신 작품에서 { $source } 빼기
 browse-saved = 저장한 검색
 browse-no-sources = 아직 소스가 없어요
 browse-no-sources-text = 소스는 작품을 가져오는 사이트예요. 각 소스는 확장 기능에 들어 있고, 확장 기능은 저장소에서 받아요.
-# In bold, before browse-not-answering-sentence.
 browse-not-answering = { $count ->
    *[other] 소스 { $count }개가 응답하지 않아요
 }
-# $failing is browse-not-answering, in bold.
-browse-not-answering-sentence = { $failing }.
+browse-checks = 확인 및 업데이트
 browse-asked-note = 각 소스가 아직 응답하는지 가끔씩 확인해요.
 browse-only-answering = 응답하는 소스만
 browse-checking = 확인하는 중…

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.65.1
+
+- **Browse is tidier on wide screens:** the search is on the line of the heading, the latest titles come
+  first, and the sources are one list in a column beside them.
+- Checking sources and updating them wait behind the three dots of that list. A line shows there only
+  when something needs a look: an update, a source that does not answer, or one that gets no more updates.
+
 ## 0.65.0
 
 - **Updates is calmer.** A tap anywhere on a row reads on, with a small round button in place of the

@@ -211,12 +211,13 @@ fn latest_heading(app: &App, source: &SourceInfo) -> Html {
         div class="mt-6 flex items-center border-b border-line pb-1" {
         h2 class="min-w-0 flex-1" {
             a href={ "/browse/" (source.id) "?listed=latest" } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
-                (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) }
+                (source_icon_img(source)) span class="truncate" { (source.display_name) }
+                span class="text-muted *:size-4" { (icon!("chevron-right")) }
                 (source_dot(&app.source_status.of(&source.id)))
-                (icon!("chevron-right"))
             }
         }
-        button type="button" class={ (BUTTON) " text-muted" } data-hide-source=(source.id) data-title=(source.display_name) aria-pressed=(is_left_out(app, source))
+        // Leaving a source out is for the page of all of them.
+        button type="button" class={ (BUTTON) " text-muted in-[#latest]:hidden" } data-hide-source=(source.id) data-title=(source.display_name) aria-pressed=(is_left_out(app, source))
             aria-label=(tr!("browse-hide-source", source = &source.display_name)) title=(tr!("browse-hide-source", source = &source.display_name)) { (icon!("eye-slash")) }
         }
     }
@@ -270,19 +271,24 @@ fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -
     )
 }
 
+pub struct ExtensionPanel {
+    html: Html,
+    /// How many updates wait, and how many extensions no longer get any.
+    updates: usize,
+    obsolete: usize,
+}
+
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
-/// With how many updates wait.
-pub async fn extension_panel_html(app: &App) -> Option<(maud::Html, usize)> {
+pub async fn extension_panel_html(app: &App) -> Option<ExtensionPanel> {
     let (installed, cards) = tokio::try_join!(app.api.extensions(), app.cards()).ok()?;
-    let updates = installed.iter().filter(|e| e.has_update).count();
-    Some((
-        extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy()),
-        updates,
-    ))
+    let html =
+        extension_list(&installed, &cards, &app.source_updates.states(), app.source_updates.last_look(), app.source_updates.is_busy());
+    let count = |f: fn(&Extension) -> bool| installed.iter().filter(|e| f(e)).count();
+    Some(ExtensionPanel { html, updates: count(|e| e.has_update), obsolete: count(|e| e.is_obsolete) })
 }
 
 pub async fn extension_panel(State(app): Shared) -> Response {
-    extension_panel_html(&app).await.map(|(panel, _)| panel).unwrap_or_default().into_response()
+    extension_panel_html(&app).await.map(|panel| panel.html).unwrap_or_default().into_response()
 }
 
 #[derive(Deserialize)]
@@ -652,7 +658,7 @@ fn browse_page(
     sources: &[SourceInfo],
     latest: &[(&SourceInfo, Option<Html>)],
     asked: &Search,
-    panel: Option<(Html, usize)>,
+    panel: Option<ExtensionPanel>,
     saved: &[Saved],
     frame: &Frame,
 ) -> Html {
@@ -668,11 +674,12 @@ fn browse_page(
         &["browse.js", "sources.js"],
         html! {
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-                div class="flex flex-wrap items-center gap-x-2" {
-                    h1 class={ (HEADING) " flex-1" } { (tr!("browse-title")) }
-                    a class=(BUTTON) href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
+                // On one line, with the search under it on phones.
+                div class="flex flex-wrap items-center gap-x-6 gap-y-2" {
+                    h1 class=(HEADING) { (tr!("browse-title")) }
+                    div class="flex min-w-0 max-md:order-last max-md:basis-full md:max-w-xl md:flex-1" { (search_box("/browse", &tr!("browse-search-all"), search)) }
+                    a class={ (BUTTON) " ml-auto" } href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
                 }
-                div class="mt-2 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
                 @if search.is_empty() {
                     @if !saved.is_empty() {
                         section class="mt-6" aria-labelledby="saved-title" {
@@ -681,59 +688,76 @@ fn browse_page(
                         }
                     }
                     @if sources.is_empty() {
-                        @if let Some((panel, _)) = &panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel) } }
+                        @if let Some(panel) = &panel { section id="extensions" class="mt-6 max-w-2xl" aria-live="polite" { (panel.html) } }
                         section id="no-sources" class="mt-6 max-w-md" {
                             h2 class="text-lg font-bold" { (tr!("browse-no-sources")) }
                             p class="mt-2 text-muted" { (tr!("browse-no-sources-text")) }
                             a class={ (PRIMARY) " mt-4" } href="/sources?add=1" { (icon!("plus-lg")) (tr!("sources-add")) }
                         }
                     }
-                    @if !sources.is_empty() {
-                        // On phones one line until opened, saying what needs a look.
-                        @let updates = panel.as_ref().map_or(0, |(_, updates)| *updates);
-                        div class="mt-6" {
-                            (Fold {
-                                key: "sources",
-                                symbol: icon!("globe2"),
-                                name: &tr!("sources-title"),
-                                note: html! {
-                                    (fold_count(sources.len()))
-                                    @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
-                                    @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
-                                },
-                                everywhere: false,
-                                is_open: frame.settings.is_unfolded("sources"),
-                            }
-                            .around(html! {
-                            @if let Some((panel, _)) = &panel { section id="extensions" class="mt-3 md:mt-6 max-w-2xl" aria-live="polite" { (panel) } }
-                            div class="mt-6 flex flex-wrap items-center gap-2 text-sm text-muted" {
-                                p class="min-w-0 basis-full sm:flex-1 sm:basis-0" {
-                                    @if failing > 0 { (tr_html!("browse-not-answering-sentence", failing = html! { b class="text-fg" { (tr!("browse-not-answering", count = failing)) } })) " " }
-                                    (tr!("browse-asked-note"))
+                    // The latest titles take the room, with the sources in a column beside them. On
+                    // phones the sources are one line above, until opened.
+                    @let has_latest = sources.iter().any(|s| s.supports_latest);
+                    div class={ "mt-6" @if has_latest { " lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-10" } } {
+                        @if !sources.is_empty() {
+                            @let (updates, obsolete) = panel.as_ref().map_or((0, 0), |p| (p.updates, p.obsolete));
+                            // What needs a look, which opens the panel with the checks. On phones the line above says it.
+                            @let needs = |text: String, class: &str| html! {
+                                button type="button" class={ "flex min-h-11 w-full items-center gap-2 text-left text-sm hover:text-fg max-md:hidden " (class) } data-open="source-checks" { (icon!("info-circle")) (text) }
+                            };
+                            section id="sources" class="lg:order-last" aria-label=(tr!("sources-title")) {
+                                (Fold {
+                                    key: "sources",
+                                    symbol: icon!("globe2"),
+                                    name: &tr!("sources-title"),
+                                    note: html! {
+                                        (fold_count(sources.len()))
+                                        @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
+                                        @if obsolete > 0 { span class="block text-sm text-highlight" { (tr!("browse-obsolete", count = obsolete)) } }
+                                        @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
+                                    },
+                                    everywhere: false,
+                                    is_open: frame.settings.is_unfolded("sources"),
                                 }
-                                a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
-                                    @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
-                                }
-                                button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
-                            }
-                            ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" {
-                                @for source in &shown {
-                                    li {
-                                        a href={ "/browse/" (source.id) } class="flex min-h-14 items-center gap-3 rounded-md bg-surface px-3 hover:bg-raised" {
-                                            (source_icon_img(source)) span class="flex-1 truncate font-medium" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                                .around(html! {
+                                    div class="flex min-h-11 items-center" {
+                                        h2 class="text-xl font-bold tracking-tight max-md:hidden" { (tr!("sources-title")) span class="font-normal" { (fold_count(sources.len())) } }
+                                        button type="button" class={ (BUTTON) " max-md:-ml-3 md:-mr-3 md:ml-auto" } data-open="source-checks" aria-haspopup="dialog" title=(tr!("browse-checks")) { (icon!("three-dots")) span class="md:sr-only" { (tr!("browse-checks")) } }
+                                    }
+                                    @if updates > 0 { (needs(tr!("browse-updates", count = updates), "text-highlight")) }
+                                    @if obsolete > 0 { (needs(tr!("browse-obsolete", count = obsolete), "text-highlight")) }
+                                    @if failing > 0 { (needs(tr!("browse-not-answering", count = failing), "text-muted")) }
+                                    @if answering_only { (filter_ui::chips(&[filter_ui::Chip { label: tr!("browse-only-answering"), address: "/browse".into() }])) }
+                                    // The lines between are the list showing through.
+                                    ul class={ "mt-2 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2" @if has_latest { " lg:grid-cols-1" } } {
+                                        @for source in &shown {
+                                            li class="bg-surface sm:last:odd:col-span-full" {
+                                                a href={ "/browse/" (source.id) } class="flex min-h-13 items-center gap-3 px-3 -outline-offset-2 hover:bg-raised" {
+                                                    (source_icon_img(source)) span class="min-w-0 flex-1 truncate" { (source.display_name) } (source_dot(&status.of(&source.id)))
+                                                }
+                                            }
                                         }
                                     }
-                                }
+                                }))
                             }
+                            (filter_ui::panel("source-checks", &tr!("browse-checks"), None, html! {
+                                div class="flex flex-wrap gap-2" {
+                                    a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
+                                        @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
+                                    }
+                                    button class=(BUTTON) data-sources-check="" disabled[status.is_running()] { (icon!("arrow-repeat")) @if status.is_running() { (tr!("browse-checking")) } @else { (tr!("browse-check-now")) } }
+                                }
+                                p class="mt-1 text-sm text-muted" { (tr!("browse-asked-note")) }
+                                @if let Some(panel) = &panel { section id="extensions" class="mt-4 border-t border-line pt-2" aria-live="polite" { (panel.html) } }
                             }))
                         }
-                    }
-                    @if sources.iter().any(|s| s.supports_latest) {
-                        section id="latest" class="mt-8" {
-                            h2 { a class="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tight hover:text-highlight" href="/browse/latest" title=(tr!("browse-latest-hint")) {
-                                (tr!("browse-latest-titles")) span class="text-muted *:size-4" { (icon!("chevron-right")) }
-                            } }
-                            div class="*:first:*:first:mt-1" { (latest_sections(app, latest)) }
+                        @if has_latest {
+                            section id="latest" class="min-w-0 max-lg:mt-8" {
+                                h2 { a class="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tight hover:text-highlight" href="/browse/latest" title=(tr!("browse-latest-hint")) {
+                                    (tr!("browse-latest-titles")) span class="text-muted *:size-4" { (icon!("chevron-right")) }
+                                } }
+                                div class="*:first:*:first:mt-1" { (latest_sections(app, latest)) }
+                            }
                         }
                     }
                 } @else {
@@ -768,8 +792,8 @@ pub fn extension_list(
     let looked = last_look.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| crate::i18n::date_at("day-mon-time", t));
     html! {
         div data-busy[is_busy] {
-            div class="flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 text-sm" {
-                p class="min-w-0 flex-1" {
+            div class="flex flex-wrap items-center gap-2 text-sm" {
+                p class="basis-full" {
                     @if updates.is_empty() { (tr!("browse-up-to-date")) }
                     @else { b { (tr!("browse-updates", count = updates.len())) } }
                     span class="text-muted" { " " @if let Some(at) = &looked { (tr!("browse-looked", when = at)) } @else { (tr!("browse-not-looked")) } }

@@ -61,6 +61,7 @@ def test(browser):
     mock("/__control", {"new_filters": True})
     mock("/__extensions", [EXTENSION])
     g.goto(APP + "/browse")
+    g.click("#sources [data-open=source-checks]")
     g.click("text=Update all")
     g.wait_for_function("document.querySelector('#extensions').innerText.includes('up to date')", timeout=20000)
     g.goto(APP + "/browse")
