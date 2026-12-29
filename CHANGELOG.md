@@ -1,5 +1,15 @@
 # Changes
 
+## 0.64.0
+
+- **Filters look and work the same everywhere:** in the library, in a title's chapters and in Browse,
+  one Filters button says how many are on. It opens a panel with a line for each filter and every
+  choice in sight: any, only, or hide. What is on shows as chips under the button, and a tap takes one off.
+- **The order has its own button**, which says how the list is sorted now.
+- The panel stays open while you choose, with the results changing behind it.
+- Select, downloads and jumps are no longer mixed in with the filters.
+- Drop-down menus look the same in every browser.
+
 ## 0.63.2
 
 - Tidied up inside: the code of a title's page is split into small parts, and its look uses Tailwind

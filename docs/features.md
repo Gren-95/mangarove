@@ -34,8 +34,9 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
 
 ![The library: a grid of placeholder covers with unread counts, filters above, and categories in the sidebar](screenshots/library.webp)
 
-- **Categories, sorting, instant search, and filters** for unread (pressed again: only titles read
-  to the end), not started, downloaded, status, source and tags. All of it is kept in the address, and remembered on the device.
+- **Categories, sorting, instant search, and filters** for unread, not started, downloaded, status,
+  source and tags. They open from one button, the same on every page, and what is on shows as chips to
+  tap away. All of it is kept in the address, and remembered on the device.
 - **Sidebar.** Categories fold under the library and can have an icon; the other places can be
   reordered and hidden. Phones get a bottom bar instead.
 - **Select** several titles to change them at once: categories, mark read or unread, download,
@@ -148,7 +149,7 @@ but Suwayomi and its other apps do not show it.
 - **Popular, latest and filtered** titles of every source. Filters of a source can be saved under
   a name, and recent searches are remembered on the device.
 - **Latest titles** shows what every source added or updated last on one page, a row for each source.
-  Any source can be left out, and those only for adults with one switch.
+  Any source can be left out, and those only for adults with one filter.
 - **One search through all sources.** Search is exact unless you ask for all results: exact means
   the words you typed, whole and in that order.
 - Add a title to the library, or read it first.

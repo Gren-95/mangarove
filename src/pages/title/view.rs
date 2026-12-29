@@ -1,6 +1,7 @@
 //! The page of a title as HTML: the book at the top, its details in tabs, and its chapters.
 use super::about::anilist_about;
 use super::*;
+use crate::filter_ui::{self, Chip, Choice};
 
 /// A part of the page that lies above the rest.
 const PANEL: &str = "-mx-1 rounded-2xl border border-line bg-surface p-3.5 \
@@ -322,13 +323,9 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
             @let listed = chapters.len() - hidden_count - note_count;
             @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
             div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                h2 class="flex-1 text-xl font-extrabold tracking-tight" {
+                h2 class="flex flex-1 flex-wrap items-baseline gap-x-2 text-xl font-extrabold tracking-tight" {
                     (tr!("title-chapter-count", count = listed))
-                    @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (tr!("title-chapters-shown", count = shown)) } }
-                }
-                button type="button" class={ (BUTTON) " -mr-2 md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" {
-                    (icon!("sliders"))
-                    span { (if view.newest_first { tr!("title-newest-first") } else { tr!("title-oldest-first") }) @if !view.filters.is_empty() { span class="text-highlight" { ", " (tr!("title-filter-count", count = view.filters.len())) } } }
+                    @if shown < listed { span id="chapters-shown" class="whitespace-nowrap text-sm font-normal tracking-normal text-muted" { (tr!("title-chapters-shown", count = shown)) } }
                 }
                 div id="chapter-options" class="phone-fold flex basis-full flex-wrap gap-1 md:basis-auto" {
                     @if has_groups {
@@ -336,6 +333,7 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
                     }
                     button class=(BUTTON) data-download-next="5" title=(tr!("title-next-5-hint")) { (act(icon!("cloud-download"), &tr!("title-next-5"))) }
                     button class=(BUTTON) data-download-next="9999" title=(tr!("title-all-unread-hint")) { (act(icon!("cloud-download"), &tr!("title-all-unread"))) }
+                    button id="chapters-select" class=(BUTTON) title=(tr!("title-select-hint")) { (act(icon!("check2-circle"), &tr!("title-select"))) }
                 }
             }
             (chapter_controls(manga.id, view, next.is_some() || started))
@@ -430,50 +428,48 @@ fn selection_bar() -> Html {
     }
 }
 
-/// Order, filters and jumps for the chapter list of a title.
+/// Filters, order and jumps for the chapter list of a title.
 fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool) -> Html {
-    let address = |query: String| format!("/m/{manga}{query}");
+    let here = |query: String| format!("/m/{manga}{query}");
+    let name = |flag| match flag {
+        chapters::Flag::Unread => tr!("title-filter-unread"),
+        chapters::Flag::Bookmarked => tr!("title-filter-bookmarked"),
+        chapters::Flag::Downloaded => tr!("title-filter-downloaded"),
+        chapters::Flag::Device => tr!("title-filter-device"),
+    };
+    let by = |by| match by {
+        chapters::By::Source => tr!("title-by-source"),
+        chapters::By::Number => tr!("title-by-number"),
+        chapters::By::Date => tr!("title-by-date"),
+    };
+    let on: Vec<Chip> = view.filters.iter().map(|(flag, keep)| Chip::of(&name(*flag), *keep, here(view.with_flag(*flag, None)))).collect();
     html! {
-        div class="phone-fold flex flex-wrap items-center gap-2 py-2" {
-            select class=(MENU) data-go aria-label=(tr!("title-order")) autocomplete="off" {
-                option value=(address(view.with(|v| v.newest_first = true))) selected[view.newest_first] { (tr!("title-newest-first")) }
-                option value=(address(view.with(|v| v.newest_first = false))) selected[!view.newest_first] { (tr!("title-oldest-first")) }
-            }
-            select class=(MENU) data-go aria-label=(tr!("title-order-by")) autocomplete="off" {
-                @for (by, _, _) in chapters::BY {
-                    option value=(address(view.with(|v| v.by = by))) selected[view.by == by] {
-                        (match by { chapters::By::Source => tr!("title-by-source"), chapters::By::Number => tr!("title-by-number"), chapters::By::Date => tr!("title-by-date") })
-                    }
-                }
-            }
-            nav class="flex flex-wrap gap-2" aria-label=(tr!("title-filters")) {
-                @for (flag, _, _) in chapters::FLAGS {
-                    @let state = view.state(flag);
-                    a class={ (TOGGLE) @if state == Some(false) { " line-through" } } href=(address(view.cycled(flag))) data-replace
-                        aria-current=[state.map(|_| "true")] title=(match state { None => tr!("title-filter-only"), Some(true) => tr!("title-filter-out"), Some(false) => tr!("title-filter-all") }) {
-                        @match state {
-                            Some(true) => { (icon!("check2")) }
-                            Some(false) => { (icon!("x-lg")) }
-                            None => { (match flag { chapters::Flag::Unread => icon!("circle"), chapters::Flag::Bookmarked => icon!("bookmark"), chapters::Flag::Downloaded => icon!("download"), chapters::Flag::Device => icon!("phone") }) }
-                        }
-                        (match flag {
-                            chapters::Flag::Unread => tr!("title-filter-unread"),
-                            chapters::Flag::Bookmarked => tr!("title-filter-bookmarked"),
-                            chapters::Flag::Downloaded => tr!("title-filter-downloaded"),
-                            chapters::Flag::Device => tr!("title-filter-device"),
-                        })
-                    }
-                }
-            }
-            div class="flex flex-wrap items-center gap-2 md:ml-auto" {
-                button id="chapters-select" class=(BUTTON) title=(tr!("title-select-hint")) { (act(icon!("check2-circle"), &tr!("title-select"))) }
+        div class="flex flex-wrap items-center gap-2 py-3" {
+            (filter_ui::filter_button(on.len()))
+            (filter_ui::order_button(&if view.newest_first { tr!("title-newest-first") } else { tr!("title-oldest-first") }))
+            // On phones the rest of the tools open from here.
+            button type="button" class={ (BUTTON) " ml-auto md:hidden" } data-phone-fold="chapter-tools" aria-controls="chapter-options" aria-expanded="false" aria-label=(tr!("title-more")) title=(tr!("title-more")) { (icon!("three-dots")) }
+            div class="phone-fold flex flex-wrap items-center gap-2 md:ml-auto" {
                 @if has_place { button class=(BUTTON) data-jump="stopped" title=(tr!("title-where-stopped-hint")) { (act(icon!("play-fill"), &tr!("title-where-stopped"))) } }
                 form class="flex items-center gap-1" data-jump="number" {
                     input name="n" type="number" step="any" min="0" placeholder=(tr!("title-chapter-short")) aria-label=(tr!("title-go-to-number")) autocomplete="off" class={ (FIELD) " w-20" };
                     button class=(BUTTON) aria-label=(tr!("title-go-to")) title=(tr!("title-go-to")) { (icon!("arrow-right")) }
                 }
             }
+            (filter_ui::chips(&on))
         }
+        (filter_ui::panel("filters", &tr!("common-filters"), (!on.is_empty()).then(|| here(view.with(|v| v.filters.clear()))), html! {
+            @for (flag, _, _) in chapters::FLAGS {
+                (filter_ui::any_only_hide(&name(flag), view.state(flag), |state| here(view.with_flag(flag, state))))
+            }
+        }))
+        (filter_ui::panel("order", &tr!("title-order"), None, html! {
+            (filter_ui::row(&tr!("title-order"), &[
+                Choice::new(tr!("title-newest-first"), view.newest_first, here(view.with(|v| v.newest_first = true))),
+                Choice::new(tr!("title-oldest-first"), !view.newest_first, here(view.with(|v| v.newest_first = false))),
+            ]))
+            (filter_ui::row(&tr!("title-order-by"), &chapters::BY.map(|(value, _, _)| Choice::new(by(value), view.by == value, here(view.with(|v| v.by = value))))))
+        }))
     }
 }
 

@@ -10,7 +10,6 @@ library-search = { $count ->
 }
 library-search-label = 搜索作品
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = 筛选
 # The first category chip: titles of every category.
 library-all = 全部
 library-categories = 分类
@@ -24,7 +23,6 @@ library-favourite-hint = 将所有选中的作品设为最爱
 library-unfavourite = 取消最爱
 library-unfavourite-hint = 去掉所有选中作品的最爱标记
 library-unread = 未读
-library-read = 已读
 library-not-started = 未开始
 library-downloaded = 已下载
 # Name of the filter menu of publishing status.
@@ -32,12 +30,11 @@ library-status = 状态
 # Name of the filter menu of sources.
 library-source = 图源
 library-tags = 标签
-library-clear-filters = 清除筛选
 library-sort-by = 排序方式
-library-sort-recent = 排序：最近阅读
-library-sort-unread = 排序：未读最多
-library-sort-added = 排序：添加时间
-library-sort-title = 排序：标题
+library-sort-recent = 最近阅读
+library-sort-unread = 未读最多
+library-sort-added = 添加时间
+library-sort-title = 标题
 
 ## The covers
 

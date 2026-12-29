@@ -178,26 +178,38 @@ if (resultsBox) {
 // page's root says it as data-<name>, which the stylesheet filters by, at once.
 {
   const root = document.documentElement;
-  const values = (button) => button.dataset.values.split(" ");
-  const apply = (button, value) => {
-    root.setAttribute(`data-${button.dataset.switch}`, value);
-    button.dataset.value = value;
-    button.setAttribute("aria-pressed", String(value !== values(button)[0]));
-    const label = button.querySelector("[data-label]");
-    if (label) label.textContent = button.dataset[value];
+  const usual = (row) => row.querySelector("input").value;
+  const badge = document.querySelector("[data-filter-count]");
+  const chips = [...document.querySelectorAll("[data-chip]")];
+  const apply = (row, value) => {
+    const key = row.dataset.switch;
+    root.setAttribute(`data-${key}`, value);
+    for (const input of row.querySelectorAll("input")) input.checked = input.value === value;
+    for (const chip of chips) if (chip.dataset.chip === key) chip.hidden = chip.value !== value;
+    const on = chips.filter((chip) => !chip.hidden).length, all = +badge.dataset.filterCount + on;
+    document.getElementById("switch-chips").hidden = !on;
+    badge.textContent = all;
+    badge.hidden = !all;
   };
-  for (const button of document.querySelectorAll("[data-switch]")) {
-    const kept = localStorage.getItem(`browse-${button.dataset.switch}`);
-    apply(button, values(button).includes(kept) ? kept : values(button)[0]);
+  const choose = (row, value) => {
+    localStorage.setItem(`browse-${row.dataset.switch}`, value);
+    apply(row, value);
+    // Leaving more out can empty the screen: the next page comes in if so.
+    document.dispatchEvent(new Event("browse-filtered"));
+  };
+  for (const row of document.querySelectorAll("[data-switch]")) {
+    const kept = localStorage.getItem(`browse-${row.dataset.switch}`);
+    apply(row, [...row.querySelectorAll("input")].some((input) => input.value === kept) ? kept : usual(row));
   }
+  document.addEventListener("change", ({ target }) => {
+    const row = target.closest("[data-switch]");
+    if (row) choose(row, target.value);
+  });
   document.addEventListener("click", async (e) => {
-    const button = e.target.closest("[data-switch]");
-    if (button) {
-      const all = values(button), value = all[(all.indexOf(button.dataset.value) + 1) % all.length];
-      localStorage.setItem(`browse-${button.dataset.switch}`, value);
-      apply(button, value);
-      // Leaving more out can empty the screen: the next page comes in if so.
-      document.dispatchEvent(new Event("browse-filtered"));
+    const chip = e.target.closest("[data-chip]");
+    if (chip) {
+      const row = document.querySelector(`[data-switch="${chip.dataset.chip}"]`);
+      choose(row, usual(row));
       return;
     }
     const hide = e.target.closest("[data-hide], [data-hide-source]");

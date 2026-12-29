@@ -10,7 +10,6 @@ library-search = { $count ->
 }
 library-search-label = 作品を検索
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = フィルター
 # The first category chip: titles of every category.
 library-all = すべて
 library-categories = カテゴリ
@@ -24,7 +23,6 @@ library-favourite-hint = 選択したすべての作品をお気に入りにす�
 library-unfavourite = お気に入り解除
 library-unfavourite-hint = 選択したすべての作品のお気に入りを外す
 library-unread = 未読
-library-read = 既読
 library-not-started = 読み始めていない
 library-downloaded = ダウンロード済み
 # Name of the filter menu of publishing status.
@@ -32,12 +30,11 @@ library-status = ステータス
 # Name of the filter menu of sources.
 library-source = ソース
 library-tags = タグ
-library-clear-filters = フィルターをクリア
 library-sort-by = 並べ替え
-library-sort-recent = 並べ替え：最後に読んだ順
-library-sort-unread = 並べ替え：未読が多い順
-library-sort-added = 並べ替え：追加順
-library-sort-title = 並べ替え：タイトル順
+library-sort-recent = 最後に読んだ順
+library-sort-unread = 未読が多い順
+library-sort-added = 追加順
+library-sort-title = タイトル順
 
 ## The covers
 

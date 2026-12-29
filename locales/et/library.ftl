@@ -11,7 +11,6 @@ library-search = { $count ->
 }
 library-search-label = Otsi teoseid
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = Filtrid
 # The first category chip: titles of every category.
 library-all = Kõik
 library-categories = Kategooriad
@@ -25,7 +24,6 @@ library-favourite-hint = Märgi kõik valitud teosed lemmikuks
 library-unfavourite = Pole lemmik
 library-unfavourite-hint = Eemalda kõigilt valitud teostelt lemmiku märge
 library-unread = Lugemata
-library-read = Loetud
 library-not-started = Alustamata
 library-downloaded = Alla laaditud
 # Name of the filter menu of publishing status.
@@ -33,12 +31,11 @@ library-status = Olek
 # Name of the filter menu of sources.
 library-source = Allikas
 library-tags = Sildid
-library-clear-filters = Tühjenda filtrid
 library-sort-by = Sorteeri
-library-sort-recent = Sorteeri: viimati loetud
-library-sort-unread = Sorteeri: enim lugemata
-library-sort-added = Sorteeri: lisatud
-library-sort-title = Sorteeri: pealkiri
+library-sort-recent = Viimati loetud
+library-sort-unread = Enim lugemata
+library-sort-added = Lisatud
+library-sort-title = Pealkiri
 
 ## The covers
 

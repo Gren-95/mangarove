@@ -121,8 +121,8 @@ pub fn form(filters: &[Filter], chosen: &Chosen) -> Html {
         @for (i, filter) in filters.iter().enumerate() {
             @match &filter.kind {
                 FilterKind::Group { filters } => {
-                    details class="border-b border-line" open[filters.iter().enumerate().any(|(j, f)| chosen.contains_key(&name(f, i, Some(j))))] {
-                        summary class="cursor-pointer py-3 text-sm font-semibold" { (filter.name) }
+                    details class="group border-b border-line" open[filters.iter().enumerate().any(|(j, f)| chosen.contains_key(&name(f, i, Some(j))))] {
+                        summary class="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-medium" { (filter.name) span class="transition-transform group-open:rotate-180" { (icon!("chevron-down")) } }
                         div class="flex flex-wrap gap-2 pb-4" {
                             @for (j, inner) in filters.iter().enumerate() { (control(inner, &name(inner, i, Some(j)), chosen)) }
                         }
@@ -153,7 +153,7 @@ fn control(filter: &Filter, name: &str, chosen: &Chosen) -> Html {
         html! {
             label class="flex w-full items-center justify-between gap-4 text-sm" {
                 span { (filter.name) }
-                select name=(name) data-default=(default) class="min-h-11 max-w-3/5 rounded-md border border-line bg-canvas px-2" {
+                select name=(name) data-default=(default) class={ (crate::ui::MENU) " max-w-3/5" } {
                     @for (key, label) in &options { option value=(key) selected[*key == value] { (label) } }
                 }
             }

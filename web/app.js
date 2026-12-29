@@ -138,6 +138,28 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
   if (field.form) field.form.addEventListener("submit", remember); else field.addEventListener("change", remember);
 }
 
+/* ---- the filters and the order (src/filter_ui.rs): a choice loads the page again, with the panel as it was ---- */
+{
+  const links = (panel) => [...panel.querySelectorAll("a")];
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("[data-under] a[data-replace]"), panel = link?.closest("dialog");
+    if (!panel || !e.defaultPrevented) return;
+    sessionStorage.setItem("panel", JSON.stringify([link.href, panel.id, scrollY, panel.querySelector(".sheet-body").scrollTop, links(panel).indexOf(link)]));
+  });
+  const [href, id, page, inside, index] = JSON.parse(sessionStorage.getItem("panel") ?? "[]");
+  sessionStorage.removeItem("panel");
+  // Only on the page the choice led to.
+  const panel = href === location.href && document.querySelector(`#${id}[data-under]`);
+  if (panel) {
+    scrollTo(0, page);
+    document.querySelector(`[data-open=${id}]`).focus({ preventScroll: true });
+    panel.style.animation = "none";
+    panel.showModal();
+    panel.querySelector(".sheet-body").scrollTop = inside;
+    links(panel)[index]?.focus({ preventScroll: true });
+  }
+}
+
 /* ---- on phones: a group of controls that opens from one button ---- */
 document.addEventListener("click", (e) => {
   const button = e.target.closest("[data-phone-fold]");

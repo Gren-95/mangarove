@@ -150,7 +150,14 @@ common-open-warning-ok = Tean
 
 ## Filter menus. $menu is the name of the menu.
 
-common-menu-any = { $menu }: kõik
+common-filters = Filtrid
+common-filters-clear = Tühjenda filtrid
+common-filter-any = Kõik
+common-filter-only = Ainult
+common-filter-hide = Peida
+common-filter-show = Näita
+common-filter-hidden = { $name }: peidetud
+common-filter-remove = Eemalda filter: { $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = Vaikimisi
 common-filter-descending = { $name }, kahanevalt

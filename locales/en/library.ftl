@@ -10,8 +10,6 @@ library-search = { $count ->
    *[other] Search { $count } titles
 }
 library-search-label = Search titles
-# Button on phones that opens the filters, and the name of the row of filters.
-library-filters = Filters
 # The first category chip: titles of every category.
 library-all = All
 library-categories = Categories
@@ -25,7 +23,6 @@ library-favourite-hint = Mark every selected title as a favourite
 library-unfavourite = Not a favourite
 library-unfavourite-hint = Take the favourite mark off every selected title
 library-unread = Unread
-library-read = Read
 library-not-started = Not started
 library-downloaded = Downloaded
 # Name of the filter menu of publishing status.
@@ -33,12 +30,11 @@ library-status = Status
 # Name of the filter menu of sources.
 library-source = Source
 library-tags = Tags
-library-clear-filters = Clear filters
 library-sort-by = Sort by
-library-sort-recent = Sort: Last read
-library-sort-unread = Sort: Most unread
-library-sort-added = Sort: Added
-library-sort-title = Sort: Title
+library-sort-recent = Last read
+library-sort-unread = Most unread
+library-sort-added = Added
+library-sort-title = Title
 
 ## The covers
 

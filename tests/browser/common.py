@@ -2,7 +2,7 @@
 
 Each test file runs on its own: tests/run.sh resets the Suwayomi stand-in and restarts the app
 before it, and passes the addresses in the environment."""
-import json, os, sys, time, urllib.request
+import re, json, os, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("BASE", "")                           # the path the app runs under (BASE_PATH), if any
@@ -116,6 +116,21 @@ def until(page, check, limit=10.0):
     while not check() and time.time() < end:
         page.wait_for_timeout(50)
     return check()
+
+
+def choose(page, row, choice, panel="filters"):
+    """Opens the filters (or panel="order") unless they are, and takes a choice in a row."""
+    if not page.locator(f"#{panel}[open]").count():
+        page.click(f"[data-open={panel}]")
+    page.locator(f"#{panel} [role=group][aria-label='{row}'] a", has_text=re.compile(rf"^{choice}\b")).first.click()
+
+
+def switch(page, key, value):
+    """The same for a filter kept on the device, and closes the panel."""
+    if not page.locator("#filters[open]").count():
+        page.click("[data-open=filters]")
+    page.locator(f"[data-switch={key}] label:has(input[value={value}])").click()
+    page.keyboard.press("Escape")
 
 
 def agree(page, text=None):

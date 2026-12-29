@@ -146,7 +146,14 @@ common-open-warning-ok = Saya tahu
 
 ## Filter menus. $menu is the name of the menu.
 
-common-menu-any = { $menu }: semua
+common-filters = Filter
+common-filters-clear = Hapus filter
+common-filter-any = Semua
+common-filter-only = Hanya ini
+common-filter-hide = Sembunyikan
+common-filter-show = Tampilkan
+common-filter-hidden = { $name }: disembunyikan
+common-filter-remove = Hapus filter: { $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = Bawaan
 common-filter-descending = { $name }, menurun

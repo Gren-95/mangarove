@@ -153,7 +153,14 @@ common-open-warning-ok = Entendido
 
 ## Filter menus. $menu is the name of the menu.
 
-common-menu-any = { $menu }: cualquiera
+common-filters = Filtros
+common-filters-clear = Quitar filtros
+common-filter-any = Todos
+common-filter-only = Solo
+common-filter-hide = Ocultar
+common-filter-show = Mostrar
+common-filter-hidden = { $name }: ocultos
+common-filter-remove = Quitar filtro: { $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = Predeterminado
 common-filter-descending = { $name }, descendente

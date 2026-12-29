@@ -2,6 +2,7 @@
 use crate::app::*;
 use crate::browse::{Listed, Request, Shown};
 use crate::extensions::{Extension, titles_of};
+use crate::filter_ui::{self, Switch};
 use crate::library::encode;
 use crate::searches::{self, Saved};
 use crate::settings::Settings;
@@ -225,12 +226,8 @@ fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -
                 a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
                 h1 class="pb-3 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
                 @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else {
-                    // Adult sources can be switched off; others one by one, on their row.
-                    (result_filters(rows.iter().any(|(s, _)| s.is_mature()).then(|| html! {
-                        button type="button" class=(TOGGLE) data-switch="hide-mature" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-mature-hint")) {
-                            span class="toggle-off" { (icon!("eye-slash")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-mature"))
-                        }
-                    })))
+                    // Sources only for adults can be left out; others one by one, on their row.
+                    (result_filters(rows.iter().any(|(s, _)| s.is_mature()), None))
                 }
                 @for (source, row) in rows {
                     section data-mature[source.is_mature()] data-hidden[is_left_out(app, source)] data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
@@ -520,30 +517,68 @@ pub fn search_box(action: &str, label: &str, value: &str) -> Html {
     }
 }
 
-/// All titles, only those in the library, or only those not in it yet: the results already
-/// shown are filtered at once, and the choice is kept on the device (web/browse.js).
-/// Also: titles one has from another source can be left out, and titles hidden by hand shown
-/// again (to unhide them). All of it is kept on the device.
-/// On phones one row, scrolled sideways if it does not fit, so the results start high up.
-/// `first`: a control that goes before them (a source's Filters).
-fn result_filters(first: Option<Html>) -> Html {
+/// What the results show, kept on the device: the results already there are filtered at once
+/// (web/browse.js). `has_mature`: whether some of the sources are only for adults.
+fn result_switches(has_mature: bool) -> Vec<Switch> {
+    let hidden = |name: String| tr!("common-filter-hidden", name = name);
+    let mut switches = vec![
+        Switch {
+            key: "owned",
+            name: tr!("browse-show"),
+            hint: String::new(),
+            options: vec![
+                ("all", tr!("browse-show-all"), String::new()),
+                ("yes", tr!("browse-show-owned"), tr!("browse-show-owned")),
+                ("no", tr!("browse-show-not-owned"), tr!("browse-show-not-owned")),
+            ],
+        },
+        Switch {
+            key: "hide-dupes",
+            name: tr!("browse-dupes"),
+            hint: tr!("browse-dupes-hint"),
+            options: vec![
+                ("off", tr!("common-filter-show"), String::new()),
+                ("on", tr!("common-filter-hide"), hidden(tr!("browse-dupes"))),
+            ],
+        },
+        // Titles hidden by hand, shown again to unhide them.
+        Switch {
+            key: "show-hidden",
+            name: tr!("browse-hidden-titles"),
+            hint: String::new(),
+            options: vec![
+                ("off", tr!("common-filter-hide"), String::new()),
+                ("on", tr!("common-filter-show"), tr!("browse-hidden-titles")),
+            ],
+        },
+    ];
+    if has_mature {
+        switches.push(Switch {
+            key: "hide-mature",
+            name: tr!("browse-mature"),
+            hint: tr!("browse-mature-hint"),
+            options: vec![
+                ("off", tr!("common-filter-show"), String::new()),
+                ("on", tr!("common-filter-hide"), hidden(tr!("browse-mature"))),
+            ],
+        });
+    }
+    switches
+}
+
+/// The bar above results, and its panel. `own`: how many of the source's own filters are on, and
+/// their form, which goes under the others.
+fn result_filters(has_mature: bool, own: Option<(usize, Html)>) -> Html {
+    let switches = result_switches(has_mature);
     html! {
-        div id="result-filters" class="result-filters tools flex items-center gap-2" {
-            @if let Some(first) = first { (first) }
-            button type="button" class={ (TOGGLE) " md:hidden" } data-phone-fold="result-filters" aria-expanded="false" { (icon!("eye")) (tr!("browse-show")) (icon!("chevron-down")) }
-            // One button for three states, to save room: each press goes on to the next (web/browse.js).
-            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="owned" data-values="all yes no" aria-pressed="false" title=(tr!("browse-show"))
-                data-all=(tr!("browse-show-all")) data-yes=(tr!("browse-show-owned")) data-no=(tr!("browse-show-not-owned")) {
-                (icon!("collection")) span data-label { (tr!("browse-show-all")) }
-            }
-            // On, like the library's filters: the colour, and a tick in place of the icon.
-            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="hide-dupes" data-values="off on" aria-pressed="false" title=(tr!("browse-hide-dupes-hint")) {
-                span class="toggle-off" { (icon!("files")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-hide-dupes"))
-            }
-            button type="button" class={ (TOGGLE) " phone-fold" } data-switch="show-hidden" data-values="off on" aria-pressed="false" {
-                span class="toggle-off" { (icon!("eye")) } span class="toggle-on" { (icon!("check2")) } (tr!("browse-show-hidden"))
-            }
+        div class="flex flex-wrap items-center gap-2" {
+            (filter_ui::filter_button(own.as_ref().map_or(0, |(count, _)| *count)))
+            (filter_ui::switch_chips(&switches))
         }
+        (filter_ui::panel("filters", &tr!("common-filters"), None, html! {
+            @for switch in &switches { (filter_ui::switch_row(switch)) }
+            @if let Some((_, form)) = own { (form) }
+        }))
     }
 }
 
@@ -673,7 +708,7 @@ pub fn browse_page(
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
-                    div class="mt-2" { (result_filters(None)) }
+                    div class="mt-2" { (result_filters(false, None)) }
                     div id="search-results" {
                         @for source in sources {
                             section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
@@ -937,11 +972,17 @@ pub fn source_page(
                 }
                 @if !saved.is_empty() { div class="-mt-2 pb-4" { (saved_list(saved, |_| None)) } }
                 div class="pb-4" {
-                    (result_filters(Some(html! {
-                        button class={ (TOGGLE) @if !request.filters.is_empty() { " border-brand! text-fg!" } } data-open="filters" {
-                            (icon!("funnel")) @if request.filters.is_empty() { (tr!("browse-filters")) } @else { (tr!("browse-filters-count", count = request.filters.len())) }
+                    (result_filters(false, Some((request.filters.len(), html! {
+                        // Filled in when it opens: asking a source for its filters can take a moment.
+                        form id="filter-form" class="mt-4 border-t border-line" action=(home) data-source={ (home) "/filters" } {
+                            @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
+                            div id="filter-list" { p class="py-6 text-muted" { (tr!("browse-loading")) } }
+                            div class="mt-5 flex justify-between" {
+                                a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) (tr!("browse-clear")) }
+                                button class=(PRIMARY) { (icon!("funnel")) (tr!("browse-show-results")) }
+                            }
                         }
-                    })))
+                    }))))
                 }
                 // The results, or a place for them while the source is asked (web/browse.js).
                 div id="results" data-results=[results.is_none().then(|| format!("{}{}", results_address(request, request.page), kept))] aria-live="polite" {
@@ -951,17 +992,6 @@ pub fn source_page(
                     }
                 }
             }
-            (dialog("filters", &tr!("browse-filters"), html! {
-                // Filled in when it opens: asking a source for its filters can take a moment.
-                form id="filter-form" action=(home) data-source={ (home) "/filters" } {
-                    @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
-                    div id="filter-list" { p class="py-6 text-muted" { (tr!("browse-loading")) } }
-                    div class="mt-5 flex justify-between" {
-                        a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) (tr!("browse-clear")) }
-                        button class=(PRIMARY) { (icon!("funnel")) (tr!("browse-show-results")) }
-                    }
-                }
-            }))
         },
     )
 }

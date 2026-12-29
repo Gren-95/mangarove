@@ -57,7 +57,7 @@ def test(browser):
     g.fill("#filter", "zzz-nothing")
     ok("a search that leaves no favourite hides the heading", g.locator("[data-head=fav]").is_hidden())
     g.fill("#filter", "")
-    g.click("a[href*='fav=1']")
+    choose(g, "Favourites", "Only")
     ok("the filter shows only favourites, without headings", ids(g) == [MIXED] and g.locator("[data-head]").count() == 0, ids(g))
 
     # Several at once, from Select.

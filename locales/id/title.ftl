@@ -195,9 +195,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = { $count } ditampilkan
 title-newest-first = Terbaru dulu
 title-oldest-first = Terlama dulu
-title-filter-count = { $count ->
-   *[other] { $count } filter
-}
 title-groups = Grup
 title-groups-hint = Pilih dan urutkan grup yang menerjemahkan judul ini
 title-next-5 = 5 berikutnya
@@ -229,11 +226,7 @@ title-order-by = Urutkan menurut
 title-by-source = Menurut urutan sumber
 title-by-number = Menurut nomor
 title-by-date = Menurut tanggal unggah
-title-filters = Filter bab
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = Tampilkan hanya ini
-title-filter-out = Abaikan ini
-title-filter-all = Tampilkan semua
 title-filter-unread = Belum dibaca
 title-filter-bookmarked = Dimarkahi
 title-filter-downloaded = Diunduh

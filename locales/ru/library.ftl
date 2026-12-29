@@ -13,7 +13,6 @@ library-search = { $count ->
 }
 library-search-label = Поиск тайтлов
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = Фильтры
 # The first category chip: titles of every category.
 library-all = Все
 library-categories = Категории
@@ -27,7 +26,6 @@ library-favourite-hint = Отметить все выбранные тайтлы
 library-unfavourite = Из избранного
 library-unfavourite-hint = Снять отметку избранного со всех выбранных тайтлов
 library-unread = Не прочитано
-library-read = Прочитано
 library-not-started = Не начато
 library-downloaded = Скачано
 # Name of the filter menu of publishing status.
@@ -35,12 +33,11 @@ library-status = Статус
 # Name of the filter menu of sources.
 library-source = Источник
 library-tags = Теги
-library-clear-filters = Сбросить фильтры
 library-sort-by = Сортировка
-library-sort-recent = Сортировка: недавно читанные
-library-sort-unread = Сортировка: больше непрочитанных
-library-sort-added = Сортировка: дата добавления
-library-sort-title = Сортировка: название
+library-sort-recent = Недавно читанные
+library-sort-unread = Больше непрочитанных
+library-sort-added = Дата добавления
+library-sort-title = Название
 
 ## The covers
 

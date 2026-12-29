@@ -220,12 +220,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = показано: { $count }
 title-newest-first = Сначала новые
 title-oldest-first = Сначала старые
-title-filter-count = { $count ->
-    [one] { $count } фильтр
-    [few] { $count } фильтра
-    [many] { $count } фильтров
-   *[other] { $count } фильтра
-}
 title-groups = Группы
 title-groups-hint = Выбрать группы, которые переводят этот тайтл, и их порядок
 title-next-5 = Следующие 5
@@ -263,11 +257,7 @@ title-order-by = Сортировка
 title-by-source = Как у источника
 title-by-number = По номеру
 title-by-date = По дате выхода
-title-filters = Фильтр глав
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = Только эти
-title-filter-out = Кроме этих
-title-filter-all = Все
 title-filter-unread = Не прочитано
 title-filter-bookmarked = В закладках
 title-filter-downloaded = Скачано

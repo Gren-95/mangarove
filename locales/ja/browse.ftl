@@ -16,8 +16,8 @@ browse-latest-titles = 最新の作品
 browse-latest-hint = ソースが最近追加・更新した作品
 browse-latest-none = 最新の作品を一覧にしているソースがないか、今はどのソースも応答していません。
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = 成人向けを非表示
-browse-hide-mature-hint = 成人向けのみのソースを除きます
+browse-mature = 成人向けのみのソース
+browse-mature-hint = 成人向けのみのソースを除きます
 browse-hide-source = { $source } を最新の作品から外す
 browse-saved = 保存した検索
 browse-no-sources = ソースはまだありません
@@ -77,9 +77,9 @@ browse-show-not-owned = ライブラリ外
 browse-elsewhere = 別のソースからライブラリにあります
 browse-hide = 探すで非表示
 browse-hide-title = { $title } を探すで非表示
-browse-hide-dupes = 重複を非表示
-browse-hide-dupes-hint = 別のソースから持っている作品を除く
-browse-show-hidden = 非表示を表示
+browse-dupes = 重複
+browse-hidden-titles = 非表示の作品
+browse-dupes-hint = 別のソースから持っている作品を除く
 # Under a title found under another of its names.
 browse-other-name = 別名（AniListより）
 browse-saved-remove = 保存した検索「{ $name }」を削除
@@ -96,8 +96,6 @@ browse-lists = 一覧
 browse-popular = 人気
 browse-latest = 最新
 browse-search-source = { $source }を検索
-browse-filters = フィルター
-browse-filters-count = フィルター（{ $count }）
 browse-save-search = 検索を保存
 browse-save-search-hint = この検索とフィルターに名前を付けて、すべての端末用に保存
 # $filters are the names of the filters, as the source calls them.

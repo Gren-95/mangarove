@@ -10,7 +10,6 @@ library-search = { $count ->
 }
 library-search-label = 작품 검색
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = 필터
 # The first category chip: titles of every category.
 library-all = 전체
 library-categories = 카테고리
@@ -24,7 +23,6 @@ library-favourite-hint = 선택한 작품을 모두 즐겨찾기에 추가해요
 library-unfavourite = 즐겨찾기 해제
 library-unfavourite-hint = 선택한 작품을 모두 즐겨찾기에서 빼요
 library-unread = 안 읽음
-library-read = 읽음
 library-not-started = 시작 안 함
 library-downloaded = 다운로드됨
 # Name of the filter menu of publishing status.
@@ -32,12 +30,11 @@ library-status = 상태
 # Name of the filter menu of sources.
 library-source = 소스
 library-tags = 태그
-library-clear-filters = 필터 지우기
 library-sort-by = 정렬 기준
-library-sort-recent = 정렬: 최근 읽음
-library-sort-unread = 정렬: 안 읽은 챕터 많은 순
-library-sort-added = 정렬: 추가한 날짜
-library-sort-title = 정렬: 제목
+library-sort-recent = 최근 읽음
+library-sort-unread = 안 읽은 챕터 많은 순
+library-sort-added = 추가한 날짜
+library-sort-title = 제목
 
 ## The covers
 

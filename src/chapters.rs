@@ -95,16 +95,11 @@ impl ChapterView {
         self.filters.iter().find(|(f, _)| *f == flag).map(|(_, keep)| *keep)
     }
 
-    /// Off, then only these, then leave these out, then off again.
-    pub fn cycled(&self, flag: Flag) -> String {
+    /// The address with only these chapters, without them, or with both.
+    pub fn with_flag(&self, flag: Flag, state: Option<bool>) -> String {
         self.with(|view| {
-            let next = match view.state(flag) {
-                None => Some(true),
-                Some(true) => Some(false),
-                Some(false) => None,
-            };
             view.filters.retain(|(f, _)| *f != flag);
-            if let Some(keep) = next {
+            if let Some(keep) = state {
                 view.filters.push((flag, keep));
                 view.filters.sort_by_key(|(f, _)| FLAGS.iter().position(|(known, ..)| known == f));
             }
@@ -203,14 +198,12 @@ mod tests {
     }
 
     #[test]
-    fn filters_cycle_through_only_and_leave_out() {
-        let view = ChapterView::new(true);
-        let once = ChapterView::parse(view.cycled(Flag::Bookmarked).trim_start_matches('?'), &view);
-        assert_eq!(once.state(Flag::Bookmarked), Some(true));
-        let twice = ChapterView::parse(once.cycled(Flag::Bookmarked).trim_start_matches('?'), &view);
-        assert_eq!(twice.state(Flag::Bookmarked), Some(false));
-        let thrice = ChapterView::parse(twice.cycled(Flag::Bookmarked).trim_start_matches('?'), &view);
-        assert_eq!(thrice.state(Flag::Bookmarked), None);
+    fn a_filter_is_kept_left_out_or_gone_without_touching_the_others() {
+        let view = ChapterView::parse("f=unread", &ChapterView::new(true));
+        for state in [Some(true), Some(false), None] {
+            let next = ChapterView::parse(view.with_flag(Flag::Bookmarked, state).trim_start_matches('?'), &view);
+            assert_eq!((next.state(Flag::Bookmarked), next.state(Flag::Unread)), (state, Some(true)));
+        }
     }
 
     #[test]

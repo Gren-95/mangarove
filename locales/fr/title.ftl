@@ -209,10 +209,6 @@ title-chapters-shown = { $count ->
 }
 title-newest-first = Plus récents d’abord
 title-oldest-first = Plus anciens d’abord
-title-filter-count = { $count ->
-    [one] { $count } filtre
-   *[other] { $count } filtres
-}
 title-groups = Groupes
 title-groups-hint = Choisir et ordonner les groupes qui traduisent ce titre
 title-next-5 = 5 suivants
@@ -246,11 +242,7 @@ title-order-by = Trier par
 title-by-source = Ordre de la source
 title-by-number = Numéro
 title-by-date = Date de mise en ligne
-title-filters = Filtrer les chapitres
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = Afficher seulement ceux-ci
-title-filter-out = Exclure ceux-ci
-title-filter-all = Tout afficher
 title-filter-unread = Non lus
 title-filter-bookmarked = Marque-pages
 title-filter-downloaded = Téléchargés

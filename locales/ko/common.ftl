@@ -145,7 +145,14 @@ common-open-warning-ok = 알겠어요
 
 ## Filter menus. $menu is the name of the menu.
 
-common-menu-any = { $menu }: 전체
+common-filters = 필터
+common-filters-clear = 필터 지우기
+common-filter-any = 전체
+common-filter-only = 이것만
+common-filter-hide = 숨기기
+common-filter-show = 표시
+common-filter-hidden = { $name }: 숨김
+common-filter-remove = 필터 제거: { $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = 기본값
 common-filter-descending = { $name }, 내림차순

@@ -32,8 +32,7 @@ if (filter) {
       return url.pathname + url.search;
     };
     history.replaceState(history.state, "", update(location.href));
-    for (const link of document.querySelectorAll(`nav a[href^="${at("/?")}"]`)) link.setAttribute("href", update(link.href));
-    for (const option of document.querySelectorAll("[data-go] option")) option.value = update(option.value);
+    for (const link of document.querySelectorAll(`:is(nav, dialog, .filter-chips) a[href^="${at("/?")}"]`)) link.setAttribute("href", update(link.href));
   };
   filter.addEventListener("input", () => { apply(); remember(); });
   addEventListener("keydown", (e) => {

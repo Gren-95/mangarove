@@ -89,6 +89,9 @@ html[data-select="off"] body:has(#strip) { -webkit-user-select: none; user-selec
 }
 html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
+/* The arrow of drop-down menus, the same in every browser. */
+:root { --menu-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); }
+
 /* For the plain paper theme: paper:hidden. */
 @custom-variant paper (html[data-theme="paper"] &);
 
@@ -386,8 +389,6 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .upd-rules[open] > summary { font-weight: 600; }
   /* Browse: only titles in the library, or only those not in it yet (web/browse.js). */
   html[data-owned="yes"] .card:not([data-owned]), html[data-owned="no"] .card[data-owned] { display: none; }
-  [aria-pressed="true"] > .toggle-off, :not([aria-pressed="true"]) > .toggle-on { display: none; }
-  .toggle-on, .toggle-off { display: inline-flex; }
   /* Titles one has from another source, left out on request; titles hidden by hand, left out
      unless shown again to unhide them. */
   html[data-hide-dupes="on"] .card[data-elsewhere], html:not([data-show-hidden="on"]) .card[data-hidden] { display: none; }
@@ -395,11 +396,6 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   /* Latest titles: sources left out, by hand or for being all adult. */
   html:not([data-show-hidden="on"]) section[data-hidden], html[data-hide-mature="on"] section[data-mature] { display: none; }
   .card { position: relative; }
-  .result-filters { flex-wrap: wrap; }
-  .result-filters:has(.phone-fold[aria-pressed="true"]) > [data-phone-fold] { border-color: var(--color-brand); color: var(--color-fg); }
-  @media (width < 40rem) {
-    .result-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -.75rem; padding-inline: .75rem; }
-  }
   #to-top { bottom: 1rem; }
   #to-top[hidden], .selecting #to-top { display: none; }
   @media (width < 48rem) { #to-top { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }

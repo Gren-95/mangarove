@@ -883,13 +883,14 @@ pub fn failure(cause: &str) -> Html {
 pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm text-muted hover:text-fg \
                     aria-[current]:bg-raised aria-[current]:font-semibold aria-[current]:text-fg";
 
-pub const MENU: &str = "min-h-11 shrink-0 rounded-md border border-line bg-surface px-2 text-sm text-muted";
+pub const MENU: &str = "min-h-11 shrink-0 appearance-none rounded-md border border-line bg-surface bg-(image:--menu-arrow) bg-[position:right_.75rem_center] bg-no-repeat pl-3 pr-9 text-sm text-muted";
 
-pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-muted hover:text-fg \
+pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-muted hover:text-fg \
                       aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand \
                       aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand";
 
-/// A filter that is on or off: its own symbol when off, a tick when on.
+/// A lone filter that is on or off: its own symbol when off, a tick when on. Pages with more of them
+/// use the panel (src/filter_ui.rs).
 pub fn toggle(symbol: Html, label: &str, is_on: bool, address: String) -> Html {
     html! {
         a class=(TOGGLE) href=(address) data-replace aria-current=[is_on.then_some("true")] {
@@ -917,18 +918,6 @@ pub fn key_cap(key: &str) -> Html {
         // Off with the "letters" setting; web/tailwind.css strikes them through then.
         None if key.chars().count() == 1 => html! { span class="letter-key" { (key) } },
         None => html! { (key) },
-    }
-}
-
-/// A filter menu. Each option holds the address to open.
-pub fn menu(label: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Html {
-    html! {
-        select class={ (MENU) " max-w-48" @if !chosen.is_empty() { " border-brand! text-fg!" } } data-go aria-label=(label) autocomplete="off" {
-            option value=(address("")) { (tr!("common-menu-any", menu = label)) }
-            // Another filter can rule the chosen value out; still show what is chosen.
-            @if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) { option value=(address(chosen)) selected { (chosen) } }
-            @for (value, count) in values { option value=(address(value)) selected[*value == chosen] { (value) " (" (count) ")" } }
-        }
     }
 }
 

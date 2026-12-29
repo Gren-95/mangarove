@@ -11,19 +11,15 @@ def test(browser):
     g.wait_for_selector("#results .card")
     elsewhere = g.locator("#results .card[data-elsewhere]")
     ok("titles one has from another source are marked", elsewhere.count() > 0 and "another source" in elsewhere.first.inner_text())
-    look = "([b]) => [getComputedStyle(b).backgroundColor, [...b.querySelectorAll('span')].filter(s => s.offsetParent).length]"
-    before = g.eval_on_selector("[data-switch=hide-dupes]", "(b) => getComputedStyle(b).backgroundColor")
-    g.click("[data-switch=hide-dupes]")
-    after = g.eval_on_selector("[data-switch=hide-dupes]", "(b) => getComputedStyle(b).backgroundColor")
-    tick = g.locator("[data-switch=hide-dupes] .toggle-on").is_visible() and not g.locator("[data-switch=hide-dupes] .toggle-off").is_visible()
-    ok("a switch that is on looks it: its colour, and a tick", before != after and tick, (before, after, tick))
+    switch(g, "hide-dupes", "on")
+    ok("a filter that is on is counted and named", g.inner_text("[data-filter-count]") == "1" and g.locator("[data-chip]:visible").all_inner_texts() == ["Duplicates: hidden"])
     shot(g, "browse-filters-on")
     ok("Hide duplicates leaves them out", g.evaluate(f"{VISIBLE}.every(c => !c.hasAttribute('data-elsewhere'))"))
     g.reload()
     g.wait_for_selector("#results .card")
-    ok("and is kept", g.get_attribute("[data-switch=hide-dupes]", "aria-pressed") == "true"
+    ok("and is kept", g.is_checked("[data-switch=hide-dupes] input[value=on]")
        and g.evaluate(f"{VISIBLE}.every(c => !c.hasAttribute('data-elsewhere'))"))
-    g.click("[data-switch=hide-dupes]")
+    switch(g, "hide-dupes", "off")
 
     # Hiding one by hand
     card = g.locator("#results .card:not([data-owned]):not([data-elsewhere])").first
@@ -39,12 +35,12 @@ def test(browser):
     g.go_back()
     g.wait_for_selector("#results .card")
     ok("it stays hidden", not g.locator(f"#results .card:has([data-hide='{hidden_id}'])").is_visible())
-    g.click("[data-switch=show-hidden]")
+    switch(g, "show-hidden", "on")
     shown = g.locator(f"#results .card:has([data-hide='{hidden_id}'])")
     ok("Show hidden brings it back, marked", shown.is_visible() and shown.locator("[data-hide]").get_attribute("aria-pressed") == "true")
     shown.locator("[data-hide]").click()
     g.wait_for_function(f"!document.querySelector(\"#results .card:has([data-hide='{hidden_id}'])\").hasAttribute('data-hidden')")
-    g.click("[data-switch=show-hidden]")
+    switch(g, "show-hidden", "off")
     ok("and can unhide it", g.locator(f"#results .card:has([data-hide='{hidden_id}'])").is_visible())
 
     # Shown again from Settings
@@ -69,9 +65,9 @@ def test(browser):
     g.wait_for_selector("#search-results .card", timeout=20000)
     until(g, lambda: g.locator("#search-results .card[data-elsewhere]").count() > 0, 10)
     ok("searching all sources marks duplicates too", g.locator("#search-results .card[data-elsewhere]").count() > 0)
-    g.click("[data-switch=hide-dupes]")
+    switch(g, "hide-dupes", "on")
     ok("and leaves them out", g.evaluate("[...document.querySelectorAll('#search-results .card[data-elsewhere]')].every(c => !c.offsetParent)"))
-    g.click("[data-switch=hide-dupes]")
+    switch(g, "hide-dupes", "off")
 
     # In library with Show hidden: hidden titles not in the library stay out
     g.goto(APP + "/browse/1002")
@@ -81,15 +77,13 @@ def test(browser):
     card.hover()
     card.locator("[data-hide]").click()
     g.wait_for_function("document.getElementById('toast').textContent.includes('Hidden from browsing')")
-    g.click("[data-switch=show-hidden]")
-    while g.get_attribute("[data-switch=owned]", "data-value") != "yes":
-        g.click("[data-switch=owned]")
+    switch(g, "show-hidden", "on")
+    switch(g, "owned", "yes")
     ok("In library with Show hidden still leaves out what is not in the library",
        not g.locator(f"#results .card:has([data-hide='{third}'])").is_visible())
-    while g.get_attribute("[data-switch=owned]", "data-value") != "all":
-        g.click("[data-switch=owned]")
+    switch(g, "owned", "all")
     g.locator(f"#results .card:has([data-hide='{third}']) [data-hide]").click()
-    g.click("[data-switch=show-hidden]")
+    switch(g, "show-hidden", "off")
 
     # A filter that hides everything never pages through a whole source
     mock("/__control", {"endless": "1001"})

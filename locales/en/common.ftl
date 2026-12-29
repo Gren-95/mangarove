@@ -150,9 +150,19 @@ common-open-warning-first = Anyone who can reach this address can use Mangarove.
 common-open-warning = { $first } Set AUTH_USER and AUTH_PASSWORD_HASH for its own login, or put a proxy that asks for one in front of it. docs/reverse-proxy.md in Mangarove's repository says how.
 common-open-warning-ok = I know
 
-## Filter menus. $menu is the name of the menu.
+## Filters, the same on every page
 
-common-menu-any = { $menu }: any
+# The button that opens the filters, and the panel it opens.
+common-filters = Filters
+common-filters-clear = Clear filters
+# The choices of a filter, beside its name, such as Unread: any, only those, or without them.
+common-filter-any = Any
+common-filter-only = Only
+common-filter-hide = Hide
+common-filter-show = Show
+# A filter that leaves out what $name says, while it is on.
+common-filter-hidden = { $name }: hidden
+common-filter-remove = Remove filter: { $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = Default
 common-filter-descending = { $name }, descending

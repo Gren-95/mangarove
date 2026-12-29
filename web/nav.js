@@ -218,6 +218,12 @@ document.addEventListener("click", (e) => {
     const from = document.activeElement;
     this.focusBack = from?.closest?.("dialog")?.focusBack ?? from;
     showModal.call(this);
+    // The filters and the order: under their button, where there is room beside it.
+    if (!("under" in this.dataset)) return;
+    const { left, bottom } = document.querySelector(`[data-open=${this.id}]`).getBoundingClientRect();
+    const top = Math.max(8, Math.min(bottom + 8, innerHeight - 360)), isWide = innerWidth >= 640;
+    this.style.margin = isWide ? `${top}px auto auto ${Math.min(left, innerWidth - this.offsetWidth - 12)}px` : "";
+    this.style.maxHeight = isWide ? `${innerHeight - top - 12}px` : "";
   };
   document.addEventListener("close", ({ target }) => {
     const to = target.focusBack;

@@ -22,6 +22,7 @@ mod extensions;
 mod failure;
 mod favourites;
 mod feeds;
+mod filter_ui;
 mod filters;
 mod groups;
 mod health;

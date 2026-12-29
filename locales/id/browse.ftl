@@ -16,8 +16,8 @@ browse-latest-titles = Judul terbaru
 browse-latest-hint = Yang terakhir ditambahkan atau diperbarui sumbermu
 browse-latest-none = Tidak ada sumbermu yang menampilkan judul terbaru, atau tidak ada yang merespons sekarang.
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = Sembunyikan dewasa
-browse-hide-mature-hint = Lewati sumber khusus dewasa
+browse-mature = Sumber khusus dewasa
+browse-mature-hint = Lewati sumber khusus dewasa
 browse-hide-source = Lewati { $source } di Judul terbaru
 browse-saved = Pencarian tersimpan
 browse-no-sources = Belum ada sumber
@@ -77,9 +77,9 @@ browse-show-not-owned = Bukan di pustaka
 browse-elsewhere = Di pustakamu dari sumber lain
 browse-hide = Sembunyikan saat menjelajah
 browse-hide-title = Sembunyikan { $title } saat menjelajah
-browse-hide-dupes = Sembunyikan duplikat
-browse-hide-dupes-hint = Lewati judul yang sudah kamu punya dari sumber lain
-browse-show-hidden = Tampilkan yang disembunyikan
+browse-dupes = Duplikat
+browse-hidden-titles = Judul tersembunyi
+browse-dupes-hint = Lewati judul yang sudah kamu punya dari sumber lain
 # Under a title found under another of its names.
 browse-other-name = Nama lain, menurut AniList
 browse-saved-remove = Hapus pencarian tersimpan { $name }
@@ -96,8 +96,6 @@ browse-lists = Daftar
 browse-popular = Populer
 browse-latest = Terbaru
 browse-search-source = Cari di { $source }
-browse-filters = Filter
-browse-filters-count = Filter ({ $count })
 browse-save-search = Simpan pencarian
 browse-save-search-hint = Simpan pencarian ini beserta filternya dengan sebuah nama, untuk semua perangkat
 # $filters are the names of the filters, as the source calls them.

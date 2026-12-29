@@ -26,7 +26,7 @@ impl Sort {
         Self::ALL.iter().find(|(sort, _)| *sort == self).map_or("recent", |(_, key)| key)
     }
 
-    /// As the sort menu offers it: "Sort: Last read".
+    /// Its name, as the button and the panel show it.
     pub fn choice(self) -> String {
         match self {
             Sort::Recent => tr!("library-sort-recent"),
@@ -59,7 +59,7 @@ pub struct View {
     pub search: String,
     #[serde(deserialize_with = "flag")]
     pub unread: bool,
-    /// Only titles read to the end: the Unread button pressed a second time.
+    /// Without titles that have unread chapters.
     #[serde(deserialize_with = "flag")]
     pub read: bool,
     #[serde(deserialize_with = "flag")]
@@ -148,13 +148,21 @@ impl View {
 
     /// Off, then only titles with this tag, then without it, then off again.
     pub fn cycled_tag(&self, tag: &str) -> String {
+        self.with_tag(
+            tag,
+            match self.tag_state(tag) {
+                None => Some(true),
+                Some(true) => Some(false),
+                Some(false) => None,
+            },
+        )
+    }
+
+    /// The address with this tag kept, left out, or not asked for.
+    pub fn with_tag(&self, tag: &str, state: Option<bool>) -> String {
         let mut tags = crate::tags::parse(&self.tag);
-        let state = tags.iter().position(|(t, _)| t == tag).map(|i| tags.remove(i).1);
-        match state {
-            None => tags.push((tag.to_string(), true)),
-            Some(true) => tags.push((tag.to_string(), false)),
-            Some(false) => {}
-        }
+        tags.retain(|(t, _)| t != tag);
+        tags.extend(state.map(|keep| (tag.to_string(), keep)));
         self.with(|v| v.tag = crate::tags::format(&tags))
     }
 

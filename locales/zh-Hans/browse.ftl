@@ -16,8 +16,8 @@ browse-latest-titles = 最新作品
 browse-latest-hint = 图源最近添加或更新的作品
 browse-latest-none = 没有图源提供最新作品列表，或者目前都没有响应。
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = 隐藏成人内容
-browse-hide-mature-hint = 不显示仅限成人的图源
+browse-mature = 仅限成人的图源
+browse-mature-hint = 不显示仅限成人的图源
 browse-hide-source = 在最新作品中不显示 { $source }
 browse-saved = 保存的搜索
 browse-no-sources = 还没有图源
@@ -77,9 +77,9 @@ browse-show-not-owned = 不在书库中
 browse-elsewhere = 已从其他图源在书库中
 browse-hide = 浏览时隐藏
 browse-hide-title = 浏览时隐藏 { $title }
-browse-hide-dupes = 隐藏重复
-browse-hide-dupes-hint = 不显示已从其他图源拥有的作品
-browse-show-hidden = 显示已隐藏
+browse-dupes = 重复
+browse-hidden-titles = 已隐藏的作品
+browse-dupes-hint = 不显示已从其他图源拥有的作品
 # Under a title found under another of its names.
 browse-other-name = 别名（据 AniList）
 browse-saved-remove = 移除保存的搜索 { $name }
@@ -96,8 +96,6 @@ browse-lists = 列表
 browse-popular = 热门
 browse-latest = 最新
 browse-search-source = 搜索 { $source }
-browse-filters = 筛选
-browse-filters-count = 筛选（{ $count }）
 browse-save-search = 保存搜索
 browse-save-search-hint = 将此搜索及其筛选条件以一个名称保存，所有设备可用
 # $filters are the names of the filters, as the source calls them.

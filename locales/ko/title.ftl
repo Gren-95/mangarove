@@ -195,9 +195,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = { $count }개 표시
 title-newest-first = 최신순
 title-oldest-first = 오래된순
-title-filter-count = { $count ->
-   *[other] 필터 { $count }개
-}
 title-groups = 그룹
 title-groups-hint = 이 작품을 번역하는 그룹을 고르고 순서를 정해요
 title-next-5 = 다음 5화
@@ -229,11 +226,7 @@ title-order-by = 정렬 기준
 title-by-source = 소스 순서
 title-by-number = 번호순
 title-by-date = 업로드 날짜순
-title-filters = 챕터 필터
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = 이것만 보기
-title-filter-out = 이것 제외
-title-filter-all = 모두 보기
 title-filter-unread = 안 읽음
 title-filter-bookmarked = 북마크함
 title-filter-downloaded = 다운로드됨

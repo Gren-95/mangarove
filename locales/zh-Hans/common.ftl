@@ -145,7 +145,14 @@ common-open-warning-ok = 我知道了
 
 ## Filter menus. $menu is the name of the menu.
 
-common-menu-any = { $menu }：不限
+common-filters = 筛选
+common-filters-clear = 清除筛选
+common-filter-any = 全部
+common-filter-only = 仅此
+common-filter-hide = 隐藏
+common-filter-show = 显示
+common-filter-hidden = { $name }：已隐藏
+common-filter-remove = 移除筛选：{ $name }
 # Sorting in the filters of a source. $name is the source's own name for the order.
 common-filter-default = 默认
 common-filter-descending = { $name }，降序

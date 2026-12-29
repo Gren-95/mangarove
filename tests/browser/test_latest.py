@@ -79,7 +79,7 @@ def left_out(browser):
     until(g, there, 40)
     ok("a source only for adults is shown unless switched off", row("Night Shelf").is_visible())
     shot(g, "browse-latest-switch")
-    g.click("[data-switch=hide-mature]")
+    switch(g, "hide-mature", "on")
     ok("Hide mature leaves it out, and no others, not even mixed ones", not row("Night Shelf").is_visible() and row("Atlas Reader (de)").is_visible())
     before = []
     g.on("request", lambda q: before.append(q.url) if q.url.endswith("/latest") else None)
@@ -96,7 +96,7 @@ def left_out(browser):
     other = browser.page()  # another device
     other.goto(APP + "/browse/latest")
     ok("on every device", not other.locator("main section", has=other.locator(f"h2:has-text('{name}')")).is_visible())
-    other.click("[data-switch=show-hidden]")
+    switch(other, "show-hidden", "on")
     eye = other.locator("section[data-hidden] [data-hide-source]")
     eye.click()
     until(other, lambda: other.locator("section[data-hidden]").count() == 0)

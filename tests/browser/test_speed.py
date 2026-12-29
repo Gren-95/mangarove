@@ -22,7 +22,8 @@ LIMITS = {
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
     # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
     # 15 since 0.63: the title page with depth: backdrop, book, panels.
-    "styles_kb": (15, "kB", "the style sheet, compressed"),
+    # 16 since 0.64: the filters of every page in one design.
+    "styles_kb": (16, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

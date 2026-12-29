@@ -16,8 +16,8 @@ browse-latest-titles = Uusimad teosed
 browse-latest-hint = Mida sinu allikad viimati lisasid või uuendasid
 browse-latest-none = Ükski sinu allikas ei näita uusimaid teoseid või ükski ei vasta praegu.
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = Peida täiskasvanute omad
-browse-hide-mature-hint = Jäta välja ainult täiskasvanutele mõeldud allikad
+browse-mature = Ainult täiskasvanute allikad
+browse-mature-hint = Jäta välja ainult täiskasvanutele mõeldud allikad
 browse-hide-source = Jäta { $source } uusimatest teostest välja
 browse-saved = Salvestatud otsingud
 browse-no-sources = Allikaid veel pole
@@ -80,9 +80,9 @@ browse-show-not-owned = Pole kogus
 browse-elsewhere = Sinu kogus teisest allikast
 browse-hide = Peida sirvimisel
 browse-hide-title = Peida { $title } sirvimisel
-browse-hide-dupes = Peida korduvad
-browse-hide-dupes-hint = Jäta välja teosed, mis sul on teisest allikast
-browse-show-hidden = Näita peidetuid
+browse-dupes = Duplikaadid
+browse-hidden-titles = Peidetud teosed
+browse-dupes-hint = Jäta välja teosed, mis sul on teisest allikast
 # Under a title found under another of its names.
 browse-other-name = Teine nimi, ütleb AniList
 browse-saved-remove = Eemalda salvestatud otsing { $name }
@@ -99,8 +99,6 @@ browse-lists = Loendid
 browse-popular = Populaarsed
 browse-latest = Uusimad
 browse-search-source = Otsi allikast { $source }
-browse-filters = Filtrid
-browse-filters-count = Filtrid ({ $count })
 browse-save-search = Salvesta otsing
 browse-save-search-hint = Hoia see otsing koos filtritega nime all alles, kõigi seadmete jaoks
 # $filters are the names of the filters, as the source calls them.

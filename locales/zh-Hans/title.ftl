@@ -195,9 +195,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = 显示 { $count } 章
 title-newest-first = 最新的在前
 title-oldest-first = 最早的在前
-title-filter-count = { $count ->
-   *[other] { $count } 个筛选
-}
 title-groups = 翻译组
 title-groups-hint = 选择翻译这部作品的翻译组并排序
 title-next-5 = 接下来 5 章
@@ -229,11 +226,7 @@ title-order-by = 排序方式
 title-by-source = 按图源顺序
 title-by-number = 按章节号
 title-by-date = 按上传日期
-title-filters = 筛选章节
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = 只显示这些
-title-filter-out = 排除这些
-title-filter-all = 全部显示
 title-filter-unread = 未读
 title-filter-bookmarked = 已加书签
 title-filter-downloaded = 已下载

@@ -16,8 +16,8 @@ browse-latest-titles = Neueste Titel
 browse-latest-hint = Was deine Quellen zuletzt hinzugefügt oder aktualisiert haben
 browse-latest-none = Keine deiner Quellen listet ihre neuesten Titel, oder keine antwortet gerade.
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = Nur-Erwachsene ausblenden
-browse-hide-mature-hint = Quellen nur für Erwachsene weglassen
+browse-mature = Quellen nur für Erwachsene
+browse-mature-hint = Quellen nur für Erwachsene weglassen
 browse-hide-source = { $source } bei Neueste Titel weglassen
 browse-saved = Gespeicherte Suchen
 browse-no-sources = Noch keine Quellen
@@ -80,9 +80,9 @@ browse-show-not-owned = Nicht in der Bibliothek
 browse-elsewhere = In deiner Bibliothek aus einer anderen Quelle
 browse-hide = Beim Entdecken ausblenden
 browse-hide-title = { $title } beim Entdecken ausblenden
-browse-hide-dupes = Doppelte ausblenden
-browse-hide-dupes-hint = Titel ausblenden, die du aus einer anderen Quelle hast
-browse-show-hidden = Ausgeblendete zeigen
+browse-dupes = Doppelte
+browse-hidden-titles = Ausgeblendete Titel
+browse-dupes-hint = Titel ausblenden, die du aus einer anderen Quelle hast
 # Under a title found under another of its names.
 browse-other-name = Anderer Name, laut AniList
 browse-saved-remove = Gespeicherte Suche { $name } entfernen
@@ -99,8 +99,6 @@ browse-lists = Listen
 browse-popular = Beliebt
 browse-latest = Neueste
 browse-search-source = { $source } durchsuchen
-browse-filters = Filter
-browse-filters-count = Filter ({ $count })
 browse-save-search = Suche speichern
 browse-save-search-hint = Diese Suche und ihre Filter unter einem Namen behalten, für jedes Gerät
 # $filters are the names of the filters, as the source calls them.

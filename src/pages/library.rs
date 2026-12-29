@@ -1,5 +1,6 @@
 //! The library: titles by category, search, filters and tags.
 use crate::app::*;
+use crate::filter_ui::{self, Chip, Choice};
 use crate::library::{Sort, View};
 use crate::settings::Settings;
 use crate::suwayomi::*;
@@ -80,11 +81,71 @@ pub struct Menus<'a> {
     pub duplicates: usize,
 }
 
+/// The filters that are on.
+fn filters_on(view: &View) -> Vec<Chip> {
+    let mut on = Vec::new();
+    if view.favourite_filter() {
+        on.push(Chip::of(&tr!("library-favourites"), true, view.with(|v| v.favourite = false)));
+    }
+    if view.unread || view.read {
+        on.push(Chip::of(&tr!("library-unread"), view.unread, view.with(|v| (v.unread, v.read) = (false, false))));
+    }
+    if view.unstarted {
+        on.push(Chip::of(&tr!("library-not-started"), true, view.with(|v| v.unstarted = false)));
+    }
+    if view.downloaded {
+        on.push(Chip::of(&tr!("library-downloaded"), true, view.with(|v| v.downloaded = false)));
+    }
+    if !view.status.is_empty() {
+        on.push(Chip::of(&view.status, true, view.with(|v| v.status.clear())));
+    }
+    if !view.source.is_empty() {
+        on.push(Chip::of(&view.source, true, view.with(|v| v.source.clear())));
+    }
+    on.extend(crate::tags::parse(&view.tag).iter().map(|(tag, keep)| Chip::of(tag, *keep, view.with_tag(tag, None))));
+    on
+}
+
+/// The panels behind Filters and the order.
+fn filter_panels(menus: &Menus, view: &View) -> Html {
+    let statuses: Vec<(&str, usize)> = menus.statuses.iter().map(|(value, count)| (value.as_str(), *count)).collect();
+    let chosen_tags = crate::tags::parse(&view.tag);
+    let state = view.unread.then_some(true).or(view.read.then_some(false));
+    html! {
+        (filter_ui::panel("filters", &tr!("common-filters"), view.is_filtered().then(|| view.with(View::clear_filters)), html! {
+            (filter_ui::any_only_hide(&tr!("library-unread"), state, |state| view.with(|v| (v.unread, v.read) = (state == Some(true), state == Some(false)))))
+            @if crate::favourites::is_on() {
+                (filter_ui::any_only(&tr!("library-favourites"), view.favourite, |on| view.with(|v| v.favourite = on)))
+            }
+            (filter_ui::any_only(&tr!("library-not-started"), view.unstarted, |on| view.with(|v| v.unstarted = on)))
+            (filter_ui::any_only(&tr!("library-downloaded"), view.downloaded, |on| view.with(|v| v.downloaded = on)))
+            (filter_ui::one_of(&tr!("library-status"), &view.status, &statuses, |value| view.with(|v| v.status = value.into())))
+            (filter_ui::one_of(&tr!("library-source"), &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
+            @if !menus.tags.is_empty() || !chosen_tags.is_empty() {
+                // Often a hundred of them, so they wait under their name.
+                details id="tags" class="group mt-3 border-t border-line" open[!chosen_tags.is_empty()] {
+                    summary class="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-medium" { (tr!("library-tags")) span class="transition-transform group-open:rotate-180" { (icon!("chevron-down")) } }
+                    p class="text-xs text-muted" { (tr!("library-tags-hint")) }
+                    div class="mt-3 flex flex-wrap gap-2" {
+                        // A chosen tag stays on offer even when other filters leave no title with it.
+                        @for (tag, _) in chosen_tags.iter().filter(|(t, _)| !menus.tags.iter().any(|c| c.key == *t)) {
+                            (tag_chip(tag, tag, None, view))
+                        }
+                        @for choice in &menus.tags { (tag_chip(&choice.key, &choice.label, Some(choice.count), view)) }
+                    }
+                }
+            }
+        }))
+        (filter_ui::panel("order", &tr!("library-sort-by"), None, html! {
+            (filter_ui::row(&tr!("library-sort-by"), &Sort::ALL.map(|(sort, _)| Choice::new(sort.choice(), sort == view.sort, view.with(|v| v.sort = sort)))))
+        }))
+    }
+}
+
 pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -> Html {
     let (category, sort) = (view.category, view.sort);
     let has_match = cards.iter().any(|card| view.matches(card));
     let name = frame.tabs.iter().find(|(_, c)| Some(c.id) == category).map_or_else(|| tr!("library-title"), |(_, c)| c.name.clone());
-    let statuses: Vec<(&str, usize)> = menus.statuses.iter().map(|(value, count)| (value.as_str(), *count)).collect();
     layout(
         &name,
         Place::Library,
@@ -92,20 +153,13 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
         view,
         &["library.js"],
         html! {
-            // On phones the filters open from one button, so the covers come first.
-            header id="library-tools" class="tools z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
+            header class="z-5 bg-canvas px-3 pt-3 sm:px-6 md:sticky md:top-0 md:pt-5" {
                 div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2" {
                     h1 class="hidden text-2xl font-bold tracking-tight md:block" { (name) }
                     div class="relative flex-1 basis-56" {
                         span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" { (icon!("search")) }
                         input id="filter" type="search" placeholder=(tr!("library-search", count = cards.len())) aria-label=(tr!("library-search-label"))
                             autocomplete="off" value=(view.search) class={ (FIELD) " w-full pl-10" } data-recent="library";
-                    }
-                    @let active = [view.favourite_filter(), view.unread || view.read, view.unstarted, view.downloaded, !view.status.is_empty(), !view.source.is_empty()].iter().filter(|on| **on).count()
-                        + crate::tags::parse(&view.tag).len();
-                    button type="button" class={ (TOGGLE) " md:hidden" @if active > 0 { " border-brand! text-fg!" } } data-phone-fold="library-tools"
-                        aria-controls="library-filters" aria-expanded="false" {
-                        (icon!("sliders")) (tr!("library-filters")) @if active > 0 { span class="tabular-nums" { (active) } }
                     }
                     nav class="-mx-1 flex overflow-x-auto basis-full md:hidden" aria-label=(tr!("library-categories")) {
                         a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { (tr!("library-all")) }
@@ -116,32 +170,12 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         }
                         a href="/settings#categories" class=(CHIP) aria-label=(tr!("library-edit-categories")) { (icon!("pencil")) }
                     }
-                    nav id="library-filters" class="phone-fold -mx-1 flex basis-full flex-wrap items-center gap-2 px-1 py-1 md:flex-nowrap md:overflow-x-auto" aria-label=(tr!("library-filters")) {
-                        button id="select-start" class=(TOGGLE) title=(tr!("library-select-hint")) { (icon!("check2-circle")) (tr!("library-select")) }
-                        @if crate::favourites::is_on() {
-                            (toggle(icon!("star"), &tr!("library-favourites"), view.favourite, view.with(|v| v.favourite = !v.favourite)))
-                        }
-                        // Pressed again it shows the titles read to the end, then nothing again.
-                        (toggle(icon!("circle"), &if view.read { tr!("library-read") } else { tr!("library-unread") }, view.unread || view.read,
-                            view.with(|v| (v.unread, v.read) = (!v.unread && !v.read, v.unread))))
-                        (toggle(icon!("hourglass-split"), &tr!("library-not-started"), view.unstarted, view.with(|v| v.unstarted = !v.unstarted)))
-                        (toggle(icon!("download"), &tr!("library-downloaded"), view.downloaded, view.with(|v| v.downloaded = !v.downloaded)))
-                        (menu(&tr!("library-status"), &view.status, &statuses, |value| view.with(|v| v.status = value.into())))
-                        (menu(&tr!("library-source"), &view.source, &menus.sources, |value| view.with(|v| v.source = value.into())))
-                        @let chosen_tags = crate::tags::parse(&view.tag);
-                        @if !menus.tags.is_empty() || !chosen_tags.is_empty() {
-                            button class={ (TOGGLE) @if !chosen_tags.is_empty() { " border-brand! text-fg!" } } data-open="tags" {
-                                (icon!("tag")) (tr!("library-tags")) @if !chosen_tags.is_empty() { span class="tabular-nums" { (chosen_tags.len()) } }
-                            }
-                        }
-                        @if view.is_filtered() {
-                            a class=(CHIP) href=(view.with(View::clear_filters)) { (icon!("x-lg")) (tr!("library-clear-filters")) }
-                        }
-                        select class={ (MENU) " md:ml-auto" } data-go aria-label=(tr!("library-sort-by")) autocomplete="off" {
-                            @for (value, _) in Sort::ALL {
-                                option value=(view.with(|v| v.sort = value)) selected[value == sort] { (value.choice()) }
-                            }
-                        }
+                    @let on = filters_on(view);
+                    div class="flex basis-full flex-wrap items-center gap-2 pb-1" {
+                        (filter_ui::filter_button(on.len()))
+                        (filter_ui::order_button(&sort.choice()))
+                        button id="select-start" class={ (BUTTON) " ml-auto" } title=(tr!("library-select-hint")) { (icon!("check2-circle")) (tr!("library-select")) }
+                        (filter_ui::chips(&on))
                     }
                 }
             }
@@ -167,16 +201,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         @for (i, card) in cards.iter().enumerate() { (card_item(card, i, view, None)) }
                     }
                 }
-                (dialog("tags", &tr!("library-tags"), html! {
-                    p class="text-sm text-muted" { (tr!("library-tags-hint")) }
-                    div class="mt-3 flex flex-wrap gap-2" {
-                        // A chosen tag stays on offer even when other filters leave no title with it.
-                        @for (tag, _) in crate::tags::parse(&view.tag).iter().filter(|(t, _)| !menus.tags.iter().any(|c| c.key == *t)) {
-                            (tag_chip(tag, tag, None, view))
-                        }
-                        @for choice in &menus.tags { (tag_chip(&choice.key, &choice.label, Some(choice.count), view)) }
-                    }
-                }))
+                (filter_panels(menus, view))
                 // Choosing several titles: web/library.js shows this bar and does the work.
                 div id="selection" hidden role="toolbar" aria-label=(tr!("library-selected")) {
                     span id="selection-count" class="px-2 text-sm font-semibold tabular-nums" aria-live="polite" {}
@@ -262,9 +287,13 @@ pub fn card_item(card: &Card, i: usize, view: &View, group: Option<&str>) -> Htm
 pub fn tag_chip(key: &str, label: &str, count: Option<usize>, view: &View) -> Html {
     let state = view.tag_state(key);
     html! {
-        a class={ (TOGGLE) " min-h-10" @if state == Some(false) { " line-through" } } href=(view.cycled_tag(key)) data-replace aria-current=[state.map(|_| "true")] {
-            @match state { Some(true) => { (icon!("check2")) }, Some(false) => { (icon!("x-lg")) }, None => {} }
-            (label) @if let Some(count) = count { span class="text-xs tabular-nums" { (count) } }
+        a class={ "inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm " @match state {
+                Some(true) => "border-brand bg-brand font-semibold text-on-brand", // not text
+                Some(false) => "border-dashed border-fg text-fg", // not text
+                None => "border-line text-muted hover:text-fg", // not text
+            } } href=(view.cycled_tag(key)) data-replace aria-current=[state.map(|_| "true")] {
+            @match state { Some(true) => { (icon!("check2")) (label) }, Some(false) => { (icon!("eye-slash")) (tr!("common-filter-hidden", name = label)) }, None => { (label) } }
+            @if let Some(count) = count { span class="text-xs tabular-nums" { (count) } }
         }
     }
 }

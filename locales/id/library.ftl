@@ -10,7 +10,6 @@ library-search = { $count ->
 }
 library-search-label = Cari judul
 # Button on phones that opens the filters, and the name of the row of filters.
-library-filters = Filter
 # The first category chip: titles of every category.
 library-all = Semua
 library-categories = Kategori
@@ -24,7 +23,6 @@ library-favourite-hint = Tandai semua judul terpilih sebagai favorit
 library-unfavourite = Hapus favorit
 library-unfavourite-hint = Hapus tanda favorit dari semua judul terpilih
 library-unread = Belum dibaca
-library-read = Sudah dibaca
 library-not-started = Belum dimulai
 library-downloaded = Diunduh
 # Name of the filter menu of publishing status.
@@ -32,12 +30,11 @@ library-status = Status
 # Name of the filter menu of sources.
 library-source = Sumber
 library-tags = Tag
-library-clear-filters = Hapus filter
 library-sort-by = Urutkan
-library-sort-recent = Urutan: Terakhir dibaca
-library-sort-unread = Urutan: Paling banyak belum dibaca
-library-sort-added = Urutan: Ditambahkan
-library-sort-title = Urutan: Judul
+library-sort-recent = Terakhir dibaca
+library-sort-unread = Paling banyak belum dibaca
+library-sort-added = Ditambahkan
+library-sort-title = Judul
 
 ## The covers
 

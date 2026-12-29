@@ -24,14 +24,14 @@ def test(browser):
     phone.reload()
     ok("folding one leaves the others open", not phone.locator("#fold-top-tags .phone-fold").is_visible() and phone.locator("#fold-top-titles .phone-fold").is_visible())
 
-    # The switches above results, in the same row
+    # The filters above results
     phone.goto(APP + "/browse/1001")
     switches = phone.locator("[data-switch]")
-    ok("the switches above results are behind one button", not switches.first.is_visible())
-    shot(phone, "fold-switches")
-    phone.click("[data-phone-fold=result-filters]")
+    ok("the filters above results are behind one button", not switches.first.is_visible())
+    phone.click("[data-open=filters]")
     ok("which shows them", switches.first.is_visible())
-    ok("on a wide screen they always show", wide.goto(APP + "/browse/1001") and wide.locator("[data-switch]").first.is_visible())
+    phone.wait_for_timeout(400)
+    shot(phone, "fold-switches")
 
     phone.goto(APP + "/sources")
     shot(phone, "fold-sources")

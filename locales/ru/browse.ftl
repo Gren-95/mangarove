@@ -16,8 +16,8 @@ browse-latest-titles = Новые тайтлы
 browse-latest-hint = Что ваши источники добавили или обновили последним
 browse-latest-none = Ни один из ваших источников не показывает новые тайтлы, или ни один сейчас не отвечает.
 # A switch: leaves out sources whose titles are all for adults.
-browse-hide-mature = Скрыть для взрослых
-browse-hide-mature-hint = Не показывать источники только для взрослых
+browse-mature = Источники только для взрослых
+browse-mature-hint = Не показывать источники только для взрослых
 browse-hide-source = Не показывать { $source } в новых тайтлах
 browse-saved = Сохранённые поиски
 browse-no-sources = Источников пока нет
@@ -91,9 +91,9 @@ browse-show-not-owned = Не в библиотеке
 browse-elsewhere = В вашей библиотеке из другого источника
 browse-hide = Скрыть в обзоре
 browse-hide-title = Скрыть { $title } в обзоре
-browse-hide-dupes = Скрыть дубликаты
-browse-hide-dupes-hint = Не показывать тайтлы, которые у вас есть из другого источника
-browse-show-hidden = Показать скрытые
+browse-dupes = Дубликаты
+browse-hidden-titles = Скрытые тайтлы
+browse-dupes-hint = Не показывать тайтлы, которые у вас есть из другого источника
 # Under a title found under another of its names.
 browse-other-name = Другое название, по данным AniList
 browse-saved-remove = Удалить сохранённый поиск { $name }
@@ -110,8 +110,6 @@ browse-lists = Списки
 browse-popular = Популярное
 browse-latest = Новое
 browse-search-source = Поиск: { $source }
-browse-filters = Фильтры
-browse-filters-count = Фильтры ({ $count })
 browse-save-search = Сохранить поиск
 browse-save-search-hint = Сохранить этот поиск и его фильтры под названием, для всех устройств
 # $filters are the names of the filters, as the source calls them.

@@ -195,9 +195,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = { $count }話を表示中
 title-newest-first = 新しい順
 title-oldest-first = 古い順
-title-filter-count = { $count ->
-   *[other] フィルター{ $count }件
-}
 title-groups = グループ
 title-groups-hint = この作品を翻訳しているグループを選んで並べ替える
 title-next-5 = 次の5話
@@ -229,11 +226,7 @@ title-order-by = 並べ替え
 title-by-source = ソースの順番
 title-by-number = 番号順
 title-by-date = 公開日順
-title-filters = 話を絞り込む
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = これだけ表示
-title-filter-out = これを除く
-title-filter-all = すべて表示
 title-filter-unread = 未読
 title-filter-bookmarked = ブックマーク済み
 title-filter-downloaded = ダウンロード済み

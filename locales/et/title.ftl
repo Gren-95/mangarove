@@ -200,10 +200,6 @@ title-chapter-count = { $count ->
 title-chapters-shown = { $count } näidatud
 title-newest-first = Uusimad eespool
 title-oldest-first = Vanimad eespool
-title-filter-count = { $count ->
-    [one] { $count } filter
-   *[other] { $count } filtrit
-}
 title-groups = Grupid
 title-groups-hint = Vali ja järjesta grupid, kes seda teost tõlgivad
 title-next-5 = Järgmised 5
@@ -237,11 +233,7 @@ title-order-by = Järjesta
 title-by-source = Allika järjekorras
 title-by-number = Numbri järgi
 title-by-date = Üleslaadimise kuupäeva järgi
-title-filters = Filtreeri peatükke
 # A filter is off, on (only these), or reversed (these left out).
-title-filter-only = Näita ainult neid
-title-filter-out = Jäta need välja
-title-filter-all = Näita kõiki
 title-filter-unread = Lugemata
 title-filter-bookmarked = Järjehoidjaga
 title-filter-downloaded = Alla laaditud
