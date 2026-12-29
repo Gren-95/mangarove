@@ -35,7 +35,7 @@ def test(browser):
     mock("/__control", {"fresh": [other], "fail_refresh": [other]})
     g.goto(APP + f"/m/{other}")
     g.wait_for_selector("[data-work-title]", timeout=15000)
-    ok("a source that fails leaves the page with what there is, and the menu says why", "Not refreshed" in line(g) and "503" in line(g), line(g))
+    ok("a source that fails leaves the page with what there is, and the menu says why", "Not refreshed: Midnight Observatory Returns" in line(g) and "site itself has a fault" in line(g), line(g))
     g.reload()
     ok("loading it again does not ask the source again at once", g.locator("[data-work-title]").count() == 1)
 

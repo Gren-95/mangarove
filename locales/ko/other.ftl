@@ -50,6 +50,7 @@ work-refresh-failed = { $count ->
    *[other] { $total }개 중 { $count }개를 새로 고치지 못했어요: { $reason }
 }
 work-refresh-failed-one = 새로 고치지 못했어요: { $reason }
+work-refresh-failed-named = 새로 고치지 못했어요: { $title }. { $reason }
 work-moving = { $title } 옮기는 중
 work-moving-a-title = 작품 옮기는 중
 work-moved = 새 소스로 옮겼어요

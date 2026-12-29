@@ -50,6 +50,7 @@ work-refresh-failed = { $count ->
    *[other] { $total }件中{ $count }件を更新できませんでした：{ $reason }
 }
 work-refresh-failed-one = 更新できませんでした：{ $reason }
+work-refresh-failed-named = 更新できませんでした：{ $title }。{ $reason }
 work-moving = { $title }を移動中
 work-moving-a-title = 作品を移動中
 work-moved = 新しいソースに移動しました

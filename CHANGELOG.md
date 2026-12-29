@@ -1,5 +1,10 @@
 # Changes
 
+## 0.65.2
+
+- When refreshing a title fails, the menu names the title and says why in plain words, such as "The
+  source lists no chapters for this title".
+
 ## 0.65.1
 
 - **Browse is tidier on wide screens:** the search is on the line of the heading, the latest titles come

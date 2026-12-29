@@ -50,6 +50,7 @@ work-refresh-failed = { $count ->
    *[other] { $total } 部中有 { $count } 部未刷新：{ $reason }
 }
 work-refresh-failed-one = 未能刷新：{ $reason }
+work-refresh-failed-named = 未能刷新：{ $title }。{ $reason }
 work-moving = 正在迁移 { $title }
 work-moving-a-title = 正在迁移作品
 work-moved = 已迁移到新图源

@@ -50,6 +50,7 @@ work-refresh-failed = { $count ->
    *[other] { $count } dari { $total } gagal disegarkan: { $reason }
 }
 work-refresh-failed-one = Gagal disegarkan: { $reason }
+work-refresh-failed-named = Gagal disegarkan: { $title }. { $reason }
 work-moving = Memindahkan { $title }
 work-moving-a-title = Memindahkan judul
 work-moved = Dipindahkan ke sumber baru

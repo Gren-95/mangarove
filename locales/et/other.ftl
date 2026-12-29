@@ -52,6 +52,7 @@ work-refresh-failed = { $count ->
    *[other] { $count } teost { $total }-st jäi värskendamata: { $reason }
 }
 work-refresh-failed-one = Jäi värskendamata: { $reason }
+work-refresh-failed-named = Jäi värskendamata: { $title }. { $reason }
 work-moving = Viin teost { $title } üle
 work-moving-a-title = Viin teost üle
 work-moved = Viidud uude allikasse

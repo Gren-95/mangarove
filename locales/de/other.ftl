@@ -52,6 +52,7 @@ work-refresh-failed = { $count ->
    *[other] { $count } von { $total } nicht aktualisiert: { $reason }
 }
 work-refresh-failed-one = Nicht aktualisiert: { $reason }
+work-refresh-failed-named = Nicht aktualisiert: { $title }. { $reason }
 work-moving = Ziehe { $title } um
 work-moving-a-title = Ziehe einen Titel um
 work-moved = Zur neuen Quelle umgezogen

@@ -236,6 +236,8 @@ pub fn lines(work: &Work, privacy: &crate::privacy::Privacy) -> Vec<Line> {
 pub fn describe(task: &Task, name: Option<&str>) -> String {
     let (done, total, failed) = (task.done, task.total(), task.failed.len());
     let name = name.filter(|n| !n.is_empty());
+    // In words, as sources report in code.
+    let why = task.failed.first().map(|cause| crate::failure::said(cause)).unwrap_or_default();
     match (task.kind, task.is_running()) {
         (Kind::Refresh, true) if total == 1 => match name {
             Some(name) => tr!("work-refreshing-one", title = name),
@@ -243,17 +245,20 @@ pub fn describe(task: &Task, name: Option<&str>) -> String {
         },
         (Kind::Refresh, true) => tr!("work-refreshing", done = done, total = total),
         (Kind::Refresh, false) if failed == 0 => tr!("work-refreshed", count = total),
-        (Kind::Refresh, false) if total == 1 => tr!("work-refresh-failed-one", reason = task.failed[0].as_str()),
-        (Kind::Refresh, false) => tr!("work-refresh-failed", count = failed, total = total, reason = task.failed[0].as_str()),
+        (Kind::Refresh, false) if total == 1 => match name {
+            Some(name) => tr!("work-refresh-failed-named", title = name, reason = why),
+            None => tr!("work-refresh-failed-one", reason = why),
+        },
+        (Kind::Refresh, false) => tr!("work-refresh-failed", count = failed, total = total, reason = why),
         (Kind::Move, true) => match name {
             Some(name) => tr!("work-moving", title = name),
             None => tr!("work-moving-a-title"),
         },
         (Kind::Move, false) if failed == 0 => tr!("work-moved"),
-        (Kind::Move, false) => tr!("work-move-failed", reason = task.failed[0].as_str()),
+        (Kind::Move, false) => tr!("work-move-failed", reason = why),
         (Kind::Look, true) => tr!("work-looking"),
         (Kind::Look, false) if failed == 0 => tr!("work-looked"),
-        (Kind::Look, false) => tr!("work-look-failed", reason = task.failed[0].as_str()),
+        (Kind::Look, false) => tr!("work-look-failed", reason = why),
     }
 }
 
