@@ -1,5 +1,12 @@
 # Changes
 
+## 0.66.0
+
+- **What takes a while shows that it goes on.** The button pressed turns its icon into a spinner, a page
+  that is slow to open has a moving bar at the top, and pages of a chapter have a spinner until they are
+  in, as has the end of a chapter while the next one comes. Searches, comments, trackers and other parts
+  that fill in later have one beside their words. What is quick shows nothing, so nothing flickers.
+
 ## 0.65.5
 
 - **Sign out** moved from Settings to the bottom of the menu, and on phones to More, with the name of

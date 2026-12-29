@@ -10,7 +10,9 @@ if (found) {
   const report = () => {
     const state = done < total ? tx("js-browse-searched", { done, total }) : withResults ? tx("js-browse-found-in", { count: withResults, total }) : hidden ? tx("js-browse-no-exact") : tx("js-browse-nothing");
     const extra = [hidden && tx("js-browse-looser", { count: hidden }), failed && tx("js-browse-no-answer", { count: failed })].filter(Boolean);
-    document.getElementById("search-state").textContent = done === total ? [state, ...extra].join(". ") : state;
+    const line = document.getElementById("search-state");
+    line.lastChild.textContent = done === total ? [state, ...extra].join(". ") : state;
+    if (done === total) line.querySelector(".spinner")?.remove();
   };
   const work = async () => {
     for (let section; (section = waiting.shift());) {

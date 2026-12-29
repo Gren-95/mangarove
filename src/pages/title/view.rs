@@ -232,7 +232,7 @@ fn about_panel(page: &TitlePage) -> Html {
             // Filled in by web/title.js, so MangaUpdates never holds the page up.
             @if has_updates {
                 section id="from-mangaupdates" class="mt-4" data-src={ "/m/" (manga.id) "/mangaupdates" } data-manga=(manga.id) aria-live="polite" {
-                    p class="text-sm text-muted" { (tr!("title-loading")) }
+                    p class="flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("title-loading")) }
                 }
             }
         }
@@ -247,7 +247,7 @@ fn comments_panel(page: &TitlePage) -> Html {
             // Filled in by web/title.js from AniList when the tab is opened, so it never holds the page up.
             @if has_discussion {
                 section id="discussion" data-src={ "/m/" (manga.id) "/anilist" } data-manga=(manga.id) aria-live="polite" {
-                    p class="text-sm text-muted" { (tr!("title-loading")) }
+                    p class="flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("title-loading")) }
                 }
             } @else {
                 p class="text-sm text-muted" {
@@ -295,7 +295,7 @@ fn other_panel(page: &TitlePage) -> Html {
             }
             // Filled in by web/title.js when the tab opens, so trackers never hold the page up.
             section id="tracking" class="mb-4" data-src={ "/m/" (manga.id) "/tracking" } data-manga=(manga.id) aria-live="polite" {
-                p class="text-sm text-muted" { (tr!("title-loading")) }
+                p class="flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("title-loading")) }
             }
             // A note of one's own; Suwayomi keeps it, so every device shows it.
             section id="note" data-manga=(manga.id) {

@@ -88,7 +88,7 @@ pub fn waiting_page(
                     @if let Some(id) = cover { div class="cover w-28 shrink-0" { img src={ "/cover/" (id) } alt="" width="320" height="480"; } }
                     div class="min-w-0" {
                         h1 class=(HEADING) { (title) }
-                        p class="mt-3 flex items-center gap-2 text-muted" { span class="work-icon spin" { (icon!("arrow-repeat")) } (text) }
+                        p class="mt-3 flex items-center gap-2 text-muted" { (spinner()) (text) }
                         p class="mt-2 text-sm text-muted" { (tr!("work-wait-note")) }
                     }
                 }

@@ -162,7 +162,7 @@ pub fn move_search_page(
                 @if !others.is_empty() {
                     p id="other-names" class="mt-1 text-sm text-muted" { (tr!("moving-other-names", names = others.join(", "))) }
                 }
-                p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
+                p id="search-state" role="status" class="mt-2 flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("browse-searching", count = sources.len())) }
                 div id="search-results" {
                     @for source in sources { section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) "&move=" (manga.id) @if is_loose { "&loose=1" } @if list { "&list=1" } } {} }
                 }

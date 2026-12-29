@@ -45,10 +45,11 @@ function pump() {
   if (!page) return;
   loading = true;
   loadingPage = page;
+  page.classList.add("loading"); // keeps its spinner (web/tailwind.css)
   const src = page.dataset.src;
   const done = () => { loading = false; loadingPage = null; pump(); };
-  page.onload = () => { page.classList.remove("unsized", "urgent"); done(); };
-  page.onerror = () => { page.classList.remove("urgent"); broken(page, src); done(); };
+  page.onload = () => { page.classList.remove("unsized", "urgent", "loading"); done(); };
+  page.onerror = () => { page.classList.remove("urgent", "loading"); broken(page, src); done(); };
   page.src = withQuality(src);
   page.removeAttribute("data-src");
 }
@@ -101,6 +102,7 @@ function broken(img, src) {
 function describe(box, text, canRetry) {
   box.querySelector(".failed-text").textContent = text;
   box.querySelector("[data-retry]").hidden = !canRetry;
+  box.querySelector(".spinner").hidden = canRetry;
 }
 const isWaitingForYou = (entry) => entry.tries >= RETRY_PAUSES.length && !entry.isLoading;
 function later(box) {
@@ -156,6 +158,7 @@ async function addNext() {
   if (!last.dataset.next) { $("end").hidden = false; return; }
   busy = true;
   $("stuck").hidden = true;
+  $("coming").hidden = false;
   try {
     const reply = await fetch(at(`/part/${last.dataset.next}`));
     if (!reply.ok) {
@@ -180,6 +183,8 @@ async function addNext() {
     } else {
       $("stuck").hidden = false;
     }
+  } finally {
+    $("coming").hidden = true;
   }
 }
 

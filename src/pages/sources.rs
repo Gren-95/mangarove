@@ -376,7 +376,7 @@ pub struct AddList<'a> {
 fn offered_list(query: &SourcesQuery, list: &AddList) -> Html {
     if let Some(task) = list.looking {
         return html! {
-            p class="flex items-center gap-2 px-3 pt-4 text-muted" data-work-wait=(task) { span class="work-icon spin" { (icon!("arrow-repeat")) } (tr!("work-looking")) }
+            p class="flex items-center gap-2 px-3 pt-4 text-muted" data-work-wait=(task) { (spinner()) (tr!("work-looking")) }
         };
     }
     let wanted = query.wanted(list.hide_warned);

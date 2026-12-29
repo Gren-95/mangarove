@@ -17,7 +17,39 @@ const COOKIE_PATH = BASE || "/";
 }
 /** Sends a change to Mangarove: JSON, with the header only its own pages send (`is_own_request`). */
 const post = (url, body, keepalive = false) =>
-  fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) });
+  spinWhile(fetch(url, { method: "POST", keepalive, headers: { "content-type": "application/json", "x-mangarove": "1" }, body: JSON.stringify(body) }));
+
+/* ---- what takes a while shows that it goes on; what is quick does not flicker ---- */
+const SLOW = 200;
+/** The button pressed just now: what it sends is waited for on it. */
+let pressed = null;
+const press = (button) => { pressed = button; setTimeout(() => { pressed = null; }); };
+addEventListener("click", (e) => press(e.target.closest?.("button")), true);
+function spinWhile(request) {
+  const button = pressed;
+  if (!button) return request;
+  const timer = setTimeout(() => button.setAttribute("aria-busy", "true"), SLOW);
+  return request.finally(() => { clearTimeout(timer); button.removeAttribute("aria-busy"); });
+}
+{
+  const bar = document.getElementById("opening");
+  let timer = 0;
+  const arrived = () => { clearTimeout(timer); if (bar) bar.hidden = true; };
+  const opening = () => {
+    arrived();
+    if (bar) timer = setTimeout(() => { bar.hidden = false; timer = setTimeout(arrived, 30000); }, SLOW);
+  };
+  addEventListener("click", (e) => {
+    const link = e.target.closest?.("a[href]");
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target || link.hasAttribute("download") || link.origin !== location.origin) return;
+    if (link.hash && link.pathname + link.search === location.pathname + location.search) return;
+    // These two go on by script, after stopping the link itself.
+    if (!e.defaultPrevented || link.matches("[data-back], [data-replace]")) opening();
+  });
+  addEventListener("submit", (e) => { if (!e.defaultPrevented && e.target.method !== "dialog") opening(); });
+  addEventListener("pagehide", arrived); // a page kept in memory comes back without it
+}
+
 // Going back returns to the page that was left, as it was left.
 const store = sessionStorage;
 const CHANGED = "changed", LIBRARY = "library", OPENED_FROM = "opened-from";
@@ -251,7 +283,7 @@ document.querySelector("[data-skip]")?.addEventListener("click", (e) => {
 /* ---- the site's own questions, in place of the browser's alert, confirm and prompt ---- */
 /** Asks in the dialog #ask. Resolves with true or false; with `field`, the text typed or null. */
 function askSite(text, { yes = tx("js-common-ok"), no = tx("js-common-cancel"), field = null, safe = false } = {}) {
-  const box = document.getElementById("ask");
+  const box = document.getElementById("ask"), asker = pressed;
   const input = document.getElementById("ask-field"), yesButton = document.getElementById("ask-yes"), noButton = document.getElementById("ask-no");
   document.getElementById("ask-text").textContent = text;
   yesButton.textContent = yes;
@@ -266,6 +298,7 @@ function askSite(text, { yes = tx("js-common-ok"), no = tx("js-common-cancel"), 
   else (safe && no !== null ? noButton : yesButton).focus();
   return new Promise((resolve) => box.addEventListener("close", () => {
     const agreed = box.returnValue === "yes";
+    press(asker); // what was agreed to goes on where it was asked for
     resolve(field === null ? agreed : agreed ? input.value : null);
   }, { once: true }));
 }

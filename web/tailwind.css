@@ -203,8 +203,13 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .chapter.flash { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: color-mix(in srgb, var(--color-brand) 35%, transparent); } to { background: transparent; } }
   /* A button whose work takes a while, such as installing an extension. */
-  button[aria-busy="true"] { animation: busy 1.2s ease-in-out infinite; }
-  @keyframes busy { 50% { opacity: .55; } }
+  /* Its icon turns into the spinner of src/ui.rs; without an icon, one comes in front. */
+  [aria-busy="true"]:is(a, button) svg, [aria-busy="true"]:is(a, button):not(:has(svg))::before { border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor;
+    border-radius: 50%; animation: spin 1s linear infinite; }
+  [aria-busy="true"]:is(a, button) svg > * { visibility: hidden; }
+  [aria-busy="true"]:is(a, button):not(:has(svg))::before { content: ""; display: inline-block; flex: none; width: 1rem; height: 1rem; }
+  /* Starts partly in sight, so it shows even where a busy phone does not move it. */
+  @keyframes opening { from { transform: translateX(-40%); } to { transform: translateX(300%); } }
 
   #strip { max-width: 48rem; margin-inline: auto; }
   [data-width="narrow"] #strip { max-width: 36rem; }
@@ -250,9 +255,6 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .work-strip { position: fixed; z-index: 9; left: .75rem; right: .75rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); margin: 0;
     box-shadow: 0 4px 16px rgb(0 0 0 / .3); border: 1px solid var(--color-line); }
   .work-icon { flex: none; margin-top: .15rem; }
-  .work-icon.spin svg { animation: work-spin 1.2s linear infinite; }
-  @media (prefers-reduced-motion: reduce) { .work-icon.spin svg { animation: none; } }
-  @keyframes work-spin { to { transform: rotate(360deg); } }
   .work-bar { display: block; width: 100%; height: .3rem; margin-top: .3rem; accent-color: var(--color-brand); }
   dialog.setup h2:focus { outline: none; }
   /* Always one line: long words break in place, and what needs more room is a drop-down. */
@@ -315,7 +317,10 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   kbd { font: inherit; font-weight: 600; }
 
   .page { display: block; width: 100%; height: auto; }
-  .page.unsized { min-height: 100vh; background: var(--color-surface); }
+  .page.unsized { min-height: 100vh; background-color: var(--color-surface); }
+  /* A page on its way: a spinner in its middle, and on tall ones one more every screen. */
+  .page:is([data-src], .loading) { background: center / 2.5rem 100vh repeat-y url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23888' stroke-width='3'%3E%3Cstyle%3Eg{transform-origin:center;animation:a 1s linear infinite}@keyframes a{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){g{animation:none}}%3C/style%3E%3Cg%3E%3Ccircle cx='20' cy='20' r='17' opacity='.3'/%3E%3Cpath d='M20 3a17 17 0 0 1 17 17'/%3E%3C/g%3E%3C/svg%3E"); }
+  .page.unsized:is([data-src], .loading) { background-color: var(--color-surface); }
   .page-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem;
     text-align: center; background: var(--color-surface); }
   /* The way out after the last chapter: reached by scrolling, about half a screen, clear of the bottom bar. */

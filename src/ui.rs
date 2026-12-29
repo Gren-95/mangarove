@@ -171,6 +171,11 @@ pub struct Frame {
     pub changes: u64,
 }
 
+/// Something is on its way: the ring that turns, beside the words that say what.
+pub fn spinner() -> Html {
+    html! { span class="spinner inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand align-[-.15em]" aria-hidden="true" {} }
+}
+
 pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, body: Html) -> Html {
     let settings = &frame.settings;
     html! {
@@ -214,6 +219,10 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 @if scripts.contains(&"reader.js") { (reader_settings_dialog(frame)) }
                 (ask_dialog())
                 p id="toast" role="status" {}
+                // Shown while the next page takes long to come (web/nav.js).
+                div id="opening" hidden aria-hidden="true" class="fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 h-1 overflow-hidden" {
+                    div class="h-full w-1/3 rounded-full bg-brand animate-[opening_1.2s_ease-in-out_infinite]" {}
+                }
                 // Only when Mangarove can tell: an open address, no login of its own, and a request that came without a proxy.
                 @if crate::app::LISTENS_OPENLY.load(std::sync::atomic::Ordering::Relaxed) && crate::auth::get().is_none() && settings.direct && !settings.open_ok && !scripts.contains(&"reader.js") {
                     div id="open-warning" role="alert" {
@@ -357,8 +366,8 @@ pub fn work_lines(lines: &[crate::work::Line]) -> Html {
     html! {
         @for line in lines {
             div class="flex items-start gap-2" data-task=(line.id) data-running=[line.running.then_some("1")] data-failed[line.failed] hidden[line.is_dismissed] data-titles=(line.titles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) {
-                span class={ "work-icon" @if line.running { " spin" } @if line.failed { " text-highlight" } } {
-                    @if line.running { (icon!("arrow-repeat")) } @else if line.failed { (icon!("exclamation-triangle")) } @else { (icon!("check2")) }
+                span class={ "work-icon" @if line.failed { " text-highlight" } } {
+                    @if line.running { (spinner()) } @else if line.failed { (icon!("exclamation-triangle")) } @else { (icon!("check2")) }
                 }
                 span class="min-w-0 flex-1 py-0.5" {
                     @if let Some(link) = line.link { a class="block hover:text-highlight" href=(link) { (line.text) } } @else { span class="block" { (line.text) } }

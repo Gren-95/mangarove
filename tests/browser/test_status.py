@@ -52,8 +52,9 @@ def test(browser):
     # is its answer. The round must ask the next source only after it: its last ask of LANTERN comes
     # after HARBOR answered. (Asks of the same app from elsewhere, seen in full runs, do not count.)
     harbor = [at for at, source, kind, _ in asks if kind == "POPULAR" and source == HARBOR]
+    answered = [at for at in harbor if at >= 10]  # the first is the slow answer; later ones are from elsewhere
     lantern = [at for at, source, kind, _ in asks if kind == "POPULAR" and source == LANTERN]
-    ok("sources are never asked two at a time", harbor and lantern and max(harbor) >= 10 and max(lantern) >= max(harbor), asks)
+    ok("sources are never asked two at a time", answered and lantern and max(lantern) >= min(answered), asks)
 
     # One source, from its own page
     mock("/__control", {"source_faults": {HARBOR: "fail_once"}})

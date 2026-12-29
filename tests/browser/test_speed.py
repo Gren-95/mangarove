@@ -19,7 +19,8 @@ LIMITS = {
     # 57 since 0.59: tap to scroll.
     # 58 since 0.62: the latest titles of every source, and leaving sources out of them.
     # 60 since 0.65: settings that open as pages, and categories put in order by dragging.
-    "scripts_kb": (60, "kB", "every script, compressed"),
+    # 61 since 0.66: spinners on buttons, on slow pages and in the reader.
+    "scripts_kb": (61, "kB", "every script, compressed"),
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
     # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
     # 15 since 0.63: the title page with depth: backdrop, book, panels.

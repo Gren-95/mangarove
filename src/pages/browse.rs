@@ -241,7 +241,7 @@ fn latest_sections(app: &App, rows: &[(&SourceInfo, Option<Html>)]) -> Html {
                 @match row {
                     Some(row) => { (row) }
                     // As tall as the row that comes, so nothing moves.
-                    None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
+                    None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (spinner()) " " (tr!("browse-asking", source = &source.display_name)) } }
                 }
             }
         }
@@ -762,7 +762,7 @@ fn browse_page(
                     }
                 } @else {
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
-                    p id="search-state" role="status" class="mt-2 text-sm text-muted" { (tr!("browse-searching", count = sources.len())) }
+                    p id="search-state" role="status" class="mt-2 flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
                     div class="mt-2" { (result_filters(false, None)) }
                     div id="search-results" {
@@ -1032,7 +1032,7 @@ pub fn source_page(
                         // Filled in when it opens: asking a source for its filters can take a moment.
                         form id="filter-form" class="mt-4 border-t border-line" action=(home) data-source={ (home) "/filters" } {
                             @if !request.search.is_empty() { input type="hidden" name="q" value=(request.search); }
-                            div id="filter-list" { p class="py-6 text-muted" { (tr!("browse-loading")) } }
+                            div id="filter-list" { p class="flex items-center gap-2 py-6 text-muted" { (spinner()) (tr!("browse-loading")) } }
                             div class="mt-5 flex justify-between" {
                                 a class={ (BUTTON) " -ml-3" } href=(home) { (icon!("x-lg")) (tr!("browse-clear")) }
                                 button class=(PRIMARY) { (icon!("funnel")) (tr!("browse-show-results")) }
@@ -1044,7 +1044,7 @@ pub fn source_page(
                 div id="results" data-results=[results.is_none().then(|| format!("{}{}", results_address(request, request.page), kept))] aria-live="polite" {
                     @match results {
                         Some(results) => { (results) }
-                        None => { p class=(EMPTY) { (icon!("hourglass-split")) " " (tr!("browse-asking", source = &source.display_name)) } }
+                        None => { p class=(EMPTY) { (spinner()) " " (tr!("browse-asking", source = &source.display_name)) } }
                     }
                 }
             }

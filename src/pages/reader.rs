@@ -272,6 +272,8 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
                 button class=(BUTTON) data-open="settings" aria-label=(tr!("reader-settings")) title=(tr!("reader-settings")) { (icon!("gear")) }
             }
             main id="strip" { (first) }
+            // While the next chapter is on its way (web/reader.js).
+            div id="coming" hidden class="grid place-items-center p-12 text-2xl" { (spinner()) }
             // Part of the page, reached by scrolling, with the way out in reach of a thumb.
             div id="end" hidden class="end" {
                 p id="end-text" class="text-muted" {
@@ -282,6 +284,7 @@ pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
             // web/reader.js puts this in place of a page that did not load.
             template id="failed-page" {
                 div class="page page-failed" role="group" aria-label=(tr!("reader-failed-page")) {
+                    (spinner())
                     p class="failed-text text-sm text-muted" {}
                     div class="flex flex-wrap justify-center gap-2" {
                         button type="button" class=(PRIMARY) data-retry hidden { (icon!("arrow-counterclockwise")) (tr!("reader-try-again")) }
