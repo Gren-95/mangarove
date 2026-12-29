@@ -1,5 +1,11 @@
 # Changes
 
+## 0.65.3
+
+- **Messages about background work can be put away** with a cross, on every device at once. Those that
+  went well leave by themselves after a few seconds; a failure stays until it is put away, five minutes
+  at most.
+
 ## 0.65.2
 
 - When refreshing a title fails, the menu names the title and says why in plain words, such as "The

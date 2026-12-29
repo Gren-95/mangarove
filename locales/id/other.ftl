@@ -41,6 +41,7 @@ setup-finish = Mulai membaca
 
 ## Background work: a line in the menu, and pages that wait for it
 
+work-dismiss = Sembunyikan pesan ini
 work-refreshing-one = Menyegarkan { $title }
 work-refreshing = Menyegarkan judul: { $done } dari { $total }
 work-refreshed = { $count ->

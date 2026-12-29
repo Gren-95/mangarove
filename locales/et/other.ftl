@@ -41,6 +41,7 @@ setup-finish = Hakka lugema
 
 ## Background work: a line in the menu, and pages that wait for it
 
+work-dismiss = Peida see teade
 work-refreshing-one = Värskendan teost { $title }
 work-refreshing = Värskendan teoseid: { $done }/{ $total }
 work-refreshed = { $count ->

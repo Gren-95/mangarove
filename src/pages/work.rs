@@ -13,7 +13,11 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<App>> {
-    Router::new().route("/work", get(lines)).route("/api/work", post(start)).route("/api/changes", get(changes))
+    Router::new()
+        .route("/work", get(lines))
+        .route("/api/work", post(start))
+        .route("/api/work/dismiss", post(dismiss))
+        .route("/api/changes", get(changes))
 }
 
 #[derive(Deserialize)]
@@ -46,6 +50,19 @@ pub async fn start(State(app): Shared, settings: Settings, headers: HeaderMap, J
     };
     let id = Work::start(&app, kind, titles, name);
     Json(serde_json::json!({ "id": id })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct Dismiss {
+    id: u64,
+}
+
+pub async fn dismiss(State(app): Shared, headers: HeaderMap, Json(body): Json<Dismiss>) -> StatusCode {
+    if !is_own_request(&headers) {
+        return StatusCode::BAD_REQUEST;
+    }
+    app.work.dismiss(body.id);
+    StatusCode::NO_CONTENT
 }
 
 /// In place of a page that waits on a source or another site: shown at once, it loads again once

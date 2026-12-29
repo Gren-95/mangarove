@@ -41,6 +41,7 @@ setup-finish = 开始阅读
 
 ## Background work: a line in the menu, and pages that wait for it
 
+work-dismiss = 隐藏此消息
 work-refreshing-one = 正在刷新 { $title }
 work-refreshing = 正在刷新作品：{ $done } / { $total }
 work-refreshed = { $count ->

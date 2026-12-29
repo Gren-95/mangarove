@@ -8,7 +8,7 @@ use serde::Serialize;
 use std::{
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -47,6 +47,8 @@ pub struct Task {
     /// Why each one that failed did.
     pub failed: Vec<String>,
     pub finished: Option<Instant>,
+    /// Put away by the reader. One that fails after that shows again.
+    pub is_dismissed: bool,
 }
 
 impl Task {
@@ -98,6 +100,16 @@ impl Work {
     fn finish(&self, id: u64) {
         if let Some(task) = self.tasks.locked().iter_mut().find(|t| t.id == id) {
             task.finished = Some(Instant::now());
+            task.is_dismissed &= task.failed.is_empty();
+        }
+    }
+
+    /// Puts a line away. Its task goes on, and pages waiting for it still learn that it is done.
+    pub fn dismiss(&self, id: u64) {
+        if id == DOWNLOADS_LINE {
+            DOWNLOADS_DISMISSED.store(true, Ordering::Relaxed);
+        } else if let Some(task) = self.tasks.locked().iter_mut().find(|t| t.id == id) {
+            task.is_dismissed = true;
         }
     }
 
@@ -109,7 +121,7 @@ impl Work {
                 return running.id;
             }
             let id = app.work.next.fetch_add(1, Ordering::Relaxed) + 1;
-            tasks.push(Task { id, kind, titles: titles.clone(), name, done: 0, failed: vec![], finished: None });
+            tasks.push(Task { id, kind, titles: titles.clone(), name, done: 0, failed: vec![], finished: None, is_dismissed: false });
             id
         };
         let (app, language) = (app.clone(), crate::i18n::current().code);
@@ -172,8 +184,14 @@ pub struct Line {
     pub titles: Vec<i64>,
     /// Where to see more, for downloads.
     pub link: Option<&'static str>,
+    /// Put away: in the page for what waits for it, but not in sight.
+    pub is_dismissed: bool,
 }
 
+/// The id of its line; tasks count from 1.
+const DOWNLOADS_LINE: u64 = 0;
+/// Put away, until chapters are queued again after the queue was empty.
+static DOWNLOADS_DISMISSED: AtomicBool = AtomicBool::new(false);
 /// Downloads as one line of work: how many of the chapters queued since the queue was last empty
 /// are done, and for a while after, that they are. (most queued, waiting now, when it emptied)
 static DOWNLOADS: Mutex<(usize, usize, Option<Instant>)> = Mutex::new((0, 0, None));
@@ -186,7 +204,7 @@ pub fn download_line(waiting: Option<usize>) -> Option<Line> {
     let waiting = waiting.unwrap_or(*last);
     *last = waiting;
     let line = |text: String, done: usize, total: usize, running: bool| Line {
-        id: 0,
+        id: DOWNLOADS_LINE,
         text,
         done,
         total,
@@ -194,8 +212,12 @@ pub fn download_line(waiting: Option<usize>) -> Option<Line> {
         failed: false,
         titles: vec![],
         link: Some("/downloads"),
+        is_dismissed: DOWNLOADS_DISMISSED.load(Ordering::Relaxed),
     };
     if waiting > 0 {
+        if *most == 0 {
+            DOWNLOADS_DISMISSED.store(false, Ordering::Relaxed);
+        }
         *most = (*most).max(waiting);
         *finished = None;
         return Some(line(tr!("work-downloading", done = *most - waiting, total = *most), *most - waiting, *most, true));
@@ -211,10 +233,10 @@ pub fn download_line(waiting: Option<usize>) -> Option<Line> {
 pub fn lines(work: &Work, privacy: &crate::privacy::Privacy) -> Vec<Line> {
     // Everything that runs, and the two last to finish, so a phone's line stays small.
     let shown = work.shown();
-    let finished: Vec<u64> = shown.iter().rev().filter(|t| !t.is_running()).take(FINISHED_SHOWN).map(|t| t.id).collect();
+    let finished: Vec<u64> = shown.iter().rev().filter(|t| !t.is_running() && !t.is_dismissed).take(FINISHED_SHOWN).map(|t| t.id).collect();
     shown
         .iter()
-        .filter(|t| t.is_running() || finished.contains(&t.id))
+        .filter(|t| t.is_running() || t.is_dismissed || finished.contains(&t.id))
         .map(|task| {
             let hidden = task.titles.iter().any(|t| privacy.hides(*t));
             Line {
@@ -226,6 +248,7 @@ pub fn lines(work: &Work, privacy: &crate::privacy::Privacy) -> Vec<Line> {
                 failed: !task.failed.is_empty(),
                 titles: if hidden { vec![] } else { task.titles.clone() },
                 link: None,
+                is_dismissed: task.is_dismissed,
             }
         })
         .collect()
@@ -277,6 +300,7 @@ mod tests {
             done: 2,
             failed,
             finished: now.checked_sub(Duration::from_secs(ago)),
+            is_dismissed: false,
         };
         assert!(task(vec![], 10).is_kept(now));
         assert!(!task(vec![], 40).is_kept(now));

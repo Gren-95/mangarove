@@ -36,7 +36,11 @@ def test(browser):
     g.goto(APP + f"/m/{other}")
     g.wait_for_selector("[data-work-title]", timeout=15000)
     ok("a source that fails leaves the page with what there is, and the menu says why", "Not refreshed: Midnight Observatory Returns" in line(g) and "site itself has a fault" in line(g), line(g))
+    g.locator(f"{WORK} [data-failed] [data-work-dismiss]").first.click()
+    ok("a message can be put away", "Not refreshed" not in line(g), line(g))
+    g.wait_for_timeout(300)
     g.reload()
+    ok("and stays away on the next page", "Not refreshed" not in line(g), line(g))
     ok("loading it again does not ask the source again at once", g.locator("[data-work-title]").count() == 1)
 
     # Refresh on a title's page: in the background, and the page loads again once it is done.
@@ -60,6 +64,7 @@ def test(browser):
     g.goto(APP + "/history")
     ok("leaving the page, the menu still shows how far it is", "Refreshing" in line(g) or "Refreshed 2 titles" in line(g), line(g))
     g.wait_for_function("document.querySelector('aside [data-work]').innerText.includes('Refreshed 2 titles')", timeout=15000)
+    ok("one that went well leaves by itself", until(g, lambda: "Refreshed 2 titles" not in line(g), 12), line(g))
     ok("and says when it is done", True)
 
     # A source whose filters come slowly: the title's page does not wait for them, and its tags

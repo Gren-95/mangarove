@@ -41,6 +41,7 @@ setup-finish = Começar a ler
 
 ## Background work: a line in the menu, and pages that wait for it
 
+work-dismiss = Ocultar esta mensagem
 work-refreshing-one = Atualizando { $title }
 work-refreshing = Atualizando títulos: { $done } de { $total }
 work-refreshed = { $count ->

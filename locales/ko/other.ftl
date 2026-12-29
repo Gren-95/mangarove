@@ -41,6 +41,7 @@ setup-finish = 읽기 시작
 
 ## Background work: a line in the menu, and pages that wait for it
 
+work-dismiss = 이 메시지 숨기기
 work-refreshing-one = { $title } 새로 고치는 중
 work-refreshing = 작품 새로 고치는 중: { $total }개 중 { $done }개
 work-refreshed = { $count ->

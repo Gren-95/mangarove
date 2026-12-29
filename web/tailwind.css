@@ -249,7 +249,6 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .work { margin-bottom: .5rem; padding: .5rem .75rem; border-radius: 8px; background: var(--color-canvas); font-size: .8125rem; }
   .work-strip { position: fixed; z-index: 9; left: .75rem; right: .75rem; bottom: calc(4.25rem + env(safe-area-inset-bottom)); margin: 0;
     box-shadow: 0 4px 16px rgb(0 0 0 / .3); border: 1px solid var(--color-line); }
-  .work-line { display: flex; gap: .5rem; align-items: flex-start; padding: .15rem 0; }
   .work-icon { flex: none; margin-top: .15rem; }
   .work-icon.spin svg { animation: work-spin 1.2s linear infinite; }
   @media (prefers-reduced-motion: reduce) { .work-icon.spin svg { animation: none; } }

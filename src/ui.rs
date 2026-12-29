@@ -345,7 +345,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
 /// web/app.js asks for it again while something runs.
 pub fn work_status(lines: &[crate::work::Line], class: &str) -> Html {
     html! {
-        div class=(class) data-work role="status" aria-live="polite" data-running=[lines.iter().any(|l| l.running).then_some("1")] hidden[lines.is_empty()] {
+        div class=(class) data-work role="status" aria-live="polite" data-running=[lines.iter().any(|l| l.running).then_some("1")] hidden[lines.iter().all(|l| l.is_dismissed)] {
             (work_lines(lines))
         }
     }
@@ -354,14 +354,16 @@ pub fn work_status(lines: &[crate::work::Line], class: &str) -> Html {
 pub fn work_lines(lines: &[crate::work::Line]) -> Html {
     html! {
         @for line in lines {
-            div class="work-line" data-task=(line.id) data-running=[line.running.then_some("1")] data-titles=(line.titles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) {
+            div class="flex items-start gap-2" data-task=(line.id) data-running=[line.running.then_some("1")] data-failed[line.failed] hidden[line.is_dismissed] data-titles=(line.titles.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")) {
                 span class={ "work-icon" @if line.running { " spin" } @if line.failed { " text-highlight" } } {
                     @if line.running { (icon!("arrow-repeat")) } @else if line.failed { (icon!("exclamation-triangle")) } @else { (icon!("check2")) }
                 }
-                span class="min-w-0 flex-1" {
+                span class="min-w-0 flex-1 py-0.5" {
                     @if let Some(link) = line.link { a class="block hover:text-highlight" href=(link) { (line.text) } } @else { span class="block" { (line.text) } }
                     @if line.running && line.total > 1 { progress class="work-bar" value=(line.done) max=(line.total) aria-hidden="true" {} }
                 }
+                // Easy to hit with a thumb, without making the line taller.
+                button type="button" class="-my-2.5 -mr-3 grid size-11 shrink-0 place-items-center text-muted hover:text-fg" data-work-dismiss aria-label=(tr!("work-dismiss")) title=(tr!("work-dismiss")) { (icon!("x-lg")) }
             }
         }
     }

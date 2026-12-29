@@ -209,6 +209,33 @@ document.addEventListener("click", (e) => {
   const lines = () => [...(boxes[0]?.querySelectorAll("[data-task]") ?? [])];
   const about = (line) => title && line.dataset.titles.split(",").includes(title);
   const seen = new Set(lines().filter((l) => l.dataset.running && about(l)).map((l) => l.dataset.task));
+  // Put away by hand, or by themselves once done; a failure stays until it is put away.
+  const DONE_SHOWS = 8000;
+  const away = new Set(), leaving = new Set();
+  const state = (line) => `${line.dataset.task} ${line.dataset.running ?? ""}`;
+  const tidy = () => {
+    for (const box of boxes) {
+      const all = [...box.querySelectorAll("[data-task]")];
+      // Also in an answer that was on its way when it was put away.
+      for (const line of all) if (away.has(state(line))) line.hidden = true;
+      box.hidden = all.every((line) => line.hidden);
+    }
+    for (const line of lines()) {
+      if (line.hidden || line.dataset.running || "failed" in line.dataset || leaving.has(state(line))) continue;
+      leaving.add(state(line));
+      setTimeout(putAway, DONE_SHOWS, line);
+    }
+  };
+  const putAway = (line) => {
+    away.add(state(line));
+    tidy();
+    post(at("/api/work/dismiss"), { id: +line.dataset.task }).catch(() => {}); // gone from this page either way
+  };
+  document.addEventListener("click", (e) => {
+    const line = e.target.closest("[data-work-dismiss]")?.closest("[data-task]");
+    if (line) putAway(line);
+  });
+  tidy();
   let watching = false;
   let wasRunning = new Set(lines().filter((l) => l.dataset.running).map((l) => l.dataset.task));
   window.watchWork = async (soon = false) => {
@@ -224,7 +251,11 @@ document.addEventListener("click", (e) => {
         if (!reply.ok) break;
         html = await reply.text();
       } catch { continue; }
-      for (const box of boxes) { box.innerHTML = html; box.hidden = !html.trim(); }
+      for (const box of boxes) box.innerHTML = html;
+      // Forgotten once gone: downloads are always the same line, also for the next ones.
+      const states = new Set(lines().map(state));
+      for (const known of [away, leaving]) for (const one of known) if (!states.has(one)) known.delete(one);
+      tidy();
       const now = lines();
       if (waitFor && !now.some((l) => l.dataset.task === waitFor && l.dataset.running)) return location.reload();
       // Work that ended changed things: pages kept behind this one load again when shown.
