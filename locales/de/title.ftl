@@ -212,6 +212,11 @@ title-hidden-groups = { $count ->
     [one] { $count } Kapitel von ausgeblendeten Gruppen nicht aufgeführt.
    *[other] { $count } Kapitel von ausgeblendeten Gruppen nicht aufgeführt.
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+    [one] { $count } Kopie einer anderen Gruppe nicht aufgeführt.
+   *[other] { $count } Kopien anderer Gruppen nicht aufgeführt.
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
     [one] { $count } Notiz zwischen Kapiteln weggelassen.

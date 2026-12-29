@@ -33,7 +33,7 @@ def test(browser):
     ok("out of sight, with a line that says so", "2 notes between chapters left out" in g.inner_text("#notes-line")
        and g.locator("#chapters [data-note]").first.is_hidden())
     ok("the count leaves them out", g.inner_text("#chapter-tools h2").startswith("6 chapters"), g.inner_text("#chapter-tools h2"))
-    g.click("[data-show-notes]")
+    g.click("[data-show=notes]")
     ok("Show them brings them into the list", g.locator("#chapters [data-note]").first.is_visible())
     with g.expect_navigation():
         g.goto(APP + f"/m/{NOTES}/continue")

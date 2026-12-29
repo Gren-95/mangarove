@@ -479,8 +479,6 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   :is([data-unfold], [data-phone-fold])[aria-expanded="true"] > .bi-chevron-down { transform: rotate(180deg); }
   /* Arrow keys in the lists of keys, drawn as symbols. */
   kbd .key-symbol { display: inline-flex; vertical-align: -0.125em; }
-  /* Notes between chapters, left out (src/notes.rs): in the list, out of sight until shown. */
-  #chapters:not(.notes-shown) > [data-note] { display: none !important; }
   /* Duplicates: titles side by side, as many columns as fit; on phones one under the other. */
   .compare-cols { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
   .compare-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; }

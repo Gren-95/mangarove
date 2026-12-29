@@ -54,7 +54,7 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
             Some(page) => page,
             None => StatusCode::NOT_FOUND.into_response(),
         },
-        Ok((manga, html)) => reader_page(&manga, html, &app.frame(settings.for_title(manga.id)).await).into_response(),
+        Ok((manga, html)) => reader_page(&manga, id, html, &app.frame(settings.for_title(manga.id)).await).into_response(),
         Err(Failure(cause)) => {
             // An old link to a chapter the source renumbered: the same number in the list now.
             if let Some(current) = same_number_now(&app, id).await {
@@ -236,11 +236,13 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     outcome(result)
 }
 
-pub fn reader_page(manga: &Manga, first: Html, frame: &Frame) -> Html {
+pub fn reader_page(manga: &Manga, id: i64, first: Html, frame: &Frame) -> Html {
     // Newest first, as on the page of the title. In the side list of wide screens, and in the drawer.
-    let choice = Groups::for_title(manga);
+    // Each chapter once: the copies reading passes, not those of other groups.
+    let list = &manga.chapters.nodes;
+    let way = list.iter().position(|c| c.id == id).map(|index| Groups::for_title(manga).way_through(list, index)).unwrap_or_default();
     let chapter_links = html! {
-        @for chapter in manga.chapters.nodes.iter().rev().filter(|c| choice.is_shown(c)) {
+        @for chapter in way.iter().rev().map(|i| &list[*i]) {
             a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
         }
     };

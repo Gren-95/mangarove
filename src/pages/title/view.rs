@@ -322,13 +322,15 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
     let keeps_notes = crate::notes::keeps(&manga.meta)
         && crate::notes::rule() != crate::notes::Rule::Off
         && chapters.iter().any(|c| crate::notes::is_in_between(c.chapter_number));
+    // Of a chapter from several groups one copy is listed; the others are there when asked for.
+    let spare: std::collections::HashSet<i64> = choice.spare(chapters, next.map(|c| c.id)).into_iter().collect();
     // Gaps only make sense in the whole list, in an order of chapters.
     let gaps = if view.filters.is_empty() && view.by != chapters::By::Date { groups::gaps(chapters, choice) } else { Vec::new() };
     let gap_after = |index: usize| gaps.iter().find(|g| g.after == index);
     html! {
         section id="chapter-tools" class={ (PANEL) " mt-4 lg:mt-0" } {
-            @let listed = chapters.len() - hidden_count - note_count;
-            @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
+            @let listed = chapters.len() - hidden_count - note_count - spare.len();
+            @let shown = chapters.iter().filter(|c| choice.is_shown(c) && !spare.contains(&c.id) && view.admits(c)).count();
             div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
                 h2 class="flex flex-1 flex-wrap items-baseline gap-x-2 text-xl font-extrabold tracking-tight" {
                     (tr!("title-chapter-count", count = listed))
@@ -353,10 +355,16 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
                     button class="underline hover:text-fg" data-open="groups-edit" { (tr!("title-groups")) }
                 }
             }
+            @if !spare.is_empty() {
+                p id="copies-line" class="pt-2 text-sm text-muted" {
+                    (tr!("title-copies-left-out", count = spare.len())) " "
+                    button type="button" class="underline hover:text-fg" data-show="copies" aria-controls="chapters" aria-expanded="false" { (tr!("title-show-notes")) }
+                }
+            }
             @if note_count > 0 {
                 p id="notes-line" class="pt-2 text-sm text-muted" data-manga=(manga.id) {
                     (tr!("title-notes-left-out", count = note_count)) " "
-                    button type="button" class="underline hover:text-fg" data-show-notes aria-controls="chapters" aria-expanded="false" { (tr!("title-show-notes")) }
+                    button type="button" class="underline hover:text-fg" data-show="notes" aria-controls="chapters" aria-expanded="false" { (tr!("title-show-notes")) }
                     " · "
                     button type="button" class="underline hover:text-fg" data-notes-keep="1" { (tr!("title-keep-notes")) }
                 }
@@ -370,7 +378,7 @@ fn chapter_list(page: &TitlePage, list: &Chapters) -> Html {
                 @for index in view.order(chapters).into_iter().filter(|i| choice.is_group_shown(&chapters[*i])) {
                     @let chapter = &chapters[index];
                     @if view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
-                    (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id), choice.is_note(chapter)))
+                    (chapter_row(chapter, index, has_groups, !view.admits(chapter), next.is_some_and(|n| n.id == chapter.id), choice.is_note(chapter), spare.contains(&chapter.id)))
                     @if !view.newest_first { @if let Some(gap) = gap_after(index) { (gap_row(manga, gap)) } }
                 }
             }
@@ -485,14 +493,19 @@ fn chapter_controls(manga: i64, view: &ChapterView, has_place: bool, has_groups:
     }
 }
 
-fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool, is_note: bool) -> Html {
+/// Notes between chapters and copies from other groups: in the list, out of sight until asked for
+/// (web/title.js). A copy kept on this device is listed.
+const ASIDE: &str =
+    "[#chapters:not(.notes-shown)>&[data-note]]:hidden [#chapters:not(.copies-shown)>&[data-copy]:not([data-device])]:hidden";
+
+fn chapter_row(chapter: &Chapter, order: usize, has_groups: bool, is_hidden: bool, is_next: bool, is_note: bool, is_spare: bool) -> Html {
     let uploaded = jiff::Timestamp::from_millisecond(chapters::upload(chapter))
         .ok()
         .filter(|_| chapters::upload(chapter) > 0)
         .map(|t| crate::i18n::date("day-mon-year", &t.to_zoned_datetime(jiff::tz::TimeZone::system())));
     html! {
-        li class="chapter relative flex touch-pan-y items-center" data-id=(chapter.id) data-swipe=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
-            data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] data-note[is_note] hidden[is_hidden] {
+        li class={ "chapter relative flex touch-pan-y items-center " (ASIDE) } data-id=(chapter.id) data-swipe=(chapter.id) data-name=(chapter.name) data-order=(order) data-number=(chapter.chapter_number)
+            data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] data-next[is_next] data-note[is_note] data-copy[is_spare] hidden[is_hidden] {
             a href={ "/r/" (chapter.id) } class="min-w-0 flex-1 px-2 py-3" {
                 span class="name block truncate font-medium" { (chapter.name) }
                 span class="block truncate text-xs text-muted" {

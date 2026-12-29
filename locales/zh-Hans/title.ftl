@@ -206,6 +206,10 @@ title-no-chapters = 图源没有返回任何章节。使用“刷新”重新查
 title-hidden-groups = { $count ->
    *[other] 未列出已隐藏翻译组的 { $count } 个章节。
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+   *[other] 未列出其他翻译组的 { $count } 个重复章节。
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
    *[other] 已省略 { $count } 条章节间的公告。

@@ -170,7 +170,7 @@ if (bar) {
   }
 
   bar.addEventListener("click", (e) => {
-    const what = e.target.closest("[data-select]")?.dataset.select;
+    const what = e.target.closest("button[data-select]")?.dataset.select;
     const list = ids();
     if (what) e.target.closest("dialog")?.close(); // the menu with the rest
     if (what === "done") return stop(false);

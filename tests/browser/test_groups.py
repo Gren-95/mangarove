@@ -12,6 +12,11 @@ def rows(g):
     return g.evaluate("[...document.querySelectorAll('#chapters .chapter')].map(r => +r.dataset.id)")
 
 
+def listed(g):
+    """The chapters in sight."""
+    return g.evaluate("[...document.querySelectorAll('#chapters .chapter')].filter(r => r.offsetParent).map(r => +r.dataset.id)")
+
+
 def obi(g, selector):
     """The unread count on a cover, as a number."""
     text = g.evaluate("(s) => document.querySelector(s + ' .obi')?.textContent || '0'", selector)
@@ -27,6 +32,14 @@ def test(browser):
     # The title page: a chapter counts once, and the gap is shown
     g.goto(APP + f"/m/{T}?order=old&by=source&f=")
     ok("unread chapters count once, whoever made them", obi(g, ".cover") == "5", obi(g, ".cover"))
+    ok("a chapter of two groups is listed once", len(listed(g)) == 5 and len({OWLS_3, TIDE_3} & set(listed(g))) == 1, listed(g))
+    ok("and it says so", "1 copy from another group not listed" in g.inner_text("#copies-line") and g.inner_text("#chapter-tools h2").startswith("5 "), g.inner_text("#chapter-tools h2"))
+    g.click("#chapters-select")
+    select_do(g, "all")
+    ok("choosing all takes what is in sight", "5" in g.inner_text("#selection-count"), g.inner_text("#selection-count"))
+    g.click("[data-select=done]")
+    g.click("[data-show=copies]")
+    ok("the copy is there when asked for", len(listed(g)) == 6)
     gap = g.locator("#chapters .gap-row")
     ok("the missing chapter is shown where it belongs", gap.count() == 1 and "Chapter 4 is missing" in gap.inner_text()
        and g.evaluate("document.querySelector('.gap-row').previousElementSibling.dataset.id") == str(TIDE_3)
@@ -46,6 +59,8 @@ def test(browser):
     shot(g, "groups-reader")
     ok("the group is named next to the chapter", "Night Owls" in part.locator("h2").inner_text())
     ok("the other group's copy is offered", part.locator(f".copies a[href$='/r/{TIDE_3}']").inner_text() == "Team Tide")
+    toc = "[...document.querySelectorAll('#toc a')].map(a => +a.getAttribute('href').split('/').pop())"
+    ok("the reader lists each chapter once, the copy being read", g.evaluate(toc) == [TIDE_6, OWLS_5, OWLS_3, TIDE_2, OWLS_1], g.evaluate(toc))
     ok("the next chapter skips the copy", part.get_attribute("data-next") == str(OWLS_5) and part.get_attribute("data-prev") == str(TIDE_2))
     ok("the reader says chapter 4 is missing before going on", "Chapter 4 is missing at this source." in part.locator(".gap-note").inner_text()
        and part.locator(f".gap-note a[href$='/m/{T}/move']").count() == 1)
@@ -53,6 +68,7 @@ def test(browser):
     g.wait_for_url(f"**/r/{TIDE_3}")
     reader_ready(g)
     tide = g.locator(f".part[data-id='{TIDE_3}']")
+    ok("the list follows the change", TIDE_3 in g.evaluate(toc) and OWLS_3 not in g.evaluate(toc))
     ok("and reading goes on from there", tide.get_attribute("data-prev") == str(TIDE_2) and tide.get_attribute("data-next") == str(OWLS_5))
 
     # Marking a chapter read marks its copy too

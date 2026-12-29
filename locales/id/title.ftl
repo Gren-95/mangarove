@@ -206,6 +206,10 @@ title-no-chapters = Sumber tidak memberikan bab. Pakai Segarkan untuk meminta la
 title-hidden-groups = { $count ->
    *[other] { $count } bab dari grup yang disembunyikan tidak dicantumkan.
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+   *[other] { $count } salinan dari grup lain tidak dicantumkan.
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
    *[other] { $count } catatan di antara bab diabaikan.

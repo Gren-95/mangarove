@@ -234,6 +234,13 @@ title-hidden-groups = { $count ->
     [many] { $count } глав скрытых групп не показано.
    *[other] { $count } главы скрытых групп не показано.
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+    [one] { $count } копия другой группы не показана.
+    [few] { $count } копии других групп не показаны.
+    [many] { $count } копий других групп не показано.
+   *[other] { $count } копии других групп не показано.
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
     [one] { $count } заметка между главами скрыта.

@@ -1,5 +1,13 @@
 # Changes
 
+## 0.67.1
+
+- **A chapter that several groups made is listed once**, in the reader's chapter list and on the title's
+  page, as reading on already skipped the copies. The reader lists the copies it goes through; the
+  title's page says how many it leaves out and shows them when asked. "Next 5", "All unread" and "mark
+  earlier ones read" count such a chapter once too.
+- The "⋮" menu for several chapters on a title's page no longer opens with an error message over it.
+
 ## 0.67.0
 
 - **Search everything** from any page: Ctrl+K, or the box at the top of the menu, finds titles, pages and

@@ -117,6 +117,36 @@ impl Groups {
         Some(self.pick(list, found, group(current)))
     }
 
+    /// The chapters one passes reading back and on from the one at `index`, itself among them: of
+    /// each chapter the copy `previous` and `next` lead to, in the source's order.
+    pub fn way_through(&self, list: &[Chapter], index: usize) -> Vec<usize> {
+        let before = std::iter::successors(self.previous(list, index), |i| self.previous(list, *i));
+        let mut way: Vec<usize> = before.collect();
+        way.reverse();
+        way.extend(std::iter::successors(Some(index), |i| self.next(list, *i)));
+        way
+    }
+
+    /// The copies a list of the title leaves out, by id: all but one of each chapter. That is the
+    /// one to read next (`next`), else one with a place, a bookmark or a download, else the one of
+    /// the group reading goes on with.
+    pub fn spare(&self, list: &[Chapter], next: Option<i64>) -> Vec<i64> {
+        let going_on = next.and_then(|id| list.iter().find(|c| c.id == id)).map_or("", group);
+        let worth = |i: &usize| {
+            let c = &list[*i];
+            let has_place = !c.is_read && c.last_page_read > 0;
+            (Some(c.id) != next, !has_place, !c.is_bookmarked, !c.is_downloaded, group(c) != going_on, self.rank(group(c)), *i)
+        };
+        let counted = self.chapters(list).into_iter().filter(|copies| copies.len() > 1);
+        counted
+            .flat_map(|copies| {
+                let kept = copies.iter().copied().min_by_key(worth);
+                copies.into_iter().filter(move |i| Some(*i) != kept)
+            })
+            .map(|i| list[i].id)
+            .collect()
+    }
+
     /// Chapters as they are counted: one entry for all copies of a chapter, hidden groups left
     /// out. Each entry holds the indexes of its copies.
     pub fn chapters(&self, list: &[Chapter]) -> Vec<Vec<usize>> {
@@ -378,6 +408,29 @@ mod tests {
         ];
         let kept: Vec<i64> = once(feed, &[card]).iter().map(|u| u.id).collect();
         assert_eq!(kept, [1, 3, 4, 6]);
+    }
+
+    #[test]
+    fn a_chapter_of_several_groups_is_listed_once() {
+        // As a source lists them that has every chapter from two groups, in no fixed order.
+        let mut list = vec![
+            chapter(0, 1.0, "Owls", false),
+            chapter(1, 1.0, "Tide", false),
+            chapter(2, 2.0, "Tide", false),
+            chapter(3, 2.0, "Owls", false),
+            chapter(4, 3.0, "Tide", false),
+            chapter(5, 4.0, "Owls", false),
+            chapter(6, 4.0, "Tide", false),
+        ];
+        let groups = Groups::default();
+        assert_eq!(groups.way_through(&list, 0), [0, 3, 4, 6], "with the group, and on with the other where it has none");
+        assert_eq!(groups.way_through(&list, 4), [1, 2, 4, 6]);
+        assert_eq!(groups.way_through(&list, 6), [1, 2, 4, 6], "the same way from its end");
+        let left_out = |list: &[Chapter], next: usize| -> Vec<i64> { groups.spare(list, Some(list[next].id)) };
+        assert_eq!(left_out(&list, 0), [list[1].id, list[2].id, list[6].id]);
+        list[2].is_bookmarked = true;
+        assert_eq!(left_out(&list, 0), [list[1].id, list[3].id, list[6].id], "a bookmark stays in sight");
+        assert_eq!(left_out(&list, 3)[1], list[2].id, "the one to read next always");
     }
 
     #[test]

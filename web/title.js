@@ -7,10 +7,10 @@
 }
 /* ---- notes between chapters: out of sight until asked for, or kept for this title ---- */
 document.addEventListener("click", async (e) => {
-  const show = e.target.closest("[data-show-notes]");
+  const show = e.target.closest("[data-show]");
   if (show) {
     const list = document.getElementById("chapters");
-    const isShown = list.classList.toggle("notes-shown");
+    const isShown = list.classList.toggle(`${show.dataset.show}-shown`);
     show.setAttribute("aria-expanded", isShown);
     show.textContent = isShown ? tx("js-title-hide-notes") : tx("js-title-show-notes");
     return;
@@ -28,7 +28,10 @@ document.addEventListener("click", async (e) => {
 });
 // The page of a title: chapters, their menu and list, categories and tags.
 /** Every chapter row in reading order, whatever the list shows and in which order. */
-const readingOrder = () => [...document.querySelectorAll(".chapter")].sort((a, b) => a.dataset.order - b.dataset.order);
+// Each chapter once: without the copies of other groups, unless `row`, where it starts, is one.
+const readingOrder = (row = null) => [...document.querySelectorAll(".chapter")]
+  .filter((r) => r === row || !("copy" in r.dataset || (row && "copy" in row.dataset && r.dataset.number === row.dataset.number)))
+  .sort((a, b) => a.dataset.order - b.dataset.order);
 
 actions.toggle = async (button, row) => {
   const read = !("read" in row.dataset);
@@ -87,11 +90,11 @@ document.getElementById("chapter-actions")?.addEventListener("click", async (e) 
     } else if (act === "keep") {
       await keepChapters([row.dataset.id]);
     } else if (act === "keep-5") {
-      const rows = readingOrder();
+      const rows = readingOrder(row);
       const from = rows.indexOf(row);
       await keepChapters(rows.slice(from, from + 5).map((r) => r.dataset.id));
     } else if (act === "read-before") {
-      const rows = readingOrder();
+      const rows = readingOrder(row);
       const earlier = rows.slice(0, rows.indexOf(row)).filter((r) => !("read" in r.dataset));
       if (!earlier.length) return;
       await change(earlier.map((r) => +r.dataset.id), "read");
@@ -204,6 +207,7 @@ const bar = document.getElementById("selection");
 if (bar && chapterList) {
   const rows = () => [...chapterList.querySelectorAll(".chapter")];
   const chosen = () => rows().filter((row) => row.classList.contains("selected"));
+  const isInSight = (row) => row.offsetParent !== null; // no filter, note or spare copy hides it
   let selecting = false, last = null;
   const mark = (row, on) => {
     row.classList.toggle("selected", on);
@@ -249,7 +253,7 @@ if (bar && chapterList) {
     if (!selecting || !row || e.target.closest("button")) return;
     e.preventDefault();
     if (e.shiftKey && last) {
-      const shown = rows().filter((r) => !r.hidden);
+      const shown = rows().filter(isInSight);
       const [from, to] = [shown.indexOf(last), shown.indexOf(row)].sort((a, b) => a - b);
       for (const r of shown.slice(from, to + 1)) mark(r, true);
     } else {
@@ -262,12 +266,12 @@ if (bar && chapterList) {
   // What each change does to the rows, so the list stays right without loading again.
   const FLAG = { read: ["data-read", true], unread: ["data-read", false], bookmark: ["data-marked", true], unbookmark: ["data-marked", false], delete: ["data-saved", false] };
   bar.addEventListener("click", async (e) => {
-    const what = e.target.closest("[data-select]")?.dataset.select;
+    const what = e.target.closest("button[data-select]")?.dataset.select;
     if (!what) return;
     e.target.closest("dialog")?.close(); // the menu with the rest
     if (what === "done") return stop(false);
     if (what === "all") {
-      for (const row of rows()) if (!row.hidden) mark(row, true);
+      for (const row of rows().filter(isInSight)) mark(row, true);
       return show();
     }
     const list = chosen();

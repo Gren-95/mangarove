@@ -70,7 +70,7 @@ but Suwayomi and its other apps do not show it.
 - **Select** chapters to mark them read or unread, bookmark, download, delete, or keep on the
   device at once.
 - **Groups and missing chapters.** When a source has a chapter from several groups, reading stays
-  with the group read last, and the reader offers the other copies. Order and hide groups per title;
+  with the group read last, and the reader offers the other copies. Lists show such a chapter once. Order and hide groups per title;
   a chapter counts once everywhere. Gaps such as "Chapters 41 to 43 are missing" show in the list and
   in the reader, with a way to look in other sources.
 - **Notes between chapters.** Chapters such as 45.5, and chapter 0, are often only a note: a break,

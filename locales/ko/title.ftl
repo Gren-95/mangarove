@@ -206,6 +206,10 @@ title-no-chapters = 소스가 챕터를 보내지 않았어요. 새로 고침으
 title-hidden-groups = { $count ->
    *[other] 숨긴 그룹의 챕터 { $count }화는 표시하지 않았어요.
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+   *[other] 다른 그룹의 같은 챕터 { $count }개는 표시하지 않았어요.
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
    *[other] 챕터 사이의 공지 { $count }개를 제외했어요.

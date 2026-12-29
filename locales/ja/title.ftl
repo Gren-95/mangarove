@@ -206,6 +206,10 @@ title-no-chapters = ソースから話が返されませんでした。「更新
 title-hidden-groups = { $count ->
    *[other] 非表示のグループの{ $count }話は表示されていません。
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+   *[other] 他のグループの同じ話{ $count }件は表示されていません。
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
    *[other] 話の間のお知らせ{ $count }件を省いています。

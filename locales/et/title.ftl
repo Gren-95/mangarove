@@ -212,6 +212,11 @@ title-hidden-groups = { $count ->
     [one] { $count } peidetud grupi peatükk pole loendis.
    *[other] { $count } peidetud gruppide peatükki pole loendis.
 }
+# A chapter from several groups is listed once.
+title-copies-left-out = { $count ->
+    [one] { $count } teise grupi koopia pole loendis.
+   *[other] { $count } teiste gruppide koopiat pole loendis.
+}
 # Notes between chapters: short texts a group puts out between two chapters.
 title-notes-left-out = { $count ->
     [one] { $count } peatükkide vaheline märkus on välja jäetud.
