@@ -26,6 +26,16 @@ def test(browser):
     g.goto(APP + "/downloads")
     tops = g.evaluate("[...document.querySelectorAll('button[data-prune]')].slice(0, 2).map(b => Math.round(b.getBoundingClientRect().top))")
     ok("Delete read and Delete all stay side by side", len(tops) == 2 and tops[0] == tops[1], tops)
+
+    # A title's page: the bar with Back is clear over the cover's glow and solid over the chapters.
+    g.goto(APP + f"/m/{MIXED}")
+    colour = "getComputedStyle(document.querySelector('.title-bar')).backgroundColor"
+    # The first frames can take WebKit seconds here, so wait for each state.
+    clear = until(g, lambda: g.evaluate(colour) == "rgba(0, 0, 0, 0)")
+    g.evaluate("scrollTo(0, 1500)")
+    solid = until(g, lambda: g.evaluate(f"{colour} === getComputedStyle(document.body).backgroundColor"))
+    ok("the bar on a title's page turns solid when the list scrolls under it", clear and solid, (clear, g.evaluate(colour)))
+    ok("and nothing is wider than the phone", g.evaluate("document.documentElement.scrollWidth <= innerWidth"))
     phone.close()
 
 

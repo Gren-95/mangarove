@@ -966,38 +966,37 @@ pub fn title_page(
         &["title.js"],
         html! {
             // Loads again once background work on this title is done (web/app.js).
-            main class="max-w-7xl px-3 pb-12 sm:px-6" data-work-title=(manga.id) {
-                div class="sticky top-0 z-5 -mx-3 flex items-center bg-canvas px-1 py-2 sm:mx-0 sm:px-0 md:static md:pt-5" {
+            main class="title-page relative isolate max-w-7xl px-3 pb-12 sm:px-6" data-work-title=(manga.id) {
+                // The cover again, blurred: every title lights its own page.
+                div class="backdrop" aria-hidden="true" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
+                div class="title-bar sticky top-0 z-5 -mx-3 flex items-center px-1 py-2 sm:-mx-6 sm:px-4 md:static md:pt-5" {
                     a class={ (BUTTON) " md:-ml-3" } href=(frame.settings.library.address()) data-back title=(tr!("title-back")) { (act(icon!("arrow-left"), &tr!("title-back"))) }
                 }
-                div class="gap-10 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]" {
-                    // On large screens this column scrolls by itself, so a long description is
-                    // always in reach and never waits for the end of the chapter list.
-                    section class="side-column lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-6 lg:pr-2" {
-                        div class="flex gap-4 lg:block" {
-                            button type="button" class="cover w-28 shrink-0 self-start sm:w-40 lg:mx-auto lg:block lg:w-56" data-open="cover-view" title=(tr!("title-larger-cover")) {
+                // The book, its name, and what to do with it.
+                section class="hero" {
+                            button type="button" class="cover book" data-open="cover-view" title=(tr!("title-larger-cover")) {
                                 // Named by the picture's words and the unread count it shows.
                                 img src={ "/cover/" (manga.id) } alt=(tr!("title-larger-cover")) width="320" height="480";
                                 (obi(unread as i64))
                             }
-                            div class="min-w-0 flex-1 lg:mt-5" {
-                                h1 class="text-xl font-bold leading-tight tracking-tight text-balance lg:text-2xl" { (manga.title) }
-                                @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm" { (author) } }
-                                @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm text-muted" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
+                            div class="hero-name" {
+                                h1 class="text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-3xl lg:text-5xl" { (manga.title) }
+                                @if let Some(author) = manga.author.as_deref().filter(|a| !a.is_empty()) { p class="mt-2 text-sm font-medium lg:text-base" { (author) } }
+                                @if let Some(expected) = expected { p id="next-chapter" class="mt-1 text-sm" { a class="hover:text-highlight" href="/calendar" { (expected) } } }
                             }
-                        }
+                        div class="hero-do" {
                         @if let Some(chapter) = next.or(chapters.last()) {
-                            a class={ (PRIMARY) " mt-4 w-full" } href={ "/m/" (manga.id) "/continue" } {
+                            a class={ (PRIMARY) " hero-read" } href={ "/m/" (manga.id) "/continue" } {
                                 (icon!("play-fill"))
                                 span class="truncate" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
                             }
                         }
-                        div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
+                        div class="title-actions" data-id=(manga.id) {
                             @if manga.in_library {
-                                button class={ (BUTTON) " -ml-3" } data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
+                                button class=(BUTTON) data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
                             } @else {
                                 @if !same.is_empty() {
-                                    div id="already-there" class="w-full rounded-md bg-surface p-3 text-sm" {
+                                    div id="already-there" class="basis-full rounded-lg bg-surface p-3 text-sm" {
                                         p { (tr!("title-already-there")) }
                                         ul class="mt-1" {
                                             @for (other, name, source) in same {
@@ -1007,7 +1006,7 @@ pub fn title_page(
                                         a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
                                     }
                                 }
-                                button class={ (BUTTON) " w-full border border-brand" } data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
+                                button class={ (BUTTON) " basis-full border-brand!" } data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
                             }
                             @if manga.in_library && crate::favourites::is_on() {
                                 @let is_favourite = crate::favourites::is_marked(&manga.meta);
@@ -1024,9 +1023,15 @@ pub fn title_page(
                         @if manga.source.is_none() {
                             p class="mt-3 text-sm text-highlight" { (tr!("title-source-gone")) }
                         }
+                        }
+                }
+                div class="gap-6 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]" {
+                    // On large screens this column scrolls by itself, so a long description is
+                    // always in reach and never waits for the end of the chapter list.
+                    section class="panel side-column lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto" {
                         // About, comments and the rest, one at a time. web/title.js switches between them and
                         // remembers the last one on this device.
-                        div class="title-tabs mt-5" {
+                        div class="title-tabs" {
                             div class="tabs" role="tablist" aria-label=(tr!("title-tabs")) {
                                 @for (key, symbol, label) in [("about", icon!("info-circle"), tr!("title-tab-about")), ("comments", icon!("chat-left-text"), tr!("title-tab-comments")), ("other", icon!("three-dots"), tr!("title-tab-other"))] {
                                     button type="button" role="tab" id={ "tab-" (key) } aria-controls={ "panel-" (key) } aria-selected=(key == "about")
@@ -1049,7 +1054,7 @@ pub fn title_page(
                                     }
                                     @for tag in &manga.genre {
                                         @let key = crate::tags::key(tag);
-                                        span class="inline-flex items-center rounded-full bg-surface" {
+                                        span class="inline-flex items-center rounded-full bg-raised" {
                                             a class="inline-flex min-h-8 items-center px-3 hover:text-highlight" href=(frame.settings.library.with(|v| { v.category = None; v.tag = key.clone(); })) title=(tr!("title-tag-in-library", tag = tag)) { (tag) }
                                             @if let Some(address) = source_tags.get(&key) {
                                                 a class="inline-flex min-h-8 items-center pr-2 text-muted hover:text-highlight" href=(address) aria-label=(tr!("title-tag-in-source", tag = tag)) title=(tr!("title-tag-in-source-hint")) { (icon!("search")) }
@@ -1137,11 +1142,11 @@ pub fn title_page(
                         }
                     }
                     // On phones the ordering, filters and downloads open from one button.
-                    section id="chapter-tools" class="tools mt-6 lg:mt-0" {
+                    section id="chapter-tools" class="panel tools mt-4 lg:mt-0" {
                         @let listed = chapters.len() - hidden_count - note_count;
                         @let shown = chapters.iter().filter(|c| choice.is_shown(c) && view.admits(c)).count();
                         div class="flex flex-wrap items-center gap-1 border-b border-line pb-2" {
-                            h2 class="flex-1 text-lg font-bold" {
+                            h2 class="flex-1 text-xl font-extrabold tracking-tight" {
                                 (tr!("title-chapter-count", count = listed))
                                 @if shown < listed { span id="chapters-shown" class="text-sm font-normal text-muted" { ", " (tr!("title-chapters-shown", count = shown)) } }
                             }

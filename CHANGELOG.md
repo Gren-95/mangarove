@@ -1,5 +1,11 @@
 # Changes
 
+## 0.63.0
+
+- **A new look for a title's page:** its cover, blurred, lights the top of the page, and the cover
+  itself is a paperback with its spine and pages. A larger name, one clear button to read on, and the
+  details and the chapters on panels of their own. The chapter to read next is lit up in the list.
+
 ## 0.62.0
 
 - **Choose what Latest titles shows:** Hide mature leaves out sources that are only for adults (kept on

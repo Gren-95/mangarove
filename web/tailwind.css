@@ -173,6 +173,45 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
   .tree-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
   .side-column { scrollbar-width: thin; }
 
+  /* A title's page. Its cover, blurred, lights the top; the cover itself is a paperback; the details
+     and the chapters lie on panels above that. */
+  .backdrop { position: absolute; inset: 0 0 auto; z-index: -1; height: 34rem; overflow: hidden; pointer-events: none;
+    mask-image: linear-gradient(#000 35%, transparent); }
+  /* Blurred small and then enlarged: a sixteenth of the work for the same glow. */
+  .backdrop img { position: absolute; inset: 37.5%; width: 25%; height: 25%; object-fit: cover; opacity: .32; filter: blur(12px) saturate(1.8) !important; transform: scale(5.2); }
+  html[data-theme="paper"] .backdrop { display: none; }
+  @media (width >= 95rem) { .backdrop { mask-image: linear-gradient(#000 35%, transparent), linear-gradient(90deg, #000 70%, transparent); mask-composite: intersect; } }
+  /* Solid over the list, and clear over the glow at the top (web/title.js). */
+  @media (width < 48rem) { .title-bar { background: var(--color-canvas); } .title-bar.at-top { background: transparent; } }
+  .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.25rem; padding: 1rem 0 1.5rem; }
+  .hero-name { align-self: end; overflow-wrap: anywhere; }
+  .hero-do { grid-column: 1 / -1; }
+  /* The pages show at the right and below; the light falls on the crease beside the spine. */
+  .cover.book { --page: #f4efe2; --gap: #b9b2a0; width: 8.5rem; align-self: end; border-radius: 2px 4px 4px 2px; box-shadow:
+    1px 1px 0 var(--gap), 2px 2px 0 var(--page), 3px 3px 0 var(--gap), 4px 4px 0 var(--page), 5px 5px 0 var(--gap), 6px 6px 0 var(--page),
+    12px 18px 28px rgb(0 0 0 / .38), 4px 6px 10px rgb(0 0 0 / .28); }
+  .book::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgb(0 0 0 / .3), rgb(255 255 255 / .22) 2.5%, rgb(0 0 0 / .22) 5%, transparent 9%, transparent 70%, rgb(255 255 255 / .1)); }
+  .hero-read { width: 100%; min-height: 3.5rem !important; border-radius: 12px !important; font-size: 1rem !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 8px 20px -6px color-mix(in srgb, var(--color-brand) 60%, transparent); }
+  .title-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  .title-actions > button { flex: 1 1 4.5rem; border: 1px solid var(--color-line); border-radius: 12px !important; background: var(--color-surface); }
+  @media (hover: hover) { .title-actions > button:hover { background: var(--color-raised); } }
+  @media (width < 40rem) { .title-actions > button:not([data-manga-do="add"]) { flex-direction: column; gap: .25rem; min-height: 3.75rem; padding: .5rem .25rem; font-size: .75rem; } }
+  .panel { padding: 1rem; border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-surface); box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 12px 32px -16px rgb(0 0 0 / .35); }
+  .side-column.panel { padding-top: .5rem; }
+  .panel .chapter { border-radius: 0; }
+  .panel .chapter + .chapter:not([data-next]) { box-shadow: 0 -1px 0 var(--color-line); }
+  /* Where one reads on. */
+  .panel .chapter[data-next] { border-radius: 10px; background: color-mix(in srgb, var(--color-brand) 10%, transparent); box-shadow: inset 4px 0 0 var(--color-brand); }
+  .panel .chapter[data-next] .name { font-weight: 800; }
+  @media (hover: hover) { .panel .chapter:not([data-next]):hover { background: var(--color-raised); } }
+  @media (width < 40rem) { .panel { margin-inline: -.25rem; padding: .875rem; } }
+  @media (width >= 40rem) { .cover.book { width: 11rem; } .hero { gap: 1.75rem; }
+    .hero-read { width: auto; min-width: 18rem; } .title-actions > button { flex: 0 1 auto; padding-inline: 1rem; } }
+  @media (width >= 64rem) { .hero { grid-template-rows: 1fr auto; gap: 1.25rem 3rem; padding: .5rem 0 2.5rem; }
+    .cover.book { width: 16rem; margin-inline: 1rem; grid-row: 1 / 3; } .hero-do { grid-column: 2; } }
+
   /* "Icon only" buttons: the text stays for screen readers, and shows as the tooltip. */
   [data-labels="icons"] .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

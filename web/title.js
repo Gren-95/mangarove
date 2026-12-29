@@ -1,4 +1,10 @@
 "use strict";
+{
+  const bar = document.querySelector(".title-bar");
+  const update = () => bar?.classList.toggle("at-top", scrollY < 12);
+  addEventListener("scroll", update, { passive: true });
+  update();
+}
 /* ---- notes between chapters: out of sight until asked for, or kept for this title ---- */
 document.addEventListener("click", async (e) => {
   const show = e.target.closest("[data-show-notes]");
