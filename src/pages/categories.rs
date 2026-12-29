@@ -125,7 +125,7 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
                 // Hidden ones keep their place in the count, so moving the others lands right.
                 @for (i, category) in own.iter().enumerate().filter(|(_, c)| !privacy.hides_category(c.id)) {
                     @let is_private = privacy.categories.contains(&category.id);
-                    li class="relative flex min-h-14 items-center gap-3 border-b border-line bg-surface last:border-b-0 data-dragging:z-10 data-dragging:bg-raised data-dragging:shadow-lg"
+                    li class="relative flex min-h-14 items-center gap-3 pr-1.5 border-b border-line bg-surface last:border-b-0 data-dragging:z-10 data-dragging:bg-raised data-dragging:shadow-lg"
                         data-id=(category.id) data-position=(i + 1) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-private=(is_private) data-unit {
                         button type="button" class="grid size-11 shrink-0 cursor-grab touch-none place-items-center text-muted active:cursor-grabbing" data-grip
                             aria-label=(tr!("categories-order", category = category.name.as_str())) title=(tr!("categories-order-hint")) { (icon!("grip-vertical")) }

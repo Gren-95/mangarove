@@ -1,5 +1,9 @@
 # Changes
 
+## 0.65.4
+
+- In the list of categories, the "⋮" button no longer touches the edge of the box when pointed at.
+
 ## 0.65.3
 
 - **Messages about background work can be put away** with a cross, on every device at once. Those that
