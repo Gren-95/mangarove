@@ -1,6 +1,6 @@
 //! Filtering, the same on every page: a bar with one button for the filters and one for the order,
 //! what is on as chips under it, and the panel each button opens, with a row for every filter.
-use crate::ui::{BUTTON, TOGGLE};
+use crate::ui::{BUTTON, MENU, TOGGLE};
 use maud::{Html, html};
 
 /// One of the choices in a row, and the address that makes it.
@@ -88,21 +88,22 @@ pub fn row(name: &str, choices: &[Choice]) -> Html {
         html! {
             @for choice in choices {
                 a class={ (CHOICE) " aria-[current]:bg-fg aria-[current]:font-semibold aria-[current]:text-surface" } href=(choice.address) data-replace aria-current=[choice.is_on.then_some("true")] {
-                    (choice.label) @if let Some(count) = choice.count { span class="text-xs tabular-nums" { (count) } }
+                    (choice.label)
                 }
             }
         },
     )
 }
 
-const CHOICE: &str = "inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-center text-sm text-muted hover:text-fg";
+const CHOICE: &str = "inline-flex min-h-11 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-center text-sm leading-tight text-muted hover:text-fg";
 
-/// The name and its choices: on one line where they fit.
+/// The name and its choices: on one line where they fit. The choices never take a second one: their
+/// words break instead, and what needs more room is a drop-down (`one_of`).
 fn around(role: &str, name: &str, choices: Html) -> Html {
     html! {
         div role=(role) aria-label=(name) class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5" {
             span class="flex-[999_1_auto] text-sm font-medium" { (name) }
-            div class="flex max-w-full flex-auto flex-wrap gap-1 rounded-lg bg-canvas p-0.75" { (choices) }
+            div class="flex max-w-full flex-auto gap-1 rounded-lg bg-canvas p-0.75" { (choices) }
         }
     }
 }
@@ -127,8 +128,22 @@ pub fn any_only(name: &str, is_on: bool, address: impl Fn(bool) -> String) -> Ht
     )
 }
 
-/// One value out of those there are, with how many titles have each.
+/// One value out of those there are, with how many titles have each: a drop-down, as they can be
+/// many and long.
 pub fn one_of(name: &str, chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Html {
+    html! {
+        label class="mt-3 flex items-center gap-x-4" {
+            span class="text-sm font-medium" { (name) }
+            select data-go autocomplete="off" class={ (MENU) " ml-auto w-60 min-w-0 shrink" } {
+                @for choice in values_of(chosen, values, address) {
+                    option value=(choice.address) selected[choice.is_on] { (choice.label) @if let Some(count) = choice.count { " (" (count) ")" } }
+                }
+            }
+        }
+    }
+}
+
+fn values_of(chosen: &str, values: &[(&str, usize)], address: impl Fn(&str) -> String) -> Vec<Choice> {
     let mut choices = vec![Choice::new(tr!("common-filter-any"), chosen.is_empty(), address(""))];
     // Another filter can rule the chosen value out; still show what is chosen.
     if !chosen.is_empty() && !values.iter().any(|(value, _)| *value == chosen) {
@@ -139,7 +154,7 @@ pub fn one_of(name: &str, chosen: &str, values: &[(&str, usize)], address: impl 
             .iter()
             .map(|(value, count)| Choice { count: Some(*count), ..Choice::new(value.to_string(), *value == chosen, address(value)) }),
     );
-    row(name, &choices)
+    choices
 }
 
 /// A filter kept on the device (web/browse.js). The first option is the usual one.

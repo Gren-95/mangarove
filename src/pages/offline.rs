@@ -57,7 +57,7 @@ pub fn lost_page(frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            main id="lost" class="max-w-xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden_titles(frame)) {
+            main id="lost" class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" data-hidden=(hidden_titles(frame)) {
                 h1 class="flex items-center gap-3 text-2xl font-bold tracking-tight" { (icon!("exclamation-octagon")) (tr!("offline-lost-title")) }
                 p id="lost-reason" class="mt-4" {}
                 p class="mt-2 text-muted" { (tr!("offline-lost-waiting")) }
@@ -100,8 +100,8 @@ pub fn device_page(frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            main id="device" class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-hidden=(hidden_titles(frame)) {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("offline-title")) }
+            main id="device" class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" data-hidden=(hidden_titles(frame)) {
+                h1 class=(HEADING) { (tr!("offline-title")) }
                 // web/offline.js fills in why, from what web/sw.js found.
                 div id="device-offline" hidden class="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3 text-sm" {
                     p class="min-w-0 flex-1" {
@@ -109,7 +109,7 @@ pub fn device_page(frame: &Frame) -> Html {
                     }
                     button id="device-again" class={ (BUTTON) " border border-line" } { (icon!("arrow-repeat")) (tr!("offline-try-again")) }
                 }
-                p id="device-empty" hidden class=(EMPTY) { (tr!("offline-empty")) }
+                div id="device-empty" hidden { (empty(icon!("phone"), &tr!("offline-empty"), Some(("/", &tr!("common-go-to-library"))))) }
                 div id="device-tools" hidden class="mt-2 flex min-h-11 items-center justify-between text-sm text-muted" {
                     span id="device-total" {}
                     button id="device-read" class=(BUTTON) { (icon!("trash3")) (tr!("offline-remove-read")) }
@@ -130,7 +130,7 @@ pub fn device_page(frame: &Frame) -> Html {
                     p id="device-space" class="mt-3 text-sm text-muted" {}
                     label class="mt-4 grid gap-1 text-sm font-semibold" {
                         (tr!("offline-limit"))
-                        select id="device-limit" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
+                        select id="device-limit" class={ (MENU) " w-full font-normal" } autocomplete="off" {
                             @for (bytes, label) in DEVICE_LIMITS { option value=(bytes) { @if bytes == 0 { (tr!("offline-no-limit")) } @else { (label) } } }
                         }
                     }

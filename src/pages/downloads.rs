@@ -230,8 +230,8 @@ pub fn downloads_page(
         &View::default(),
         &["downloads.js"],
         html! {
-            main class="max-w-3xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("downloads-title")) }
+            main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("downloads-title")) }
                 div id="queue" data-poll="/downloads/list" class="mt-4" { (queue_list(queue, running)) }
                 section id="stored" class="mt-10" {
                     h2 class="border-b border-line pb-2 font-bold max-md:hidden" { (tr!("downloads-stored-heading")) }
@@ -392,7 +392,7 @@ pub fn queue_list(queue: &[Download], running: bool) -> Html {
                 }
             }
         }
-        @if queue.is_empty() { p class=(EMPTY) { (tr!("downloads-queue-hint")) } }
+        @if queue.is_empty() { (empty(icon!("cloud-download"), &tr!("downloads-queue-hint"), Some(("/", &tr!("common-go-to-library"))))) }
         @for (manga, title, items) in &titles {
             section class="mt-4" data-manga=(manga) {
                 div class="flex items-center gap-1 border-b border-line pb-1" {

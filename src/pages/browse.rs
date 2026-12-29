@@ -134,19 +134,30 @@ pub struct Search {
     pub loose: bool,
 }
 
+/// Sources with a row of their latest titles on Browse itself.
+const LATEST_ON_BROWSE: usize = 3;
+
 pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): Query<Search>) -> Result<Response, Failure> {
     let (sources, panel, saved) = tokio::join!(app.source_list(), extension_panel_html(&app), saved_searches(&app));
-    Ok(browse_page(
-        &sources?,
-        &app.source_status,
-        search.answering,
-        panel,
-        search.q.trim(),
-        search.loose,
-        &saved,
-        &app.frame(settings).await,
-    )
-    .into_response())
+    let sources = sources?;
+    // A taste of what is new: a few sources, never those only for adults or left out by hand.
+    let mut fresh = Vec::new();
+    if search.q.trim().is_empty() {
+        fresh.extend(
+            sources
+                .iter()
+                .filter(|s| {
+                    s.supports_latest
+                        && !s.is_mature()
+                        && !is_left_out(&app, s)
+                        && app.source_status.of(&s.id).health != crate::status::Health::Failing
+                })
+                .take(LATEST_ON_BROWSE)
+                .cloned(),
+        );
+    }
+    let latest = latest_rows(&app, &settings, &fresh).await?;
+    Ok(browse_page(&app, &sources, &latest, &search, panel, &saved, &app.frame(settings).await).into_response())
 }
 
 /// The latest titles of every source that lists them, a row for each. A row is asked of its source
@@ -155,18 +166,26 @@ pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): 
 pub async fn latest(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
     let mut sources = app.source_list().await?;
     sources.retain(|s| s.supports_latest && app.source_status.of(&s.id).health != crate::status::Health::Failing);
-    let cards = app.privacy(&settings).await.cards(app.cards().await?);
-    let known = known_names(&app, &cards).await;
-    let rows: Vec<(&SourceInfo, Option<Html>)> = sources
+    let rows = latest_rows(&app, &settings, &sources).await?;
+    Ok(latest_page(&app, &rows, &app.frame(settings).await).into_response())
+}
+
+/// A row of the latest for each of these sources, filled in when what it lists is known already.
+async fn latest_rows<'a>(
+    app: &App,
+    settings: &Settings,
+    sources: &'a [SourceInfo],
+) -> Result<Vec<(&'a SourceInfo, Option<Html>)>, Failure> {
+    let cards = app.privacy(settings).await.cards(app.cards().await?);
+    let known = known_names(app, &cards).await;
+    Ok(sources
         .iter()
         .map(|source| {
             // Not there at once when it may be left out on this device, so its covers never flash by.
-            let listing =
-                app.results.peek_fresh(&Request::latest(&source.id)).filter(|_| !source.is_mature() && !is_left_out(&app, source));
-            (source, listing.map(|l| latest_row(&app, source, Ok(&browse::show(&l.mangas, None, &[], &cards, &known)))))
+            let listing = app.results.peek_fresh(&Request::latest(&source.id)).filter(|_| !source.is_mature() && !is_left_out(app, source));
+            (source, listing.map(|l| latest_row(app, source, Ok(&browse::show(&l.mangas, None, &[], &cards, &known)))))
         })
-        .collect();
-    Ok(latest_page(&app, &rows, &app.frame(settings).await).into_response())
+        .collect())
 }
 
 /// One source's row of the latest titles.
@@ -194,7 +213,7 @@ fn latest_heading(app: &App, source: &SourceInfo) -> Html {
             a href={ "/browse/" (source.id) "?listed=latest" } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
                 (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) }
                 (source_dot(&app.source_status.of(&source.id)))
-                (icon!("arrow-right"))
+                (icon!("chevron-right"))
             }
         }
         button type="button" class={ (BUTTON) " text-muted" } data-hide-source=(source.id) data-title=(source.display_name) aria-pressed=(is_left_out(app, source))
@@ -214,6 +233,20 @@ fn latest_row(app: &App, source: &SourceInfo, shown: Result<&Shown, &str>) -> Ht
     }
 }
 
+fn latest_sections(app: &App, rows: &[(&SourceInfo, Option<Html>)]) -> Html {
+    html! {
+        @for (source, row) in rows {
+            section data-mature[source.is_mature()] data-hidden[is_left_out(app, source)] data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
+                @match row {
+                    Some(row) => { (row) }
+                    // As tall as the row that comes, so nothing moves.
+                    None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
+                }
+            }
+        }
+    }
+}
+
 fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -> Html {
     layout(
         &tr!("browse-latest-titles"),
@@ -225,21 +258,13 @@ fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3 pb-3" {
                     (back("/browse", &tr!("browse-back")))
-                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
+                    h1 class=(HEADING) { (tr!("browse-latest-titles")) }
                 }
-                @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else {
+                @if rows.is_empty() { (empty(icon!("stars"), &tr!("browse-latest-none"), None)) } @else {
                     // Sources only for adults can be left out; others one by one, on their row.
                     (result_filters(rows.iter().any(|(s, _)| s.is_mature()), None))
                 }
-                @for (source, row) in rows {
-                    section data-mature[source.is_mature()] data-hidden[is_left_out(app, source)] data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
-                        @match row {
-                            Some(row) => { (row) }
-                            // As tall as the row that comes, so nothing moves.
-                            None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
-                        }
-                    }
-                }
+                (latest_sections(app, rows))
             }
         },
     )
@@ -622,17 +647,17 @@ pub async fn hide_source(State(app): Shared, headers: axum::http::HeaderMap, axu
 }
 
 /// The list of sources, or a search through all of them.
-pub fn browse_page(
+fn browse_page(
+    app: &App,
     sources: &[SourceInfo],
-    status: &crate::status::Statuses,
-    answering_only: bool,
+    latest: &[(&SourceInfo, Option<Html>)],
+    asked: &Search,
     panel: Option<(Html, usize)>,
-    search: &str,
-    is_loose: bool,
     saved: &[Saved],
     frame: &Frame,
 ) -> Html {
     use crate::status::Health;
+    let (status, answering_only, search, is_loose) = (&app.source_status, asked.answering, asked.q.trim(), asked.loose);
     let failing = sources.iter().filter(|s| status.of(&s.id).health == Health::Failing).count();
     let shown: Vec<&SourceInfo> = sources.iter().filter(|s| !answering_only || status.of(&s.id).health != Health::Failing).collect();
     layout(
@@ -642,16 +667,13 @@ pub fn browse_page(
         &Default::default(),
         &["browse.js", "sources.js"],
         html! {
-            main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex flex-wrap items-center gap-x-2" {
-                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("browse-title")) }
+                    h1 class={ (HEADING) " flex-1" } { (tr!("browse-title")) }
                     a class=(BUTTON) href="/sources" title=(tr!("browse-manage-hint")) { (icon!("sliders")) (tr!("browse-manage")) }
                 }
-                div class="mt-4 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
+                div class="mt-2 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
                 @if search.is_empty() {
-                    @if sources.iter().any(|s| s.supports_latest) {
-                        a class={ (BUTTON) " mt-3 border border-line" } href="/browse/latest" title=(tr!("browse-latest-hint")) { (icon!("stars")) (tr!("browse-latest-titles")) }
-                    }
                     @if !saved.is_empty() {
                         section class="mt-6" aria-labelledby="saved-title" {
                             h2 id="saved-title" class="text-sm font-semibold" { (tr!("browse-saved")) }
@@ -704,6 +726,14 @@ pub fn browse_page(
                                 }
                             }
                             }))
+                        }
+                    }
+                    @if sources.iter().any(|s| s.supports_latest) {
+                        section id="latest" class="mt-8" {
+                            h2 { a class="inline-flex min-h-11 items-center gap-2 text-xl font-bold tracking-tight hover:text-highlight" href="/browse/latest" title=(tr!("browse-latest-hint")) {
+                                (tr!("browse-latest-titles")) span class="text-muted *:size-4" { (icon!("chevron-right")) }
+                            } }
+                            div class="*:first:*:first:mt-1" { (latest_sections(app, latest)) }
                         }
                     }
                 } @else {
@@ -821,7 +851,7 @@ pub fn search_part(
         @if !shown.titles.is_empty() {
             h2 class="mt-8 border-b border-line pb-1" {
                 a href={ "/browse/" (source.id) "?q=" (encode(search)) @if is_loose { "&loose=1" } } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
-                    (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("arrow-right"))
+                    (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) } (source_dot(status)) (icon!("chevron-right"))
                 }
             }
             ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown, moving, hidden)) } }
@@ -910,7 +940,7 @@ fn results_html(request: &Request, listing: Result<(&Listing, &Shown), &str>, is
                     // link is the way without scripts, and for the keyboard.
                     @if request.page > 1 || listing.has_next_page {
                         nav aria-label=(tr!("browse-pages")) class="more flex items-center justify-center gap-2 pt-8" {
-                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } data-previous { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                            @if request.page > 1 { a class=(BUTTON) href={ (request.address(request.page - 1)) (kept) } data-previous { (icon!("chevron-left")) (tr!("browse-previous")) } }
                             @if listing.has_next_page {
                                 a class={ (BUTTON) " border border-line" } href={ (request.address(request.page + 1)) (kept) }
                                     data-more=(format!("{}{kept}", results_address(request, request.page + 1))) { (tr!("browse-more")) (icon!("arrow-down")) }

@@ -66,11 +66,11 @@ pub fn waiting_page(
         &Default::default(),
         &[],
         maud::html! {
-            main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" data-work-wait=(task) {
+            main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" data-work-wait=(task) {
                 div class="flex items-start gap-5" {
                     @if let Some(id) = cover { div class="cover w-28 shrink-0" { img src={ "/cover/" (id) } alt="" width="320" height="480"; } }
                     div class="min-w-0" {
-                        h1 class="text-2xl font-bold tracking-tight" { (title) }
+                        h1 class=(HEADING) { (title) }
                         p class="mt-3 flex items-center gap-2 text-muted" { span class="work-icon spin" { (icon!("arrow-repeat")) } (text) }
                         p class="mt-2 text-sm text-muted" { (tr!("work-wait-note")) }
                     }

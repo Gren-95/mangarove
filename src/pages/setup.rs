@@ -106,12 +106,10 @@ pub fn walkthrough(settings: &Settings) -> Html {
                         }
                     }
                     @if let Some(theme) = setting("theme") {
-                        fieldset class="mt-4" {
-                            legend class="text-sm font-semibold" { (icon!("circle-half")) " " (theme.label()) }
-                            div class="choices mt-1" {
-                                @for (value, _) in theme.options {
-                                    label { input type="radio" name="theme" value=(value) autocomplete="off" checked[settings.get("theme") == *value]; span { (theme.option_label(value)) } }
-                                }
+                        label class="mt-4 block text-sm font-semibold" for="setup-theme" { (icon!("circle-half")) " " (theme.label()) }
+                        select id="setup-theme" class={ (MENU) " mt-1 w-full" } autocomplete="off" {
+                            @for (value, _) in theme.options {
+                                option value=(value) selected[settings.get("theme") == *value] { (theme.option_label(value)) }
                             }
                         }
                     }

@@ -121,82 +121,84 @@ pub async fn maintenance_page(State(app): Shared, settings: Settings) -> Result<
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             div class="flex items-center gap-3" {
                 (back("/settings", &tr!("maintenance-back")))
-                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("maintenance-title")) }
+                h1 class=(HEADING) { (tr!("maintenance-title")) }
             }
             p class="mt-2 text-sm text-muted" { (tr!("maintenance-intro")) }
-            (backup_section())
-            (clearing_section())
-            details id="version" class="settings-section" {
-                (section_head(icon!("info-circle"), &tr!("maintenance-version-heading")))
-                @match &about {
-                    Ok(about) => {
-                        p id="server-version" class="text-sm" {
-                            @if about.build_type.is_empty() { (tr!("maintenance-version-is", version = &about.version)) }
-                            @else { (tr!("maintenance-version-is-build", version = &about.version, build = &about.build_type)) }
+            div class=(PARTS) {
+                (backup_section())
+                (clearing_section())
+                details id="version" class=(PART) {
+                    (section_head(icon!("info-circle"), &tr!("maintenance-version-heading")))
+                    @match &about {
+                        Ok(about) => {
+                            p id="server-version" class="text-sm" {
+                                @if about.build_type.is_empty() { (tr!("maintenance-version-is", version = &about.version)) }
+                                @else { (tr!("maintenance-version-is-build", version = &about.version, build = &about.build_type)) }
+                            }
+                            button class={ (BUTTON) " -ml-3 mt-2" } data-check-version { (icon!("arrow-repeat")) (tr!("maintenance-version-look")) }
+                            p id="version-state" class="text-sm text-muted" aria-live="polite" hidden {}
+                            p class="mt-2 text-xs text-muted" { (tr!("maintenance-version-install")) }
                         }
-                        button class={ (BUTTON) " -ml-3 mt-2" } data-check-version { (icon!("arrow-repeat")) (tr!("maintenance-version-look")) }
-                        p id="version-state" class="text-sm text-muted" aria-live="polite" hidden {}
-                        p class="mt-2 text-xs text-muted" { (tr!("maintenance-version-install")) }
-                    }
-                    Err(_) => { p class="text-sm text-highlight" { (tr!("maintenance-version-unknown")) } }
-                }
-            }
-            details id="covers" class="settings-section" {
-                (section_head(icon!("images"), &tr!("maintenance-covers-heading")))
-                p id="covers-space" class="text-sm" { (tr!("maintenance-covers-kept", count = covers, size = crate::space::size(covers_size))) }
-                @if let Some(bytes) = downloads {
-                    p id="downloads-space" class="text-sm" {
-                        (tr_html!("maintenance-downloads-space", link = html! { a class="underline hover:text-fg" href="/downloads" { (tr!("maintenance-downloads-see")) } }; size = crate::space::size(bytes)))
+                        Err(_) => { p class="text-sm text-highlight" { (tr!("maintenance-version-unknown")) } }
                     }
                 }
-                p class="mt-2 text-sm text-muted" { (tr!("maintenance-covers-explain")) }
-                button class={ (BUTTON) " -ml-3 mt-2" } data-covers-all
-                    data-yes=(tr!("maintenance-covers-again-yes")) data-confirm=(tr!("maintenance-covers-again-confirm")) {
-                    (icon!("image")) (tr!("maintenance-covers-again"))
+                details id="covers" class=(PART) {
+                    (section_head(icon!("images"), &tr!("maintenance-covers-heading")))
+                    p id="covers-space" class="text-sm" { (tr!("maintenance-covers-kept", count = covers, size = crate::space::size(covers_size))) }
+                    @if let Some(bytes) = downloads {
+                        p id="downloads-space" class="text-sm" {
+                            (tr_html!("maintenance-downloads-space", link = html! { a class="underline hover:text-fg" href="/downloads" { (tr!("maintenance-downloads-see")) } }; size = crate::space::size(bytes)))
+                        }
+                    }
+                    p class="mt-2 text-sm text-muted" { (tr!("maintenance-covers-explain")) }
+                    button class={ (BUTTON) " -ml-3 mt-2" } data-covers-all
+                        data-yes=(tr!("maintenance-covers-again-yes")) data-confirm=(tr!("maintenance-covers-again-confirm")) {
+                        (icon!("image")) (tr!("maintenance-covers-again"))
+                    }
                 }
-            }
-            details id="attention" class="settings-section" {
-                (section_head(icon!("exclamation-triangle"), &counted(tr!("maintenance-attention-heading"), troubled.len())))
-                @if let Err(cause) = &check {
-                    p class="text-sm text-highlight" { (tr!("maintenance-attention-unread", cause = crate::failure::scrub(&crate::failure::short(cause)))) }
-                }
-                @if troubled.is_empty() {
-                    p id="no-trouble" class="text-sm text-muted" { (tr!("maintenance-attention-none")) }
-                } @else {
-                    p class="text-sm text-muted" { (tr!("maintenance-attention-hint")) }
-                    ul id="troubled" class="mt-3 space-y-3" {
-                        @for (card, found) in &troubled {
-                            li class="flex gap-3" data-id=(card.id) {
-                                a class="cover w-12 shrink-0" href={ "/m/" (card.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
-                                div class="min-w-0 flex-1" {
-                                    a class="line-clamp-2 text-sm font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
-                                    @for trouble in found { p class="text-xs text-muted" { (trouble.text()) } }
-                                    div class="-ml-3 flex flex-wrap" {
-                                        a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) (tr!("maintenance-attention-move")) }
-                                        @if card.source.is_some() { button class=(BUTTON) data-manga-do="refresh" { (icon!("arrow-repeat")) (tr!("maintenance-attention-refresh")) } }
+                details id="attention" class=(PART) {
+                    (section_head(icon!("exclamation-triangle"), &counted(tr!("maintenance-attention-heading"), troubled.len())))
+                    @if let Err(cause) = &check {
+                        p class="text-sm text-highlight" { (tr!("maintenance-attention-unread", cause = crate::failure::scrub(&crate::failure::short(cause)))) }
+                    }
+                    @if troubled.is_empty() {
+                        p id="no-trouble" class="text-sm text-muted" { (tr!("maintenance-attention-none")) }
+                    } @else {
+                        p class="text-sm text-muted" { (tr!("maintenance-attention-hint")) }
+                        ul id="troubled" class="mt-3 space-y-3" {
+                            @for (card, found) in &troubled {
+                                li class="flex gap-3" data-id=(card.id) {
+                                    a class="cover w-12 shrink-0" href={ "/m/" (card.id) } tabindex="-1" aria-hidden="true" { img src={ "/cover/" (card.id) } alt="" width="320" height="480" loading="lazy" decoding="async"; }
+                                    div class="min-w-0 flex-1" {
+                                        a class="line-clamp-2 text-sm font-semibold leading-snug hover:text-highlight" href={ "/m/" (card.id) } { (card.title) }
+                                        @for trouble in found { p class="text-xs text-muted" { (trouble.text()) } }
+                                        div class="-ml-3 flex flex-wrap" {
+                                            a class=(BUTTON) href={ "/m/" (card.id) "/move" } { (icon!("shuffle")) (tr!("maintenance-attention-move")) }
+                                            @if card.source.is_some() { button class=(BUTTON) data-manga-do="refresh" { (icon!("arrow-repeat")) (tr!("maintenance-attention-refresh")) } }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            details id="errors" class="settings-section" {
-                (section_head(icon!("bug"), &counted(tr!("maintenance-errors-heading"), errors.len())))
-                @if errors.is_empty() {
-                    p class="text-sm text-muted" { (tr!("maintenance-errors-none")) }
-                } @else {
-                    details {
-                        summary class="min-h-11 cursor-pointer content-center text-sm" { (tr!("maintenance-errors-count", count = errors.len())) }
-                        p class="text-xs text-muted" { (tr!("maintenance-errors-hint")) }
-                        ul id="error-list" class="mt-2 space-y-2 text-sm" {
-                            @for error in &errors {
-                                li {
-                                    p class="text-xs text-muted" {
-                                        @if error.times > 1 { (tr!("maintenance-error-at-times", when = when(error.at), place = error.place, times = error.times)) }
-                                        @else { (tr!("maintenance-error-at", when = when(error.at), place = error.place)) }
+                details id="errors" class=(PART) {
+                    (section_head(icon!("bug"), &counted(tr!("maintenance-errors-heading"), errors.len())))
+                    @if errors.is_empty() {
+                        p class="text-sm text-muted" { (tr!("maintenance-errors-none")) }
+                    } @else {
+                        details {
+                            summary class="min-h-11 cursor-pointer content-center text-sm" { (tr!("maintenance-errors-count", count = errors.len())) }
+                            p class="text-xs text-muted" { (tr!("maintenance-errors-hint")) }
+                            ul id="error-list" class="mt-2 space-y-2 text-sm" {
+                                @for error in &errors {
+                                    li {
+                                        p class="text-xs text-muted" {
+                                            @if error.times > 1 { (tr!("maintenance-error-at-times", when = when(error.at), place = error.place, times = error.times)) }
+                                            @else { (tr!("maintenance-error-at", when = when(error.at), place = error.place)) }
+                                        }
+                                        p class="break-words" { (error.text) }
                                     }
-                                    p class="break-words" { (error.text) }
                                 }
                             }
                         }
@@ -218,7 +220,7 @@ fn backup_section() -> Html {
         ("includeServerSettings", tr!("maintenance-backup-server-settings"), String::new()),
     ];
     html! {
-        details id="backup" class="settings-section" {
+        details id="backup" class=(PART) {
             (section_head(icon!("database"), &tr!("maintenance-backup-heading")))
             div data-unit {
                 p class="text-sm text-muted" {
@@ -266,7 +268,7 @@ fn backup_section() -> Html {
 
 fn clearing_section() -> Html {
     html! {
-        details id="clearing" class="settings-section" {
+        details id="clearing" class=(PART) {
             (section_head(icon!("eraser"), &tr!("maintenance-clearing-heading")))
             div data-unit {
                 h3 class="text-sm font-semibold" { (tr!("maintenance-clear-images-heading")) }

@@ -112,7 +112,7 @@ pub async fn category(
 pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Privacy) -> Html {
     let own: Vec<_> = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY).collect();
     html! {
-        details id="categories" class="settings-section" {
+        details id="categories" class=(PART) {
             (section_head(icon!("collection"), &tr!("categories-title")))
             p class="text-sm text-muted" { (tr!("categories-kept-in-suwayomi")) }
             form id="new-category" class="mt-4 flex gap-2" data-unit {
@@ -120,28 +120,32 @@ pub fn categories_editor(categories: &[Category], privacy: &crate::privacy::Priv
                 button class=(PRIMARY) { (icon!("plus-lg")) (tr!("categories-add")) }
             }
             @if own.is_empty() { p class=(EMPTY) { (tr!("categories-none")) } }
-            ul class="mt-4" {
+            // Dragged by its handle, or moved with the arrow keys on it (web/categories.js).
+            ul id="category-order" class="mt-4 overflow-hidden rounded-xl border border-line bg-surface empty:hidden" {
                 // Hidden ones keep their place in the count, so moving the others lands right.
                 @for (i, category) in own.iter().enumerate().filter(|(_, c)| !privacy.hides_category(c.id)) {
-                    li class="flex flex-wrap items-center border-b border-line py-1" data-id=(category.id) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-unit {
-                        button class=(BUTTON) data-pick-icon aria-label=(tr!("categories-icon-of", category = category.name.as_str())) title=(tr!("categories-choose-icon")) {
-                            @if let Some(icon) = shelf_icon(category) { (icon) } @else { span class="text-muted" { (icon!("plus-lg")) } }
-                        }
-                        // On a phone the name has the line to itself and the buttons go below it, at the right.
-                        span class="min-w-0 flex-1 truncate max-sm:basis-[calc(100%-3rem)]" { (category.name) }
-                        @let is_private = privacy.categories.contains(&category.id);
-                        button class={ (BUTTON) " max-sm:ml-auto" @if is_private { " text-highlight" } } data-private aria-pressed=(is_private)
-                            disabled[is_private && !privacy.is_shown] aria-label=(tr!("categories-private-label", category = category.name.as_str()))
-                            title=(if is_private { tr!("categories-is-private") } else { tr!("categories-make-private") }) {
-                            @if is_private { (icon!("lock")) } @else { (icon!("unlock")) }
-                        }
-                        button class=(BUTTON) data-move=(i) disabled[i == 0] aria-label=(tr!("categories-move-up")) { (icon!("arrow-up")) }
-                        button class=(BUTTON) data-move=(i + 2) disabled[i + 1 == own.len()] aria-label=(tr!("categories-move-down")) { (icon!("arrow-down")) }
-                        button class=(BUTTON) data-rename aria-label=(tr!("categories-rename")) { (icon!("pencil")) }
-                        button class=(BUTTON) data-remove aria-label=(tr!("categories-delete")) { (icon!("trash3")) }
+                    @let is_private = privacy.categories.contains(&category.id);
+                    li class="relative flex min-h-14 items-center gap-3 border-b border-line bg-surface last:border-b-0 data-dragging:z-10 data-dragging:bg-raised data-dragging:shadow-lg"
+                        data-id=(category.id) data-position=(i + 1) data-name=(category.name) data-icon=(category.icon().unwrap_or("")) data-private=(is_private) data-unit {
+                        button type="button" class="grid size-11 shrink-0 cursor-grab touch-none place-items-center text-muted active:cursor-grabbing" data-grip
+                            aria-label=(tr!("categories-order", category = category.name.as_str())) title=(tr!("categories-order-hint")) { (icon!("grip-vertical")) }
+                        @if let Some(icon) = shelf_icon(category) { span class="text-highlight" { (icon) } }
+                        // A name too long for the row fades into its "…".
+                        span class="min-w-0 flex-1 truncate mask-r-from-80% mask-r-to-110%" { (category.name) }
+                        @if is_private { span class="text-muted" title=(tr!("categories-is-private")) { (icon!("lock")) span class="sr-only" { (tr!("categories-is-private")) } } }
+                        button type="button" class=(BUTTON) data-open="category-menu" aria-label=(tr!("categories-more", category = category.name.as_str())) { (icon!("three-dots-vertical")) }
                     }
                 }
             }
+            p id="category-moved" role="status" class="sr-only" {}
+            // Its heading is the category's name.
+            (crate::filter_ui::panel("category-menu", "", None, html! {
+                button class="side-link w-full" data-category-do="rename" { (icon!("pencil")) (tr!("categories-rename")) }
+                button class="side-link w-full" data-category-do="icon" { (icon!("palette")) (tr!("categories-choose-icon")) }
+                button class="side-link w-full" data-category-do="private" { (icon!("lock")) (tr!("categories-make-private")) }
+                button class="side-link w-full" data-category-do="open" { (icon!("unlock")) (tr!("categories-not-private")) }
+                button class="side-link w-full" data-category-do="remove" { (icon!("trash3")) (tr!("categories-delete")) }
+            }))
             (dialog("icon-picker", &tr!("categories-icon"), html! {
                 p class="text-sm text-muted" { (tr!("categories-icon-where")) }
                 div id="icon-choices" class="mt-4 grid grid-cols-6 gap-1" {

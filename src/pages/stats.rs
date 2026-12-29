@@ -238,8 +238,8 @@ fn stats_view(stats: &Stats, by: By, today: Date, frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("stats-title")) }
+            main class="max-w-4xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("stats-title")) }
                 div class="stat-tiles mt-4" {
                     (tile(stats.this_week, &tr!("stats-this-week", count = stats.this_week), Some(tr!("stats-last-week", count = stats.last_week))))
                     (tile(stats.this_month, &tr!("stats-this-month", count = stats.this_month), Some(tr!("stats-last-month", count = stats.last_month))))

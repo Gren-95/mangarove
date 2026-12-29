@@ -16,7 +16,7 @@ def test(browser):
     ok("the new choices are saved", g.evaluate(SEND, ["/api/automation", CONFIG]) == 204)
     ok("a limit that is not offered is refused", g.evaluate(SEND, ["/api/automation", CONFIG | {"limit": 7}]) == 400)
     g.reload()
-    ok("and shown under Automation", g.is_checked("input[name='download_new'][value='1']") and g.is_checked("input[name='limit'][value='100']")
+    ok("and shown under Automation", g.is_checked("input[name='download_new'][value='1']") and (g.input_value("select[name=limit]") == "100")
        and g.is_checked("input[name='at_limit'][value='oldest']"))
 
     # Reading asks for the next chapters, but the disk is nearly full

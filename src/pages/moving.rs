@@ -151,7 +151,7 @@ pub fn move_search_page(
             main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3" {
                     (back(&format!("/m/{}", manga.id), &tr!("browse-back")))
-                    h1 class="min-w-0 text-2xl font-bold tracking-tight text-balance" { (tr!("moving-heading", title = &manga.title)) }
+                    h1 class={ (HEADING) " text-balance" } { (tr!("moving-heading", title = &manga.title)) }
                 }
                 p class="mt-2 max-w-prose text-sm text-muted" { (tr!("moving-text")) }
                 form action=(path) role="search" class="mt-4 flex max-w-2xl gap-2" {
@@ -176,11 +176,15 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
     let side = |manga: &Manga, label: &str| {
         html! {
             div class="min-w-0 flex-1" {
-                div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
-                p class="mt-3 text-sm text-muted" { (label) }
-                p class="font-semibold leading-snug" { (manga.title) }
+                a href={ "/m/" (manga.id) } class="group block" {
+                    div class="cover max-w-44" { img src={ "/cover/" (manga.id) } alt="" width="320" height="480"; }
+                    p class="mt-3 text-sm text-muted" { (label) }
+                    p class="font-semibold leading-snug group-hover:text-highlight" { (manga.title) }
+                }
                 p class="text-sm text-muted" { (manga.source.as_ref().map_or_else(|| tr!("moving-not-installed"), |s| s.display_name.clone())) }
                 p class="text-sm text-muted" { (tr!("moving-chapters", count = manga.chapters.nodes.len())) }
+                // To read about it before deciding; Back leads here again.
+                a class={ (BUTTON) " -ml-3" } href={ "/m/" (manga.id) } { (icon!("book")) (tr!("moving-open")) }
             }
         }
     };
@@ -195,7 +199,7 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
             main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3" {
                     (back(&format!("/m/{}/move", old.id), &tr!("browse-back")))
-                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("moving-confirm")) }
+                    h1 class=(HEADING) { (tr!("moving-confirm")) }
                 }
                 div class="mt-5 flex gap-6" { (side(old, &tr!("moving-from"))) (side(new, &tr!("moving-to"))) }
                 ul class="mt-6 space-y-2 text-sm" {
@@ -204,14 +208,14 @@ pub fn move_confirm_page(old: &Manga, new: &Manga, plan: &Plan, list: bool, fram
                     @if !plan.bookmarked.is_empty() { li { (tr!("moving-plan-bookmarks", count = plan.bookmarked.len())) } }
                     li { (tr!("moving-plan-leaves")) }
                 }
-                @if new.chapters.nodes.is_empty() {
-                    p class="mt-6 text-sm text-highlight" { (tr!("moving-no-chapters")) }
-                } @else {
-                    @if list {
-                        button class={ (PRIMARY) " mt-6" } data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) (tr!("moving-use-in-list")) }
+                @if new.chapters.nodes.is_empty() { p class="mt-6 text-sm text-highlight" { (tr!("moving-no-chapters")) } }
+                div class="mt-6 flex flex-wrap items-center gap-2" {
+                    @if new.chapters.nodes.is_empty() {} @else if list {
+                        button class=(PRIMARY) data-list-choose=(new.id) data-old=(old.id) { (icon!("check2")) (tr!("moving-use-in-list")) }
                     } @else {
-                        button class={ (PRIMARY) " mt-6" } data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) (tr!("moving-move")) }
+                        button class=(PRIMARY) data-move-from=(old.id) data-move-to=(new.id) { (icon!("shuffle")) (tr!("moving-move")) }
                     }
+                    a id="move-cancel" class={ (BUTTON) " border border-line" } href=(if list { "/moves".to_string() } else { format!("/m/{}", old.id) }) { (icon!("x-lg")) (tr!("common-cancel")) }
                 }
             }
         },
@@ -261,8 +265,8 @@ pub fn move_many_page(titles: &[&Card], sources: &[SourceInfo], frame: &Frame) -
         &Default::default(),
         &["moving.js"],
         html! {
-            main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-many-heading", count = titles.len())) }
+            main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("moving-many-heading", count = titles.len())) }
                 @if titles.is_empty() {
                     p class=(EMPTY) { (tr!("moving-many-none")) }
                 } @else {
@@ -327,8 +331,8 @@ pub async fn moves_page(State(app): Shared, settings: Settings) -> Response {
         &Default::default(),
         &["moving.js"],
         html! {
-            main class="max-w-4xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("moving-list-title")) }
+            main class="max-w-4xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("moving-list-title")) }
                 div id="moves" data-poll="/moves/list" aria-live="polite" { (moves_html(job.as_ref())) }
             }
         },
@@ -364,6 +368,7 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Html {
                     failed = count(&|s| matches!(s, S::Failed(_))), skipped = count(&|s| *s == S::Skipped)))
             }
             @if sure > 0 { button class=(PRIMARY) data-moves-all="accept_sure" { (icon!("check2-all")) (tr!("moving-accept-sure", count = sure)) } }
+            @if job.items.iter().any(|i| i.is_pending()) { button class={ (BUTTON) " border border-line" } data-moves-all="stop" { (icon!("x-lg")) (tr!("moving-stop")) } }
             @if !job.is_busy() { button class=(BUTTON) data-moves-all="clear" { (icon!("x-lg")) (tr!("moving-clear")) } }
         }
         ul class="mt-4" {
@@ -397,10 +402,13 @@ fn moves_html(job: Option<&crate::moves::Job>) -> Html {
                             }
                         }
                     }
-                    @if matches!(item.state, S::Found | S::NotFound(_) | S::Failed(_)) {
+                    @if item.can_be_skipped() {
                         div class="mt-1 flex flex-wrap gap-1" {
                             @if item.state == S::Found { button class={ (BUTTON) " border border-brand" } data-move-item="accept" { (icon!("check2")) (tr!("moving-accept")) } }
-                            a class=(BUTTON) href={ "/m/" (item.old) "/move?list=1" } { (icon!("search")) @if item.state == S::Found { (tr!("moving-choose-another")) } @else { (tr!("moving-by-hand")) } }
+                            @if let (S::Found, Some(c)) = (&item.state, item.candidates.first()) { a class=(BUTTON) href={ "/m/" (c.id) } { (icon!("book")) (tr!("moving-open")) } }
+                            @if matches!(item.state, S::Found | S::NotFound(_) | S::Failed(_)) {
+                                a class=(BUTTON) href={ "/m/" (item.old) "/move?list=1" } { (icon!("search")) @if item.state == S::Found { (tr!("moving-choose-another")) } @else { (tr!("moving-by-hand")) } }
+                            }
                             button class=(BUTTON) data-move-item="skip" { (icon!("skip-forward")) (tr!("moving-skip")) }
                         }
                     }
@@ -445,7 +453,7 @@ pub async fn change_move(State(app): Shared, headers: HeaderMap, Json(body): Jso
             let Some(item) = job.as_mut().and_then(|j| j.items.iter_mut().find(|i| i.old == body.old)) else { return false };
             match body.action.as_str() {
                 "accept" if item.state == S::Found => item.state = S::Accepted,
-                "skip" => item.state = S::Skipped,
+                "skip" if item.can_be_skipped() => item.state = S::Skipped,
                 "choose" => {
                     let Some(chosen) = chosen else { return false };
                     item.candidates.retain(|c| c.id != chosen.id);
@@ -466,7 +474,8 @@ pub async fn change_move(State(app): Shared, headers: HeaderMap, Json(body): Jso
 
 #[derive(Deserialize)]
 pub struct MovesAll {
-    /// accept_sure: every exact match that keeps every chapter; clear: forget a finished list.
+    /// accept_sure: every exact match that keeps every chapter; stop: leave out what is still to be
+    /// looked for or moved; clear: forget a finished list.
     op: String,
 }
 
@@ -480,6 +489,11 @@ pub async fn change_moves(State(app): Shared, headers: HeaderMap, Json(body): Js
             "accept_sure" => {
                 for item in job.iter_mut().flat_map(|j| j.items.iter_mut()).filter(|i| i.is_sure()) {
                     item.state = S::Accepted;
+                }
+            }
+            "stop" => {
+                for item in job.iter_mut().flat_map(|j| j.items.iter_mut()).filter(|i| i.is_pending()) {
+                    item.state = S::Skipped;
                 }
             }
             "clear" if !job.as_ref().is_some_and(|j| j.is_busy()) => *job = None,

@@ -40,7 +40,7 @@ def test(browser):
     ok("a browser in German gets German", g.evaluate("document.documentElement.lang") == "de")
     g.goto(APP + "/settings")
     unfold(g)
-    ok("and every language is offered without an unfinished mark", "(unfinished)" not in g.inner_text("fieldset[data-setting=lang]") and "Deutsch" in g.inner_text("fieldset[data-setting=lang]"))
+    ok("and every language is offered without an unfinished mark", "(unfinished)" not in g.text_content("fieldset[data-setting=lang]") and "Deutsch" in g.text_content("fieldset[data-setting=lang]"))
 
 
 if __name__ == "__main__":

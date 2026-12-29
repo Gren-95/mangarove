@@ -148,6 +148,7 @@ but Suwayomi and its other apps do not show it.
 
 - **Popular, latest and filtered** titles of every source. Filters of a source can be saved under
   a name, and recent searches are remembered on the device.
+- **Browse** starts with the latest titles of up to three sources.
 - **Latest titles** shows what every source added or updated last on one page, a row for each source.
   Any source can be left out, and those only for adults with one filter.
 - **One search through all sources.** Search is exact unless you ask for all results: exact means
@@ -177,15 +178,16 @@ as a dot (see [Automation](automation.md#checking-sources)).
 
 ![Updates: new chapters grouped by day and title](screenshots/updates.webp)
 
-New chapters by day, a row per title: the cover with its unread count, which chapters came, and a
-Read button to the first unread one; all of them open on request, and titles read already step back.
+New chapters by day, a row per title: the cover with its unread count, which chapters came. A tap
+on the row opens the first unread one, and one on the cover the title; all of them open on request, and titles read already step back.
 A filter for unread ones, what Suwayomi checks and how often, and a button to check for more now.
 
 ## History and bookmarks
 
 ![History: chapters read today, grouped by title](screenshots/history.webp)
 
-Everything read recently, by day and title, and the chapters you bookmarked.
+Everything read recently, by day and title: the last chapter, a button to continue, and the earlier
+ones on request. And the chapters you bookmarked.
 
 ## Calendar
 
@@ -237,6 +239,8 @@ sources show at once, say what they wait for, and fill in when the answer comes.
 ## Settings
 
 ![Settings: sections for this device, the reader, the menu, categories, private, automation, feeds, saved data and about](screenshots/settings.webp)
+
+A list in groups; each part opens as a page of its own, and one search goes through all of them.
 
 Settings of a device are kept in its cookies, so each phone or computer can have its own:
 

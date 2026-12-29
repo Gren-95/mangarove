@@ -274,6 +274,8 @@ moving-plan-bookmarks = Kaasa tulevaid järjehoidjaid: { $count }.
 moving-plan-leaves = Vana teos lahkub sinu kogust. Sellest juba alla laaditud peatükid jäävad serverisse.
 moving-no-chapters = Uues allikas pole selle teose peatükke, seega ei saa seda sinna üle viia.
 moving-use-in-list = Kasuta seda ülekandeloendis
+moving-open = Ava selle leht
+moving-stop = Katkesta ülejäänud
 moving-move = Vii teos üle
 
 ## Moving many titles at once

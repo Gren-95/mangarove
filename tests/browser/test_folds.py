@@ -3,7 +3,7 @@ as they were left, and always open on wide screens."""
 from common import *
 
 PARTS = [("/downloads", "stored", "#stored ul"), ("/downloads", "new-chapters", "#auto-download"), ("/offline", "space", "#device-limit"),
-         ("/calendar", "legend", ".cal-legend"), ("/stats", "top-titles", "#fold-top-titles .phone-fold"), ("/stats", "top-tags", "#fold-top-tags .phone-fold")]
+         ("/stats", "top-titles", "#fold-top-titles .phone-fold"), ("/stats", "top-tags", "#fold-top-tags .phone-fold")]
 
 
 def test(browser):

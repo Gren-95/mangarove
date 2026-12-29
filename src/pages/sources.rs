@@ -157,7 +157,7 @@ pub async fn sources_page(
             main class="max-w-3xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3" {
                     (back("/browse", &tr!("browse-title")))
-                    h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("sources-title")) }
+                    h1 class=(HEADING) { (tr!("sources-title")) }
                 }
                 // One search, through the installed ones and those to add.
                 form id="find-sources" action="/sources" role="search" class="mt-4 flex gap-2" {
@@ -420,9 +420,9 @@ fn offered_list(query: &SourcesQuery, list: &AddList) -> Html {
         }
         @if pages > 1 {
             nav aria-label=(tr!("browse-pages")) class="flex items-center justify-center gap-2 pt-6" {
-                @if page > 1 { a class=(BUTTON) href=(query.address(list.hide_warned, page - 1)) { (icon!("arrow-left")) (tr!("browse-previous")) } }
+                @if page > 1 { a class=(BUTTON) href=(query.address(list.hide_warned, page - 1)) { (icon!("chevron-left")) (tr!("browse-previous")) } }
                 span class="px-2 text-sm tabular-nums text-muted" { (tr!("sources-page", page = page, pages = pages)) }
-                @if page < pages { a class=(BUTTON) href=(query.address(list.hide_warned, page + 1)) { (tr!("browse-next")) (icon!("arrow-right")) } }
+                @if page < pages { a class=(BUTTON) href=(query.address(list.hide_warned, page + 1)) { (tr!("browse-next")) (icon!("chevron-right")) } }
             }
         }
     }
@@ -525,7 +525,7 @@ fn ready(pkg: &str, source: Option<&SourceOf>) -> Html {
             @if let Some(source) = source {
                 a class=(PRIMARY) href={ "/browse/" (source.info.id) } { (icon!("fire")) (tr!("sources-browse-popular")) }
             }
-            a class=(BUTTON) href=(manage_address(pkg)) { (icon!("arrow-right")) (tr!("sources-open")) }
+            a class=(BUTTON) href=(manage_address(pkg)) { (icon!("chevron-right")) (tr!("sources-open")) }
         }
     }
 }
@@ -635,7 +635,7 @@ pub fn settings_view(configured: &Configured, frame: &Frame) -> Html {
             main class="max-w-xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3" {
                     (crate::ui::back(&back, &tr!("sources-title")))
-                    h1 class="min-w-0 text-2xl font-bold tracking-tight" {
+                    h1 class=(HEADING) {
                         (source.info.display_name) span class="text-base font-normal text-muted" { " " (extensions::language_name(&source.info.lang)) }
                     }
                 }

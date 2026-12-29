@@ -18,12 +18,14 @@ LIMITS = {
     # 56 since 0.57: pages kept as they last were, and opened again once the server answers.
     # 57 since 0.59: tap to scroll.
     # 58 since 0.62: the latest titles of every source, and leaving sources out of them.
-    "scripts_kb": (58, "kB", "every script, compressed"),
+    # 60 since 0.65: settings that open as pages, and categories put in order by dragging.
+    "scripts_kb": (60, "kB", "every script, compressed"),
     # 13.5 since 0.49: browse switches, the hide button on results, Back to top.
     # 14 since 0.58: parts of pages that fold into a line, and the reader's title drawn with its bar.
     # 15 since 0.63: the title page with depth: backdrop, book, panels.
     # 16 since 0.64: the filters of every page in one design.
-    "styles_kb": (16, "kB", "the style sheet, compressed"),
+    # 17 since 0.65: lists, rows and menus in one look.
+    "styles_kb": (17, "kB", "the style sheet, compressed"),
     "library_ms": (30, "ms", "the library page, built on the server"),
     "title_ms": (60, "ms", "a title with 1,200 chapters"),
     "reader_ms": (30, "ms", "a chapter in the reader"),

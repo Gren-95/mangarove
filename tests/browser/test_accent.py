@@ -17,7 +17,7 @@ BRAND = "getComputedStyle(document.documentElement).getPropertyValue('--color-br
 
 
 def pick(g, name, value):
-    g.locator(f"label:has(input[name={name}][value={value}])").click()
+    g.select_option(f"select[name={name}]", value)
     g.wait_for_timeout(300)  # the accent's stylesheet loads
 
 
@@ -27,7 +27,7 @@ def test(browser):
     unfold(g)
     ok("yellow is the default, with no stylesheet of its own",
        g.evaluate("document.documentElement.dataset.accent") == "yellow" and g.locator("#accent-css").count() == 0)
-    ok("each colour has its swatch beside its name", g.locator("fieldset[data-setting=accent] .swatch").count() == len(READY) + 1)
+    ok("every colour is on offer, and the one chosen shows beside its name", g.locator("select[name=accent] option").count() == len(READY) + 1 and g.get_attribute(".swatch", "data-swatch") == "yellow")
 
     for theme in ("dark", "light", "black"):
         pick(g, "theme", theme)
@@ -38,6 +38,7 @@ def test(browser):
 
     pick(g, "theme", "dark")
     pick(g, "accent", "blue")
+    ok("its colour follows the choice", g.get_attribute(".swatch", "data-swatch") == "blue")
     ok("the choice applies at once", g.evaluate(BRAND) == "#7db4f7", g.evaluate(BRAND))
     page = g.request.get(APP + "/").text()
     ok("the server sends it after, so nothing flashes", 'data-accent="blue"' in page and "accent-blue.css?v=" in page)
@@ -70,6 +71,7 @@ def test(browser):
        and g.request.get(APP + "/static/accent-yellow.css").status == 404)
 
     pick(g, "accent", "blue")
+    ok("its colour follows the choice", g.get_attribute(".swatch", "data-swatch") == "blue")
     for theme in ("dark", "light"):
         pick(g, "theme", theme)
         g.goto(APP + f"/m/{MIXED}")

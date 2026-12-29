@@ -84,6 +84,7 @@ lists-skipped-by-suwayomi = Suwayomi jättis välja
 
 lists-history = Ajalugu
 lists-history-none = Siin on näha peatükid, mida loed.
+lists-continue = Jätka: { $title }
 # A chapter read part of the way.
 lists-chapter-at-page = { $chapter }, lehekülg { $page }
 lists-bookmarks = Järjehoidjad
@@ -289,13 +290,13 @@ categories-kept-in-suwayomi = Hoitakse Suwayomis, kõigi seadmete jaoks.
 categories-new = Uus kategooria
 categories-add = Lisa
 categories-none = Lisa kategooria, et oma kogu sorteerida.
-categories-icon-of = Kategooria { $category } ikoon
 categories-choose-icon = Vali ikoon
-categories-private-label = Privaatne: { $category }
 categories-is-private = Privaatne: selle teosed jäävad peidetuks, kuni neid näidatakse
 categories-make-private = Muuda privaatseks
-categories-move-up = Liiguta üles
-categories-move-down = Liiguta alla
+categories-order = Järjekord: { $category }
+categories-order-hint = Lohista või kasuta üles- ja allanoolt
+categories-more = Rohkem: { $category }
+categories-not-private = Lõpeta privaatsus
 categories-rename = Nimeta ümber
 categories-delete = Kustuta
 # The dialog for choosing the icon of a category.
@@ -320,3 +321,4 @@ privacy-pin = PIN
 privacy-save = Salvesta
 privacy-no-pin = PIN-ita
 privacy-show-first = Selle muutmiseks näita kõigepealt privaatseid kategooriaid.
+js-lists-category-moved = { $name } on nüüd kohal { $place }

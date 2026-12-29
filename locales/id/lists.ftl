@@ -81,6 +81,7 @@ lists-skipped-by-suwayomi = Dilewati oleh Suwayomi
 
 lists-history = Riwayat
 lists-history-none = Bab yang kamu baca akan muncul di sini.
+lists-continue = Lanjutkan { $title }
 # A chapter read part of the way.
 lists-chapter-at-page = { $chapter }, halaman { $page }
 lists-bookmarks = Markah
@@ -270,13 +271,13 @@ categories-kept-in-suwayomi = Disimpan di Suwayomi, untuk semua perangkat.
 categories-new = Kategori baru
 categories-add = Tambah
 categories-none = Tambahkan kategori untuk menata pustaka kamu.
-categories-icon-of = Ikon { $category }
 categories-choose-icon = Pilih ikon
-categories-private-label = Privat: { $category }
 categories-is-private = Privat: judulnya tetap tersembunyi sampai ditampilkan
 categories-make-private = Jadikan privat
-categories-move-up = Pindah ke atas
-categories-move-down = Pindah ke bawah
+categories-order = Urutan { $category }
+categories-order-hint = Seret, atau pakai tombol panah atas dan bawah
+categories-more = Lainnya untuk { $category }
+categories-not-private = Berhenti jadikan privat
 categories-rename = Ganti nama
 categories-delete = Hapus
 # The dialog for choosing the icon of a category.
@@ -301,3 +302,4 @@ privacy-pin = PIN
 privacy-save = Simpan
 privacy-no-pin = Tanpa PIN
 privacy-show-first = Tampilkan kategori privat dulu untuk mengubah ini.
+js-lists-category-moved = { $name } sekarang nomor { $place }

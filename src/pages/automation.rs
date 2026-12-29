@@ -230,9 +230,15 @@ pub fn automation_settings(
     let choice = |name: &str, value: &str, label: &str, is_on: bool| {
         html! { label { input type="radio" name=(name) value=(value) autocomplete="off" checked[is_on]; span { (label) } } }
     };
+    // More than fit side by side on a phone.
+    let menu = |name: &str, label: &str, options: Vec<(u32, String)>, chosen: u32| {
+        html! { select name=(name) autocomplete="off" aria-label=(label) class={ (MENU) " w-full" } {
+            @for (value, text) in options { option value=(value) selected[value == chosen] { (text) } }
+        } }
+    };
     let heading = "setting-legend";
     html! {
-        details id="automation" class="settings-section" {
+        details id="automation" class=(PART) {
             (section_head(icon!("lightning-charge"), &tr!("automation-title")))
             p class="text-sm text-muted" { (tr!("automation-intro")) }
             form id="automation-form" {
@@ -284,11 +290,7 @@ pub fn automation_settings(
                 }
                 fieldset class="mt-6" {
                     legend class=(heading) { (icon!("hdd")) (tr!("automation-limit")) }
-                    div class="choices" {
-                        @for limit in crate::space::LIMIT_CHOICES {
-                            (choice("limit", &limit.to_string(), &if limit == 0 { tr!("automation-no-limit") } else { limit.to_string() }, config.limit == limit))
-                        }
-                    }
+                    (menu("limit", &tr!("automation-limit"), crate::space::LIMIT_CHOICES.iter().map(|&limit| (limit as u32, if limit == 0 { tr!("automation-no-limit") } else { limit.to_string() })).collect(), config.limit as u32))
                 }
                 fieldset class="mt-6" {
                     legend class=(heading) { (icon!("exclamation-octagon")) (tr!("automation-at-limit")) }
@@ -311,11 +313,7 @@ pub fn automation_settings(
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-sources")) }
                 fieldset class="mt-4" {
                     legend class=(heading) { (icon!("broadcast")) (tr!("automation-source-checks")) }
-                    div class="choices" {
-                        @for hours in crate::status::EVERY_CHOICES {
-                            (choice("source_checks", &hours.to_string(), &match hours { 0 => tr!("automation-off"), 24 => tr!("automation-daily"), h => tr!("automation-every-hours", count = h) }, config.source_checks == hours))
-                        }
-                    }
+                    (menu("source_checks", &tr!("automation-source-checks"), crate::status::EVERY_CHOICES.iter().map(|&hours| (hours, match hours { 0 => tr!("automation-off"), 24 => tr!("automation-daily"), h => tr!("automation-every-hours", count = h) })).collect(), config.source_checks))
                     p class="mt-2 text-sm text-muted" { (tr!("automation-source-checks-help")) }
                 }
                 h2 class="mt-10 border-b border-line pb-2 font-bold" { (tr!("automation-other-sites")) }
@@ -373,7 +371,7 @@ pub fn automation_settings(
                     }
                     fieldset class="mt-6" {
                         legend class=(heading) { (icon!("chat-left-text")) (tr!("automation-language")) }
-                        select name="language" autocomplete="off" aria-label=(tr!("automation-language")) class=(FIELD) {
+                        select name="language" autocomplete="off" aria-label=(tr!("automation-language")) class=(MENU) {
                             option value="" selected[config.language.is_empty()] { (tr!("automation-language-default")) }
                             @for language in crate::i18n::LANGUAGES {
                                 option value=(language.code) selected[config.language == language.code] {
@@ -510,7 +508,7 @@ fn webhooks_settings(hooks: &[crate::webhooks::Hook], categories: &[Category]) -
                 }
                 label class="mt-3 grid gap-1 text-sm font-semibold" {
                     (tr!("automation-webhook-form"))
-                    select name="format" class={ (FIELD) " w-full font-normal" } autocomplete="off" {
+                    select name="format" class={ (MENU) " w-full font-normal" } autocomplete="off" {
                         option value="json" { (tr!("automation-webhook-json")) }
                         option value="discord" { "Discord" }
                         option value="ntfy" { "ntfy" }

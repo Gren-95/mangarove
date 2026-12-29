@@ -5,8 +5,8 @@ from common import *
 
 
 def setup(g):
-    g.goto(APP + "/settings")  # a real load each time, not a jump within the page
-    unfold(g)
+    g.goto("about:blank")  # so it is a real load each time, not a jump within the page
+    g.goto(APP + "/settings#automation")
     return g.get_attribute("#telegram-setup", "data-state")
 
 

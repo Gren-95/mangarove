@@ -10,11 +10,11 @@ Thank you for helping. Bug reports, ideas, translations and code are all welcome
   builds something that does not fit.
 - **One reader:** Mangarove is made for one person and Suwayomi's one library. Ideas for several
   people with their own libraries are out of scope.
-- **Translations:** [Translating](docs/translating.md) explains how, without knowing Rust.
+- **Translations:** [Translating](../docs/translating.md) explains how, without knowing Rust.
 
 ## Making a change
 
-[Development](docs/development.md) explains building, the stand-in for Suwayomi, the tests and how
+[Development](../docs/development.md) explains building, the stand-in for Suwayomi, the tests and how
 the code is laid out. In short:
 
 ```sh
@@ -26,7 +26,7 @@ bash tests/run.sh            # the browser tests, in Chromium; needs Docker
 
 The CI runs the first three and builds the image on every pull request.
 
-- **Style:** `rustfmt.toml` and `clippy.toml` hold the settings; `.editorconfig` covers the rest.
+- **Style:** `.rustfmt.toml` and `.clippy.toml` hold the settings; `.editorconfig` covers the rest.
   No `unwrap` or `expect` outside tests: handle the error, or show why it cannot fail.
 - **Texts:** every text a reader sees is in `locales/en` and used through `tr!` in Rust or `tx` in
   scripts. A unit test fails on text written into the code.
@@ -40,6 +40,6 @@ The CI runs the first three and builds the image on every pull request.
 ## Pull requests
 
 Keep one change to one pull request, say what changes for the reader and why, and link the issue
-with `Closes #N`. Contributions are under the project's [GPL-3.0](LICENSE) license.
+with `Closes #N`. Contributions are under the project's [GPL-3.0](../LICENSE) license.
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

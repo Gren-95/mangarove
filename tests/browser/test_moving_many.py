@@ -43,6 +43,11 @@ def test(browser):
     g.wait_for_url(f"**/m/{NONE}/move?list=1")
     ok("looking by hand keeps to the list", "list=1" in g.url)
     g.goto(APP + f"/m/{NONE}/move/50?list=1")
+    ok("before deciding, the new title's page and a way out are there", g.get_attribute("#move-cancel", "href") == "/moves" and g.locator("main a[href='/m/50']").count() == 2)
+    g.click("main a[href='/m/50'] >> nth=1")
+    g.wait_for_url("**/m/50")
+    g.go_back()
+    g.wait_for_url("**/move/50?list=1")
     g.click("text=Use this one in the move list")
     g.wait_for_url("**/moves")
     g.wait_for_function(f"document.querySelector(\"#moves li[data-old='{NONE}']\").innerText.includes('Moved')", timeout=30000)
@@ -58,6 +63,28 @@ def test(browser):
     g.wait_for_url("**/moves")
     g.wait_for_function("!document.querySelector('#moves [data-busy]')", timeout=60000)
     ok("a source that does not answer is named", "Lantern Scans" in g.inner_text("#moves") and "site itself has a fault" in g.inner_text("#moves"), g.inner_text("#moves")[:200])
+
+    # Cancelled while it looks: what is left is skipped, and stays so once the source answers
+    mock("/__control", {"source_faults": {"1002": "slow"}})
+    g.click("[data-moves-all=clear]")
+    g.wait_for_function("document.getElementById('moves').innerText.includes('Nothing is being moved')")
+    g.goto(APP + f"/move?titles={SAME + 10},{SAME + 12},{SAME + 13}")
+    g.click("text=Look for them")
+    g.wait_for_url("**/moves")
+    g.click("[data-moves-all=stop]")
+    g.wait_for_function("document.querySelector('#moves').innerText.includes('3 skipped')")
+    g.wait_for_timeout(4000)
+    g.reload()
+    ok("the rest of a list can be cancelled", "3 skipped" in g.inner_text("#moves") and not g.locator("[data-moves-all=stop]").count(), g.inner_text("#moves")[:200])
+    mock("/__control", {"source_faults": {}})
+
+    # One title: the question can be left again
+    moved = len(changes("updateManga"))
+    g.goto(APP + f"/m/{SAME + 10}/move/50")
+    g.wait_for_selector("#move-cancel")
+    g.click("#move-cancel")
+    g.wait_for_url(f"**/m/{SAME + 10}")
+    ok("one title: Cancel goes back to it, and nothing moved", len(changes("updateManga")) == moved)
 
     # From the selection bar of the library
     g.goto(APP + "/?sort=title")

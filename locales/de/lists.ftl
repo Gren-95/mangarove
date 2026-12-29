@@ -84,6 +84,7 @@ lists-skipped-by-suwayomi = Von Suwayomi ausgelassen
 
 lists-history = Verlauf
 lists-history-none = Kapitel, die du liest, erscheinen hier.
+lists-continue = { $title } weiterlesen
 # A chapter read part of the way.
 lists-chapter-at-page = { $chapter }, Seite { $page }
 lists-bookmarks = Lesezeichen
@@ -280,13 +281,13 @@ categories-kept-in-suwayomi = In Suwayomi gespeichert, für jedes Gerät.
 categories-new = Neue Kategorie
 categories-add = Hinzufügen
 categories-none = Füge eine Kategorie hinzu, um deine Bibliothek zu ordnen.
-categories-icon-of = Symbol von { $category }
 categories-choose-icon = Symbol wählen
-categories-private-label = Privat: { $category }
 categories-is-private = Privat: Ihre Titel bleiben ausgeblendet, bis sie angezeigt werden
 categories-make-private = Privat machen
-categories-move-up = Nach oben
-categories-move-down = Nach unten
+categories-order = Reihenfolge von { $category }
+categories-order-hint = Ziehen oder die Pfeiltasten nach oben und unten nutzen
+categories-more = Mehr zu { $category }
+categories-not-private = Nicht mehr privat
 categories-rename = Umbenennen
 categories-delete = Löschen
 # The dialog for choosing the icon of a category.
@@ -311,3 +312,4 @@ privacy-pin = PIN
 privacy-save = Speichern
 privacy-no-pin = Keine PIN
 privacy-show-first = Zeig zuerst private Kategorien an, um das zu ändern.
+js-lists-category-moved = { $name } ist jetzt Nummer { $place }

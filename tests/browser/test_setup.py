@@ -30,7 +30,7 @@ def test(browser):
     ok("it is over every page until it is gone through", step(g) == 1 and g.locator("#setup-back").is_hidden())
     shot(g, "setup-1")
 
-    g.click("#setup label:has(input[name=theme][value=dark])")
+    g.select_option("#setup-theme", "dark")
     ok("the theme changes at once", g.evaluate("document.documentElement.dataset.theme") == "dark" and cookie(g, "theme") == "dark")
     g.select_option("#setup-lang", "de")
     g.wait_for_selector("#setup[open]")

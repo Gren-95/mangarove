@@ -37,7 +37,7 @@ The image is built for x86-64.
 ## Checks
 
 `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` keep the code in one style,
-with the settings in `rustfmt.toml` and `clippy.toml`. Clippy also refuses `unwrap` and `expect`
+with the settings in `.rustfmt.toml` and `.clippy.toml`. Clippy also refuses `unwrap` and `expect`
 outside tests: a lock goes through `locked()` (`src/locked.rs`), which carries on after a panic
 elsewhere, and what Mangarove cannot start without stops it with a message (`fatal` in
 `src/main.rs`). The CI (`.github/workflows/ci.yml`) runs both, the unit tests and the image build
@@ -182,4 +182,4 @@ runs in background tasks started in `src/main.rs`.
 ## Releases
 
 `CHANGELOG.md` lists what changed in each version, and what needs doing by hand when updating.
-[SECURITY.md](../SECURITY.md) says how to report a security problem and what is in scope.
+[SECURITY.md](../.github/SECURITY.md) says how to report a security problem and what is in scope.

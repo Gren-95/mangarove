@@ -6,25 +6,40 @@ const words = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCas
 const sections = [...document.querySelectorAll(".settings-section")];
 // One setting: a group of choices, a row of the menu, or a paragraph block marked as one.
 const units = (section) => [...section.querySelectorAll("fieldset, li[data-key], [data-unit]")];
-// Each part starts folded. The one an address points at opens, as do the ones searching finds,
-// and after a reload (saving some settings reloads) the ones that were open.
-const OPEN_KEY = "mangarove-settings-open";
-const remember = () => sessionStorage.setItem(OPEN_KEY, JSON.stringify(sections.filter((s) => s.open).map((s) => s.id)));
-if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
-  const open = JSON.parse(sessionStorage.getItem(OPEN_KEY) || "[]");
-  for (const section of sections) if (open.includes(section.id)) section.open = true;
-}
-const openFromAddress = () => {
+// A list of parts: each opens as a page of its own, with its name in the address, so Back and a
+// reload work as on any page. An address may also point at something inside one.
+const main = document.querySelector("main");
+let listTop = 0;
+const showPart = () => {
   const id = decodeURIComponent(location.hash.slice(1));
   const target = id ? document.getElementById(id) : null;
-  const section = target?.closest(".settings-section");
-  if (!section) return;
-  section.open = true;
-  target.scrollIntoView();
+  const part = target?.closest(".settings-section");
+  const was = main.hasAttribute("data-part");
+  main.toggleAttribute("data-part", !!part);
+  for (const section of sections) {
+    section.toggleAttribute("data-current", section === part);
+    section.open = section === part;
+  }
+  if (part && target !== part) target.scrollIntoView();
+  else if (part || was) scrollTo(0, part ? 0 : listTop);
 };
-openFromAddress();
-addEventListener("hashchange", openFromAddress);
-for (const section of sections) section.addEventListener("toggle", () => { if (!searching) remember(); });
+showPart();
+addEventListener("popstate", showPart);
+addEventListener("hashchange", showPart);
+document.addEventListener("click", (e) => {
+  const head = e.target.closest(".settings-section > summary");
+  if (!head || searching) return;
+  e.preventDefault();
+  if (!main.hasAttribute("data-part")) {
+    listTop = scrollY;
+    history.pushState({ fromList: true }, "", `#${head.parentElement.id}`);
+  } else if (history.state?.fromList) {
+    return history.back();
+  } else {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
+  showPart();
+});
 let searching = null; // which parts were open before a search, to fold the rest again after it
 search?.addEventListener("input", () => {
   const wanted = words(search.value);

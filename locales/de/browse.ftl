@@ -274,6 +274,8 @@ moving-plan-bookmarks = Lesezeichen, die mitkommen: { $count }.
 moving-plan-leaves = Der alte Titel verlässt deine Bibliothek. Bereits davon heruntergeladene Kapitel bleiben auf dem Server.
 moving-no-chapters = Die neue Quelle hat keine Kapitel für diesen Titel, daher kann er nicht dorthin umziehen.
 moving-use-in-list = Diesen in der Umzugsliste verwenden
+moving-open = Seite öffnen
+moving-stop = Rest abbrechen
 moving-move = Titel umziehen
 
 ## Moving many titles at once

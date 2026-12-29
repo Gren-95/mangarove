@@ -67,9 +67,9 @@ pub async fn favourites_page(State(app): Shared, settings: Settings, Query(shown
         &view,
         &[],
         html! {
-            main id="favourites" class="px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            main id="favourites" class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex flex-wrap items-center gap-3" {
-                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (title) }
+                    h1 class={ (HEADING) " flex-1" } { (title) }
                     @if !favourites.is_empty() {
                         nav class="flex gap-1" aria-label=(tr!("favourites-shown-as")) {
                             a class=(CHIP) href="/favourites" aria-current=[(!shown.mix).then_some("true")] { (icon!("collection")) (tr!("favourites-by-category")) }
@@ -78,7 +78,7 @@ pub async fn favourites_page(State(app): Shared, settings: Settings, Query(shown
                     }
                 }
                 @if favourites.is_empty() {
-                    p class=(EMPTY) { (tr!("favourites-none")) }
+                    (empty(icon!("star"), &tr!("favourites-none"), Some(("/", &tr!("common-go-to-library")))))
                 } @else if shown.mix {
                     (grid(&favourites))
                 } @else {

@@ -17,7 +17,9 @@ def test(browser):
     wanted = []
     g.on("request", lambda q: wanted.append(q.url) if q.url.endswith("/latest") and "/browse/1" in q.url else None)
     g.goto(APP + "/browse")
-    ok("nothing is asked before the page is opened", not asked(), asked())
+    ok("Browse has a few rows of them, and asks only for those in sight", 1 <= g.locator("#latest section").count() <= 3 and 0 < len(until(g, lambda: list(wanted)) or []) <= 3, wanted)
+    g.wait_for_timeout(800)
+    wanted.clear()
     shot(g, "browse-latest-button")
     g.click("a[href$='/browse/latest']")
     g.wait_for_selector("section .card")

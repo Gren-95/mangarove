@@ -591,14 +591,21 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
         html! {
             fieldset class="mt-4" data-setting=(setting.key) {
                 legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
-                div class="choices" {
-                    @for (value, _) in setting.options {
-                        label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
-                            data-summary=(summary_part(setting, value)); span {
-                                // The accent's colours, beside their names (web/tailwind.css, .swatch).
-                                @if setting.key == "accent" { i class="swatch" data-swatch=(value) aria-hidden="true" {} }
-                                (setting.option_label(value))
-                            } }
+                // More than fit side by side on a phone.
+                @if matches!(setting.key, "lang" | "theme" | "accent" | "check" | "quality") {
+                    div class={ "relative flex items-center" @if reader_only { " w-48" } } {
+                        // The colour chosen, beside its name (web/tailwind.css, .swatch).
+                        @if setting.key == "accent" { i class="swatch pointer-events-none absolute left-3" data-swatch=(chosen.get("accent")) aria-hidden="true" {} }
+                        select name=(setting.key) autocomplete="off" aria-label=(setting.label()) class={ (MENU) " w-full" @if setting.key == "accent" { " pl-10" } } {
+                            @for (value, _) in setting.options { option value=(value) selected[chosen.get(setting.key) == *value] data-summary=(summary_part(setting, value)) { (setting.option_label(value)) } }
+                        }
+                    }
+                } @else {
+                    div class="choices" {
+                        @for (value, _) in setting.options {
+                            label { input type="radio" name=(setting.key) value=(value) autocomplete="off" checked[chosen.get(setting.key) == *value]
+                                data-summary=(summary_part(setting, value)); span { (setting.option_label(value)) } }
+                        }
                     }
                 }
                 @if setting.key == "accent" { (accent_own(chosen)) }
@@ -643,12 +650,12 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     html! {
         form id="settings-form" {
             @if !reader_only {
-                details id="device" class="settings-section" {
+                details id="device" class=(PART) {
                     (section_head(icon!("phone"), &tr!("settings-section-device")))
                     p class="text-sm text-muted" { (tr!("settings-device-note")) }
                     fieldset class="mt-5" {
                         legend class="setting-legend" { (icon!("house")) (tr!("settings-start")) }
-                        select name="start" class={ (FIELD) " w-full" } autocomplete="off" aria-label=(tr!("settings-start")) {
+                        select name="start" class={ (MENU) " w-full" } autocomplete="off" aria-label=(tr!("settings-start")) {
                             option value="library" selected[chosen.start == Start::Library] { (tr!("settings-start-library")) }
                             @for (_, shelf) in &frame.tabs {
                                 option value=(Start::Category(shelf.id).value()) selected[start == Start::Category(shelf.id).value()] { (tr!("settings-start-category", name = &shelf.name)) }
@@ -667,7 +674,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
             @if reader_only {
                 section id="reader" { (choices(true)) }
             } @else {
-                details id="reader" class="settings-section" {
+                details id="reader" class=(PART) {
                     (section_head(icon!("book"), &tr!("settings-section-reader")))
                     p class="text-sm text-muted" { (tr!("settings-reader-note")) }
                     (choices(true))
@@ -714,10 +721,27 @@ pub fn fold_count(count: usize) -> Html {
     html! { " " span class="tabular-nums text-muted" { (count) } }
 }
 
-/// The head of a part of Settings: it folds, and starts folded (web/settings.js opens the one an
-/// address points at, and the ones searching finds).
+/// Parts of Settings that belong together, joined in one list.
+pub const PARTS: &str = "settings-group mt-5 overflow-hidden rounded-xl border border-line bg-surface \
+                         has-data-current:mt-0 has-data-current:overflow-visible has-data-current:rounded-none has-data-current:border-0 has-data-current:bg-transparent \
+                         not-has-[.settings-section:not([hidden])]:hidden";
+
+/// A part of Settings: a line in the list, which opens as a page of its own (web/settings.js). Where
+/// searching finds something, it folds out in the list.
+pub const PART: &str = "settings-section group/part border-line px-4 not-first:border-t open:pb-5 data-current:border-0 data-current:px-0";
+
+/// The line of such a part, and the heading with the way back once it is open.
 pub fn section_head(symbol: Html, title: &str) -> Html {
-    html! { summary { h2 { (symbol) span { (title) } } (icon!("chevron-down")) } }
+    html! {
+        summary class="-mx-4 flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 -outline-offset-2 hover:bg-raised group-open/part:mb-3 \
+                       group-data-current/part:mx-0 group-data-current/part:min-h-11 group-data-current/part:px-0 group-data-current/part:hover:bg-transparent" {
+            span class={ "hidden group-data-current/part:inline-flex " (BACK) } { (icon!("chevron-left")) }
+            h2 class="flex min-w-0 flex-1 items-center gap-3 font-medium group-data-current/part:text-2xl group-data-current/part:font-bold group-data-current/part:tracking-tight" {
+                span class="text-highlight group-data-current/part:hidden" { (symbol) } span { (title) }
+            }
+            span class="text-muted transition-transform group-open/part:rotate-90 group-data-current/part:hidden motion-reduce:transition-none" { (icon!("chevron-right")) }
+        }
+    }
 }
 
 /// The reader's short settings, so changing one does not leave the chapter: a sheet at the bottom on
@@ -886,15 +910,31 @@ pub const CHIP: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded
 pub const MENU: &str = "min-h-11 shrink-0 appearance-none rounded-md border border-line bg-surface bg-(image:--menu-arrow) bg-[position:right_.75rem_center] bg-no-repeat pl-3 pr-9 text-sm text-muted";
 
 pub const TOGGLE: &str = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-muted hover:text-fg \
-                      aria-[current]:border-brand aria-[current]:bg-brand aria-[current]:font-semibold aria-[current]:text-on-brand \
-                      aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:font-semibold aria-pressed:text-on-brand";
+                      aria-[current]:border-brand aria-[current]:bg-brand/15 aria-[current]:font-semibold aria-[current]:text-fg \
+                      aria-pressed:border-brand aria-pressed:bg-brand/15 aria-pressed:font-semibold aria-pressed:text-fg";
+
+/// The heading of a page: as high as the buttons that may stand beside it, so it never moves.
+pub const HEADING: &str = "flex min-h-11 min-w-0 items-center gap-x-2 text-2xl font-bold tracking-tight";
+
+/// A page or a part with nothing in it: what goes here, and where to get it.
+pub fn empty(symbol: Html, text: &str, way: Option<(&str, &str)>) -> Html {
+    html! {
+        div class="empty flex flex-col items-center gap-4 px-6 py-16 text-center text-muted" {
+            span class="inline-flex size-16 items-center justify-center rounded-full bg-surface *:size-7" { (symbol) }
+            p class="max-w-sm" { (text) }
+            @if let Some((address, label)) = way { a class={ (BUTTON) " border border-line bg-surface" } href=(address) { (label) } }
+        }
+    }
+}
+
+const BACK: &str = "size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg \
+                    shadow-sm transition-transform hover:bg-raised active:scale-90 motion-reduce:transition-none";
 
 /// The way back, on every page under another: a round button, named for screen readers and in its
 /// tooltip. It stands beside the heading.
 pub fn back(address: &str, label: &str) -> Html {
     html! {
-        a class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg \
-                 shadow-sm transition-transform hover:bg-raised active:scale-90 motion-reduce:transition-none"
+        a class={ "inline-flex " (BACK) }
             href=(address) data-back aria-label=(label) title=(label) { (icon!("chevron-left")) }
     }
 }

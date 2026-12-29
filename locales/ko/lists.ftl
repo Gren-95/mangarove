@@ -81,6 +81,7 @@ lists-skipped-by-suwayomi = Suwayomi가 제외함
 
 lists-history = 기록
 lists-history-none = 읽은 챕터가 여기에 나타나요.
+lists-continue = { $title } 이어서 읽기
 # A chapter read part of the way.
 lists-chapter-at-page = { $chapter }, { $page }페이지
 lists-bookmarks = 북마크
@@ -270,13 +271,13 @@ categories-kept-in-suwayomi = Suwayomi에 저장되어 모든 기기에 적용�
 categories-new = 새 카테고리
 categories-add = 추가
 categories-none = 카테고리를 추가해 서재를 정리하세요.
-categories-icon-of = { $category } 아이콘
 categories-choose-icon = 아이콘 고르기
-categories-private-label = 비공개: { $category }
 categories-is-private = 비공개: 보이게 하기 전까지 작품이 숨겨져요
 categories-make-private = 비공개로 설정
-categories-move-up = 위로 이동
-categories-move-down = 아래로 이동
+categories-order = { $category } 순서
+categories-order-hint = 끌거나 위아래 화살표 키를 사용하세요
+categories-more = { $category } 더 보기
+categories-not-private = 비공개 해제
 categories-rename = 이름 바꾸기
 categories-delete = 삭제
 # The dialog for choosing the icon of a category.
@@ -301,3 +302,4 @@ privacy-pin = PIN
 privacy-save = 저장
 privacy-no-pin = PIN 없음
 privacy-show-first = 바꾸려면 먼저 비공개 카테고리를 보이게 하세요.
+js-lists-category-moved = { $name }: 이제 { $place }번째예요

@@ -4,6 +4,7 @@ from common import *
 
 
 def export(g):
+    unfold(g)  # after a reload
     with g.expect_download() as download:
         g.click("#export")
     return json.loads(open(download.value.path()).read())
@@ -32,7 +33,7 @@ def test(browser):
     g = browser.page()
     g.goto(APP + "/settings")
     unfold(g)
-    g.locator("label:has(input[name=theme][value=light])").click()
+    g.select_option("select[name=theme]", "light")
     g.locator("#automation-form label:has(input[name=ahead][value='5'])").click()
     g.wait_for_timeout(300)
     g.reload()
@@ -40,10 +41,11 @@ def test(browser):
     ok("the export holds automation and this device's settings", saved["mangarove"] == "settings" and saved["automation"]["ahead"] == 5
        and saved["device"].get("mangarove_theme") == "light", saved)
 
-    g.locator("label:has(input[name=theme][value=dark])").click()
+    g.select_option("select[name=theme]", "dark")
     g.locator("#automation-form label:has(input[name=ahead][value='2'])").click()
     g.wait_for_timeout(300)
     g.reload()
+    unfold(g)
     with g.expect_navigation():
         import_file(g, saved)
         agree(g)

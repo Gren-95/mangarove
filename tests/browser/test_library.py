@@ -9,9 +9,16 @@ def test(browser):
     ok("the scrollbar has the accent colour", "242, 207, 91" in g.evaluate("getComputedStyle(document.documentElement).scrollbarColor"))
     ok("covers show the whole title on hover",
        g.evaluate("[...document.querySelectorAll('#cards .card a')].every(a => a.title && a.title === a.querySelector('p').textContent)"))
-    sources = g.evaluate("[...document.querySelectorAll('#filters [role=group][aria-label=Source] a')].slice(1).map(a => a.textContent.trim())")
-    ok("the sources count their titles", sources and all(s[-1].isdigit() for s in sources), sources)
+    sources = g.evaluate("[...[...document.querySelectorAll('#filters select')].at(-1).options].slice(1).map(o => o.textContent.trim())")
+    ok("the sources count their titles", sources and all(re.search(r"\(\d+\)$", s) for s in sources), sources)
     shot(g, "library")
+    g.click("[data-open=filters]")
+    source = g.locator("#filters select").last
+    with g.expect_navigation():
+        source.select_option(index=1)
+    ok("a source is chosen from a menu, and the panel stays open", "source=" in g.url
+       and until(g, lambda: g.locator("#filters[open]").count() == 1 and source.evaluate("s => s.selectedIndex > 0 && s === document.activeElement")), g.url)
+    g.goto(APP + "/?sort=title")
 
     # Search and filters
     g.fill("#filter", "garden")
@@ -71,12 +78,18 @@ def test(browser):
     folded = lambda: g.evaluate("[...document.querySelectorAll('details.settings-section')].filter(d => d.open).map(d => d.id)")
     ok("every section starts folded", folded() == [], folded())
     g.click("#about > summary")
-    ok("a section opens by its heading", folded() == ["about"], folded())
-    g.wait_for_function("Object.values(sessionStorage).some(v => v.includes('about'))")  # kept on its toggle event, a moment later
+    ok("a section opens as a page of its own", folded() == ["about"] and g.url.endswith("/settings#about") and not g.locator("#settings-search").is_visible() and not g.locator("#reader").is_visible(), folded())
     g.reload()
     ok("and it stays open after a reload", folded() == ["about"], folded())
     ok("About shows the versions", "v2.1" in g.inner_text("#about-facts"), g.inner_text("#about-facts"))
     ok("About says when Suwayomi is a version that was not tested", "was tested with Suwayomi builds" in g.inner_text("#about-facts"))
+    g.click("#about > summary")
+    until(g, lambda: g.locator("#settings-search").is_visible())
+    ok("and its heading leads back to the list", folded() == [] and g.url.endswith("/settings") and g.locator("#reader").is_visible(), g.url)
+    g.click("#reader > summary")
+    g.go_back()
+    until(g, lambda: g.locator("#settings-search").is_visible())
+    ok("the browser's own Back does too", folded() == [], g.url)
     visible = lambda: g.evaluate("[...document.querySelectorAll('.settings-section')].filter(s => !s.hidden).map(s => s.id)")
     g.fill("#settings-search", "cover size")
     ok("searching settings keeps only what matches", visible() == ["device"] and g.locator("fieldset:visible").count() == 1, visible())
@@ -88,7 +101,7 @@ def test(browser):
     g.fill("#settings-search", "zzzz")
     ok("and says when nothing matches", visible() == [] and g.locator("#settings-none").is_visible())
     g.fill("#settings-search", "")
-    ok("clearing the search folds them again", folded() == ["about"], folded())
+    ok("clearing the search folds them again", folded() == [], folded())
     shot(g, "settings")
     g.goto(APP + "/automation")
     ok("the old Automation address leads to its section", g.url.endswith("/settings#automation"), g.url)
@@ -133,7 +146,28 @@ def test(browser):
     # Category icons are kept in Suwayomi
     g.goto(APP + "/categories")
     ok("the old Edit categories address leads to its section of Settings", g.url.endswith("/settings#categories"), g.url)
-    g.locator(f"li[data-id='{READING}'] [data-pick-icon]").click()
+    row = g.locator(f"#category-order li[data-id='{READING}']")
+    names = lambda: g.evaluate("[...document.querySelectorAll('#category-order li')].map(li => li.dataset.name)")
+    before = names()
+    grip, last = row.locator("[data-grip]").bounding_box(), g.locator("#category-order li").last.bounding_box()
+    x, y = grip["x"] + 20, grip["y"] + 20
+    g.mouse.move(x, y)
+    g.mouse.down()
+    g.mouse.move(x, last["y"] + last["height"] - 10, steps=12)
+    held = row.get_attribute("data-dragging") is not None
+    g.mouse.up()
+    ok("a category is dragged by its handle to the end", held and names() == before[1:] + before[:1], (before, names()))
+    row.locator("[data-grip]").focus()
+    for _ in before[1:]:
+        g.keyboard.press("ArrowUp")
+    ok("the arrow keys on the handle bring it back, and say so", names() == before and "1" in g.inner_text("#category-moved"), names())
+    g.wait_for_load_state("networkidle")
+    g.reload()
+    ok("and the order is kept", names() == before, names())
+    row.locator("[data-open]").click()
+    ok("the menu of a category is headed by its name", g.inner_text("#category-menu-title") == before[0]
+       and g.locator("#category-menu [data-category-do]:visible").count() == 4)
+    g.click("[data-category-do=icon]")
     with g.expect_navigation():  # choosing reloads the page
         g.click("#icon-choices [data-icon=heart]")
     g.goto(APP + "/?sort=title")

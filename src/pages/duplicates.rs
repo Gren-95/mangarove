@@ -89,7 +89,7 @@ pub async fn duplicates_page(State(app): Shared, settings: Settings) -> Result<R
     let card = |id: i64| cards.iter().find(|c| c.id == id);
     Ok(layout(&tr!("duplicates-title"), Place::Library, &frame, &Default::default(), &["duplicates.js"], html! {
         main class="max-w-4xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-title")) }
+            h1 class=(HEADING) { (tr!("duplicates-title")) }
             p class="mt-2 max-w-prose text-sm text-muted" { (tr!("duplicates-intro")) }
             @if groups.is_empty() {
                 p id="no-duplicates" class="mt-8 text-muted" { (tr!("duplicates-none")) }
@@ -156,7 +156,7 @@ async fn titles(app: &App, settings: &Settings, ids: &[i64]) -> Result<Option<Ve
 fn not_comparable(frame: &Frame) -> Response {
     (StatusCode::NOT_FOUND, layout(&tr!("duplicates-compare-title"), Place::Library, frame, &Default::default(), &[], html! {
         main class="max-w-2xl px-3 pb-12 pt-5 sm:px-6" {
-            h1 class="text-2xl font-bold tracking-tight" { (tr!("duplicates-nothing-to-compare")) }
+            h1 class=(HEADING) { (tr!("duplicates-nothing-to-compare")) }
             p class="mt-2 text-muted" { (tr_html!("duplicates-choose", link = html! { a class="underline" href="/duplicates" { (tr!("duplicates-title")) } })) }
         }
     })).into_response()
@@ -196,7 +196,7 @@ pub async fn compare_page(State(app): Shared, settings: Settings, Query(ask): Qu
         main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             div class="flex items-center gap-3" {
                 (back("/duplicates", &tr!("duplicates-title")))
-                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("duplicates-compare-title")) }
+                h1 class=(HEADING) { (tr!("duplicates-compare-title")) }
             }
             form action="/duplicates/compare" class="mt-3 flex flex-wrap items-center gap-2 text-sm" {
                 input type="hidden" name="ids" value=(all);
@@ -282,7 +282,7 @@ pub async fn keep_page(State(app): Shared, settings: Settings, Query(ask): Query
         main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
             div class="flex items-center gap-3" {
                 (back(&format!("/duplicates/compare?ids={}", ids_text(&ids)), &tr!("duplicates-compare-title")))
-                h1 class="min-w-0 text-2xl font-bold tracking-tight" { (tr!("duplicates-keep-heading")) }
+                h1 class=(HEADING) { (tr!("duplicates-keep-heading")) }
             }
             div class="mt-4 flex gap-4" {
                 div class="cover w-24 shrink-0" { img src={ "/cover/" (kept.id) } alt="" width="320" height="480"; }

@@ -268,7 +268,9 @@ def check_dialogs(browser):
 
     # The site's own question replaces confirm(): safe by default, Escape keeps everything.
     ready(g, "/categories")
-    g.focus("[data-remove]")
+    g.focus("#category-order [data-open]")
+    g.keyboard.press("Enter")
+    g.focus("[data-category-do=remove]")
     g.keyboard.press("Enter")
     g.wait_for_selector("#ask[open]")
     asked = g.evaluate("[document.getElementById('ask-text').textContent, document.activeElement.id]")
@@ -276,8 +278,10 @@ def check_dialogs(browser):
     g.wait_for_timeout(300)
     ok("deleting a category asks first, with Cancel focused", "Delete" in asked[0] and asked[1] == "ask-no", asked)
     ok("Escape cancels, changes nothing, and focus is back on the button",
-       not changes("deleteCategory") and g.evaluate("document.activeElement.matches('[data-remove]')"))
-    g.focus("[data-remove]")
+       not changes("deleteCategory") and g.evaluate("document.activeElement.matches('#category-order [data-open]')"))
+    g.focus("#category-order [data-open]")
+    g.keyboard.press("Enter")
+    g.focus("[data-category-do=remove]")
     g.keyboard.press("Enter")
     g.wait_for_selector("#ask[open]")
     tree = g.locator("#ask").aria_snapshot()
@@ -286,7 +290,9 @@ def check_dialogs(browser):
     ok("agreeing does it", until(g, lambda: len(changes("deleteCategory")) == 1))
     # In place of prompt(): a field in the same dialog.
     ready(g, "/categories")
-    g.focus("[data-rename]")
+    g.focus("#category-order [data-open]")
+    g.keyboard.press("Enter")
+    g.focus("[data-category-do=rename]")
     g.keyboard.press("Enter")
     g.wait_for_selector("#ask[open]")
     field = g.evaluate("[document.activeElement.id, document.activeElement.value]")

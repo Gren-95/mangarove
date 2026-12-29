@@ -1,5 +1,25 @@
 # Changes
 
+## 0.65.0
+
+- **Updates is calmer.** A tap anywhere on a row reads on, with a small round button in place of the
+  big yellow one; the cover opens the title. What is checked, and how often, waits behind the three dots.
+- **History has one short row for each title:** the last chapter, a button to continue, and the earlier
+  chapters of that day on request. Bookmarks shows every bookmarked chapter of a title.
+- **Browse shows new titles right away:** the latest of up to three sources, under the search.
+- **Settings and Maintenance are lists**, sorted into groups. Each part opens as a page of its own, with
+  Back and an address that can be shared.
+- **Categories are put in order by dragging them,** or with the arrow keys on the handle. Renaming, the
+  icon, making one private and deleting it are behind the three dots of each.
+- **Moving a title can be cancelled** before it starts, and the new title's own page opens from there to
+  look at first. When moving many, what is left can be cancelled and each match opened.
+- No more buttons in several rows: the language, theme, accent colour, image quality, connection check,
+  download limit and source checks are drop-downs, as are status and source in the library's filters.
+  Buttons side by side always stay on one line, and every drop-down has the same look.
+- Pages with nothing in them say what goes there and where to get it.
+- Headings sit at the same height on every page, and the guide to the calendar's covers opens from a
+  small button.
+
 ## 0.64.1
 
 - On the page of a title that is not in the library, **Add to library** is green and stands beside

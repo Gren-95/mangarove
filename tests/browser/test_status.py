@@ -67,13 +67,13 @@ def test(browser):
     g.goto(APP + f"/m/{MIXED}")
     ok("the page of a title shows its source's dot", g.locator("main .dot").count() == 1)
     g.goto(APP + "/automation")
-    g.locator("#automation label:has(input[name=source_checks][value='6'])").click()
+    g.select_option("select[name=source_checks]", "6")
     g.wait_for_function("document.getElementById('automation-state').textContent === 'Saved'")
     g.evaluate("document.getElementById('automation-state').textContent = ''")
     g.locator("#automation label:has(input[name=clean][value='1'])").click()  # another setting, saved with it
     g.wait_for_function("document.getElementById('automation-state').textContent === 'Saved'")
     g.reload()
-    ok("how often to check is kept, also when other automation settings change", g.is_checked("input[name=source_checks][value='6']"))
+    ok("how often to check is kept, also when other automation settings change", g.input_value("select[name=source_checks]") == "6")
 
 
 run(test)

@@ -274,6 +274,8 @@ moving-plan-bookmarks = Marcadores que vão junto: { $count }.
 moving-plan-leaves = O título antigo sai da sua biblioteca. Os capítulos já baixados dele continuam no servidor.
 moving-no-chapters = A nova fonte não tem capítulos para este título, então ele não pode ser migrado para lá.
 moving-use-in-list = Usar este na lista de migração
+moving-open = Abrir a página
+moving-stop = Cancelar o restante
 moving-move = Migrar título
 
 ## Moving many titles at once

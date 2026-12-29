@@ -263,6 +263,8 @@ moving-plan-bookmarks = 引き継ぐブックマーク：{ $count }。
 moving-plan-leaves = 古い作品はライブラリから外れます。古い作品からダウンロード済みの話はサーバーに残ります。
 moving-no-chapters = 新しいソースにはこの作品の話がないため、移動できません。
 moving-use-in-list = 移動リストでこれを使う
+moving-open = 作品ページを開く
+moving-stop = 残りを中止
 moving-move = 作品を移動
 
 ## Moving many titles at once

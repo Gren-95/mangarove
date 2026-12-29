@@ -28,7 +28,7 @@ const actions = {
 };
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("button");
-  if (!button || button.closest("dialog, #automation, #device")) return;
+  if (!button || button.closest("dialog:not([data-under]), #automation, #device")) return;
   const name = Object.keys(actions).find((key) => key in button.dataset);
   if (!name) return;
   // Disabled while it works, which drops the focus: it comes back after, for keyboard use.
@@ -140,11 +140,17 @@ for (const field of document.querySelectorAll("input[data-recent]")) {
 
 /* ---- the filters and the order (src/filter_ui.rs): a choice loads the page again, with the panel as it was ---- */
 {
-  const links = (panel) => [...panel.querySelectorAll("a")];
+  // Not those above: "Clear filters" comes and goes, which would shift the count.
+  const links = (panel) => [...panel.querySelectorAll(".sheet-body :is(a, select)")];
+  const comeBack = (href, choice, panel) => sessionStorage.setItem("panel",
+    JSON.stringify([href, panel.id, scrollY, panel.querySelector(".sheet-body").scrollTop, links(panel).indexOf(choice)]));
   document.addEventListener("click", (e) => {
     const link = e.target.closest("[data-under] a[data-replace]"), panel = link?.closest("dialog");
     if (!panel || !e.defaultPrevented) return;
-    sessionStorage.setItem("panel", JSON.stringify([link.href, panel.id, scrollY, panel.querySelector(".sheet-body").scrollTop, links(panel).indexOf(link)]));
+    comeBack(link.href, link, panel);
+  });
+  document.addEventListener("change", ({ target }) => {
+    if (target.matches("[data-under] select[data-go]")) comeBack(new URL(target.value, location).href, target, target.closest("dialog"));
   });
   const [href, id, page, inside, index] = JSON.parse(sessionStorage.getItem("panel") ?? "[]");
   sessionStorage.removeItem("panel");

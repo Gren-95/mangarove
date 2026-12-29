@@ -81,6 +81,7 @@ lists-skipped-by-suwayomi = 被 Suwayomi 排除
 
 lists-history = 历史
 lists-history-none = 你读过的章节会显示在这里。
+lists-continue = 继续阅读 { $title }
 # A chapter read part of the way.
 lists-chapter-at-page = { $chapter }，第 { $page } 页
 lists-bookmarks = 书签
@@ -270,13 +271,13 @@ categories-kept-in-suwayomi = 保存在 Suwayomi 中，对所有设备生效。
 categories-new = 新分类
 categories-add = 添加
 categories-none = 添加分类来整理你的书库。
-categories-icon-of = { $category } 的图标
 categories-choose-icon = 选择图标
-categories-private-label = 私密：{ $category }
 categories-is-private = 私密：其作品在显示之前保持隐藏
 categories-make-private = 设为私密
-categories-move-up = 上移
-categories-move-down = 下移
+categories-order = { $category }的顺序
+categories-order-hint = 拖动，或使用上下方向键
+categories-more = { $category }的更多操作
+categories-not-private = 取消私密
 categories-rename = 重命名
 categories-delete = 删除
 # The dialog for choosing the icon of a category.
@@ -301,3 +302,4 @@ privacy-pin = PIN
 privacy-save = 保存
 privacy-no-pin = 无 PIN
 privacy-show-first = 请先显示私密分类，然后再修改此项。
+js-lists-category-moved = { $name }现在是第 { $place } 个

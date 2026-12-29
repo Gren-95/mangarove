@@ -89,7 +89,7 @@ async fn signed_in(State(app): Shared, settings: Settings) -> Response {
         &Default::default(),
         &["settings.js"],
         html! {
-            main class="max-w-2xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
+            main class="max-w-2xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 p id="tracker-callback" role="status" class="text-muted" { (tr!("tracking-signing-in")) }
             }
         },
@@ -99,7 +99,7 @@ async fn signed_in(State(app): Shared, settings: Settings) -> Response {
 
 pub fn trackers_settings(trackers: &Res<Vec<Tracker>>) -> Html {
     html! {
-        details id="trackers" class="settings-section" {
+        details id="trackers" class=(PART) {
             (section_head(icon!("bookmark-check-fill"), &tr!("tracking-trackers")))
             p class="text-sm text-muted" {
                 (tr!("tracking-settings-intro"))
@@ -393,7 +393,7 @@ fn record_html(tracker: &Tracker, record: &TrackRecord, last: f64, is_behind: bo
                 summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted hover:text-fg" { (icon!("pencil")) (tr!("tracking-change")) }
                 form class="mt-2 grid gap-3 sm:grid-cols-2" data-track-update=(record.id) {
                     label class="grid gap-1 text-sm" { (tr!("tracking-status"))
-                        select class=(FIELD) name="status" {
+                        select class=(MENU) name="status" {
                             @for status in &tracker.statuses { option value=(status.value) selected[status.value == record.status] { (status.name) } }
                         }
                     }
@@ -402,7 +402,7 @@ fn record_html(tracker: &Tracker, record: &TrackRecord, last: f64, is_behind: bo
                     }
                     @if !tracker.scores.is_empty() {
                         label class="grid gap-1 text-sm" { (tr!("tracking-score"))
-                            select class=(FIELD) name="score" {
+                            select class=(MENU) name="score" {
                                 @for score in &tracker.scores { option value=(score) selected[*score == record.display_score] { @if score.is_empty() { (tr!("tracking-score-none")) } @else { (score) } } }
                             }
                         }

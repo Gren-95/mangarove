@@ -263,6 +263,8 @@ moving-plan-bookmarks = 一并迁移的书签：{ $count }。
 moving-plan-leaves = 旧作品将从书库中移除。已从中下载的章节仍保留在服务器上。
 moving-no-chapters = 新图源没有这部作品的章节，因此无法迁移过去。
 moving-use-in-list = 在迁移列表中使用这一个
+moving-open = 打开作品页面
+moving-stop = 取消其余
 moving-move = 迁移作品
 
 ## Moving many titles at once

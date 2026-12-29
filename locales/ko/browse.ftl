@@ -266,6 +266,8 @@ moving-plan-bookmarks = 함께 옮겨지는 북마크: { $count }개.
 moving-plan-leaves = 원래 작품은 서재에서 빠져요. 이미 다운로드한 챕터는 서버에 남아요.
 moving-no-chapters = 새 소스에 이 작품의 챕터가 없어서 옮길 수 없어요.
 moving-use-in-list = 옮기기 목록에서 이것 사용
+moving-open = 작품 페이지 열기
+moving-stop = 나머지 취소
 moving-move = 작품 옮기기
 
 ## Moving many titles at once

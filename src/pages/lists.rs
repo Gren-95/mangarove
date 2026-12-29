@@ -161,11 +161,9 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
         }
     };
     html! {
-        details id="what-is-checked" class="upd-rules" {
-            summary {
-                (icon!("sliders")) " " (tr!("lists-checked-what"))
-                span class="text-muted max-md:hidden" {
-                    " · "
+        (crate::filter_ui::panel("what-is-checked", &tr!("lists-checked-what"), None, html! {
+            div class="text-sm" {
+                p class="font-medium first-letter:uppercase" {
                     @if hours == 0 {
                         (tr!("lists-checked-never"))
                     } @else if let Some(next) = next {
@@ -174,8 +172,6 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
                         (tr!("lists-checked-every", hours = hours))
                     }
                 }
-            }
-            div class="pb-4" {
                 p class="text-muted" { (tr!("lists-checked-in-suwayomi")) }
                 label class="mt-3 flex items-center gap-3" {
                     span class="flex-1" { (tr!("lists-check-by-itself")) }
@@ -209,7 +205,7 @@ fn what_is_checked(rules: &CheckSettings, categories: &[Category], last: Option<
                     }
                 }
             }
-        }
+        }))
     }
 }
 
@@ -255,20 +251,23 @@ pub fn updates_view(
         &View::default(),
         &["updates.js"],
         html! {
-            main class="max-w-6xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                div class="flex flex-wrap items-center gap-x-4 gap-y-2" {
-                    h1 class="flex-1 text-2xl font-bold tracking-tight" { (tr!("lists-updates")) }
+            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                div class="flex items-center gap-1" {
+                    h1 class={ (HEADING) " flex-1" } { (tr!("lists-updates")) }
                     (toggle(icon!("circle"), &tr!("lists-unread-only"), only_unread, if only_unread { "/updates?unread=0".into() } else { "/updates".into() }))
+                    button type="button" class=(BUTTON) data-open="what-is-checked" aria-haspopup="dialog" aria-label=(tr!("lists-checked-what")) title=(tr!("lists-checked-what")) {
+                        (icon!("three-dots"))
+                    }
                 }
-                div id="check" aria-live="polite" class="mt-1" { (check_status(status, stalled)) }
+                div id="check" aria-live="polite" { (check_status(status, stalled)) }
                 (what)
                 @if days.is_empty() {
-                    p class=(EMPTY) { @if only_unread { (tr!("lists-updates-none-unread")) } @else { (tr!("lists-updates-none")) } }
+                    (empty(icon!("bell"), &if only_unread { tr!("lists-updates-none-unread") } else { tr!("lists-updates-none") }, None))
                 }
                 @for day in days {
-                    section class="mt-6" {
-                        h2 class="upd-day" { (day.label) span class="text-sm font-normal text-muted" { (tr!("lists-titles", count = day.groups.len())) } }
-                        ul class="upd-list" {
+                    section class="mt-5" {
+                        h2 class=(DAY) { (day.label) span class="text-sm font-normal text-muted" { (tr!("lists-titles", count = day.groups.len())) } }
+                        ul class="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8" {
                             @for group in &day.groups { (update_row(group)) }
                         }
                     }
@@ -281,14 +280,60 @@ pub fn updates_view(
     )
 }
 
-/// A title's new chapters of one day: the cover with its unread count, what came, and a button to
-/// the first unread one. All of them open on request.
-pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
+const DAY: &str = "flex items-baseline gap-3 border-b border-line pb-2 font-bold";
+
+/// A row about a title. All of it is the way to its chapter (`ROW_LINK`), but for what lies above that.
+const ROW: &str = "relative flex items-center gap-3.5 has-[details[open]]:items-start border-b border-line/60 py-3";
+const ROW_LINK: &str = "chapter-link block min-w-0 after:absolute after:inset-0 hover:text-highlight";
+const ABOVE: &str = "relative z-1";
+const DISC: &str = "inline-flex size-11 shrink-0 items-center justify-center rounded-full";
+
+/// The cover in such a row, which leads to the title's page.
+fn row_cover(manga: &UpdateManga, unread: usize) -> Html {
+    html! {
+        a href={ "/m/" (manga.id) } title=(manga.title) class={ "cover w-12 shrink-0 self-start " (ABOVE) } {
+            img src={ "/cover/" (manga.id) } alt=(manga.title) width="320" height="480" loading="lazy" decoding="async";
+            // Only the number fits on a small cover; the row's link says what is unread.
+            @if unread > 0 { span class="obi justify-center px-1 py-px" aria-hidden="true" { b { (unread) } } }
+        }
+    }
+}
+
+/// The other chapters of a row, on request.
+fn row_chapters(label: &str, chapters: &[&Update]) -> Html {
+    // Marked only where there is something to tell apart.
+    let is_mixed = chapters.iter().any(|c| !c.is_read);
+    html! {
+        details class=(ABOVE) {
+            // Only its words can be tapped; the rest of the line belongs to the row.
+            summary class="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-sm text-muted hover:text-fg" { (label) (icon!("chevron-down")) }
+            ul class="flex flex-wrap gap-2 pb-1 pt-1 text-sm" {
+                @for chapter in chapters {
+                    li class="max-w-full" { a href={ "/r/" (chapter.id) } data-read[chapter.is_read] class="chapter-link inline-flex min-h-10 max-w-full items-center gap-1 rounded-md bg-surface px-3 hover:bg-raised" {
+                        @if chapter.is_read && is_mixed { (icon!("check2")) } span class="truncate" { (name_and_page(chapter)) }
+                        @if chapter.is_read { span class="sr-only" { " " (tr!("lists-chapter-read")) } }
+                    } }
+                }
+            }
+        }
+    }
+}
+
+/// "Chapter 12", or "Chapter 12, page 7" when it was left there.
+fn name_and_page(chapter: &Update) -> String {
+    if !chapter.is_read && chapter.last_page_read > 0 {
+        tr!("lists-chapter-at-page", chapter = chapter.name.as_str(), page = chapter.last_page_read + 1)
+    } else {
+        chapter.name.clone()
+    }
+}
+
+/// A title's new chapters of one day. The row opens the first unread one.
+pub fn update_row(group: &[Update]) -> Html {
     let manga = &group[0].manga;
     // Newest first in the feed; reading order is oldest first.
     let chapters: Vec<_> = group.iter().rev().collect();
     let unread = chapters.iter().filter(|c| !c.is_read).count();
-    let next = chapters.iter().find(|c| !c.is_read).or(chapters.last()).copied();
     let span = match (chapters.first(), chapters.last()) {
         (Some(first), Some(last)) if chapters.len() > 1 => {
             tr!("lists-chapter-span", first = first.name.as_str(), last = last.name.as_str())
@@ -297,37 +342,21 @@ pub fn update_row(group: &[crate::suwayomi::Update]) -> Html {
         _ => String::new(),
     };
     html! {
-        li class="upd" data-read[unread == 0] {
-            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="cover upd-cover" {
-                img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
-                // Only the number fits on a small cover; the link is hidden from screen readers, and the
-                // button says what is unread.
-                @if unread > 0 { span class="obi upd-count" { b { (unread) } } }
-            }
+        li class={ "upd " (ROW) @if unread == 0 { " [&_img]:opacity-55" } } data-read[unread == 0] {
+            (row_cover(manga, unread))
             div class="min-w-0 flex-1" {
-                a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-highlight" { (manga.title) }
-                p class="truncate text-sm text-muted" { (span) }
-                @if chapters.len() > 1 {
-                    details class="upd-all" {
-                        summary { (tr!("lists-all-chapters", count = chapters.len())) }
-                        ul {
-                            @for chapter in &chapters {
-                                li { a href={ "/r/" (chapter.id) } data-read[chapter.is_read] {
-                                    @if chapter.is_read { (icon!("check2")) } (chapter.name)
-                                    @if chapter.is_read { span class="sr-only" { " " (tr!("lists-chapter-read")) } }
-                                } }
-                            }
-                        }
+                @if let Some(chapter) = chapters.iter().find(|c| !c.is_read).or(chapters.last()) {
+                    a href={ "/r/" (chapter.id) } class=(ROW_LINK) data-read[chapter.is_read] {
+                        span class="line-clamp-2 font-semibold leading-snug" { (manga.title) }
+                        span class="sr-only" { ": " (if unread > 0 { tr!("lists-read") } else { tr!("lists-read-again") }) ", " (chapter.name) }
                     }
                 }
+                p class="truncate text-sm text-muted" { (span) }
+                @if chapters.len() > 1 { (row_chapters(&tr!("lists-all-chapters", count = chapters.len()), &chapters)) }
             }
-            @if let Some(chapter) = next {
-                a href={ "/r/" (chapter.id) } class={ "chapter-link " @if unread > 0 { (PRIMARY) } @else { (BUTTON) } " upd-read" } data-read[chapter.is_read]
-                    title=(chapter.name) {
-                    @if unread > 0 { (icon!("play-fill")) } @else { (icon!("check2")) }
-                    span class="label" { (if unread > 0 { tr!("lists-read") } else { tr!("lists-read-again") }) }
-                    span class="sr-only" { ", " (chapter.name) }
-                }
+            // A picture of what a tap on the row does.
+            span class={ (DISC) @if unread > 0 { " bg-raised text-highlight" } @else { " text-muted" } } aria-hidden="true" {
+                @if unread > 0 { (icon!("play-fill")) } @else { (icon!("check2")) }
             }
         }
     }
@@ -342,8 +371,8 @@ fn time_span(time: std::time::Duration) -> String {
 pub fn check_status(status: &Check, stalled: Option<std::time::Duration>) -> Html {
     let last = status.last.and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok());
     html! {
-        div class="flex items-center gap-3" data-running[status.is_running] {
-            div class="min-w-0 flex-1 text-sm text-muted" {
+        div class="flex min-h-11 items-center gap-1" data-running[status.is_running] {
+            div class={ "min-w-0 text-sm text-muted" @if status.is_running { " flex-1" } } {
                 @if status.is_running {
                     p { (tr!("lists-checking", finished = status.finished, total = status.total)) }
                     progress class="mt-2 block h-1 w-full" max=(status.total.max(1)) value=(status.finished) {}
@@ -364,7 +393,7 @@ pub fn check_status(status: &Check, stalled: Option<std::time::Duration>) -> Htm
             @if status.is_running {
                 button class=(BUTTON) data-check="stop" title=(tr!("lists-check-stop")) { (act(icon!("stop-fill"), &tr!("lists-check-stop"))) }
             } @else {
-                button class=(BUTTON) data-check="run" title=(tr!("lists-check-now")) { (act(icon!("arrow-repeat"), &tr!("lists-check-now"))) }
+                button class=(BUTTON) data-check="run" title=(tr!("lists-check-now")) { (icon!("arrow-repeat")) span class="max-md:sr-only" { (tr!("lists-check-now")) } }
             }
         }
         @if !status.is_running && !status.failed.is_empty() {
@@ -392,10 +421,10 @@ pub fn history_page(days: &[Day], older: Option<usize>, frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-history")) }
-                @if days.is_empty() { p class=(EMPTY) { (tr!("lists-history-none")) } }
-                (day_list(days))
+            main class="max-w-5xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("lists-history")) }
+                @if days.is_empty() { (empty(icon!("clock-history"), &tr!("lists-history-none"), Some(("/", &tr!("common-go-to-library"))))) }
+                (day_list(days, history_row))
                 @if let Some(from) = older { p class="pt-8 text-center" { a class=(BUTTON) href={ "/history?from=" (from) } { (icon!("clock-history")) (tr!("lists-show-older")) } } }
             }
         },
@@ -410,44 +439,60 @@ pub fn bookmarks_page(days: &[Day], frame: &Frame) -> Html {
         &Default::default(),
         &[],
         html! {
-            main class="max-w-5xl px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                h1 class="text-2xl font-bold tracking-tight" { (tr!("lists-bookmarks")) }
-                @if days.is_empty() { p class=(EMPTY) { (tr!("lists-bookmarks-none")) } }
-                (day_list(days))
+            main class="max-w-5xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                h1 class=(HEADING) { (tr!("lists-bookmarks")) }
+                @if days.is_empty() { (empty(icon!("bookmark"), &tr!("lists-bookmarks-none"), Some(("/", &tr!("common-go-to-library"))))) }
+                (day_list(days, bookmark_row))
             }
         },
     )
 }
 
-pub fn day_list(days: &[Day]) -> Html {
+fn day_list(days: &[Day], row: fn(&[Update]) -> Html) -> Html {
     html! {
         @for day in days {
-            section class="mt-8" {
-                @if !day.label.is_empty() { h2 class="border-b border-line pb-2 font-bold" { (day.label) } }
-                ul class="gap-x-8 lg:grid lg:grid-cols-2" { @for group in &day.groups { (title_row(group)) } }
+            section class="mt-5" {
+                @if !day.label.is_empty() { h2 class=(DAY) { (day.label) } }
+                ul class="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8" { @for group in &day.groups { (row(group)) } }
             }
         }
     }
 }
 
-pub const CHAPTERS_PER_TITLE: usize = 3;
+/// A title read on one day: the row opens the last chapter, the button reads on.
+fn history_row(group: &[Update]) -> Html {
+    let (last, manga) = (&group[0], &group[0].manga);
+    let earlier: Vec<_> = group.iter().skip(1).collect();
+    html! {
+        li class=(ROW) {
+            (row_cover(manga, 0))
+            div class="min-w-0 flex-1" {
+                a href={ "/r/" (last.id) } class=(ROW_LINK) {
+                    span class="line-clamp-2 font-semibold leading-snug" { (manga.title) }
+                    span class="block truncate text-sm text-muted" { (name_and_page(last)) }
+                }
+                @if !earlier.is_empty() { (row_chapters(&tr!("lists-more", count = earlier.len()), &earlier)) }
+            }
+            a href={ "/m/" (manga.id) "/continue" } aria-label=(tr!("lists-continue", title = manga.title.as_str())) title=(tr!("lists-continue", title = manga.title.as_str()))
+                class={ (DISC) " bg-raised text-highlight hover:brightness-125 " (ABOVE) } { (icon!("play-fill")) }
+        }
+    }
+}
 
-pub fn title_row(group: &[Update]) -> Html {
+/// A title with its bookmarked chapters, all in sight.
+fn bookmark_row(group: &[Update]) -> Html {
     let manga = &group[0].manga;
     html! {
-        li class="flex gap-4 py-3" {
-            a href={ "/m/" (manga.id) } tabindex="-1" aria-hidden="true" class="cover w-14 shrink-0 self-start" {
-                img src={ "/cover/" (manga.id) } alt="" width="320" height="480" loading="lazy" decoding="async";
-            }
+        li class=(ROW) {
+            (row_cover(manga, 0))
             div class="min-w-0 flex-1" {
                 a href={ "/m/" (manga.id) } class="block truncate font-semibold hover:text-highlight" { (manga.title) }
                 div class="mt-1 flex flex-wrap gap-2 text-sm" {
-                    @for chapter in group.iter().take(CHAPTERS_PER_TITLE) {
+                    @for chapter in group {
                         a href={ "/r/" (chapter.id) } class="chapter-link inline-flex min-h-11 max-w-full items-center rounded-md bg-surface px-3 hover:bg-raised" data-read[chapter.is_read] {
-                            span class="truncate" { @if !chapter.is_read && chapter.last_page_read > 0 { (tr!("lists-chapter-at-page", chapter = chapter.name.as_str(), page = chapter.last_page_read + 1)) } @else { (chapter.name) } }
+                            span class="truncate" { (name_and_page(chapter)) }
                         }
                     }
-                    @if group.len() > CHAPTERS_PER_TITLE { span class="inline-flex min-h-11 items-center px-2 text-muted" { (tr!("lists-more", count = group.len() - CHAPTERS_PER_TITLE)) } }
                 }
             }
         }

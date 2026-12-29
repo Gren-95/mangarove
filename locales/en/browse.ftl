@@ -274,6 +274,8 @@ moving-plan-bookmarks = Bookmarks that come along: { $count }.
 moving-plan-leaves = The old title leaves your library. Chapters already downloaded from it stay on the server.
 moving-no-chapters = The new source has no chapters for this title, so it cannot be moved there.
 moving-use-in-list = Use this one in the move list
+moving-open = Open its page
+moving-stop = Cancel the rest
 moving-move = Move title
 
 ## Moving many titles at once

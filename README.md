@@ -133,7 +133,7 @@ Formerly called Yomu. Updating from it? See [CHANGELOG.md](CHANGELOG.md).
 | [Development](docs/development.md) | Building, tests and the speed budget, screenshots, how the code is laid out |
 | [Translating](docs/translating.md) | Adding a language, plurals and dates, and how texts are named in the code |
 
-Security problems: see [SECURITY.md](SECURITY.md). To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Security problems: see [SECURITY.md](.github/SECURITY.md). To help, see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## Languages
 

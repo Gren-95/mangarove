@@ -95,7 +95,7 @@ def own(path):
 
 def unfold(page):
     """Open every part of Settings, which start folded."""
-    page.evaluate("document.querySelectorAll('details.settings-section').forEach(d => d.open = true)")
+    page.evaluate("document.querySelectorAll('main, details.settings-section').forEach(d => { d.removeAttribute('data-part'); d.removeAttribute('data-current'); d.open = true; })")
 
 
 def opened(page):

@@ -54,6 +54,15 @@ pub struct Item {
 }
 
 impl Item {
+    /// Still to be looked for or moved. One that is moving right now is finished, never left halfway.
+    pub fn is_pending(&self) -> bool {
+        matches!(self.state, State::Waiting | State::Looking | State::Accepted)
+    }
+
+    pub fn can_be_skipped(&self) -> bool {
+        self.is_pending() || matches!(self.state, State::Found | State::NotFound(_) | State::Failed(_))
+    }
+
     /// What "Accept all" takes: the same name, and no chapter lost.
     pub fn is_sure(&self) -> bool {
         self.state == State::Found && self.candidates.first().is_some_and(|c| c.exact && c.missing == 0)
@@ -176,7 +185,9 @@ fn take_next(job: &mut Option<Job>) -> Option<Work> {
 }
 
 fn set(job: &mut Option<Job>, old: i64, state: State, candidates: Option<Vec<Candidate>>) {
-    if let Some(item) = job.as_mut().and_then(|j| j.items.iter_mut().find(|i| i.old == old)) {
+    // One skipped meanwhile stays skipped.
+    let at_it = |i: &&mut Item| i.old == old && matches!(i.state, State::Looking | State::Moving);
+    if let Some(item) = job.as_mut().and_then(|j| j.items.iter_mut().find(at_it)) {
         item.state = state;
         if let Some(candidates) = candidates {
             item.candidates = candidates;

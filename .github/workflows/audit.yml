@@ -3,7 +3,7 @@
 name: Audit
 on:
   push:
-    paths: [Cargo.lock, Cargo.toml, deny.toml, Dockerfile]
+    paths: [Cargo.lock, Cargo.toml, .deny.toml, Dockerfile]
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:

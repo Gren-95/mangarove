@@ -19,7 +19,7 @@ if (setup) {
   next.addEventListener("click", () => { current++; show(); });
   // The page comes again in the language chosen, still at the first step.
   document.getElementById("setup-lang")?.addEventListener("change", (e) => { saveSetting("lang", e.target.value); location.reload(); });
-  for (const box of form.querySelectorAll("[name=theme]")) box.addEventListener("change", () => saveSetting("theme", box.value));
+  document.getElementById("setup-theme")?.addEventListener("change", (e) => saveSetting("theme", e.target.value));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const chosen = new FormData(form);

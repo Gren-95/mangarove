@@ -203,45 +203,36 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
         &Default::default(),
         &[],
         html! {
-            main class="px-3 pb-12 pt-4 sm:px-6 md:pt-6" {
-                div class="flex flex-wrap items-center gap-3" {
-                    h1 class="text-2xl font-bold tracking-tight" { (tr!("calendar-title")) }
+            main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                div class="flex flex-wrap items-center gap-x-3 gap-y-1" {
+                    h1 class={ (HEADING) " flex-1 md:flex-none" } { (tr!("calendar-title")) }
                     // A week at a time: back to what came out, ahead to what is expected.
-                    nav class="cal-weeks" aria-label=(tr!("calendar-weeks")) {
+                    nav class="cal-weeks max-md:order-2 max-md:w-full max-md:justify-between" aria-label=(tr!("calendar-weeks")) {
                         @if shown.offset > -WEEKS_BACK {
-                            a class=(BUTTON) href=(week_link(shown.offset - 1)) data-replace title=(tr!("calendar-previous-week")) { (icon!("arrow-left")) span class="sr-only" { (tr!("calendar-previous-week")) } }
-                        } @else { span class={ (BUTTON) " opacity-40" } aria-hidden="true" { (icon!("arrow-left")) } }
+                            a class=(BUTTON) href=(week_link(shown.offset - 1)) data-replace title=(tr!("calendar-previous-week")) { (icon!("chevron-left")) span class="sr-only" { (tr!("calendar-previous-week")) } }
+                        } @else { span class={ (BUTTON) " opacity-40" } aria-hidden="true" { (icon!("chevron-left")) } }
                         h2 class="cal-range" aria-live="polite" { (range) }
                         @if shown.offset < WEEKS_AHEAD {
-                            a class=(BUTTON) href=(week_link(shown.offset + 1)) data-replace title=(tr!("calendar-next-week")) { (icon!("arrow-right")) span class="sr-only" { (tr!("calendar-next-week")) } }
-                        } @else { span class={ (BUTTON) " opacity-40" } aria-hidden="true" { (icon!("arrow-right")) } }
+                            a class=(BUTTON) href=(week_link(shown.offset + 1)) data-replace title=(tr!("calendar-next-week")) { (icon!("chevron-right")) span class="sr-only" { (tr!("calendar-next-week")) } }
+                        } @else { span class={ (BUTTON) " opacity-40" } aria-hidden="true" { (icon!("chevron-right")) } }
                         @if !is_this_week { a class={ (BUTTON) " border border-line" } href=(week_link(0)) data-replace { (tr!("calendar-this-week")) } }
                     }
-                    select class={ (MENU) " ml-auto" } data-go aria-label=(tr!("calendar-which-titles")) autocomplete="off" {
+                    button type="button" class={ (BUTTON) " max-md:order-1 md:order-last" } data-open="legend" aria-haspopup="dialog" aria-label=(tr!("calendar-legend")) title=(tr!("calendar-legend")) { (icon!("info-circle")) }
+                    select class={ (MENU) " max-md:order-1 md:ml-auto" } data-go aria-label=(tr!("calendar-which-titles")) autocomplete="off" {
                         option value="/calendar?" selected[category.is_none()] { (tr!("calendar-whole-library")) }
                         @for c in &own { option value={ "/calendar?cat=" (c.id) } selected[category == Some(c.id)] { (c.name) } }
                     }
                 }
-                (Fold {
-                    key: "legend",
-                    symbol: icon!("info-circle"),
-                    name: &tr!("calendar-legend"),
-                    note: html! {},
-                    everywhere: false,
-                    is_open: frame.settings.is_unfolded("legend"),
-                }
-                .around(html! {
-                div class="mt-1 flex flex-wrap items-center gap-x-6 gap-y-1" {
-                    p class="text-sm text-muted" {
+                (crate::filter_ui::panel("legend", &tr!("calendar-legend"), None, html! {
+                    ul class="flex flex-col gap-4 py-2 text-sm" aria-labelledby="legend-title" {
+                        li class="flex items-center gap-4" { span class="cal-swatch sure" {} (tr!("calendar-legend-sure")) }
+                        li class="flex items-center gap-4" { span class="cal-swatch rough" {} (tr!("calendar-legend-rough")) }
+                        li class="flex items-center gap-4" { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
+                    }
+                    p class="mt-3 border-t border-line pt-3 text-sm text-muted" {
                         (tr!("calendar-estimated"))
                         @if let Some(made) = made { " " (tr!("calendar-worked-out", time = made)) }
                     }
-                    ul class="cal-legend" aria-label=(tr!("calendar-legend")) {
-                        li { span class="cal-swatch sure" {} (tr!("calendar-legend-sure")) }
-                        li { span class="cal-swatch rough" {} (tr!("calendar-legend-rough")) }
-                        li { span class="cal-swatch out" { (icon!("check2")) } (tr!("calendar-legend-out")) }
-                    }
-                }
                 }))
 
                 section id="week" class={ "cal-week" @if is_this_week { " current" } } aria-label=(range) {
@@ -280,7 +271,7 @@ fn calendar_view(shown: &Shown, categories: &[Category], category: Option<i64>, 
                 }
 
                 @if empty {
-                    p class=(EMPTY) { (if is_this_week { tr!("calendar-nothing") } else { tr!("calendar-week-empty") }) }
+                    (crate::ui::empty(icon!("calendar3"), &if is_this_week { tr!("calendar-nothing") } else { tr!("calendar-week-empty") }, None))
                 }
 
                 @if is_this_week && !shown.late.is_empty() {

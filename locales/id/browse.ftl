@@ -265,6 +265,8 @@ moving-plan-bookmarks = Markah yang ikut pindah: { $count }.
 moving-plan-leaves = Judul lama keluar dari pustaka kamu. Bab yang sudah diunduh dari sana tetap di server.
 moving-no-chapters = Sumber baru tidak punya bab untuk judul ini, jadi judul ini tidak bisa dipindahkan ke sana.
 moving-use-in-list = Pakai yang ini di daftar pemindahan
+moving-open = Buka halamannya
+moving-stop = Batalkan sisanya
 moving-move = Pindahkan judul
 
 ## Moving many titles at once

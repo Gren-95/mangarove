@@ -82,7 +82,7 @@ pub async fn change(State(app): Shared, settings: Settings, headers: HeaderMap, 
 pub fn privacy_section(privacy: &crate::privacy::Privacy) -> Html {
     let may_change = !privacy.exists() || privacy.is_shown;
     html! {
-        details id="privacy" class="settings-section" {
+        details id="privacy" class=(PART) {
             (section_head(icon!("lock"), &tr!("privacy-title")))
             p class="text-sm text-muted" data-unit { (tr!("privacy-about")) }
             p class="mt-2 text-sm text-highlight" data-unit { (tr!("privacy-no-protection")) }

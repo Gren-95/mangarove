@@ -202,7 +202,9 @@ document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-open]");
   if (opener) {
     document.querySelector("dialog[open]")?.close();
-    document.getElementById(opener.dataset.open).showModal();
+    const dialog = document.getElementById(opener.dataset.open);
+    dialog.opener = opener;
+    dialog.showModal();
     return;
   }
   const open = e.target.closest("dialog[open]");
@@ -220,7 +222,7 @@ document.addEventListener("click", (e) => {
     showModal.call(this);
     // The filters and the order: under their button, where there is room beside it.
     if (!("under" in this.dataset)) return;
-    const { left, bottom } = document.querySelector(`[data-open=${this.id}]`).getBoundingClientRect();
+    const { left, bottom } = (this.opener ?? document.querySelector(`[data-open=${this.id}]`)).getBoundingClientRect();
     const top = Math.max(8, Math.min(bottom + 8, innerHeight - 360)), isWide = innerWidth >= 640;
     this.style.margin = isWide ? `${top}px auto auto ${Math.min(left, innerWidth - this.offsetWidth - 12)}px` : "";
     this.style.maxHeight = isWide ? `${innerHeight - top - 12}px` : "";
@@ -287,7 +289,7 @@ function summarizeGroups() {
     const shown = [...group.querySelectorAll("fieldset[data-setting]")].filter((field) => getComputedStyle(field).display !== "none"
       || (field.dataset.setting === "width")); // only hidden on phones, and still chosen
     const line = group.querySelector(".group-summary");
-    if (line) line.textContent = shown.map((field) => field.querySelector("input:checked")?.dataset.summary).filter(Boolean).join(", ");
+    if (line) line.textContent = shown.map((field) => field.querySelector("input:checked, option:checked")?.dataset.summary).filter(Boolean).join(", ");
   }
 }
 
@@ -339,6 +341,7 @@ function showAccent() {
   const chosen = cookie("accent") ?? "yellow";
   const key = chosen === "own" ? cookie("accentown") : chosen === "yellow" ? null : chosen;
   document.documentElement.dataset.accent = chosen;
+  document.querySelector(".swatch")?.setAttribute("data-swatch", chosen);
   let sheet = document.getElementById("accent-css");
   if (!key) return sheet?.remove();
   const version = document.querySelector('link[href*="/app.css?v="]')?.getAttribute("href").split("?v=")[1] ?? "";

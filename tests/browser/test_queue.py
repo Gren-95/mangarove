@@ -80,7 +80,7 @@ def test(browser):
     ok("and shows read chapters too on request", toggle.get_attribute("aria-current") is None and g.locator(".upd").count() > 0)
     toggle.click()
     g.wait_for_url("**/updates")
-    g.click("#what-is-checked summary")
+    g.click("[data-open=what-is-checked]")
     g.select_option("#what-is-checked select[data-rule=globalUpdateInterval]", "24")
     # An earlier change of settings is in the log already, so wait for this very one.
     setting = lambda name: changes("setSettings")[-1]["variables"]["s"].get(name)
@@ -95,7 +95,7 @@ def test(browser):
     ok("check one category now", changed(g, "updateLibrary") == {"c": [FINISHED]})
     g.wait_for_timeout(2500)  # the stand-in's check takes two seconds, then the page loads again
     g.goto(APP + "/updates")
-    g.click("#what-is-checked summary")
+    g.click("[data-open=what-is-checked]")
     skipped = g.inner_text("#what-is-checked")
     ok("why titles were left out", "in finished, which is never checked" in skipped.lower(), skipped[-300:])
     ok("a check of one category leaves the others alone", "Reading" not in skipped.split("Left out of the last check")[-1])
