@@ -4,8 +4,10 @@
 const SEARCHES_AT_ONCE = 3; // sources behind a browser check are slow and heavy for the server
 const found = document.getElementById("search-results");
 if (found) {
-  const waiting = [...found.children];
-  const total = waiting.length;
+  // Sources only for adults are not even asked while they are left out.
+  const isLeftOut = (section) => section.hasAttribute("data-mature") && localStorage.getItem("browse-hide-mature") === "on";
+  const waiting = [...found.children].filter((section) => !isLeftOut(section));
+  let later = [...found.children].filter(isLeftOut), total = waiting.length;
   let done = 0, withResults = 0, failed = 0, hidden = 0;
   const report = () => {
     const state = done < total ? tx("js-browse-searched", { done, total }) : withResults ? tx("js-browse-found-in", { count: withResults, total }) : hidden ? tx("js-browse-no-exact") : tx("js-browse-nothing");
@@ -29,6 +31,16 @@ if (found) {
     }
   };
   for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
+  if (!total) report();
+  document.addEventListener("browse-filtered", () => {
+    const back = later.filter((section) => !isLeftOut(section));
+    if (!back.length) return;
+    later = [];
+    total += back.length;
+    waiting.push(...back);
+    report();
+    for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
+  });
 }
 
 /* ---- the latest of every source: each row is asked for when it is scrolled to ---- */
@@ -188,8 +200,9 @@ if (resultsBox) {
     root.setAttribute(`data-${key}`, value);
     for (const input of row.querySelectorAll("input")) input.checked = input.value === value;
     for (const chip of chips) if (chip.dataset.chip === key) chip.hidden = chip.value !== value;
-    const on = chips.filter((chip) => !chip.hidden).length, all = +badge.dataset.filterCount + on;
+    const on = chips.filter((chip) => !chip.hidden).length, all = +(badge?.dataset.filterCount ?? 0) + on;
     document.getElementById("switch-chips").hidden = !on;
+    if (!badge) return; // the list of sources has no such button
     badge.textContent = all;
     badge.hidden = !all;
   };

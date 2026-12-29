@@ -220,3 +220,104 @@ document.addEventListener("click", async (e) => {
     notice(tx("js-browse-failed"));
   }
 });
+
+/* ---- themes and patterns in small, and as large as the screen (src/ui.rs theme_cards, look_dialog) ---- */
+if (document.getElementById("look")) {
+  const form = document.getElementById("settings-form"), look = document.getElementById("look"), pages = document.getElementById("look-pages");
+  const accents = form.querySelector("input[name=accent]"), patterns = document.getElementById("look-pattern");
+  const chosen = (name) => form.querySelector(`input[name=${name}]:checked`);
+  const choose = (name, value) => {
+    const field = name === "accent" ? accents : form.querySelector(`input[name=${name}][value=${value}]`);
+    if (name === "accent" ? field.value === value : field.checked) return;
+    if (name === "accent") field.value = value; else field.checked = true;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const mark = () => {
+    const theme = chosen("theme")?.value;
+    for (const dot of form.querySelectorAll("[data-theme-accent]")) {
+      const card = dot.closest("[data-card]")?.dataset.card; // none: your own, for any theme
+      dot.setAttribute("aria-pressed", String((card ?? theme) === theme && dot.dataset.themeAccent === accents.value));
+      if (card) dot.tabIndex = card === theme ? 0 : -1;
+    }
+  };
+  addEventListener("setting", ({ detail }) => { if (detail === "theme" || detail === "accent") mark(); });
+  // The one chosen is in sight when this part opens.
+  const show = () => {
+    for (const strip of form.querySelectorAll(".cards")) {
+      const card = strip.querySelector("input:checked")?.closest("[data-card]");
+      if (card) strip.scrollLeft = card.offsetLeft - strip.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2;
+    }
+  };
+  document.getElementById("device").addEventListener("toggle", show);
+  show();
+
+  let accent = "", page = 0;
+  const all = [...pages.children];
+  const turnTo = (index, isSmooth) => pages.scrollTo({ left: index * pages.clientWidth, behavior: isSmooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  const paint = () => {
+    // One's own accent has no dot: the page's shade of it.
+    const dot = look.querySelector(`[data-look-accent="${accent}"] .swatch`);
+    look.style.setProperty("--chosen", dot ? getComputedStyle(dot).backgroundColor : getComputedStyle(document.documentElement).getPropertyValue("--chosen"));
+    look.dataset.pattern = patterns.value;
+    for (const button of look.querySelectorAll("[data-look-accent]")) button.setAttribute("aria-pressed", String(button.dataset.lookAccent === accent));
+  };
+  const name = () => {
+    page = Math.max(0, Math.min(all.length - 1, Math.round(pages.scrollLeft / (pages.clientWidth || 1))));
+    document.getElementById("look-name").textContent = all[page].dataset.name;
+    look.querySelector("[data-look-step='-1']").disabled = page === 0;
+    look.querySelector("[data-look-step='1']").disabled = page === all.length - 1;
+  };
+  let isFilled = false;
+  /** Titles of the library, as the previews are to look like one's own. */
+  const fill = async () => {
+    if (isFilled) return;
+    isFilled = true;
+    try {
+      const titles = (await (await fetch(at("/api/find"))).json()).filter((entry) => entry.id);
+      for (const section of all) {
+        section.querySelector("[data-sample-name]").textContent = titles[0]?.name ?? "";
+        section.querySelectorAll("[data-sample]").forEach((sample, i) => {
+          if (!titles[i]) return;
+          sample.querySelector("[data-sample-name]").textContent = titles[i].name;
+          sample.querySelector(".cover").prepend(Object.assign(document.createElement("img"), { src: at(`/cover/${titles[i].id}`), alt: "", loading: "lazy", className: "size-full object-cover" }));
+        });
+      }
+    } catch { isFilled = false; } // the plain shapes do
+  };
+  form.addEventListener("click", (e) => {
+    const dot = e.target.closest("[data-theme-accent]"), open = e.target.closest("[data-look]");
+    if (dot) {
+      const card = dot.closest("[data-card]");
+      if (card) choose("theme", card.dataset.card);
+      choose("accent", dot.dataset.themeAccent);
+    }
+    if (!open) return;
+    const theme = open.dataset.look === "theme" ? open.dataset.value : chosen("theme").value;
+    accent = accents.value;
+    patterns.value = open.dataset.look === "pattern" ? open.dataset.value : chosen("pattern").value;
+    look.showModal();
+    paint();
+    turnTo(all.findIndex((section) => section.dataset.theme === theme));
+    name();
+    pages.focus({ preventScroll: true });
+    fill();
+  });
+  pages.addEventListener("scroll", name, { passive: true });
+  addEventListener("resize", () => { if (look.open) turnTo(page); });
+  patterns.addEventListener("change", paint);
+  look.addEventListener("click", (e) => {
+    const step = e.target.closest("[data-look-step]"), dot = e.target.closest("[data-look-accent]");
+    if (step) turnTo(page + +step.dataset.lookStep, true);
+    if (dot) { accent = dot.dataset.lookAccent; paint(); }
+    if (!e.target.closest("#look-use")) return;
+    choose("theme", all[page].dataset.theme);
+    choose("accent", accent);
+    choose("pattern", patterns.value);
+    look.close();
+    show();
+  });
+  pages.addEventListener("keydown", (e) => {
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (way) { e.preventDefault(); turnTo(Math.max(0, Math.min(all.length - 1, page + way)), true); }
+  });
+}

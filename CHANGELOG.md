@@ -1,5 +1,22 @@
 # Changes
 
+## 0.69.0
+
+- **Two themes:** Rustic, a warm red-brown, and Emerald, an old green a shade lighter than the dark themes.
+- **Themes are chosen from small previews** that scroll sideways, each with the accent colours below: a tap
+  on a colour takes the theme and the accent together. They replace the accent menu; a
+  colour of your own is one button below. The patterns are chosen the same way.
+- **Previews open as large as the screen,** on titles of your library: swipe from theme to theme, try accents
+  and patterns, and keep the look with "Use this".
+- **Cushion,** a pattern that looks quilted, with light and shadow and a button in every corner.
+- **The menu at the side** has a touch of the accent, which also marks where you are. Every category
+  has an icon.
+- **Browse fills the window:** the sources stay at the right edge, and the covers grow with the room.
+- **Sources only for adults can be left out everywhere:** the switch of Latest titles is now also on Browse,
+  under "...", and in a search of all sources, which then does not ask them. One choice for all three.
+- **Paper is a pattern now, not a theme:** rough paper with soft bumps, for every theme. Where the Paper theme
+  was chosen, the theme is System again.
+
 ## 0.68.0
 
 - **More patterns behind the pages:** Settings, This device, now offers Mangrove, Manga, Cats, Night, Waves,

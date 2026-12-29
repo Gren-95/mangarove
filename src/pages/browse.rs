@@ -241,7 +241,7 @@ fn latest_sections(app: &App, rows: &[(&SourceInfo, Option<Html>)]) -> Html {
                 @match row {
                     Some(row) => { (row) }
                     // As tall as the row that comes, so nothing moves.
-                    None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (spinner()) " " (tr!("browse-asking", source = &source.display_name)) } }
+                    None => { (latest_heading(app, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72 2xl:min-h-96" { (spinner()) " " (tr!("browse-asking", source = &source.display_name)) } }
                 }
             }
         }
@@ -256,7 +256,7 @@ fn latest_page(app: &App, rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -
         &Default::default(),
         &["browse.js"],
         html! {
-            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+            main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 div class="flex items-center gap-3 pb-3" {
                     (back("/browse", &tr!("browse-back")))
                     h1 class=(HEADING) { (tr!("browse-latest-titles")) }
@@ -586,17 +586,32 @@ fn result_switches(has_mature: bool) -> Vec<Switch> {
         },
     ];
     if has_mature {
-        switches.push(Switch {
-            key: "hide-mature",
-            name: tr!("browse-mature"),
-            hint: tr!("browse-mature-hint"),
-            options: vec![
-                ("off", tr!("common-filter-show"), String::new()),
-                ("on", tr!("common-filter-hide"), hidden(tr!("browse-mature"))),
-            ],
-        });
+        switches.push(mature_switch());
     }
     switches
+}
+
+/// Leaves out sources that are only for adults: in Latest titles, a search of all sources and the
+/// list on Browse, all by the same choice.
+fn mature_switch() -> Switch {
+    Switch {
+        key: "hide-mature",
+        name: tr!("browse-mature"),
+        hint: tr!("browse-mature-hint"),
+        options: vec![
+            ("off", tr!("common-filter-show"), String::new()),
+            ("on", tr!("common-filter-hide"), tr!("common-filter-hidden", name = tr!("browse-mature"))),
+        ],
+    }
+}
+
+/// How many sources there are, also once those only for adults are left out.
+fn source_count(sources: &[SourceInfo]) -> Html {
+    let others = sources.iter().filter(|s| !s.is_mature()).count();
+    html! {
+        span class="in-data-[hide-mature=on]:hidden" { (fold_count(sources.len())) }
+        span class="hidden in-data-[hide-mature=on]:inline" { (fold_count(others)) }
+    }
 }
 
 /// The bar above results, and its panel. `own`: how many of the source's own filters are on, and
@@ -673,7 +688,7 @@ fn browse_page(
         &Default::default(),
         &["browse.js", "sources.js"],
         html! {
-            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+            main class="px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
                 // On one line, with the search under it on phones.
                 div class="flex flex-wrap items-center gap-x-6 gap-y-2" {
                     h1 class=(HEADING) { (tr!("browse-title")) }
@@ -697,8 +712,9 @@ fn browse_page(
                     }
                     // The latest titles take the room, with the sources in a column beside them. On
                     // phones the sources are one line above, until opened.
+                    @let has_mature = sources.iter().any(SourceInfo::is_mature);
                     @let has_latest = sources.iter().any(|s| s.supports_latest);
-                    div class={ "mt-6" @if has_latest { " lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-10" } } {
+                    div class={ "mt-6" @if has_latest { " lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-10 2xl:grid-cols-[minmax(0,1fr)_20rem]" } } {
                         @if !sources.is_empty() {
                             @let (updates, obsolete) = panel.as_ref().map_or((0, 0), |p| (p.updates, p.obsolete));
                             // What needs a look, which opens the panel with the checks. On phones the line above says it.
@@ -711,7 +727,7 @@ fn browse_page(
                                     symbol: icon!("globe2"),
                                     name: &tr!("sources-title"),
                                     note: html! {
-                                        (fold_count(sources.len()))
+                                        (source_count(sources))
                                         @if updates > 0 { span class="block text-sm text-highlight" { (tr!("browse-updates", count = updates)) } }
                                         @if obsolete > 0 { span class="block text-sm text-highlight" { (tr!("browse-obsolete", count = obsolete)) } }
                                         @if failing > 0 { span class="block text-sm text-muted" { (tr!("browse-not-answering", count = failing)) } }
@@ -721,17 +737,18 @@ fn browse_page(
                                 }
                                 .around(html! {
                                     div class="flex min-h-11 items-center" {
-                                        h2 class="text-xl font-bold tracking-tight max-md:hidden" { (tr!("sources-title")) span class="font-normal" { (fold_count(sources.len())) } }
+                                        h2 class="text-xl font-bold tracking-tight max-md:hidden" { (tr!("sources-title")) span class="font-normal" { (source_count(sources)) } }
                                         button type="button" class={ (BUTTON) " max-md:-ml-3 md:-mr-3 md:ml-auto" } data-open="source-checks" aria-haspopup="dialog" title=(tr!("browse-checks")) { (icon!("three-dots")) span class="md:sr-only" { (tr!("browse-checks")) } }
                                     }
                                     @if updates > 0 { (needs(tr!("browse-updates", count = updates), "text-highlight")) }
                                     @if obsolete > 0 { (needs(tr!("browse-obsolete", count = obsolete), "text-highlight")) }
                                     @if failing > 0 { (needs(tr!("browse-not-answering", count = failing), "text-muted")) }
                                     @if answering_only { (filter_ui::chips(&[filter_ui::Chip { label: tr!("browse-only-answering"), address: "/browse".into() }])) }
+                                    @if has_mature { (filter_ui::switch_chips(&[mature_switch()])) }
                                     // The lines between are the list showing through.
                                     ul class={ "mt-2 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2" @if has_latest { " lg:grid-cols-1" } } {
                                         @for source in &shown {
-                                            li class="bg-surface sm:last:odd:col-span-full" {
+                                            li class={ "bg-surface sm:last:odd:col-span-full" @if source.is_mature() { " in-data-[hide-mature=on]:hidden" } } {
                                                 a href={ "/browse/" (source.id) } class="flex min-h-13 items-center gap-3 px-3 -outline-offset-2 hover:bg-raised" {
                                                     (source_icon_img(source)) span class="min-w-0 flex-1 truncate" { (source.display_name) } (source_dot(&status.of(&source.id)))
                                                 }
@@ -741,6 +758,7 @@ fn browse_page(
                                 }))
                             }
                             (filter_ui::panel("source-checks", &tr!("browse-checks"), None, html! {
+                                @if has_mature { div class="mb-4" { (filter_ui::switch_row(&mature_switch())) } }
                                 div class="flex flex-wrap gap-2" {
                                     a class=(TOGGLE) href=(if answering_only { "/browse".to_string() } else { "/browse?answering=1".to_string() }) data-replace aria-current=[answering_only.then_some("true")] {
                                         @if answering_only { (icon!("check2")) } (tr!("browse-only-answering"))
@@ -764,10 +782,10 @@ fn browse_page(
                     (exactness(&format!("/browse?q={}", encode(search)), is_loose))
                     p id="search-state" role="status" class="mt-2 flex items-center gap-2 text-sm text-muted" { (spinner()) (tr!("browse-searching", count = sources.len())) }
                     // Filled in by web/app.js, a few sources at a time.
-                    div class="mt-2" { (result_filters(false, None)) }
+                    div class="mt-2" { (result_filters(sources.iter().any(SourceInfo::is_mature), None)) }
                     div id="search-results" {
                         @for source in sources {
-                            section hidden data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
+                            section hidden data-mature[source.is_mature()] data-part={ "/browse/" (source.id) "/part?q=" (encode(search)) @if is_loose { "&loose=1" } } {}
                         }
                     }
                 }

@@ -40,7 +40,7 @@ pub const ALL: [Setting; 27] = [
         options: values!["auto", "en", "de", "ja", "et", "es", "pt-BR", "fr", "ru", "zh-Hans", "ko", "id"],
         reader: false,
     },
-    Setting { key: "theme", default: "system", options: values!["system", "light", "dark", "black", "paper"], reader: false },
+    Setting { key: "theme", default: "system", options: values!["system", "light", "dark", "black", "rustic", "emerald"], reader: false },
     // The ready colours of `crate::accent::READY`, then the reader's own (`ACCENT_OWN_COOKIE`).
     Setting {
         key: "accent",
@@ -48,11 +48,11 @@ pub const ALL: [Setting; 27] = [
         options: values!["yellow", "orange", "red", "pink", "purple", "blue", "teal", "green", "own"],
         reader: false,
     },
-    // Behind the pages (web/tailwind.css), but not in Paper.
+    // Behind the pages (web/tailwind.css).
     Setting {
         key: "pattern",
         default: "mangrove",
-        options: values!["mangrove", "manga", "cats", "night", "waves", "hemp", "dots", "off"],
+        options: values!["mangrove", "manga", "cats", "night", "waves", "hemp", "dots", "cushion", "paper", "off"],
         reader: false,
     },
     Setting { key: "readerbg", default: "theme", options: values!["theme", "black", "grey", "white"], reader: true },

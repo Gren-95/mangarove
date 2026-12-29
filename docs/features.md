@@ -254,11 +254,11 @@ Settings of a device are kept in its cookies, so each phone or computer can have
 
 - The language: the browser's, or one chosen here. See [Translating](translating.md).
 - The page the app opens on: the library as you left it, one category, Updates or another place.
-- Pattern behind the pages: mangrove, manga, cats, night, waves, hemp leaf, dots or none.
-- Theme (system, light, dark, black or paper), and an accent colour: yellow, seven other ready
+- Pattern behind the pages: mangrove, manga, cats, night, waves, hemp leaf, dots, cushion, rough paper or none.
+  Themes and patterns are chosen from previews, which also open as large as the screen.
+- Theme (system, light, dark, black, rustic or emerald), and an accent colour: yellow, seven other ready
   colours or your own. Each gets its own shades per theme, so text on it and next to it stays readable;
-  your own is made a little lighter or darker where it needs to be, and the page says so. Paper
-  stays black and white. Then cover size, newest or oldest chapters first, buttons with or without text, blurred covers.
+  your own is made a little lighter or darker where it needs to be, and the page says so. Then cover size, newest or oldest chapters first, buttons with or without text, blurred covers.
 - Everything the reader offers (see [Reader](#reader)).
 - **Check the connection** (optional): a small line says when Mangarove, Suwayomi or the network is
   away (or the sign in ended), and what still works; waiting progress is sent once it is back.

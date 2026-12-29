@@ -87,6 +87,7 @@ fn memory_peak_mb() -> Option<u64> {
 
 pub async fn asset(Path(name): Path<String>) -> Response {
     let binary = match name.as_str() {
+        "paper.webp" => Some(("image/webp", PAPER)),
         "m-plus-2.woff2" => Some(("font/woff2", FONT)),
         "m-plus-2-latin-ext.woff2" => Some(("font/woff2", FONT_EXT)),
         "icon-180.png" => Some(("image/png", ICON_180)),

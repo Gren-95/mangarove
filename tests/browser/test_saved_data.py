@@ -33,7 +33,7 @@ def test(browser):
     g = browser.page()
     g.goto(APP + "/settings")
     unfold(g)
-    g.select_option("select[name=theme]", "light")
+    pick_theme(g, "light")
     g.locator("#automation-form label:has(input[name=ahead][value='5'])").click()
     g.wait_for_timeout(300)
     g.reload()
@@ -41,7 +41,7 @@ def test(browser):
     ok("the export holds automation and this device's settings", saved["mangarove"] == "settings" and saved["automation"]["ahead"] == 5
        and saved["device"].get("mangarove_theme") == "light", saved)
 
-    g.select_option("select[name=theme]", "dark")
+    pick_theme(g, "dark")
     g.locator("#automation-form label:has(input[name=ahead][value='2'])").click()
     g.wait_for_timeout(300)
     g.reload()

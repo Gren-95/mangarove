@@ -34,7 +34,7 @@ static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(CHECKS
 
 /// What anyone may reach: the health check, the login page and what it is drawn with (also the
 /// accent's sheets), and feeds, which carry a key of their own in their address.
-const OPEN: [&str; 8] = [
+const OPEN: [&str; 9] = [
     "/healthz",
     "/login",
     "/login/oidc",
@@ -43,6 +43,7 @@ const OPEN: [&str; 8] = [
     "/static/m-plus-2.woff2",
     "/static/m-plus-2-latin-ext.woff2",
     "/static/icon.svg",
+    "/static/paper.webp",
 ];
 
 static AUTH: OnceLock<Auth> = OnceLock::new();

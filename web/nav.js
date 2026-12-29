@@ -423,7 +423,6 @@ function showAccent() {
   const chosen = cookie("accent") ?? "yellow";
   const key = chosen === "own" ? cookie("accentown") : chosen === "yellow" ? null : chosen;
   document.documentElement.dataset.accent = chosen;
-  document.querySelector(".swatch")?.setAttribute("data-swatch", chosen);
   let sheet = document.getElementById("accent-css");
   if (!key) return sheet?.remove();
   const version = document.querySelector('link[href*="/app.css?v="]')?.getAttribute("href").split("?v=")[1] ?? "";

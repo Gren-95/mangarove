@@ -9,7 +9,7 @@ from common import *
 
 PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/settings",
          "/downloads", "/calendar", "/stats", "/duplicates", "/sources", "/sources/add", "/maintenance", "/categories", "/automation"]
-THEMES = ["light", "dark", "black"]
+THEMES = ["light", "dark", "black", "rustic", "emerald"]
 NAMED = "button|link|textbox|searchbox|combobox|listbox|checkbox|radio|switch|slider|spinbutton|img|tab|menuitem"
 UNNAMED = re.compile(rf"^\s*- ({NAMED})(?: \[[^\]]*\])*:?$")
 

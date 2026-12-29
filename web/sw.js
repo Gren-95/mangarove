@@ -25,7 +25,7 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
   if (!page.ok || page.redirected) throw new Error("offline page"); // signed out: try again later
   const cache = await caches.open(SHELL);
   const assets = (await page.clone().text()).match(new RegExp(`${BASE.replace(/[.]/g, "\\.")}/static/[\\w.-]+(\\?v=\\w+)?`, "g")) ?? [];
-  await cache.addAll([...new Set(assets)]);
+  await cache.addAll([...new Set(assets), at("/static/paper.webp")]);
   await cache.put(at("/offline"), page);
   await cache.add(at("/not-connected"));
   await self.skipWaiting();

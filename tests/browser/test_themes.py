@@ -20,8 +20,8 @@ def test(browser):
     g.goto(APP + "/settings")
     unfold(g)
     ok("System is the default", g.evaluate("document.documentElement.dataset.theme") == "system")
-    for theme in ("light", "dark", "black"):
-        g.select_option("select[name=theme]", f"{theme}")
+    for theme in ("light", "dark", "black", "rustic", "emerald"):
+        pick_theme(g, f"{theme}")
         applied = g.evaluate("document.documentElement.dataset.theme")
         low = [p for p in g.evaluate(CONTRAST, PAIRS) if p[3] < p[2]]
         ok(f"{theme}: applies at once, and every text is readable", applied == theme and not low, low)
@@ -31,7 +31,7 @@ def test(browser):
         unfold(g)
     g.goto(APP + "/settings")
     unfold(g)
-    g.select_option("select[name=theme]", "light")
+    pick_theme(g, "light")
     g.reload()
     ok("the server sends the chosen theme, so nothing flashes", g.evaluate("document.documentElement.dataset.theme") == "light"
        and g.locator("meta[name=theme-color]").first.get_attribute("content") == "#f5f4ef")

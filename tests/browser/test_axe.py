@@ -9,7 +9,7 @@ from common import *
 # Keep in step with test_accessibility.py (importing it would run it).
 PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/browse/latest", "/updates", "/history", "/bookmarks", "/settings",
          "/downloads", "/calendar", "/stats", "/duplicates", "/sources", "/sources/add", "/maintenance"]
-THEMES = ["light", "dark", "black"]
+THEMES = ["light", "dark", "black", "rustic", "emerald"]
 # Accents other than yellow (src/accent.rs), and the pages that show them most.
 ACCENTS = ["orange", "red", "pink", "purple", "blue", "teal", "green"]
 # Every accent's contrast is worked out exactly in src/accent.rs and checked by test_accent; these

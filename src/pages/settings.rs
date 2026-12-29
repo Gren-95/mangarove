@@ -38,6 +38,7 @@ pub async fn settings_page(State(app): Shared, settings: Settings, headers: Head
             p id="settings-none" hidden class=(EMPTY) { (tr!("settings-search-none")) }
             div class=(PARTS) {
                 (device_settings(&frame, false))
+                (look_dialog(&frame.settings))
                 details id="menu" class=(PART) {
                     (section_head(icon!("list"), &tr!("settings-section-menu")))
                     (menu_editor(&frame.settings))

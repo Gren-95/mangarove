@@ -100,8 +100,8 @@ def test(browser):
     behind = "(() => { const s = getComputedStyle(document.body, '::before'); return s.content === 'none' ? '' : s.maskImage; })()"
     g.goto(APP + "/settings#device")
     first = g.evaluate(behind)
-    field = g.locator("select[name=pattern]")
-    field.select_option("cats")
+    pattern = lambda name: g.locator(f"[data-setting=pattern] [data-card={name}] label").click()
+    pattern("cats")
     second = g.evaluate(behind)
     ok("another pattern shows at once", "svg" in first and "svg" in second and first != second)
     g.goto(APP + "/history")
@@ -110,8 +110,29 @@ def test(browser):
     reader_ready(g)
     ok("never behind what is read", g.evaluate(behind) == "")
     g.goto(APP + "/settings#device")
-    field.select_option("off")
+    pattern("cushion")
+    ok("the cushion has its own light and shadow", g.evaluate("(() => { const s = getComputedStyle(document.body, '::before'); return s.maskImage === 'none' && s.backgroundImage.includes('svg') && +s.opacity > 0; })()"))
+    pattern("off")
     ok("or there is none", g.evaluate(behind) == "")
+
+    # The previews as large as the screen
+    root = "(() => { const d = document.documentElement.dataset; return [d.theme, d.accent, d.pattern]; })()"
+    before = g.evaluate(root)
+    named = lambda name: until(g, lambda: g.inner_text("#look-name") == name)
+    g.click("[data-look=theme][data-value=rustic]")
+    ok("a preview opens large, on that theme", named("Rustic") and g.locator("#look").evaluate("(d) => d.clientWidth === innerWidth && d.clientHeight === innerHeight"))
+    ok("with titles of the library", until(g, lambda: g.locator("#look section[data-theme=rustic] [data-sample] img").count() > 5))
+    g.click("[data-look-step='1']")
+    ok("the next theme is beside it", named("Emerald"))
+    g.click("[data-look-accent=teal]")
+    g.select_option("#look-pattern", "paper")
+    ok("trying changes nothing yet", g.evaluate(root) == before and g.locator("#look").get_attribute("data-pattern") == "paper")
+    g.click("#look-use")
+    ok("until it is used", until(g, lambda: g.evaluate(root) == ["emerald", "teal", "paper"]) and not g.locator("#look").evaluate("(d) => d.open"), g.evaluate(root))
+    g.click("[data-look=pattern][data-value=cats]")
+    ok("a pattern opens on the page's own theme", named("Emerald") and g.input_value("#look-pattern") == "cats")
+    g.click("#look [data-close]")
+    ok("closing keeps what was", g.evaluate(root) == ["emerald", "teal", "paper"])
 
     # From page to page
     if g.evaluate("'onpagereveal' in window && 'startViewTransition' in document"):

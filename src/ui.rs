@@ -93,6 +93,8 @@ pub const SCRIPTS: [(&str, &str); 20] = [
 
 pub const MANIFEST: &str = include_str!("../web/manifest.json");
 
+/// The rough paper behind the pages (the setting "pattern"): light and shadow only, 320 px, repeats.
+pub const PAPER: &[u8] = include_bytes!("../assets/paper.webp");
 pub const FONT: &[u8] = include_bytes!("../assets/fonts/m-plus-2-latin.woff2");
 
 /// The same font's letters beyond Latin-1, such as Estonian š and ž: loaded only where used.
@@ -216,9 +218,10 @@ pub fn document(title: &str, scripts: &[&str], body_class: &str, frame: &Frame, 
                 // The browser's bar follows the theme; System follows the device.
                 @match settings.get("theme") {
                     "light" => { meta name="theme-color" content="#f5f4ef"; },
-                    "paper" => { meta name="theme-color" content="#ffffff"; },
                     "black" => { meta name="theme-color" content="#000000"; },
                     "dark" => { meta name="theme-color" content="#171a27"; },
+                    "rustic" => { meta name="theme-color" content="#2b1915"; },
+                    "emerald" => { meta name="theme-color" content="#1f4b3e"; },
                     _ => {
                         meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)";
                         meta name="theme-color" content="#171a27" media="(prefers-color-scheme: dark)";
@@ -300,12 +303,14 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
         html! {
             // web/nav.js moves the focus to the page's main part.
             a class="skip" href="#main" data-skip { (tr!("common-skip")) }
-            aside class="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col overflow-y-auto bg-surface p-3 md:flex" {
+            // A touch of the accent at the top, on a layer of its own.
+            aside class="fixed inset-y-0 left-0 z-10 hidden w-60 border-r border-line bg-surface before:absolute before:inset-0 before:-z-10 before:bg-linear-to-b before:from-brand/15 before:to-transparent before:to-45% md:block" {
+              div class="flex h-full flex-col overflow-y-auto p-3 [scrollbar-width:thin]" {
                 a href=(view.address()) class="flex items-center gap-3 px-3 py-4 text-xl font-extrabold tracking-tight" {
-                    img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="32" height="32" class="size-8"; "Mangarove"
+                    img src={ "/static/icon.svg?v=" (*VERSION) } alt="" width="40" height="40" class="size-10 rounded-lg shadow-md shadow-black/30"; "Mangarove"
                 }
                 // Everything by name, also with Ctrl+K (web/find.js).
-                button type="button" class="side-link mb-3 w-full gap-2 border border-line text-sm" data-find aria-haspopup="dialog" { (icon!("search")) span class="min-w-0 flex-1 truncate text-left" { (tr!("common-find")) } kbd class="shrink-0 text-xs" { "Ctrl K" } }
+                button type="button" class="side-link mb-3 w-full gap-2 bg-surface px-2.5 border border-line text-sm" data-find aria-haspopup="dialog" { (icon!("search")) span class="min-w-0 flex-1 truncate text-left" { (tr!("common-find")) } kbd class="shrink-0 text-xs" { "Ctrl K" } }
                 nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                     div class="flex items-center" {
                         a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
@@ -320,7 +325,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                         @for (count, shelf) in &frame.tabs {
                             a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
                                 aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
-                                @if let Some(icon) = shelf_icon(shelf) { span class="text-muted" { (icon) } }
+                                (shelf_icon(shelf).unwrap_or_else(|| icon!("book")))
                                 span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
                             }
                         }
@@ -346,6 +351,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                     a class="side-link" href="/settings#about" { (icon!("info-circle")) (tr!("common-about")) }
                     (sign_out(&frame.settings))
                 }
+              }
             }
             (body)
             nav aria-label=(tr!("common-nav-main")) class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] text-xs md:hidden" {
@@ -659,6 +665,169 @@ fn accent_own(chosen: &Settings) -> Html {
     }
 }
 
+/// A page in small, in the colours of a theme and the accent chosen.
+fn theme_card(theme: &str, place: &str) -> Html {
+    html! {
+        span class={ "theme-card small absolute inset-0 flex bg-canvas " (place) } data-theme=(theme) {
+            span class="flex w-8 flex-col gap-1.5 bg-surface p-1.5 pt-2.5" {
+                span class="h-1.5 rounded-full bg-(--chosen)" {}
+                @for _ in 0..3 { span class="h-1 rounded-full bg-raised" {} }
+            }
+            span class="flex-1 p-2" {
+                span class="block h-2 w-12 rounded-full bg-fg" {}
+                span class="mt-1 block h-1 w-16 rounded-full bg-muted" {}
+                span class="mt-2 grid grid-cols-3 gap-1.5" {
+                    @for _ in 0..3 { span class="flex h-11 flex-col justify-end rounded-xs border border-line bg-raised pb-1.5" { span class="h-2 bg-(--chosen)" {} } }
+                }
+            }
+        }
+    }
+}
+
+/// Choices with a picture, side by side.
+const CARDS: &str = "cards -mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pt-1 pb-3 [scrollbar-width:thin]";
+
+/// One choice with a picture, and the button that shows it as large as the screen.
+fn picture_choice(name: &str, value: &str, is_chosen: bool, label: &str, picture: Html) -> Html {
+    html! {
+        div class="relative" {
+            label class="relative block cursor-pointer text-sm text-muted has-checked:font-semibold has-checked:text-fg" {
+                input type="radio" name=(name) value=(value) autocomplete="off" checked[is_chosen] class="peer absolute opacity-0";
+                span class="relative block h-24 overflow-hidden rounded-lg border border-line peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-highlight peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-highlight" aria-hidden="true" { (picture) }
+                span class="mt-2 block truncate text-center" { (label) }
+            }
+            button type="button" data-look=(name) data-value=(value) aria-label=(tr!("settings-look-at", name = label)) title=(tr!("settings-look"))
+                class="absolute right-1 top-1 grid size-8 cursor-pointer place-items-center rounded-md bg-surface/90 text-xs text-fg hover:bg-raised" { (icon!("arrows-fullscreen")) }
+        }
+    }
+}
+
+/// The patterns, each on the colours of the page.
+fn pattern_cards(setting: &settings::Setting, chosen: &Settings) -> Html {
+    html! {
+        div class=(CARDS) {
+            @for (value, _) in setting.options {
+                div class="w-36 shrink-0 snap-start" data-card=(value) {
+                    (picture_choice("pattern", value, chosen.get("pattern") == *value, &setting.option_label(value), html! {
+                        span class="theme-card small absolute inset-0 bg-canvas" data-pattern=(value) {}
+                    }))
+                }
+            }
+        }
+    }
+}
+
+/// Themes as large as the screen, one beside the other, on titles of the library; the accent and
+/// the pattern are tried there too, and nothing changes before "Use this" (web/settings.js).
+pub fn look_dialog(chosen: &Settings) -> Html {
+    let find = |key: &str| settings::ALL.iter().find(|s| s.key == key);
+    html! {
+        dialog id="look" aria-label=(tr!("settings-look")) class="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none border-0 p-0" {
+            div class="flex h-full flex-col" {
+                div id="look-pages" tabindex="0" aria-label=(tr!("settings-look")) class="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]" {
+                    @if let Some(theme) = find("theme") {
+                        @for (value, _) in theme.options {
+                            section class="theme-card relative w-full shrink-0 snap-center snap-always overflow-hidden bg-canvas text-fg" data-theme=(value) data-name=(theme.option_label(value)) aria-label=(theme.option_label(value)) {
+                                (sample_page())
+                            }
+                        }
+                    }
+                }
+                div class="border-t border-line bg-surface px-3 pt-2 pb-[calc(.75rem+env(safe-area-inset-bottom))]" {
+                    div class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-4 gap-y-2" {
+                        div class="flex basis-full items-center sm:basis-auto" {
+                            button type="button" class=(BUTTON) data-look-step="-1" aria-label=(tr!("settings-look-before")) { (icon!("chevron-left")) }
+                            p id="look-name" class="min-w-32 flex-1 text-center font-bold" aria-live="polite" {}
+                            button type="button" class=(BUTTON) data-look-step="1" aria-label=(tr!("settings-look-after")) { (icon!("chevron-right")) }
+                        }
+                        div id="look-accents" role="group" aria-label=(crate::i18n::text_of("setting-accent")) class="flex" {
+                            @for (colour, _) in crate::accent::READY {
+                                @let name = crate::i18n::text_of(&format!("setting-accent-{colour}"));
+                                button type="button" data-look-accent=(colour) aria-label=(name) title=(name) aria-pressed="false" class=(DOT) { i class="swatch" data-swatch=(colour) {} }
+                            }
+                        }
+                        div class="flex basis-full gap-1 sm:basis-auto" {
+                            @if let Some(pattern) = find("pattern") {
+                                select id="look-pattern" aria-label=(pattern.label()) autocomplete="off" class={ (MENU) " min-w-0 flex-1 sm:flex-none" } {
+                                    @for (value, _) in pattern.options { option value=(value) selected[chosen.get("pattern") == *value] { (pattern.option_label(value)) } }
+                                }
+                            }
+                            button type="button" class=(BUTTON) data-close { (tr!("common-close")) }
+                            button type="button" class=(PRIMARY) id="look-use" { (icon!("check2")) (tr!("settings-look-use")) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What the previews show: a library of a few titles, filled in by web/settings.js.
+fn sample_page() -> Html {
+    html! {
+        div inert class="mx-auto max-w-4xl px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pt-8" {
+            div class="flex items-center gap-4" {
+                p class="text-2xl font-extrabold tracking-tight" { (tr!("common-library")) }
+                span class="flex min-h-11 flex-1 items-center gap-3 rounded-md border border-line bg-surface px-3 text-sm text-muted" { (icon!("search")) (tr!("common-find-what")) }
+            }
+            div class="mt-4 flex items-center gap-3 rounded-lg bg-surface p-3" {
+                span class="min-w-0 flex-1" {
+                    span class="block truncate font-semibold" data-sample-name {}
+                    span class="block truncate text-sm text-muted" { (tr!("library-resume-unread", count = 3)) }
+                }
+                span class="inline-flex min-h-11 items-center gap-2 rounded-md bg-(--chosen) px-4 text-sm font-semibold text-on-brand" { (icon!("play-fill")) (tr!("library-continue-reading")) }
+            }
+            div class="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-5" {
+                @for unread in [3, 0, 12, 1, 0, 5, 2, 0, 8, 0] {
+                    span data-sample {
+                        span class="cover relative block aspect-2/3 rounded-xs bg-raised" {
+                            (obi(unread))
+                        }
+                        span class="mt-2 line-clamp-2 text-sm leading-snug" data-sample-name {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// An accent to tap.
+const DOT: &str =
+    "grid size-8 cursor-pointer place-items-center rounded-full border-2 border-transparent hover:border-line aria-pressed:border-fg";
+
+/// The themes as small pages side by side, each with the accents: a tap on one takes both
+/// (web/settings.js). The keyboard stops only at the accents of the theme chosen.
+fn theme_cards(setting: &settings::Setting, chosen: &Settings) -> Html {
+    let (theme, accent) = (chosen.get("theme"), chosen.get("accent"));
+    html! {
+        div id="themes" class=(CARDS) {
+            @for (value, _) in setting.options {
+                @let label = setting.option_label(value);
+                div class="w-36 shrink-0 snap-start" data-card=(value) {
+                    (picture_choice("theme", value, theme == *value, &label, html! {
+                        // System is light or dark, as the device is: half of each.
+                        @if *value == "system" { (theme_card("light", "")) (theme_card("dark", "[clip-path:polygon(100%_0,100%_100%,0_100%)]")) } @else { (theme_card(value, "")) }
+                    }))
+                    div class="mt-1 grid grid-cols-4 justify-items-center" {
+                        @for (colour, _) in crate::accent::READY {
+                            @let name = crate::i18n::text_of(&format!("setting-accent-{colour}"));
+                            button type="button" tabindex=(if theme == *value { "0" } else { "-1" }) data-theme-accent=(colour) aria-label={ (label) ", " (name) } title=(name) aria-pressed=(theme == *value && accent == colour) class=(DOT) { i class="swatch" data-swatch=(colour) {} }
+                        }
+                    }
+                }
+            }
+        }
+        // The accent of any theme, saved like the other settings (web/nav.js).
+        input type="hidden" name="accent" value=(accent) autocomplete="off";
+        button type="button" data-theme-accent="own" aria-pressed=(accent == "own")
+            class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-surface px-4 text-sm hover:bg-raised aria-pressed:border-fg aria-pressed:font-semibold" {
+            i class="swatch" data-swatch="own" {}
+            (crate::i18n::text_of("setting-accent")) ": " (crate::i18n::text_of("setting-accent-own"))
+        }
+        (accent_own(chosen))
+    }
+}
+
 /// The settings kept in this device's cookies. `reader_only`: the short set the reader offers.
 pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let chosen = &frame.settings;
@@ -667,12 +836,12 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
         html! {
             fieldset class="mt-4" data-setting=(setting.key) {
                 legend class="setting-legend" { (setting_icon(setting.key)) (setting.label()) }
+                @if setting.key == "theme" { (theme_cards(setting, chosen)) }
+                @else if setting.key == "pattern" { (pattern_cards(setting, chosen)) }
                 // More than fit side by side on a phone.
-                @if matches!(setting.key, "lang" | "theme" | "accent" | "pattern" | "check" | "quality") {
+                @else if matches!(setting.key, "lang" | "check" | "quality") {
                     div class={ "relative flex items-center" @if reader_only { " w-48" } } {
-                        // The colour chosen, beside its name (web/tailwind.css, .swatch).
-                        @if setting.key == "accent" { i class="swatch pointer-events-none absolute left-3" data-swatch=(chosen.get("accent")) aria-hidden="true" {} }
-                        select name=(setting.key) autocomplete="off" aria-label=(setting.label()) class={ (MENU) " w-full" @if setting.key == "accent" { " pl-10" } } {
+                        select name=(setting.key) autocomplete="off" aria-label=(setting.label()) class={ (MENU) " w-full" } {
                             @for (value, _) in setting.options { option value=(value) selected[chosen.get(setting.key) == *value] data-summary=(summary_part(setting, value)) { (setting.option_label(value)) } }
                         }
                     }
@@ -684,7 +853,6 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
                         }
                     }
                 }
-                @if setting.key == "accent" { (accent_own(chosen)) }
                 @if setting.key == "tap" { p class="tap-note mt-2 text-xs text-muted" { (tr!("settings-tap-note")) } }
             }
         }
@@ -692,7 +860,7 @@ pub fn device_settings(frame: &Frame, reader_only: bool) -> Html {
     let choices = |reader: bool| {
         html! {
             @if !reader {
-                @for setting in settings::ALL.iter().filter(|s| !s.reader) { (field(setting)) }
+                @for setting in settings::ALL.iter().filter(|s| !s.reader && s.key != "accent") { (field(setting)) }
             } @else {
                 @for (key, keys) in READER_GROUPS {
                     @let body = html! {

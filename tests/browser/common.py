@@ -118,6 +118,11 @@ def until(page, check, limit=10.0):
     return check()
 
 
+def pick_theme(page, theme):
+    """A theme, from its preview in Settings."""
+    page.locator(f"[data-card={theme}] label").click()
+
+
 def select_do(page, what):
     """Something for the titles or chapters chosen: from the bar, or from the menu with the rest."""
     button = page.locator(f"[data-select={what}]")

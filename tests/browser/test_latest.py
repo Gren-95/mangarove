@@ -90,6 +90,27 @@ def left_out(browser):
     night = row("Night Shelf").get_attribute("data-latest")
     ok("which is kept, and it is not even asked", not row("Night Shelf").is_visible() and night and not any(u.endswith(night) for u in before), before)
 
+    # The same choice on Browse, and in a search of all sources
+    g.goto(APP + "/browse")
+    g.click("[data-keep=sources]:visible")
+    listed = g.locator("#sources li:has-text('Night Shelf')")
+    ok("the list on Browse leaves it out too, and says so", listed.count() == 1 and not listed.is_visible() and g.locator("#switch-chips [data-chip=hide-mature]").is_visible())
+    asked = []
+    g.on("request", lambda q: asked.append(q.url) if "/part?q=" in q.url else None)
+    g.goto(APP + "/browse?q=paper")
+    until(g, lambda: g.locator("#search-state .spinner").count() == 0)
+    id = night.split("/")[-2]
+    ok("a search does not ask it", asked and not any(f"/{id}/" in u for u in asked), asked)
+    switch(g, "hide-mature", "off")
+    ok("until it is shown again", until(g, lambda: any(f"/{id}/" in u for u in asked)), asked)
+    g.goto(APP + "/browse")
+    ok("then the list has it", listed.is_visible())
+    g.click("#sources [data-open=source-checks]")
+    g.locator("#source-checks [data-switch=hide-mature] label:has(input[value=on])").click()
+    g.keyboard.press("Escape")
+    ok("the list has the switch as well", not listed.is_visible())
+    g.goto(APP + "/browse/latest")
+
     g.click("[data-hide-source]:visible >> nth=0")
     g.wait_for_function("document.getElementById('toast').textContent.includes('Left out')")
     gone = g.locator("main section[data-hidden]")

@@ -14,7 +14,7 @@ const READ_ON: &str = "inline-flex min-h-14 min-w-0 flex-1 items-center justify-
 
 /// Beside it while the title is not in the library: green, so the two are not mistaken for each other.
 const ADD: &str = "inline-flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base \
-                   font-bold leading-tight text-white hover:brightness-110 disabled:opacity-40 sm:flex-none sm:px-6 paper:border paper:border-line paper:bg-surface paper:text-fg";
+                   font-bold leading-tight text-white hover:brightness-110 disabled:opacity-40 sm:flex-none sm:px-6";
 
 /// The buttons under it: the picture above its word on a phone, beside it on larger screens.
 const TILE: &str = "inline-flex min-h-16 min-w-11 flex-[1_1_4.5rem] flex-col items-center justify-center gap-2 rounded-xl border border-line \
@@ -83,7 +83,7 @@ pub fn title_page(page: &TitlePage) -> Html {
             // Loads again once background work on this title is done (web/app.js).
             main class="relative isolate max-w-7xl px-3 pb-12 sm:px-6" data-work-title=(manga.id) {
                 // The cover again, blurred: every title lights its own page.
-                div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-136 overflow-hidden mask-[linear-gradient(#000_35%,transparent)] min-[95rem]:mask-[linear-gradient(#000_35%,transparent),linear-gradient(90deg,#000_70%,transparent)] min-[95rem]:mask-intersect paper:hidden" aria-hidden="true" {
+                div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-136 overflow-hidden mask-[linear-gradient(#000_35%,transparent)] min-[95rem]:mask-[linear-gradient(#000_35%,transparent),linear-gradient(90deg,#000_70%,transparent)] min-[95rem]:mask-intersect" aria-hidden="true" {
                     // Blurred small and then enlarged: a sixteenth of the work for the same glow.
                     img class="absolute inset-[37.5%] size-1/4 scale-[5.2] object-cover opacity-32 blur-md saturate-180" src={ "/cover/" (manga.id) } alt="" width="320" height="480";
                 }

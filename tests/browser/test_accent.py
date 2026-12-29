@@ -1,5 +1,5 @@
 """The accent colour: each ready colour reads well in every theme, the choice applies at once and
-comes from the server after, the paper theme stays black and white, and a colour of the reader's
+comes from the server after, and a colour of the reader's
 own is made readable, with a note when it had to change."""
 from common import *
 
@@ -17,7 +17,11 @@ BRAND = "getComputedStyle(document.documentElement).getPropertyValue('--color-br
 
 
 def pick(g, name, value):
-    g.select_option(f"select[name={name}]", value)
+    if name == "theme":
+        pick_theme(g, value)
+    else:
+        theme = g.evaluate("document.documentElement.dataset.theme")
+        g.click("button[data-theme-accent=own]" if value == "own" else f"[data-card={theme}] [data-theme-accent={value}]")
     g.wait_for_timeout(300)  # the accent's stylesheet loads
 
 
@@ -27,9 +31,9 @@ def test(browser):
     unfold(g)
     ok("yellow is the default, with no stylesheet of its own",
        g.evaluate("document.documentElement.dataset.accent") == "yellow" and g.locator("#accent-css").count() == 0)
-    ok("every colour is on offer, and the one chosen shows beside its name", g.locator("select[name=accent] option").count() == len(READY) + 1 and g.get_attribute(".swatch", "data-swatch") == "yellow")
+    ok("every colour is on offer under each theme, and the one chosen is marked", g.locator("[data-card=dark] [data-theme-accent]").count() == len(READY) and g.locator("[data-card=system] [data-theme-accent=yellow]").get_attribute("aria-pressed") == "true")
 
-    for theme in ("dark", "light", "black"):
+    for theme in ("dark", "light", "black", "rustic", "emerald"):
         pick(g, "theme", theme)
         for accent in READY:
             pick(g, "accent", accent)
@@ -38,7 +42,7 @@ def test(browser):
 
     pick(g, "theme", "dark")
     pick(g, "accent", "blue")
-    ok("its colour follows the choice", g.get_attribute(".swatch", "data-swatch") == "blue")
+    ok("the mark follows the choice", g.locator("[data-card=dark] [data-theme-accent=blue]").get_attribute("aria-pressed") == "true")
     ok("the choice applies at once", g.evaluate(BRAND) == "#7db4f7", g.evaluate(BRAND))
     page = g.request.get(APP + "/").text()
     ok("the server sends it after, so nothing flashes", 'data-accent="blue"' in page and "accent-blue.css?v=" in page)
@@ -46,9 +50,18 @@ def test(browser):
     ok("other pages have it", g.evaluate(BRAND) == "#7db4f7")
     g.goto(APP + "/settings")
     unfold(g)
-    pick(g, "theme", "paper")
-    ok("the paper theme stays black and white", g.evaluate(BRAND) in ("#000", "#000000"), g.evaluate(BRAND))
+
+    g.click("[data-card=rustic] [data-theme-accent=teal]")
+    g.wait_for_timeout(300)
+    ok("a colour under a preview takes the theme and the accent", g.evaluate("[document.documentElement.dataset.theme, document.documentElement.dataset.accent]") == ["rustic", "teal"]
+       and cookie(g, "theme") == "rustic" and cookie(g, "accent") == "teal" and g.input_value("input[name=accent]") == "teal")
+    ok("and only that one is marked", g.evaluate("[...document.querySelectorAll('[data-theme-accent][aria-pressed=true]')].map(d => d.closest('[data-card]').dataset.card + d.dataset.themeAccent)") == ["rusticteal"])
+    ok("each preview has its theme's colours", g.evaluate("new Set([...document.querySelectorAll('.theme-card')].map(c => getComputedStyle(c).backgroundColor)).size") == 5)
+    g.reload()
+    unfold(g)
+    ok("it stays", g.locator("[data-card=rustic] input").is_checked())
     pick(g, "theme", "dark")
+    pick(g, "accent", "blue")
 
     ok("your own colour's field shows only when it is chosen", not g.locator("#accent-own").is_visible())
     pick(g, "accent", "own")
@@ -71,14 +84,13 @@ def test(browser):
        and g.request.get(APP + "/static/accent-yellow.css").status == 404)
 
     pick(g, "accent", "blue")
-    ok("its colour follows the choice", g.get_attribute(".swatch", "data-swatch") == "blue")
     for theme in ("dark", "light"):
         pick(g, "theme", theme)
         g.goto(APP + f"/m/{MIXED}")
         shot(g, f"accent-blue-{theme}")
         g.goto(APP + "/settings")
         unfold(g)
-        g.locator("fieldset[data-setting=accent]").scroll_into_view_if_needed()
+        g.locator("fieldset[data-setting=theme]").scroll_into_view_if_needed()
         shot(g, f"accent-settings-{theme}")
     pick(g, "theme", "dark")
     pick(g, "accent", "yellow")

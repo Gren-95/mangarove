@@ -28,6 +28,11 @@ struct Theme {
 const DARK: Theme = Theme { backgrounds: [rgb(0x171a27), rgb(0x1f2334), rgb(0x2b3047)], dark_text: rgb(0x171a27) };
 const LIGHT: Theme = Theme { backgrounds: [rgb(0xf5f4ef), rgb(0xffffff), rgb(0xe9e7df)], dark_text: rgb(0x1b1d27) };
 const BLACK: Theme = Theme { backgrounds: [rgb(0x000000), rgb(0x0e0f14), rgb(0x1c1e27)], dark_text: rgb(0x000000) };
+const RUSTIC: Theme = Theme { backgrounds: [rgb(0x2b1915), rgb(0x37221d), rgb(0x4a3029)], dark_text: rgb(0x20110d) };
+const EMERALD: Theme = Theme { backgrounds: [rgb(0x1f4b3e), rgb(0x265747), rgb(0x2e6150)], dark_text: rgb(0x0f241d) };
+/// The themes chosen by name that differ from dark, and whether they are light.
+const NAMED: [(&str, &Theme, bool); 4] =
+    [("light", &LIGHT, true), ("black", &BLACK, false), ("rustic", &RUSTIC, false), ("emerald", &EMERALD, false)];
 const WHITE: Rgb = rgb(0xffffff);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -147,21 +152,23 @@ pub fn base_of(key: &str) -> Option<Rgb> {
 
 /// Whether the chosen colour itself had to change for text on it to read well.
 pub fn adjusted(base: Rgb) -> bool {
-    [&DARK, &LIGHT, &BLACK].iter().any(|theme| Shades::of(base, theme, false).brand != base)
+    std::iter::once(&DARK).chain(NAMED.iter().map(|(_, theme, _)| *theme)).any(|theme| Shades::of(base, theme, false).brand != base)
 }
 
-/// The stylesheet of an accent other than yellow. Paper stays black and white.
+/// The stylesheet of an accent other than yellow.
 pub fn stylesheet(key: &str) -> Option<String> {
     let base = base_of(key).filter(|_| key != "yellow")?;
-    let accent = "html[data-accent]:not([data-theme=\"paper\"])";
-    let (dark, light, black) = (Shades::of(base, &DARK, false), Shades::of(base, &LIGHT, true), Shades::of(base, &BLACK, false));
+    let accent = "html[data-accent][data-theme]";
+    let (dark, light) = (Shades::of(base, &DARK, false), Shades::of(base, &LIGHT, true));
+    let named: String = NAMED
+        .iter()
+        .map(|(name, theme, is_light)| format!("{accent}[data-theme=\"{name}\"] {{ {} }}\n", Shades::of(base, theme, *is_light).css()))
+        .collect();
     let note = if adjusted(base) { "#accent-adjusted { display: block; }\n" } else { "" };
     Some(format!(
-        "{accent} {{ {} }}\n{accent}[data-theme=\"light\"] {{ {} }}\n@media (prefers-color-scheme: light) {{ {accent}[data-theme=\"system\"] {{ {} }} }}\n{accent}[data-theme=\"black\"] {{ {} }}\n{note}",
+        "{accent} {{ {} }}\n{named}@media (prefers-color-scheme: light) {{ {accent}[data-theme=\"system\"] {{ {} }} }}\n{note}",
         dark.css(),
-        light.css(),
-        light.css(),
-        black.css()
+        light.css()
     ))
 }
 
@@ -170,11 +177,8 @@ mod tests {
     use super::*;
 
     fn every_theme(base: Rgb) -> Vec<(&'static str, Shades, &'static Theme)> {
-        vec![
-            ("dark", Shades::of(base, &DARK, false), &DARK),
-            ("light", Shades::of(base, &LIGHT, true), &LIGHT),
-            ("black", Shades::of(base, &BLACK, false), &BLACK),
-        ]
+        let named = NAMED.iter().map(|(name, theme, is_light)| (*name, Shades::of(base, theme, *is_light), *theme));
+        std::iter::once(("dark", Shades::of(base, &DARK, false), &DARK)).chain(named).collect()
     }
 
     #[test]
@@ -211,11 +215,11 @@ mod tests {
     }
 
     #[test]
-    fn yellow_is_the_stylesheet_itself_and_paper_keeps_black() {
+    fn yellow_is_the_stylesheet_itself_and_others_get_one() {
         assert_eq!(stylesheet("yellow"), None);
         assert_eq!(stylesheet("not-a-colour"), None);
         let blue = stylesheet("blue").expect("blue");
-        assert!(blue.contains(":not([data-theme=\"paper\"])") && blue.contains("--color-brand: #7db4f7"));
+        assert!(blue.contains("--color-brand: #7db4f7"));
         assert!(stylesheet("3a7bd5").is_some() && stylesheet("#3a7bd5").is_some());
     }
 
