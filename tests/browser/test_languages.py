@@ -5,7 +5,7 @@ With SHOTS=1 it keeps a picture of each page, to look at as well."""
 from common import *
 
 LANGUAGES = {'de': 'Bibliothek', 'es': 'Biblioteca', 'et': 'Kogu', 'fr': 'Bibliothèque', 'id': 'Pustaka', 'ja': 'ライブラリ', 'ko': '서재', 'pt-BR': 'Biblioteca', 'ru': 'Библиотека', 'zh-Hans': '书库'}  # code: the word for Library, to see the language is used
-PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/downloads",
+PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/browse/latest", "/updates", "/history", "/bookmarks", "/downloads",
          "/calendar", "/stats", "/sources", "/sources/add", "/maintenance", "/offline", "/not-connected", "/duplicates", "/settings"]
 # Words cut off on purpose: titles, chapter names and other text from the sources end in "…".
 CLIPPED = """() => [...document.querySelectorAll('button, a, label, summary, th, .choices span, nav a span, h1, h2, h3')]

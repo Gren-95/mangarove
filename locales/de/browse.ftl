@@ -11,6 +11,10 @@ browse-back = Zurück
 browse-manage = Quellen verwalten
 browse-manage-hint = Quellen hinzufügen, ein- und ausschalten, einstellen oder entfernen
 browse-search-all = Alle Quellen durchsuchen
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Neueste Titel
+browse-latest-hint = Was deine Quellen zuletzt hinzugefügt oder aktualisiert haben
+browse-latest-none = Keine deiner Quellen listet ihre neuesten Titel, oder keine antwortet gerade.
 browse-saved = Gespeicherte Suchen
 browse-no-sources = Noch keine Quellen
 browse-no-sources-text = Quellen sind die Websites, von denen Titel kommen. Jede steckt in einer Erweiterung, und Erweiterungen kommen aus einem Repository.

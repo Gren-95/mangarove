@@ -11,6 +11,10 @@ browse-back = Kembali
 browse-manage = Kelola sumber
 browse-manage-hint = Tambah sumber, nyalakan dan matikan, ubah pengaturannya, atau hapus
 browse-search-all = Cari di semua sumber
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Judul terbaru
+browse-latest-hint = Yang terakhir ditambahkan atau diperbarui sumbermu
+browse-latest-none = Tidak ada sumbermu yang menampilkan judul terbaru, atau tidak ada yang merespons sekarang.
 browse-saved = Pencarian tersimpan
 browse-no-sources = Belum ada sumber
 browse-no-sources-text = Sumber adalah situs asal judul-judul. Setiap sumber ada di dalam ekstensi, dan ekstensi berasal dari repositori.

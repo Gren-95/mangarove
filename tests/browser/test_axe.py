@@ -7,7 +7,7 @@ No rule is switched off. To switch one off, add it to OFF with the reason."""
 from common import *
 
 # Keep in step with test_accessibility.py (importing it would run it).
-PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/updates", "/history", "/bookmarks", "/settings",
+PAGES = ["/", f"/m/{MIXED}", f"/r/{LONG_STRIP * 10000 + 1}", "/browse", "/browse/latest", "/updates", "/history", "/bookmarks", "/settings",
          "/downloads", "/calendar", "/stats", "/duplicates", "/sources", "/sources/add", "/maintenance"]
 THEMES = ["light", "dark", "black"]
 # Accents other than yellow (src/accent.rs), and the pages that show them most.

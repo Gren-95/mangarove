@@ -11,6 +11,10 @@ browse-back = 뒤로
 browse-manage = 소스 관리
 browse-manage-hint = 소스를 추가하고, 켜고 끄거나, 설정을 바꾸거나, 삭제해요
 browse-search-all = 모든 소스 검색
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = 최신 작품
+browse-latest-hint = 소스에 최근 추가되거나 업데이트된 작품
+browse-latest-none = 최신 작품을 보여 주는 소스가 없거나 지금 응답하는 소스가 없어요.
 browse-saved = 저장한 검색
 browse-no-sources = 아직 소스가 없어요
 browse-no-sources-text = 소스는 작품을 가져오는 사이트예요. 각 소스는 확장 기능에 들어 있고, 확장 기능은 저장소에서 받아요.

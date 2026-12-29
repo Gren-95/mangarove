@@ -11,6 +11,10 @@ browse-back = 戻る
 browse-manage = ソースを管理
 browse-manage-hint = ソースの追加、オン・オフ、設定の変更、削除
 browse-search-all = すべてのソースを検索
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = 最新の作品
+browse-latest-hint = ソースが最近追加・更新した作品
+browse-latest-none = 最新の作品を一覧にしているソースがないか、今はどのソースも応答していません。
 browse-saved = 保存した検索
 browse-no-sources = ソースはまだありません
 browse-no-sources-text = ソースは作品を提供するサイトです。ソースは拡張機能に含まれ、拡張機能はリポジトリから入手します。

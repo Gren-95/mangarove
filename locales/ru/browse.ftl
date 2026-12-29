@@ -11,6 +11,10 @@ browse-back = Назад
 browse-manage = Управление источниками
 browse-manage-hint = Добавить источники, включить и выключить их, изменить настройки или удалить
 browse-search-all = Искать во всех источниках
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Новые тайтлы
+browse-latest-hint = Что ваши источники добавили или обновили последним
+browse-latest-none = Ни один из ваших источников не показывает новые тайтлы, или ни один сейчас не отвечает.
 browse-saved = Сохранённые поиски
 browse-no-sources = Источников пока нет
 browse-no-sources-text = Источники это сайты, откуда берутся тайтлы. Каждый входит в расширение, а расширения берутся из репозитория.

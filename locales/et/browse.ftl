@@ -11,6 +11,10 @@ browse-back = Tagasi
 browse-manage = Halda allikaid
 browse-manage-hint = Lisa allikaid, lülita neid sisse ja välja, muuda nende seadeid või eemalda neid
 browse-search-all = Otsi kõigist allikatest
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Uusimad teosed
+browse-latest-hint = Mida sinu allikad viimati lisasid või uuendasid
+browse-latest-none = Ükski sinu allikas ei näita uusimaid teoseid või ükski ei vasta praegu.
 browse-saved = Salvestatud otsingud
 browse-no-sources = Allikaid veel pole
 browse-no-sources-text = Allikad on saidid, kust teosed pärinevad. Iga allikas tuleb laienduses ja laiendused tulevad repositooriumist.

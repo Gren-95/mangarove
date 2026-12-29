@@ -1,5 +1,11 @@
 # Changes
 
+## 0.61.0
+
+- **Latest titles, in Browse:** what your sources added or updated last, for finding something new. A
+  row of covers for each source, asked for as you scroll to it. Titles you have are marked, and the
+  heading of a row opens the source's whole list.
+
 ## 0.60.2
 
 - **The long strip no longer jumps back in Safari:** when pages you had already passed finished loading

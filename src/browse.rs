@@ -31,6 +31,11 @@ pub struct Request {
 }
 
 impl Request {
+    /// The first page of a source's latest titles.
+    pub fn latest(source: &str) -> Self {
+        Self { source: source.into(), listed: Listed::Latest, search: String::new(), filters: Default::default(), page: 1 }
+    }
+
     /// The address of another page of the same list.
     pub fn address(&self, page: u32) -> String {
         let mut address = format!("/browse/{}?page={page}", self.source);
@@ -77,6 +82,11 @@ impl Results {
     /// What is known for this request, fresh or not too old, without asking the source.
     pub fn peek(&self, request: &Request) -> Option<Listing> {
         self.known.locked().get(request).filter(|(at, _)| at.elapsed() < KEPT).map(|(_, listing)| listing.clone())
+    }
+
+    /// What is known for this request, if the source was asked only just now.
+    pub fn peek_fresh(&self, request: &Request) -> Option<Listing> {
+        self.known.locked().get(request).filter(|(at, _)| at.elapsed() < FRESH).map(|(_, listing)| listing.clone())
     }
 
     pub async fn get(&self, api: &Suwayomi, request: Request) -> Res<Listing> {

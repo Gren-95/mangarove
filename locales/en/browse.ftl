@@ -11,6 +11,10 @@ browse-back = Back
 browse-manage = Manage sources
 browse-manage-hint = Add sources, switch them on and off, change their settings, or remove them
 browse-search-all = Search all sources
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Latest titles
+browse-latest-hint = What your sources added or updated last
+browse-latest-none = None of your sources lists its latest titles, or none answers now.
 browse-saved = Saved searches
 browse-no-sources = No sources yet
 browse-no-sources-text = Sources are the sites titles come from. Each comes in an extension, and extensions come from a repository.

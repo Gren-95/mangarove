@@ -29,10 +29,22 @@ if (found) {
   for (let i = 0; i < SEARCHES_AT_ONCE; i++) work();
 }
 
+/* ---- the latest of every source: each row is asked for when it is scrolled to ---- */
+const rows = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    rows.unobserve(target);
+    fetch(target.dataset.latest).then(async (reply) => {
+      if (!reply.ok) throw new Error(reply.status);
+      target.innerHTML = await reply.text();
+    }).catch(() => { target.lastElementChild.textContent = tx("js-browse-failed"); });
+  }
+}, { rootMargin: "300px 0px" });
+document.querySelectorAll("[data-latest]").forEach((row) => rows.observe(row));
+
 /* ---- one source: its results fill in when the source answers (src/pages/browse.rs) ---- */
-// Then the next page comes in under them as they are scrolled to, page after page. Coming back
-// to the page (from a title) loads as many pages again, from what the server keeps, and scrolls
-// to where it was.
+// Then the next page comes in as they are scrolled to. Coming back from a title loads as many pages
+// again, from what the server keeps, and scrolls to where it was.
 const resultsBox = document.getElementById("results");
 if (resultsBox) {
   const BURST = 8; // pages loaded on their own in a row while a filter hides what came
@@ -79,8 +91,8 @@ if (resultsBox) {
       return;
     }
     loading = false;
-    // A filter that hides everything that came: on to the next page, but only so many in a row
-    // with nothing to see. Then More titles waits to be pressed, so a whole source is never asked.
+    // A filter that hides everything that came: on to the next page, but only so many in a row, so a
+    // whole source is never asked.
     const next = more();
     if (!next || restoring) return;
     burst = visibleCards() > before ? 0 : burst + 1;
@@ -142,8 +154,7 @@ if (resultsBox) {
 }
 
 /* ---- a title about to be opened: its details asked of the source already ---- */
-// A finger on a cover, or the pointer resting on one, starts what opening it would start (a
-// title fresh from a source is asked for its details), so the page is ready sooner. Once each.
+// A finger on a cover, or the pointer resting on one, starts what opening it would. Once each.
 {
   const warmed = new Set();
   const warm = (link) => {

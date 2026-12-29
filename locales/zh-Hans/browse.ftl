@@ -11,6 +11,10 @@ browse-back = 返回
 browse-manage = 管理图源
 browse-manage-hint = 添加图源、启用或停用、修改设置或移除
 browse-search-all = 搜索所有图源
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = 最新作品
+browse-latest-hint = 图源最近添加或更新的作品
+browse-latest-none = 没有图源提供最新作品列表，或者目前都没有响应。
 browse-saved = 保存的搜索
 browse-no-sources = 还没有图源
 browse-no-sources-text = 图源是作品来自的网站。每个图源都包含在扩展中，而扩展来自扩展仓库。

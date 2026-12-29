@@ -11,6 +11,10 @@ browse-back = Retour
 browse-manage = Gérer les sources
 browse-manage-hint = Ajouter des sources, les activer et désactiver, modifier leurs paramètres, ou les supprimer
 browse-search-all = Chercher dans toutes les sources
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Titres récents
+browse-latest-hint = Ce que vos sources ont ajouté ou mis à jour en dernier
+browse-latest-none = Aucune de vos sources ne liste ses titres récents, ou aucune ne répond pour l’instant.
 browse-saved = Recherches enregistrées
 browse-no-sources = Aucune source pour l’instant
 browse-no-sources-text = Les sources sont les sites d’où viennent les titres. Chacune est fournie dans une extension, et les extensions viennent d’un dépôt.

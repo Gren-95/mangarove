@@ -11,6 +11,10 @@ browse-back = Atrás
 browse-manage = Gestionar fuentes
 browse-manage-hint = Añade fuentes, actívalas y desactívalas, cambia sus ajustes o quítalas
 browse-search-all = Buscar en todas las fuentes
+# The button on Browse, and the page it opens: a row of covers for each source.
+browse-latest-titles = Títulos recientes
+browse-latest-hint = Lo último que tus fuentes añadieron o actualizaron
+browse-latest-none = Ninguna de tus fuentes muestra sus títulos recientes, o ninguna responde ahora.
 browse-saved = Búsquedas guardadas
 browse-no-sources = Aún no hay fuentes
 browse-no-sources-text = Las fuentes son los sitios de los que vienen los títulos. Cada una viene en una extensión, y las extensiones vienen de un repositorio.

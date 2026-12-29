@@ -103,7 +103,9 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/browse", get(browse_home))
         .route("/browse/extensions", get(extension_panel))
         .route("/api/extensions", post(change_extensions))
+        .route("/browse/latest", get(latest))
         .route("/browse/{source}", get(browse_source))
+        .route("/browse/{source}/latest", get(latest_part))
         .route("/browse/{source}/part", get(browse_part))
         .route("/browse/{source}/results", get(browse_results))
         .route("/api/browse/hide", post(hide_title))
@@ -143,6 +145,86 @@ pub async fn browse_home(State(app): Shared, settings: Settings, Query(search): 
         &app.frame(settings).await,
     )
     .into_response())
+}
+
+/// The latest titles of every source that lists them, a row for each. A row is asked of its source
+/// when it is scrolled to (web/browse.js), so a visit does not ask every source; what was asked just
+/// now is there at once. Sources that do not answer are left out until they do.
+pub async fn latest(State(app): Shared, settings: Settings) -> Result<Response, Failure> {
+    let mut sources = app.source_list().await?;
+    sources.retain(|s| s.supports_latest && app.source_status.of(&s.id).health != crate::status::Health::Failing);
+    let cards = app.privacy(&settings).await.cards(app.cards().await?);
+    let known = known_names(&app, &cards).await;
+    let rows: Vec<(&SourceInfo, Option<Html>)> = sources
+        .iter()
+        .map(|source| {
+            let listing = app.results.peek_fresh(&Request::latest(&source.id));
+            (source, listing.map(|l| latest_row(&app, source, Ok(&browse::show(&l.mangas, None, &[], &cards, &known)))))
+        })
+        .collect();
+    Ok(latest_page(&rows, &app.frame(settings).await).into_response())
+}
+
+/// One source's row of the latest titles.
+pub async fn latest_part(State(app): Shared, settings: Settings, Path(id): Path<String>) -> Result<Response, Failure> {
+    let source = app.source(&id).await?;
+    let listing = app.results.get(&app.api, Request::latest(&id)).await;
+    if let Err(cause) = &listing {
+        eprintln!("source {}: {cause}", source.display_name);
+    }
+    let cards = app.privacy(&settings).await.cards(app.cards().await?);
+    let known = known_names(&app, &cards).await;
+    let shown = listing.as_ref().map(|l| browse::show(&l.mangas, None, &[], &cards, &known));
+    Ok(latest_row(&app, &source, shown.as_ref().map_err(|cause| cause.as_str())).into_response())
+}
+
+fn latest_heading(app_status: Option<&crate::status::Status>, source: &SourceInfo) -> Html {
+    html! {
+        h2 class="mt-6 border-b border-line pb-1" {
+            a href={ "/browse/" (source.id) "?listed=latest" } class="flex min-h-11 items-center gap-3 font-bold hover:text-highlight" {
+                (source_icon_img(source)) span class="flex-1 truncate" { (source.display_name) }
+                @if let Some(status) = app_status { (source_dot(status)) }
+                (icon!("arrow-right"))
+            }
+        }
+    }
+}
+
+fn latest_row(app: &App, source: &SourceInfo, shown: Result<&Shown, &str>) -> Html {
+    html! {
+        (latest_heading(Some(&app.source_status.of(&source.id)), source))
+        @match shown {
+            Ok(shown) if shown.titles.is_empty() => p class="py-4 text-sm text-muted" { (tr!("browse-nothing-here")) },
+            Ok(shown) => ul class="row-covers" { @for (title, is_owned) in &shown.titles { (found(title, *is_owned, shown, None, &app.hidden)) } },
+            Err(cause) => p class="py-4 text-sm text-muted" { (crate::failure::said(cause)) },
+        }
+    }
+}
+
+fn latest_page(rows: &[(&SourceInfo, Option<Html>)], frame: &Frame) -> Html {
+    layout(
+        &tr!("browse-latest-titles"),
+        Place::Browse,
+        frame,
+        &Default::default(),
+        &["browse.js"],
+        html! {
+            main class="max-w-6xl px-3 pb-12 pt-2 sm:px-6 md:pt-5" {
+                a class={ (BUTTON) " -ml-3" } href="/browse" data-back { (icon!("arrow-left")) (tr!("browse-back")) }
+                h1 class="pb-3 text-2xl font-bold tracking-tight" { (tr!("browse-latest-titles")) }
+                @if rows.is_empty() { p class=(EMPTY) { (tr!("browse-latest-none")) } } @else { (result_filters(None)) }
+                @for (source, row) in rows {
+                    section data-latest=[row.is_none().then(|| format!("/browse/{}/latest", source.id))] {
+                        @match row {
+                            Some(row) => { (row) }
+                            // As tall as the row that comes, so nothing moves.
+                            None => { (latest_heading(None, source)) p class="min-h-60 py-4 text-sm text-muted sm:min-h-72" { (tr!("browse-asking", source = &source.display_name)) } }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 /// Source updates and extensions that no longer get any. Never holds Browse up: on trouble it is left out.
@@ -495,6 +577,9 @@ pub fn browse_page(
                 }
                 div class="mt-4 flex max-w-2xl" { (search_box("/browse", &tr!("browse-search-all"), search)) }
                 @if search.is_empty() {
+                    @if sources.iter().any(|s| s.supports_latest) {
+                        a class={ (BUTTON) " mt-3 border border-line" } href="/browse/latest" title=(tr!("browse-latest-hint")) { (icon!("stars")) (tr!("browse-latest-titles")) }
+                    }
                     @if !saved.is_empty() {
                         section class="mt-6" aria-labelledby="saved-title" {
                             h2 id="saved-title" class="text-sm font-semibold" { (tr!("browse-saved")) }
