@@ -1,5 +1,10 @@
 # Changes
 
+## 0.63.2
+
+- Tidied up inside: the code of a title's page is split into small parts, and its look uses Tailwind
+  classes instead of its own style rules. Nothing changes on the page.
+
 ## 0.63.1
 
 - **No more restarts for lack of memory:** scrolling fast or leaving a chapter while its pages were

@@ -61,6 +61,12 @@ def test(browser):
     g.press("form[data-jump=number] input", "Enter")
     g.wait_for_function(f"(r => {in_view}(r) && r.classList.contains('flash'))(document.querySelector('.chapter[data-number=\"77\"]'))", timeout=3000)
     ok("Go to chapter scrolls there", True)
+    # A jump over a thousand rows has to land right too.
+    g.goto(APP + f"/m/{BIG}?order=old&by=source&f=")
+    number = g.evaluate("[...document.querySelectorAll('.chapter')].at(-40).dataset.number")
+    g.fill("form[data-jump=number] input", number)
+    g.press("form[data-jump=number] input", "Enter")
+    ok("Go to chapter lands right in a list of 1,200", until(g, lambda: g.evaluate(f"{in_view}(document.querySelector('.chapter[data-number=\"{number}\"]'))"), 4), number)
     g.goto(APP + f"/m/{MIXED}?f=device")
     ok("On this device: nothing is kept yet", len(g.evaluate(ROWS)) == 0 and g.locator("#chapters-none").is_visible())
 
