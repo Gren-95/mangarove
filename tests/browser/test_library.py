@@ -167,7 +167,7 @@ def test(browser):
     ok("and the order is kept", names() == before, names())
     row.locator("[data-open]").click()
     ok("the menu of a category is headed by its name", g.inner_text("#category-menu-title") == before[0]
-       and g.locator("#category-menu [data-category-do]:visible").count() == 4)
+       and g.locator("#category-menu [data-category-do]:visible").count() == 5)
     g.click("[data-category-do=icon]")
     with g.expect_navigation():  # choosing reloads the page
         g.click("#icon-choices [data-icon=heart]")

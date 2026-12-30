@@ -375,6 +375,9 @@ categories-order = Порядок: { $category }
 categories-order-hint = Перетащите или используйте стрелки вверх и вниз
 categories-more = Ещё: { $category }
 categories-not-private = Больше не приватная
+categories-use-finished = Использовать для прочитанных
+categories-not-finished = Не использовать для прочитанных
+categories-is-finished = Для прочитанных тайтлов
 categories-rename = Переименовать
 categories-delete = Удалить
 # The dialog for choosing the icon of a category.

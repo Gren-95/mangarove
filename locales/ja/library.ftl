@@ -152,3 +152,20 @@ js-library-downloading = { $count ->
 }
 library-continue-reading = 続きを読む
 library-resume-unread = 未読{ $count }話
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = 読了
+finished-title = 読み終えた作品
+finished-count = { $count ->
+   *[other] 読み終えた{ $count }作品を「{ $shelf }」に移動できます
+}
+finished-explain = すべて読み終えた完結作品です。今のカテゴリーからは外れます。
+finished-why = すべて読み終えました。この作品は完結しています。
+# A hint on the button that moves one title.
+finished-leaves = 今のカテゴリーからは外れます
+finished-move = 「{ $shelf }」に移動
+finished-moved = 「{ $shelf }」に移動しました。
+finished-stay = このままにする
+finished-stay-all = すべてこのままにする

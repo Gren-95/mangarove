@@ -296,6 +296,8 @@ title-read-before = これより前の話をすべて既読にする
 js-title-show-notes = 表示する
 js-title-hide-notes = 隠す
 js-title-failed = うまくいきませんでした。もう一度お試しください。
+js-title-added = ライブラリに追加しました。
+js-title-removed = ライブラリから外しました。
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }：既読にしました
 js-title-done-unread = { $name }：未読にしました

@@ -41,6 +41,10 @@ even on a slow phone. A [speed budget](development.md#the-speed-budget) in the t
   reordered and hidden. Phones get a bottom bar instead.
 - **Continue reading:** the titles read last that have more to read, one tap from the reader.
 - **Search everything** with Ctrl+K or from the menu: titles, pages and parts of Settings.
+- **Finished titles:** one that is complete and read to the end can move to the category for finished
+  titles, out of its others. It is suggested on its page, after its last chapter and, for all of them
+  together, above the library. The category is the one marked for it in Settings, Categories, else one
+  called Finished or Completed; without either, one is made. Titles in private categories are left out.
 - **Select** several titles to change them at once: categories, mark read or unread, download,
   refresh, move to another source, compare, or remove from the library.
 - A hint shows when titles are probably [in the library twice](#duplicates).
@@ -80,6 +84,8 @@ but Suwayomi and its other apps do not show it.
   are skipped by Continue, the reader and downloading ahead, and wait behind "Show them" in the list.
   Nothing is marked read in Suwayomi, and a title can always list them.
 - **A note of your own**, links to the source's site, sharing, and the cover in full size.
+- **Categories** have a button beside "In library", which names those the title is in. Adding, removing and
+  ticking show at once and are saved behind the page.
 - **Move a title.** Switch to another source and keep read chapters, bookmarks and categories.
   Many titles can be moved at once, from a source in Browse.
 - **More from AniList.** The score, reviews by readers and the latest forum threads, linked to

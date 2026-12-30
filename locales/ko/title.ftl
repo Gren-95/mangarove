@@ -296,6 +296,8 @@ title-read-before = 이전 챕터 모두 읽음으로 표시
 js-title-show-notes = 보기
 js-title-hide-notes = 숨기기
 js-title-failed = 실패했어요. 다시 시도하세요.
+js-title-added = 서재에 추가했습니다.
+js-title-removed = 서재에서 뺐습니다.
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }: 읽음으로 표시함
 js-title-done-unread = { $name }: 안 읽음으로 표시함

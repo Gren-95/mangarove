@@ -296,6 +296,8 @@ title-read-before = 将之前的所有章节标为已读
 js-title-show-notes = 显示
 js-title-hide-notes = 隐藏
 js-title-failed = 操作失败，请重试。
+js-title-added = 已加入书库。
+js-title-removed = 已移出书库。
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }：已标为已读
 js-title-done-unread = { $name }：已标为未读

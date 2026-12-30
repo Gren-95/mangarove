@@ -291,6 +291,9 @@ categories-order = Orden de { $category }
 categories-order-hint = Arrastra o usa las flechas arriba y abajo
 categories-more = Más de { $category }
 categories-not-private = Dejar de ser privada
+categories-use-finished = Usar para títulos terminados
+categories-not-finished = Dejar de usar para títulos terminados
+categories-is-finished = Para títulos terminados
 categories-rename = Renombrar
 categories-delete = Borrar
 # The dialog for choosing the icon of a category.

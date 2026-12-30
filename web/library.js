@@ -138,7 +138,7 @@ if (bar) {
 
   /* ---- what can be done with them ---- */
   const change = async (body) => {
-    const reply = await post(at("/api/titles"), body);
+    const reply = await post(at("/api/titles"), body, true);
     if (!reply.ok) throw new Error(reply.status);
     markChanged();
     return reply.json();
@@ -215,9 +215,11 @@ if (bar) {
     const gone = chosen();
     for (const card of gone) { mark(card, false); card.hidden = true; }
     show();
+    recount();
     tell(tx("js-library-removed", { count: list.length }), true, async () => {
       await change({ action: "add", ids: list });
       for (const card of gone) card.hidden = false;
+      recount();
     });
   }
 
@@ -238,8 +240,19 @@ if (bar) {
       const own = new Set(card.dataset.cats.split(",").filter(Boolean));
       if (on) own.add(String(category)); else own.delete(String(category));
       card.dataset.cats = [...own].join(",");
+      // Back in the category in sight, as after Undo.
+      if (card.hidden && !categoryDialog.open && isHere(card)) card.hidden = false;
     }
   };
+  /** Whether a title belongs in the category this page shows; "0" is those without one. */
+  const inSight = new URLSearchParams(location.search).get("cat");
+  const isHere = (card) => !inSight || (inSight === "0" ? ["", "0"].includes(card.dataset.cats) : has(card, inSight));
+  const leave = () => {
+    for (const card of cards()) if (!isHere(card)) { mark(card, false); card.hidden = true; }
+    show();
+  };
+  // Titles moved elsewhere leave once the choice is made, not while more is being ticked.
+  categoryDialog.addEventListener("close", leave);
   categoryDialog.addEventListener("change", async ({ target }) => {
     const category = +target.dataset.category, on = target.checked;
     // Only the titles this changes, so Undo puts each back as it was.
@@ -247,18 +260,24 @@ if (bar) {
     const list = changing.map((card) => +card.dataset.id);
     if (!list.length) return;
     target.disabled = true;
+    setCategory(changing, category, on); // at once; back again when it did not work
     try {
       const outcome = await change({ action: on ? "add_to_category" : "remove_from_category", ids: list, category });
-      if (!failures(outcome, "changed")) {
-        setCategory(changing, category, on);
+      if (failures(outcome, "changed")) {
+        setCategory(changing.filter((card) => outcome.failed.includes(+card.dataset.id)), category, !on);
+      } else {
+        recount();
+        if (!categoryDialog.open) leave();
         const name = target.closest("label").textContent.trim();
         const values = { count: list.length, name };
         tell(on ? tx("js-library-added-to", values) : tx("js-library-removed-from", values), true, async () => {
           await change({ action: on ? "remove_from_category" : "add_to_category", ids: list, category });
           setCategory(changing, category, !on);
+          recount();
         });
       }
     } catch {
+      setCategory(changing, category, !on);
       target.checked = !on;
       tell(tx("js-library-failed"));
     }

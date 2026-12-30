@@ -80,7 +80,11 @@ pub async fn set_favourite(app: &App, id: i64, on: bool) -> Result<(), String> {
     } else {
         app.api.delete_manga_meta(id, crate::favourites::META).await
     };
-    app.library.forget();
+    app.edit_library(&result, |cards| {
+        if let Some(card) = cards.iter_mut().find(|c| c.id == id) {
+            card.set_meta(crate::favourites::META, on.then_some("1"));
+        }
+    });
     result
 }
 
@@ -245,6 +249,9 @@ pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, 
     });
     let status = manga.source.as_ref().map(|s| app.source_status.of(&s.id)).unwrap_or_default();
     let has_updates = app.automation.config().await.mangaupdates;
+    let privacy = app.privacy(&settings).await;
+    let finished = crate::pages::finished::offer(&manga, &categories, &privacy);
+    let categories = privacy.categories(categories); // hidden ones are not named
     Ok(title_page(&TitlePage {
         manga: &manga,
         categories: &categories,
@@ -256,6 +263,7 @@ pub async fn manga(State(app): Shared, settings: Settings, Path(id): Path<i64>, 
         has_updates,
         from_anilist: from_anilist.as_ref(),
         same: &same,
+        finished: finished.as_deref(),
         frame: &app.frame(settings).await,
     })
     .into_response())
@@ -353,18 +361,39 @@ pub async fn change_manga(State(app): Shared, headers: HeaderMap, Json(body): Js
         return StatusCode::BAD_REQUEST.into_response();
     }
     let result = match body.action {
-        MangaAction::Add => app.api.set_in_library(body.id, true).await,
-        MangaAction::Remove => app.api.set_in_library(body.id, false).await,
+        MangaAction::Add => add_to_library(&app, body.id).await,
+        MangaAction::Remove => {
+            let result = app.api.set_in_library(body.id, false).await;
+            app.edit_library(&result, |cards| cards.retain(|c| c.id != body.id));
+            result
+        }
         MangaAction::Refresh => app.api.refresh(body.id).await,
         MangaAction::Favourite => set_favourite(&app, body.id, true).await,
         MangaAction::Unfavourite => set_favourite(&app, body.id, false).await,
     };
-    app.forget();
-    // A favourite changes no chapter, so the updates are kept.
-    if !matches!(body.action, MangaAction::Favourite | MangaAction::Unfavourite) {
-        app.updates.forget();
+    match body.action {
+        MangaAction::Refresh => {
+            app.forget();
+            app.updates.forget();
+        }
+        MangaAction::Add | MangaAction::Remove => app.renew_updates(),
+        // A favourite changes no chapter, so the updates are kept.
+        MangaAction::Favourite | MangaAction::Unfavourite => {}
     }
     outcome(result)
+}
+
+async fn add_to_library(app: &App, id: i64) -> Result<(), String> {
+    let result = app.api.set_in_library(id, true).await;
+    // Only this title is asked for; without an answer the whole library is, on the next page.
+    match app.api.manga(id).await {
+        Ok(manga) if result.is_ok() => app.edit_library(&result, |cards| {
+            cards.retain(|c| c.id != id);
+            cards.push(suwayomi::Card::of(&manga));
+        }),
+        _ => app.library.forget(),
+    }
+    result
 }
 
 #[derive(Deserialize)]

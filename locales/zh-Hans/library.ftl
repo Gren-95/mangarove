@@ -151,3 +151,20 @@ js-library-downloading = { $count ->
 }
 library-continue-reading = 继续阅读
 library-resume-unread = { $count } 话未读
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = 已读完
+finished-title = 已读完的作品
+finished-count = { $count ->
+   *[other] { $count } 部已读完的作品可以移到 { $shelf }
+}
+finished-explain = 这些作品你都已读完，且已完结。它们会离开现在的分类。
+finished-why = 你已全部读完，且作品已完结。
+# A hint on the button that moves one title.
+finished-leaves = 它会离开现在的分类
+finished-move = 移到 { $shelf }
+finished-moved = 已移到 { $shelf }。
+finished-stay = 留在这里
+finished-stay-all = 全部留在原处

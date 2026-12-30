@@ -549,3 +549,21 @@ if (matchMedia("(pointer: coarse)").matches) {
   handle.addEventListener("pointerup", release);
   handle.addEventListener("pointercancel", release);
 }
+
+/* ---- finished titles: into their category, or left where they are (src/pages/finished.rs) ---- */
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-finished]");
+  if (!button) return;
+  const ticked = () => [...button.closest("dialog").querySelectorAll("input:checked")].map((box) => box.value);
+  const ids = (button.dataset.ids?.split(",") ?? ticked()).map(Number);
+  if (!ids.length) return;
+  button.disabled = true;
+  try {
+    await send(at("/api/finished"), { op: button.dataset.finished, ids });
+    if (!button.dataset.done) return location.reload();
+    button.replaceWith(Object.assign(document.createElement("p"), { className: "text-sm text-muted", role: "status", textContent: button.dataset.done }));
+  } catch (error) {
+    button.disabled = false;
+    notice(error.said || tx("js-common-failed"));
+  }
+});

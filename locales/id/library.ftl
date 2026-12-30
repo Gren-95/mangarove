@@ -152,3 +152,20 @@ js-library-downloading = { $count ->
 }
 library-continue-reading = Lanjutkan membaca
 library-resume-unread = { $count } bab belum dibaca
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = Selesai
+finished-title = Judul yang selesai
+finished-count = { $count ->
+   *[other] { $count } judul yang selesai bisa pindah ke { $shelf }
+}
+finished-explain = Semuanya sudah kamu baca dan sudah tamat. Judul ini keluar dari kategorinya sekarang.
+finished-why = Kamu sudah membaca semuanya, dan judul ini sudah tamat.
+# A hint on the button that moves one title.
+finished-leaves = Judul ini keluar dari kategorinya sekarang
+finished-move = Pindahkan ke { $shelf }
+finished-moved = Dipindahkan ke { $shelf }.
+finished-stay = Biarkan di sini
+finished-stay-all = Biarkan semua di tempatnya

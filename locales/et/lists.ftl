@@ -297,6 +297,9 @@ categories-order = Järjekord: { $category }
 categories-order-hint = Lohista või kasuta üles- ja allanoolt
 categories-more = Rohkem: { $category }
 categories-not-private = Lõpeta privaatsus
+categories-use-finished = Kasuta lõpuni loetud teoste jaoks
+categories-not-finished = Ära kasuta enam lõpuni loetud teoste jaoks
+categories-is-finished = Lõpuni loetud teoste jaoks
 categories-rename = Nimeta ümber
 categories-delete = Kustuta
 # The dialog for choosing the icon of a category.

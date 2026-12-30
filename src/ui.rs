@@ -314,7 +314,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                 nav aria-label=(tr!("common-nav-main")) class="text-sm" {
                     div class="flex items-center" {
                         a class="side-link flex-1" href=(view.with(|v| v.category = None)) aria-current=[(in_library && view.category.is_none()).then_some("page")] {
-                            (icon!("collection")) span class="flex-1" { (tr!("common-library")) } span class="tabular-nums" { (frame.total) }
+                            (icon!("collection")) span class="flex-1" { (tr!("common-library")) } span class="tabular-nums" data-count="all" { (frame.total) }
                         }
                         @if !frame.tabs.is_empty() {
                             button class="tree-toggle" data-tree aria-controls="shelves" aria-expanded=(tree_open)
@@ -326,7 +326,7 @@ pub fn layout(title: &str, place: Place, frame: &Frame, view: &View, scripts: &[
                             a class="side-link" href=(view.with(|v| v.category = Some(shelf.id)))
                                 aria-current=[(in_library && view.category == Some(shelf.id)).then_some("page")] {
                                 (shelf_icon(shelf).unwrap_or_else(|| icon!("book")))
-                                span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" { (count) }
+                                span class="flex-1 truncate" { (shelf.name) } span class="tabular-nums" data-count=(shelf.id) { (count) }
                             }
                         }
                     }

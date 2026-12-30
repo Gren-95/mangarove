@@ -288,6 +288,9 @@ categories-order = Reihenfolge von { $category }
 categories-order-hint = Ziehen oder die Pfeiltasten nach oben und unten nutzen
 categories-more = Mehr zu { $category }
 categories-not-private = Nicht mehr privat
+categories-use-finished = Für fertig gelesene Titel verwenden
+categories-not-finished = Nicht mehr für fertig gelesene Titel
+categories-is-finished = Für fertig gelesene Titel
 categories-rename = Umbenennen
 categories-delete = Löschen
 # The dialog for choosing the icon of a category.

@@ -304,6 +304,8 @@ title-read-before = Märgi kõik varasemad peatükid loetuks
 js-title-show-notes = Näita neid
 js-title-hide-notes = Peida need
 js-title-failed = See ei õnnestunud. Palun proovi uuesti.
+js-title-added = Kogusse lisatud.
+js-title-removed = Kogust eemaldatud.
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }: märgitud loetuks
 js-title-done-unread = { $name }: märgitud lugemata

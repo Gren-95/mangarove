@@ -21,6 +21,9 @@ document.addEventListener("click", (e) => {
   const isPrivate = row.dataset.private === "true";
   categoryMenu.querySelector("[data-category-do=private]").hidden = isPrivate;
   categoryMenu.querySelector("[data-category-do=open]").hidden = !isPrivate;
+  const isShelf = row.dataset.finishedShelf === "true";
+  categoryMenu.querySelector("[data-category-do=finished]").hidden = isShelf;
+  categoryMenu.querySelector("[data-category-do=unfinished]").hidden = !isShelf;
 });
 /** Each returns the change to send, or nothing to leave it. */
 const categoryChanges = {
@@ -29,6 +32,8 @@ const categoryChanges = {
     return wanted && wanted !== name ? { op: "rename", name: wanted } : null;
   },
   remove: async ({ name }) => (await sure(tx("js-lists-category-delete-sure", { name }), tx("js-lists-category-delete"))) ? { op: "delete" } : null,
+  finished: () => ({ op: "finished", on: true }),
+  unfinished: () => ({ op: "finished", on: false }),
   private: () => ({ op: "private", on: true }),
   open: () => ({ op: "private", on: false }),
   icon: ({ name, icon }) => {

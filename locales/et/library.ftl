@@ -168,3 +168,21 @@ library-resume-unread = { $count ->
     [one] Üks lugemata peatükk
    *[other] { $count } lugemata peatükki
 }
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = Loetud
+finished-title = Lõpuni loetud teosed
+finished-count = { $count ->
+    [one] { $count } lõpuni loetud teose saab viia kategooriasse { $shelf }
+   *[other] { $count } lõpuni loetud teost saab viia kategooriasse { $shelf }
+}
+finished-explain = Oled need lõpuni lugenud ja need on lõppenud. Need lahkuvad praegustest kategooriatest.
+finished-why = Oled kõik läbi lugenud ja teos on lõppenud.
+# A hint on the button that moves one title.
+finished-leaves = See lahkub praegustest kategooriatest
+finished-move = Vii kategooriasse { $shelf }
+finished-moved = Viidud kategooriasse { $shelf }.
+finished-stay = Jäta siia
+finished-stay-all = Jäta kõik oma kohale

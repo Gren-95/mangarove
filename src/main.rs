@@ -24,6 +24,7 @@ mod favourites;
 mod feeds;
 mod filter_ui;
 mod filters;
+mod finished;
 mod groups;
 mod health;
 mod hidden;
@@ -276,6 +277,7 @@ async fn main() {
     let router = Router::new()
         .merge(pages::library::routes())
         .merge(pages::favourites::routes())
+        .merge(pages::finished::routes())
         .merge(pages::title::routes())
         .merge(pages::tracking::routes())
         .merge(pages::reader::routes())

@@ -1,14 +1,22 @@
 "use strict";
 // What every page but the reader shares. Each page adds its own script for the rest.
 // A refusal by Suwayomi or a source comes with its reason in words (src/app.rs, outcome).
-const send = async (url, body) => {
-  const reply = await post(url, body);
+const send = async (url, body, keepalive = false) => {
+  const reply = await post(url, body, keepalive);
   if (!reply.ok) throw Object.assign(new Error(reply.status), { said: reply.headers.has("x-mangarove-error") ? await reply.text() : "" });
   markChanged();
 };
 const change = (ids, action) => send(at("/api/chapters"), { ids, action }).then(() => { if (action === "download") window.watchWork?.(true); });
 
-const category = (body) => send(at("/api/category"), body);
+const category = (body) => send(at("/api/category"), body, true);
+
+/** The numbers beside the library and its categories, after a change on this page. */
+async function recount() {
+  try {
+    const counts = await (await fetch(at("/api/counts"), { headers: { "x-mangarove": "1" } })).json();
+    for (const place of document.querySelectorAll("[data-count]")) place.textContent = counts[place.dataset.count] ?? 0;
+  } catch { /* the next page has them */ }
+}
 
 /* ---- buttons: data-<action> runs what a page script put in `actions` ---- */
 // An action returns "keep" to leave the button disabled, for example while it is queued.

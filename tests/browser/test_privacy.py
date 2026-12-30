@@ -88,6 +88,10 @@ def test(browser):
     g.goto(APP + f"/m/{MIXED + 1}/move/{PRIVATE[0]}")
     ok("moving another title does not show a private one", "Out of sight" in g.inner_text("main") and not leaks(g.content(), names))
 
+    g.goto(APP + f"/m/{MIXED + 1}")
+    offered = g.evaluate("[...document.querySelectorAll('#title-categories input')].map(i => +i.value)")
+    ok("nor does another title name the private category among its own", offered and CATEGORY not in offered, offered)
+
     # Showing them, without a PIN
     g.goto(APP + "/?q=")
     g.click("aside [data-open='show-private']")

@@ -278,6 +278,9 @@ categories-order = Urutan { $category }
 categories-order-hint = Seret, atau pakai tombol panah atas dan bawah
 categories-more = Lainnya untuk { $category }
 categories-not-private = Berhenti jadikan privat
+categories-use-finished = Pakai untuk judul yang selesai
+categories-not-finished = Berhenti memakai untuk judul yang selesai
+categories-is-finished = Untuk judul yang selesai
 categories-rename = Ganti nama
 categories-delete = Hapus
 # The dialog for choosing the icon of a category.

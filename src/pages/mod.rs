@@ -8,6 +8,7 @@ pub mod duplicates;
 pub mod favourites;
 pub mod feeds;
 pub mod find;
+pub mod finished;
 pub mod library;
 pub mod lists;
 pub mod login;

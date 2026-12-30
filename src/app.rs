@@ -239,6 +239,22 @@ impl App {
         self.categories.forget();
     }
 
+    /// A change made here to titles of the library: applied to the list that is known, so the next page
+    /// need not wait for Suwayomi to give all of it again. Forgotten when it did not work.
+    pub fn edit_library(&self, result: &Result<(), String>, change: impl FnOnce(&mut Vec<Card>)) {
+        match result {
+            Ok(()) => self.library.edit(change),
+            Err(_) => self.library.forget(),
+        }
+    }
+
+    /// The updates are of titles in the library: asked again now, not when the page is opened.
+    pub fn renew_updates(self: &Arc<Self>) {
+        self.updates.forget();
+        let app = self.clone();
+        tokio::spawn(async move { app.latest_updates().await.map(drop) });
+    }
+
     /// Fetches the library and the updates again, and waits for them.
     pub async fn refresh_lists(&self) -> Result<(), String> {
         self.library.forget();

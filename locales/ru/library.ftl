@@ -198,3 +198,22 @@ library-resume-unread = { $count ->
     [few] { $count } непрочитанные главы
    *[many] { $count } непрочитанных глав
 }
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = Прочитано
+finished-title = Прочитанные тайтлы
+finished-count = { $count ->
+    [one] { $count } прочитанный тайтл можно перенести в { $shelf }
+    [few] { $count } прочитанных тайтла можно перенести в { $shelf }
+   *[other] { $count } прочитанных тайтлов можно перенести в { $shelf }
+}
+finished-explain = Вы прочитали их целиком, и они завершены. Из нынешних категорий они уйдут.
+finished-why = Вы прочитали всё, и тайтл завершён.
+# A hint on the button that moves one title.
+finished-leaves = Он уйдёт из нынешних категорий
+finished-move = Перенести в { $shelf }
+finished-moved = Перенесено в { $shelf }.
+finished-stay = Оставить здесь
+finished-stay-all = Оставить все на своих местах

@@ -304,6 +304,8 @@ title-read-before = Alle früheren Kapitel als gelesen markieren
 js-title-show-notes = Anzeigen
 js-title-hide-notes = Ausblenden
 js-title-failed = Das hat nicht geklappt. Bitte versuch es noch einmal.
+js-title-added = Zur Bibliothek hinzugefügt.
+js-title-removed = Aus der Bibliothek entfernt.
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }: als gelesen markiert
 js-title-done-unread = { $name }: als ungelesen markiert

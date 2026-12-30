@@ -278,6 +278,9 @@ categories-order = { $category }的顺序
 categories-order-hint = 拖动，或使用上下方向键
 categories-more = { $category }的更多操作
 categories-not-private = 取消私密
+categories-use-finished = 用于已读完的作品
+categories-not-finished = 不再用于已读完的作品
+categories-is-finished = 用于已读完的作品
 categories-rename = 重命名
 categories-delete = 删除
 # The dialog for choosing the icon of a category.

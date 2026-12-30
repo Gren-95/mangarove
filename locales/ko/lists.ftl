@@ -278,6 +278,9 @@ categories-order = { $category } 순서
 categories-order-hint = 끌거나 위아래 화살표 키를 사용하세요
 categories-more = { $category } 더 보기
 categories-not-private = 비공개 해제
+categories-use-finished = 다 읽은 작품용으로 사용
+categories-not-finished = 다 읽은 작품용 해제
+categories-is-finished = 다 읽은 작품용
 categories-rename = 이름 바꾸기
 categories-delete = 삭제
 # The dialog for choosing the icon of a category.

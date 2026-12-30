@@ -81,6 +81,14 @@ impl Batch {
     }
 }
 
+/// What a change does to the library as it is known.
+enum Edit {
+    Category(i64, bool),
+    Remove,
+    Favourite,
+    Other,
+}
+
 pub async fn change_titles(State(app): Shared, headers: HeaderMap, Json(batch): Json<Batch>) -> Response {
     let ids = batch.ids().to_vec();
     if !is_own_request(&headers) || ids.is_empty() || ids.len() > MOST {
@@ -89,6 +97,13 @@ pub async fn change_titles(State(app): Shared, headers: HeaderMap, Json(batch): 
     let all = |result: Result<(), String>| match result {
         Ok(()) => Outcome { failed: vec![], reasons: vec![] },
         Err(cause) => Outcome { failed: ids.clone(), reasons: vec![cause; ids.len()] },
+    };
+    let edit = match &batch {
+        Batch::AddToCategory { category, .. } => Edit::Category(*category, true),
+        Batch::RemoveFromCategory { category, .. } => Edit::Category(*category, false),
+        Batch::Remove { .. } => Edit::Remove,
+        Batch::Favourite { .. } | Batch::Unfavourite { .. } => Edit::Favourite,
+        _ => Edit::Other,
     };
     let outcome = match batch {
         Batch::AddToCategory { category, .. } => all(app.api.assign_category_many(&ids, category, true).await),
@@ -123,9 +138,23 @@ pub async fn change_titles(State(app): Shared, headers: HeaderMap, Json(batch): 
             outcome
         }
     };
-    app.forget();
-    app.updates.forget();
-    app.queue_counts.forget();
+    // What only changes the titles is applied to the known library; the rest is fetched again.
+    let worked = |id: i64| ids.contains(&id) && !outcome.failed.contains(&id);
+    match edit {
+        Edit::Category(category, on) => {
+            app.library.edit(|cards| cards.iter_mut().filter(|c| worked(c.id)).for_each(|c| c.put_in(category, on)));
+        }
+        Edit::Remove => {
+            app.library.edit(|cards| cards.retain(|c| !worked(c.id)));
+            app.renew_updates();
+        }
+        Edit::Favourite => {} // `set_favourite` did
+        Edit::Other => {
+            app.forget();
+            app.updates.forget();
+            app.queue_counts.forget();
+        }
+    }
     Json(outcome).into_response()
 }
 

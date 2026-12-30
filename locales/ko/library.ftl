@@ -152,3 +152,20 @@ js-library-downloading = { $count ->
 }
 library-continue-reading = 이어서 읽기
 library-resume-unread = 읽지 않은 화 { $count }개
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = 완독
+finished-title = 다 읽은 작품
+finished-count = { $count ->
+   *[other] 다 읽은 작품 { $count }개를 { $shelf }(으)로 옮길 수 있습니다
+}
+finished-explain = 모두 끝까지 읽은 완결 작품입니다. 지금 있는 카테고리에서는 빠집니다.
+finished-why = 모두 읽었고, 완결된 작품입니다.
+# A hint on the button that moves one title.
+finished-leaves = 지금 있는 카테고리에서는 빠집니다
+finished-move = { $shelf }(으)로 옮기기
+finished-moved = { $shelf }(으)로 옮겼습니다.
+finished-stay = 그대로 두기
+finished-stay-all = 모두 그대로 두기

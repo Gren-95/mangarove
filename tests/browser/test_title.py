@@ -131,7 +131,7 @@ def test(browser):
 
     # Categories and the library
     g.goto(APP + f"/m/{MIXED}")
-    g.click("#tab-other")  # categories are under Other
+    g.click("#category")
     g.check(f"#categories input[value='{LATER}']")
     g.wait_for_timeout(300)
     g.goto(APP + f"/?cat={LATER}")

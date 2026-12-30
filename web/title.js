@@ -48,13 +48,50 @@ actions.downloadNext = async (button) => {
   return "keep";
 };
 
+/* ---- in the library or not, a favourite or not: shown at once, and saved behind it ---- */
+const parts = document.querySelectorAll("[data-when]"), star = document.getElementById("favourite");
+const showAdded = (isIn) => { for (const part of parts) part.hidden = (part.dataset.when === "in") !== isIn; };
+const showStar = (on) => {
+  star.setAttribute("aria-pressed", on);
+  star.dataset.mangaDo = on ? "unfavourite" : "favourite";
+};
+const otherwise = actions.mangaDo;
+actions.mangaDo = async (button, row) => {
+  const action = button.dataset.mangaDo, isAdding = action === "add";
+  const show = isAdding || action === "remove" ? showAdded : button === star ? showStar : null;
+  if (!show) return otherwise(button, row);
+  if (button.dataset.confirm && !(await sure(button.dataset.confirm, button.dataset.yes))) return;
+  const on = isAdding || action === "favourite";
+  show(on);
+  if (show === showAdded) document.querySelector(isAdding ? "[data-manga-do=remove]" : "[data-manga-do=add]").focus({ preventScroll: true });
+  // What needs the title in the library waits until it is there.
+  const waiting = show === showAdded ? [...parts].filter((part) => part !== button && "disabled" in part) : [];
+  for (const part of waiting) part.setAttribute("aria-busy", part.inert = true);
+  try {
+    await send(at("/api/manga"), { id: +row.dataset.id, action }, true);
+    if (show === showAdded) { tell(isAdding ? tx("js-title-added") : tx("js-title-removed")); recount(); }
+  } catch (error) {
+    show(!on);
+    throw error;
+  } finally {
+    for (const part of waiting) { part.inert = false; part.removeAttribute("aria-busy"); }
+  }
+};
+
 const chosen = document.getElementById("categories");
+const nameCategories = () => {
+  const label = document.querySelector("#category .label");
+  label.textContent = [...chosen.querySelectorAll(":checked")].map((box) => box.dataset.name).join(", ") || label.dataset.none;
+};
 chosen?.addEventListener("change", async ({ target }) => {
-  target.disabled = true;
+  nameCategories();
+  target.disabled = true; // this one only: the others can be ticked meanwhile
   try {
     await category({ op: "assign", manga: +chosen.dataset.manga, id: +target.value, on: target.checked });
+    recount();
   } catch {
     target.checked = !target.checked;
+    nameCategories();
     notice(tx("js-title-failed"));
   }
   target.disabled = false;

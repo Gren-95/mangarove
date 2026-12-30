@@ -296,6 +296,8 @@ title-read-before = Tandai semua bab sebelumnya sudah dibaca
 js-title-show-notes = Tampilkan
 js-title-hide-notes = Sembunyikan
 js-title-failed = Itu tidak berhasil. Silakan coba lagi.
+js-title-added = Ditambahkan ke pustaka.
+js-title-removed = Dihapus dari pustaka.
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }: ditandai sudah dibaca
 js-title-done-unread = { $name }: ditandai belum dibaca

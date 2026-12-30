@@ -168,3 +168,21 @@ library-resume-unread = { $count ->
     [one] Ein ungelesenes Kapitel
    *[other] { $count } ungelesene Kapitel
 }
+
+## Finished titles: complete, and read to the end
+
+# The name of the category made for them. $shelf below is its name.
+finished-shelf = Fertig
+finished-title = Fertig gelesene Titel
+finished-count = { $count ->
+    [one] { $count } fertig gelesener Titel kann nach { $shelf }
+   *[other] { $count } fertig gelesene Titel können nach { $shelf }
+}
+finished-explain = Du hast sie alle ganz gelesen, und sie sind abgeschlossen. Sie verlassen ihre jetzigen Kategorien.
+finished-why = Du hast alles gelesen, und der Titel ist abgeschlossen.
+# A hint on the button that moves one title.
+finished-leaves = Er verlässt seine jetzigen Kategorien
+finished-move = Nach { $shelf } verschieben
+finished-moved = Nach { $shelf } verschoben.
+finished-stay = Hier lassen
+finished-stay-all = Alle lassen, wo sie sind

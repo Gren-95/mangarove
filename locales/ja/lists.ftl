@@ -278,6 +278,9 @@ categories-order = { $category }の並び順
 categories-order-hint = ドラッグするか、上下キーで移動
 categories-more = { $category }のその他の操作
 categories-not-private = 非公開をやめる
+categories-use-finished = 読み終えた作品用にする
+categories-not-finished = 読み終えた作品用をやめる
+categories-is-finished = 読み終えた作品用
 categories-rename = 名前を変更
 categories-delete = 削除
 # The dialog for choosing the icon of a category.

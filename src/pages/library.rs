@@ -45,6 +45,10 @@ pub async fn home(
             return Ok(Redirect::to(&address).into_response());
         }
     }
+    let shelf = crate::pages::finished::shelf_name(&categories);
+    // A category out of sight is not told of.
+    let is_hidden = finished_is_hidden(&app, &privacy).await;
+    let finished = if is_hidden { Vec::new() } else { crate::finished::suggested(&cards, &categories) };
     let mut frame = shelve(&cards, categories, settings);
     let queue = app.queue_known().await;
     frame.downloads = queue.unwrap_or_default();
@@ -53,6 +57,8 @@ pub async fn home(
     frame.privacy = privacy;
     frame.changes = changes;
     let menus = Menus {
+        finished,
+        shelf,
         // Counted among what is shown now, so each number is what choosing that tag gives.
         tags: tags::choices(cards.iter().filter(|card| view.admits(card))),
         statuses: library::choices(&cards, &View { status: String::new(), ..view.clone() }, |card| library::status(&card.status)),
@@ -80,6 +86,15 @@ pub struct Menus<'a> {
     pub tags: Vec<crate::tags::Choice>,
     /// Groups of titles that are probably the same.
     pub duplicates: usize,
+    /// Complete and read to the end, but not in the category for that, and its name.
+    pub finished: Vec<&'a Card>,
+    pub shelf: String,
+}
+
+/// The category for finished titles is private, and private ones are out of sight.
+async fn finished_is_hidden(app: &App, privacy: &crate::privacy::Privacy) -> bool {
+    let all = app.category_list().await.unwrap_or_default();
+    crate::finished::shelf(&all, &tr!("finished-shelf")).is_some_and(|c| privacy.hides_category(c.id))
 }
 
 /// The filters that are on.
@@ -173,7 +188,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         a href=(view.with(|v| v.category = None)) aria-current=[category.is_none().then_some("true")] class=(CHIP) { (tr!("library-all")) }
                         @for (count, shelf) in &frame.tabs {
                             a href=(view.with(|v| v.category = Some(shelf.id))) aria-current=[(category == Some(shelf.id)).then_some("true")] class=(CHIP) {
-                                @if let Some(icon) = shelf_icon(shelf) { (icon) } (shelf.name) span class="text-xs tabular-nums" { (count) }
+                                @if let Some(icon) = shelf_icon(shelf) { (icon) } (shelf.name) span class="text-xs tabular-nums" data-count=(shelf.id) { (count) }
                             }
                         }
                         a href="/settings#categories" class=(CHIP) aria-label=(tr!("library-edit-categories")) { (icon!("pencil")) }
@@ -190,6 +205,7 @@ pub fn library_page(cards: &[Card], menus: &Menus, frame: &Frame, view: &View) -
                         button type="button" class={ (BUTTON) " -my-2.5 text-muted" } data-dupes-seen=(menus.duplicates) aria-label=(tr!("work-dismiss")) title=(tr!("work-dismiss")) { (icon!("x-lg")) }
                     }
                 }
+                @if !menus.finished.is_empty() && !view.is_filtered() && category.is_none() { (crate::pages::finished::library_note(&menus.finished, &menus.shelf)) }
                 @if !view.is_filtered() && category.is_none() && view.search.is_empty() { (resume_row(cards)) }
                 // Favourites first, under their own heading, when there are others too; the filter
                 // shows them alone.

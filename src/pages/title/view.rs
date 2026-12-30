@@ -36,6 +36,8 @@ pub struct TitlePage<'a> {
     pub from_anilist: Option<&'a crate::anilist::Info>,
     /// Titles in the library that seem to be this one: id, name and source.
     pub same: &'a [(i64, String, String)],
+    /// Where it could move once it is read to the end (`finished`).
+    pub finished: Option<&'a str>,
     pub frame: &'a Frame,
 }
 
@@ -113,6 +115,7 @@ pub fn title_page(page: &TitlePage) -> Html {
                     (chapter_list(page, &list))
                 }
             }
+            (categories_panel(page))
             (chapter_menu())
             @if list.has_groups() { (groups_dialog(manga.id, &list.groups, &list.choice)) }
             (note_dialog(manga))
@@ -124,7 +127,7 @@ pub fn title_page(page: &TitlePage) -> Html {
 
 /// The book, its name, and what to do with it.
 fn hero(page: &TitlePage, list: &Chapters) -> Html {
-    let &TitlePage { manga, expected, same, .. } = page;
+    let &TitlePage { manga, expected, same, finished, categories, .. } = page;
     let &Chapters { all: chapters, unread, next, started, .. } = list;
     html! {
         section class="grid grid-cols-[auto_minmax(0,1fr)] gap-5 pt-4 pb-6 sm:gap-7 lg:grid-rows-[1fr_auto] lg:gap-x-12 lg:gap-y-5 lg:pt-2 lg:pb-10" {
@@ -140,7 +143,7 @@ fn hero(page: &TitlePage, list: &Chapters) -> Html {
                     }
                 div class="col-span-full lg:col-[2]" {
                 @if !manga.in_library && !same.is_empty() {
-                    div id="already-there" class="mb-3 rounded-lg bg-surface p-3 text-sm" {
+                    div id="already-there" data-when="out" class="mb-3 rounded-lg bg-surface p-3 text-sm" {
                         p { (tr!("title-already-there")) }
                         ul class="mt-1" {
                             @for (other, name, source) in same {
@@ -150,6 +153,7 @@ fn hero(page: &TitlePage, list: &Chapters) -> Html {
                         a class={ (BUTTON) " -ml-3 mt-1" } href={ "/duplicates/compare?ids=" (manga.id) @for (other, ..) in same { "," (other) } } { (icon!("layout-split")) (tr!("title-compare")) }
                     }
                 }
+                @if let Some(shelf) = finished.filter(|_| unread == 0 && started) { (crate::pages::finished::title_note(manga.id, shelf)) }
                 div class="flex gap-2" data-id=(manga.id) {
                     @if let Some(chapter) = next.or(chapters.last()) {
                         a class=(READ_ON) href={ "/m/" (manga.id) "/continue" } {
@@ -157,19 +161,25 @@ fn hero(page: &TitlePage, list: &Chapters) -> Html {
                             span class="line-clamp-2 text-center leading-tight wrap-anywhere" { (if next.is_none() { tr!("title-reread", chapter = &chapter.name) } else if started { tr!("title-continue", chapter = &chapter.name) } else { tr!("title-start", chapter = &chapter.name) }) }
                         }
                     }
-                    @if !manga.in_library {
-                        button class=(ADD) data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
-                    }
+                    // What only makes sense in the library, or out of it, is here either way: web/title.js shows
+                    // the one or the other at once when the title is added or removed.
+                    button class=(ADD) data-when="out" hidden[manga.in_library] data-manga-do="add" { (icon!("bookmark-plus")) (tr!("title-add")) }
                 }
                 div class="mt-3 flex flex-wrap gap-2" data-id=(manga.id) {
-                    @if manga.in_library {
-                        button class=(TILE) data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
+                    button class=(TILE) data-when="in" hidden[!manga.in_library] data-manga-do="remove" data-yes=(tr!("title-remove")) data-confirm=(tr!("title-remove-question")) title=(tr!("title-in-library")) { (act(icon!("bookmark-check-fill"), &tr!("title-in-library"))) }
+                    @if categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
+                        @let own = categories.iter().filter(|c| c.id != DEFAULT_CATEGORY && manga.categories.nodes.iter().any(|own| own.id == c.id));
+                        @let names = own.map(|c| c.name.as_str()).collect::<Vec<_>>().join(", ");
+                        button id="category" type="button" class={ (TILE) " max-w-60" } data-when="in" hidden[!manga.in_library] data-open="title-categories" aria-haspopup="dialog" title=(tr!("title-categories")) {
+                            (icon!("collection")) span class="label max-w-full truncate max-sm:max-w-[calc(100%+1rem)]" data-none=(tr!("title-categories")) { @if names.is_empty() { (tr!("title-categories")) } @else { (names) } }
+                        }
                     }
-                    @if manga.in_library && crate::favourites::is_on() {
+                    @if crate::favourites::is_on() {
                         @let is_favourite = crate::favourites::is_marked(&manga.meta);
-                        button id="favourite" class={ (TILE) @if is_favourite { " text-highlight" } } data-manga-do=(if is_favourite { "unfavourite" } else { "favourite" })
+                        button id="favourite" class={ (TILE) " group aria-pressed:text-highlight" } data-when="in" hidden[!manga.in_library] data-manga-do=(if is_favourite { "unfavourite" } else { "favourite" })
                             aria-pressed=(is_favourite) title=(tr!("title-favourite-hint")) {
-                            (act(if is_favourite { icon!("star-fill") } else { icon!("star") }, &tr!("title-favourite")))
+                            span class="group-aria-pressed:hidden" { (icon!("star")) } span class="hidden group-aria-pressed:inline" { (icon!("star-fill")) }
+                            span class="label" { (tr!("title-favourite")) }
                         }
                     }
                     @if manga.source.is_some() {
@@ -258,9 +268,31 @@ fn comments_panel(page: &TitlePage) -> Html {
     }
 }
 
-/// The Other tab: moving, the source's page, categories, trackers and one's own note.
-fn other_panel(page: &TitlePage) -> Html {
+/// The categories of the title, ticked and saved one by one (web/title.js).
+fn categories_panel(page: &TitlePage) -> Html {
     let &TitlePage { manga, categories, .. } = page;
+    filter_ui::panel(
+        "title-categories",
+        &tr!("title-categories"),
+        None,
+        html! {
+            div id="categories" data-manga=(manga.id) {
+                @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
+                    label class="flex min-h-12 cursor-pointer items-center gap-3 text-sm text-muted has-checked:font-semibold has-checked:text-fg" {
+                        input type="checkbox" value=(category.id) data-name=(category.name) autocomplete="off" class="size-5 shrink-0 accent-highlight"
+                            checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
+                        @if let Some(icon) = shelf_icon(category) { (icon) }
+                        span class="min-w-0 truncate" { (category.name) }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/// The Other tab: moving, the source's page, trackers and one's own note.
+fn other_panel(page: &TitlePage) -> Html {
+    let manga = page.manga;
     // Only links to a web site, never anything a source made up.
     let at_source = manga.real_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
     let note = note_in(&manga.meta);
@@ -268,28 +300,13 @@ fn other_panel(page: &TitlePage) -> Html {
         div id="panel-other" role="tabpanel" aria-labelledby="tab-other" class="tab-panel" hidden {
             @if manga.in_library || at_source.is_some() || manga.source.is_some() {
                 div id="other-actions" class="-ml-3 mb-3 flex flex-wrap gap-x-2" {
-                    @if manga.in_library { a class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("title-move")) } }
+                    a data-when="in" hidden[!manga.in_library] class=(BUTTON) href={ "/m/" (manga.id) "/move" } { (icon!("shuffle")) (tr!("title-move")) }
                     @if let Some(url) = at_source {
                         a class=(BUTTON) href=(url) target="_blank" rel="noopener noreferrer" { (icon!("box-arrow-up-right")) (tr!("title-open-at-source")) }
                     }
                     // Covers are kept for good, so a new one at the source only comes when asked for.
                     @if manga.source.is_some() {
                         button class=(BUTTON) data-new-cover=(manga.id) title=(tr!("title-new-cover-hint")) { (icon!("image")) (tr!("title-new-cover")) }
-                    }
-                }
-            }
-            @if manga.in_library && categories.iter().any(|c| c.id != DEFAULT_CATEGORY) {
-                fieldset id="categories" data-manga=(manga.id) class="mb-4" {
-                    legend class="text-sm font-semibold" { (tr!("title-categories")) }
-                    div class="flex flex-wrap gap-x-5" {
-                        @for category in categories.iter().filter(|c| c.id != DEFAULT_CATEGORY) {
-                            label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-muted has-checked:text-fg" {
-                                input type="checkbox" value=(category.id) autocomplete="off" class="size-5 accent-brand"
-                                    checked[manga.categories.nodes.iter().any(|c| c.id == category.id)];
-                                @if let Some(icon) = shelf_icon(category) { (icon) }
-                                (category.name)
-                            }
-                        }
                     }
                 }
             }

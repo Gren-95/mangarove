@@ -54,7 +54,11 @@ pub async fn reader(State(app): Shared, settings: Settings, Path(id): Path<i64>)
             Some(page) => page,
             None => StatusCode::NOT_FOUND.into_response(),
         },
-        Ok((manga, html)) => reader_page(&manga, id, html, &app.frame(settings.for_title(manga.id)).await).into_response(),
+        Ok((manga, html)) => {
+            let categories = app.category_list().await.unwrap_or_default();
+            let finished = crate::pages::finished::offer(&manga, &categories, &app.privacy(&settings).await);
+            reader_page(&manga, id, html, finished.as_deref(), &app.frame(settings.for_title(manga.id)).await).into_response()
+        }
         Err(Failure(cause)) => {
             // An old link to a chapter the source renumbered: the same number in the list now.
             if let Some(current) = same_number_now(&app, id).await {
@@ -236,11 +240,13 @@ pub async fn progress(State(app): Shared, headers: HeaderMap, Json(body): Json<P
     outcome(result)
 }
 
-pub fn reader_page(manga: &Manga, id: i64, first: Html, frame: &Frame) -> Html {
+pub fn reader_page(manga: &Manga, id: i64, first: Html, finished: Option<&str>, frame: &Frame) -> Html {
     // Newest first, as on the page of the title. In the side list of wide screens, and in the drawer.
     // Each chapter once: the copies reading passes, not those of other groups.
     let list = &manga.chapters.nodes;
     let way = list.iter().position(|c| c.id == id).map(|index| Groups::for_title(manga).way_through(list, index)).unwrap_or_default();
+    // Whoever gets to the end from here has read all of it.
+    let finished = finished.filter(|_| way.iter().take_while(|i| list[**i].id != id).all(|i| list[*i].is_read));
     let chapter_links = html! {
         @for chapter in way.iter().rev().map(|i| &list[*i]) {
             a class="side-link chapter-link" href={ "/r/" (chapter.id) } data-read[chapter.is_read] { span class="truncate" { (chapter.name) } }
@@ -282,6 +288,9 @@ pub fn reader_page(manga: &Manga, id: i64, first: Html, frame: &Frame) -> Html {
                     @if matches!(manga.status.as_str(), "COMPLETED" | "PUBLISHING_FINISHED") { (tr!("reader-end-finished")) } @else { (tr!("reader-end-latest")) }
                 }
                 a class={ (PRIMARY) " min-h-14 min-w-48 text-base" } href={ "/m/" (manga.id) } data-back { (icon!("chevron-left")) (tr!("reader-back")) }
+                @if let Some(shelf) = finished {
+                    button type="button" class={ (BUTTON) " border border-line" } data-finished="move" data-ids=(manga.id) data-done=(tr!("finished-moved", shelf = shelf)) title=(tr!("finished-leaves")) { (icon!("trophy")) (tr!("finished-move", shelf = shelf)) }
+                }
             }
             // web/reader.js puts this in place of a page that did not load.
             template id="failed-page" {

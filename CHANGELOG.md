@@ -1,5 +1,17 @@
 # Changes
 
+## 0.71.0
+
+- **Finished titles find their place:** when a title is complete and you have read all of it, Mangarove
+  suggests moving it to your category for finished ones: on its page, at the end of the last chapter, and
+  for many at once in the library. "Leave it here" is remembered.
+- **A category for finished titles:** one called Finished or Completed is used by itself. Another can be
+  chosen in its menu in Settings, Categories; without any, the first move makes one.
+- **Adding, removing, favourites and categories answer at once:** the page of a title no longer loads again
+  for them, and the next page no longer waits for the whole library to be read again.
+- **A title's categories have their own button** beside "In library", which names them; they were under Other.
+- In the library, titles taken out of the category in sight leave it, and the numbers in the menu follow.
+
 ## 0.70.1
 
 - **About has a new look:** mangroves under a moon in your accent colour, and the Mangarove volume with the

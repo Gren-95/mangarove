@@ -330,6 +330,8 @@ title-read-before = Отметить все предыдущие главы пр
 js-title-show-notes = Показать
 js-title-hide-notes = Скрыть
 js-title-failed = Не получилось. Попробуйте ещё раз.
+js-title-added = Добавлено в библиотеку.
+js-title-removed = Убрано из библиотеки.
 # Told to screen readers after a change to a chapter; $name is the chapter or a number of chapters (js-title-chapter-count).
 js-title-done-read = { $name }: прочитано
 js-title-done-unread = { $name }: не прочитано

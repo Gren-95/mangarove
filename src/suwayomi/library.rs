@@ -52,6 +52,38 @@ pub fn note_in(meta: &[Meta]) -> Option<&str> {
 }
 
 impl Card {
+    /// A title just added, as the library will list it.
+    pub fn of(manga: &Manga) -> Self {
+        let chapters = &manga.chapters.nodes;
+        let last = chapters.iter().rev().find(|c| c.is_read || c.last_page_read > 0);
+        Self {
+            id: manga.id,
+            title: manga.title.clone(),
+            author: manga.author.clone(),
+            unread_count: crate::groups::Groups::for_title(manga).unread(chapters) as i64,
+            download_count: chapters.iter().filter(|c| c.is_downloaded).count() as i64,
+            last_read_chapter: last.map(|c| LastRead { last_read_at: "0".into(), chapter_number: Some(c.chapter_number) }),
+            in_library_at: jiff::Timestamp::now().as_second().to_string(),
+            categories: manga.categories.clone(),
+            status: manga.status.clone(),
+            source: manga.source.clone(),
+            genre: manga.genre.clone(),
+            meta: manga.meta.clone(),
+        }
+    }
+
+    pub fn put_in(&mut self, category: i64, on: bool) {
+        self.categories.nodes.retain(|c| c.id != category);
+        if on {
+            self.categories.nodes.push(Id { id: category });
+        }
+    }
+
+    pub fn set_meta(&mut self, key: &str, value: Option<&str>) {
+        self.meta.retain(|m| m.key != key);
+        self.meta.extend(value.map(|value| Meta { key: key.into(), value: value.into() }));
+    }
+
     pub fn note(&self) -> Option<&str> {
         note_in(&self.meta)
     }

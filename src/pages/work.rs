@@ -18,6 +18,7 @@ pub fn routes() -> Router<Arc<App>> {
         .route("/api/work", post(start))
         .route("/api/work/dismiss", post(dismiss))
         .route("/api/changes", get(changes))
+        .route("/api/counts", get(counts))
 }
 
 #[derive(Deserialize)]
@@ -107,6 +108,14 @@ pub async fn lines(State(app): Shared, settings: Settings) -> Response {
 
 /// How many changes the server has seen (`App::changes`): a page shown again asks, to tell if it
 /// is out of date. Never waits for Suwayomi.
+/// Titles in the library ("all") and in each category, for the menu after a change on the page.
+async fn counts(State(app): Shared, settings: Settings) -> impl axum::response::IntoResponse {
+    let frame = app.frame(settings).await;
+    let mut counts: std::collections::BTreeMap<String, usize> = frame.tabs.iter().map(|(count, c)| (c.id.to_string(), *count)).collect();
+    counts.insert("all".into(), frame.total);
+    ([(axum::http::header::CACHE_CONTROL, "no-store")], axum::Json(counts))
+}
+
 async fn changes(State(app): Shared) -> impl axum::response::IntoResponse {
     ([(axum::http::header::CACHE_CONTROL, "no-store")], app.changes().to_string())
 }
