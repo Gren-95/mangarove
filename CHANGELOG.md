@@ -1,5 +1,10 @@
 # Changes
 
+## 0.71.1
+
+- **The reader no longer lands in the next chapter while pages load:** a page that has not come yet gets
+  about the room it will need, from the shape of the title's other pages, instead of one screen.
+
 ## 0.71.0
 
 - **Finished titles find their place:** when a title is complete and you have read all of it, Mangarove

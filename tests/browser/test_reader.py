@@ -90,6 +90,7 @@ def test(browser):
     ok("no end area while a next chapter exists", p.locator("#end").is_hidden())
 
     # The exact place in a tall page, also at another width
+    g.wait_for_load_state("networkidle")  # the title may load itself again once, for the slow save above
     g.goto(APP + f"/r/{SECOND}")
     reader_ready(g)
     g.mouse.move(640, 450)

@@ -336,6 +336,8 @@ html[data-select] body:has(#strip) :is(input, textarea) { -webkit-user-select: t
 
   .page { display: block; width: 100%; height: auto; }
   .page.unsized { min-height: 100vh; background-color: var(--color-surface); }
+  /* Once it is known how tall the title's pages usually are (makeRoom in web/reader.js). */
+  .roomy .page.unsized { min-height: 0; aspect-ratio: var(--room); object-fit: contain; object-position: top; }
   /* A page on its way: a spinner in its middle, and on tall ones one more every screen. */
   .page:is([data-src], .loading) { background: center / 2.5rem 100vh repeat-y url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23888' stroke-width='3'%3E%3Cstyle%3Eg{transform-origin:center;animation:a 1s linear infinite}@keyframes a{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){g{animation:none}}%3C/style%3E%3Cg%3E%3Ccircle cx='20' cy='20' r='17' opacity='.3'/%3E%3Cpath d='M20 3a17 17 0 0 1 17 17'/%3E%3C/g%3E%3C/svg%3E"); }
   .page.unsized:is([data-src], .loading) { background-color: var(--color-surface); }

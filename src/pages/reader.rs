@@ -32,6 +32,7 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Htm
     let list = &manga.chapters.nodes;
     let count = app.pages.count(id).await?;
     let sizes = app.pages.sizes(id, count);
+    let shape = sizes.iter().any(Option::is_none).then(|| app.pages.shape(&list.iter().map(|c| c.id).collect())).flatten();
     let groups = Groups::for_title(&manga);
     app.pages.warm_from(manga.id, list, index, &groups);
     app.places.note(list.iter().map(|c| (c.id, manga.id, c.chapter_number)));
@@ -43,8 +44,14 @@ pub async fn part(app: &Arc<App>, id: i64) -> Result<(suwayomi::Manga, maud::Htm
         first,
         last,
     });
-    let html =
-        part_html(&manga, &list[index], &sizes, previous.map(|i| list[i].id), next.map(|i| list[i].id), &Around { copies: &copies, gap });
+    let html = part_html(
+        &manga,
+        &list[index],
+        &sizes,
+        previous.map(|i| list[i].id),
+        next.map(|i| list[i].id),
+        &Around { copies: &copies, gap, shape },
+    );
     Ok((manga, html))
 }
 
@@ -396,6 +403,8 @@ fn keys() -> [(&'static [&'static str], String); 13] {
 
 /// What is around a chapter: copies from other groups, and chapters missing after it.
 pub struct Around<'a> {
+    /// How tall pages of the title usually are for their width, for those of unknown size.
+    pub shape: Option<f64>,
     pub copies: &'a [(i64, &'a str)],
     pub gap: Option<groups::Gap>,
 }
@@ -415,7 +424,7 @@ pub fn part_html(
     let start = if chapter.is_read { 0 } else { chapter.last_page_read.clamp(0, sizes.len() as i64 - 1) as usize };
     html! {
         section class="part" data-id=(chapter.id) data-name=(chapter.name) data-start=(start)
-            data-prev=[previous] data-next=[next] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
+            data-prev=[previous] data-next=[next] data-shape=[around.shape.map(|s| format!("{s:.3}"))] data-read[chapter.is_read] data-saved[chapter.is_downloaded] data-marked[chapter.is_bookmarked] {
             h2 class={ "pt-20 text-center text-sm text-muted" @if around.copies.is_empty() { " pb-6" } } {
                 (chapter.name)
                 @if !around.copies.is_empty() { " · " (group_name(groups::group(chapter))) }

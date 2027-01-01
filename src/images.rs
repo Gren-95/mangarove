@@ -5,7 +5,7 @@ use crate::quality::{self, Quality};
 use crate::suwayomi::{Chapter, Res, Suwayomi};
 use axum::body::Bytes;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
 };
 use tokio::task::JoinHandle;
@@ -13,6 +13,11 @@ use tokio::task::JoinHandle;
 /// Chapters after the open one that are pulled from the source in the background.
 pub const PRELOAD_CHAPTERS: usize = 5;
 const MAX_REMEMBERED: usize = 2000;
+
+fn mean_shape(sizes: impl Iterator<Item = (usize, usize)>) -> Option<f64> {
+    let (sum, count) = sizes.filter(|(w, h)| *w > 0 && *h > 0).fold((0.0, 0), |(sum, n), (w, h)| (sum + h as f64 / w as f64, n + 1));
+    (count > 0).then(|| sum / f64::from(count))
+}
 
 #[derive(Default)]
 struct Known {
@@ -38,6 +43,12 @@ impl Pages {
     pub fn sizes(&self, chapter: i64, count: usize) -> Vec<Option<(usize, usize)>> {
         let known = self.known.locked();
         (0..count).map(|page| known.sizes.get(&(chapter, page)).copied()).collect()
+    }
+
+    /// How tall the pages of these chapters are for their width, on average; none when none is known.
+    /// The reader leaves that much room for a page whose size it does not know.
+    pub fn shape(&self, chapters: &HashSet<i64>) -> Option<f64> {
+        mean_shape(self.known.locked().sizes.iter().filter(|((chapter, _), _)| chapters.contains(chapter)).map(|(_, size)| *size))
     }
 
     pub async fn fetch(&self, chapter: i64, manga: i64, order: i64, page: usize) -> Res<(String, Bytes)> {
@@ -123,4 +134,13 @@ async fn fetch(api: &Suwayomi, known: &Mutex<Known>, chapter: i64, manga: i64, o
         known.locked().sizes.insert((chapter, page), (size.width, size.height));
     }
     Ok((mime, bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_room_for_a_page_is_the_average_shape_of_those_known() {
+        assert_eq!(super::mean_shape([(100, 1000), (200, 400), (0, 5)].into_iter()), Some(6.0));
+        assert_eq!(super::mean_shape(std::iter::empty()), None);
+    }
 }

@@ -48,10 +48,37 @@ function pump() {
   page.classList.add("loading"); // keeps its spinner (web/tailwind.css)
   const src = page.dataset.src;
   const done = () => { loading = false; loadingPage = null; pump(); };
-  page.onload = () => { page.classList.remove("unsized", "urgent", "loading"); done(); };
+  page.onload = () => {
+    const isNew = page.classList.contains("unsized");
+    page.classList.remove("unsized", "urgent", "loading");
+    if (isNew) makeRoom(page.naturalHeight, page.naturalWidth);
+    done();
+  };
   page.onerror = () => { page.classList.remove("urgent", "loading"); broken(page, src); done(); };
   page.src = withQuality(src);
   page.removeAttribute("data-src");
+}
+/* ---- room for pages whose size is not known yet ---- */
+// As tall for their width as the title's other pages are on average. With one screen for each, a
+// chapter of tall strips was so short until it loaded that one fling ended in the next chapter.
+const shapes = { sum: 0, count: 0, used: 0 };
+function makeRoom(height, width) {
+  if (height > 0 && width > 0) { shapes.sum += height / width; shapes.count++; }
+  const shape = shapes.count ? shapes.sum / shapes.count : 0;
+  // Only for a real difference, so the page does not change under the reader with every image.
+  if (!shape || Math.abs(shape / shapes.used - 1) < 0.15) return;
+  shapes.used = shape;
+  steadyView();
+  const middle = innerHeight / 2, page = held?.isConnected ? held : null, before = page?.getBoundingClientRect();
+  strip.style.setProperty("--room", 1 / shape);
+  strip.classList.add("roomy");
+  // Measured on the page in sight, as a strip that gets shorter can make the browser scroll by itself.
+  // Its top stays, or when it got shorter, the same part of it stays in the middle.
+  if (page) {
+    const after = page.getBoundingClientRect(), share = (middle - before.top) / before.height;
+    moveView(after.top - (after.height < before.height ? middle - share * after.height : before.top));
+  }
+  for (const one of strip.querySelectorAll(".page")) sized.set(one, one.getBoundingClientRect());
 }
 const near = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) target.classList.toggle("urgent", isIntersecting && "src" in target.dataset);
@@ -150,6 +177,8 @@ function adopt(part) {
     steady.observe(page);
   }
   steadyView(); // their sizes now
+  for (const page of part.querySelectorAll("img[height]")) makeRoom(+page.getAttribute("height"), +page.getAttribute("width"));
+  if (!shapes.count) makeRoom(+part.dataset.shape, 1); // what the server knows of other chapters
   pump();
 }
 async function addNext() {
